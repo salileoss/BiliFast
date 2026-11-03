@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, appBuildName, appBuildNumber;
 import 'package:url_launcher/url_launcher.dart' show canLaunchUrl;
 
+import '../account/account_switch_page.dart';
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
 import '../app/swipe_back_route.dart';
@@ -244,20 +245,22 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
               return SettingsScaffold(
                 title: '设置',
                 children: [
-                  if (account case LoggedOut() || LoginExpired())
+                  if (account is LoggedOut || account is LoginExpired ||
+                      environment.hasAccountVault || environment.savedAccounts.isNotEmpty)
                     SettingsSection(
                       children: [
-                        account is LoginExpired
-                            ? SettingsRow(
-                                key: const ValueKey('settings-relogin'),
-                                title: '重新登录',
-                                onTap: () => unawaited(services.loginGate.request(context)),
-                              )
-                            : SettingsRow(
-                                key: const ValueKey('settings-login'),
-                                title: '登录',
-                                onTap: () => unawaited(services.loginGate.request(context)),
-                              ),
+                        if (account is LoggedOut || account is LoginExpired)
+                          SettingsRow(
+                            key: ValueKey(account is LoginExpired ? 'settings-relogin' : 'settings-login'),
+                            title: account is LoginExpired ? '重新登录' : '登录',
+                            onTap: () => unawaited(services.loginGate.request(context)),
+                          ),
+                        if (environment.hasAccountVault || environment.savedAccounts.isNotEmpty)
+                          SettingsRow(
+                            key: const ValueKey('settings-switch-account'),
+                            title: '切换账号',
+                            onTap: () => _push((_) => const AccountSwitchPage()),
+                          ),
                       ],
                     ),
                   SettingsSection(
