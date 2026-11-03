@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/app_environment.dart';
 import '../app/app_scope.dart';
 import '../app/form_factor.dart';
 import '../dynamic/follow_tab/face_sheet.dart';
@@ -47,6 +48,9 @@ class _MainShellState extends State<MainShell> {
   HomeTab _tab = HomeTab.home;
   MessageModel? _messages;
   FollowBadge? _followBadge;
+  AppEnvironment? _environment;
+  int _session = 0;
+  bool _initialLink = true;
 
   /// What the bar's counts follow: 消息's, and on the phone 关注's.
   late Listenable _counts;
@@ -54,8 +58,15 @@ class _MainShellState extends State<MainShell> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_messages != null) return;
     final services = AppScope.of(context);
+    final environment = services.environment;
+    if (!identical(_environment, environment)) {
+      _environment?.sessions.removeListener(_sessionChanged);
+      _environment = environment;
+      _session = environment.sessionGeneration;
+      environment.sessions.addListener(_sessionChanged);
+    }
+    if (_messages != null) return;
     final messages = _messages = services.messages;
     _counts = messages;
     // The iPad's bar has no 消息 and no count on 动态: nothing asks for either, and a tapped 私信 notification only
@@ -69,9 +80,20 @@ class _MainShellState extends State<MainShell> {
     _counts = Listenable.merge([messages, followBadge]);
   }
 
+  void _sessionChanged() {
+    if (!mounted) return;
+    _faceSheet.close();
+    setState(() {
+      _session = _environment!.sessionGeneration;
+      _tab = HomeTab.mine;
+      _initialLink = false;
+    });
+  }
+
   @override
   void dispose() {
     _messages?.showRequests.removeListener(_showMessages);
+    _environment?.sessions.removeListener(_sessionChanged);
     _reloads.dispose();
     _followReloads.dispose();
     _followCountReloads.dispose();
@@ -145,6 +167,7 @@ class _MainShellState extends State<MainShell> {
             child: MediaQuery(
               data: pages,
               child: IndexedStack(
+                key: ValueKey(_session),
                 index: switch (_tab) {
                   HomeTab.home || HomeTab.post => 0,
                   HomeTab.follow => 1,
@@ -157,7 +180,7 @@ class _MainShellState extends State<MainShell> {
                     shown: _tab == HomeTab.home,
                     child: HomePage(
                       developerPage: widget.developerPage,
-                      initialLink: widget.initialLink,
+                      initialLink: _initialLink ? widget.initialLink : null,
                       reloads: _reloads,
                       skin: skin,
                     ),
