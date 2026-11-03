@@ -366,6 +366,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       outbox: services.historyOutbox,
       source: () => _source,
       followed: _followed,
+      ownerMid: services.environment.hasAccountVault ? services.environment.activeAccountMid : null,
     );
   }
 
@@ -398,6 +399,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       loggedIn: () => WatchReporter.canReport(environment),
       outbox: services.historyOutbox,
       followed: _followed,
+      ownerMid: environment.hasAccountVault ? environment.activeAccountMid : null,
     );
   }
 
@@ -409,7 +411,8 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     return offlineResume(
       item,
       ask: () => environment.client.playerInfo(bvid: item.request.bvid, cid: item.cid),
-      unsent: services.historyOutbox.holds(item.request.bvid, item.cid),
+      unsent: services.historyOutbox.holds(item.request.bvid, item.cid,
+          ownerMid: environment.hasAccountVault ? environment.activeAccountMid : null),
     );
   }
 

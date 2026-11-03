@@ -33,10 +33,12 @@ class WatchReporter {
     this._source,
     this._followed = false,
     this._now = DateTime.now,
+    this.ownerMid,
     Logger? logger,
   }) : _controller = controller,
        _open = controller.opens,
        _official = _client.appToken?.identity == OfficialIdentity.iphone,
+       _clientGeneration = _client.sessionGeneration,
        _logger = logger ?? Logger.shared {
     // After the controller's own subscription, so its phase already reflects each event.
     _events = controller.player.events.listen(_onEvent);
@@ -46,7 +48,7 @@ class WatchReporter {
   /// Logged in, or still unknown with a session in the jar: a launch account check that failed (no network) must not
   /// cost the whole session its history, and Bilibili ignores the heartbeats of a session that turns out dead. Never
   /// in a `--fake-account` run.
-  static bool canReport(AppEnvironment environment) => !environment.fake && switch (environment.account) {
+  static bool canReport(AppEnvironment environment) => !environment.fake && !environment.accountTransitioning && switch (environment.account) {
     LoggedIn() => true,
     AccountUnknown() => environment.cookies.all.containsKey('SESSDATA'),
     LoggedOut() || LoginExpired() => false,
@@ -57,23 +59,24 @@ class WatchReporter {
   static PlaySender? playSender(BiliClient client, {Logger? logger}) {
     final token = client.appToken;
     if (token == null || token.identity != OfficialIdentity.iphone) return null;
+    final generation = client.sessionGeneration;
     final log = logger ?? Logger.shared;
     return PlaySender(
       mid: token.mid,
       end: (play) => _reported(log, 'end', () {
         _checkToken(client, play.mid);
-        return client.mobileHeartbeat(play.report);
+        return client.runInSession(generation, () => client.mobileHeartbeat(play.report));
       }, played: play.report.playedTime),
       history: (play) => _reported(log, 'history', () {
         _checkToken(client, play.mid);
-        return client.historyReport(
+        return client.runInSession(generation, () => client.historyReport(
           aid: play.report.aid,
           cid: play.report.cid,
           progress: play.finished ? HeartbeatSchedule.finished : play.report.lastProgress,
           duration: play.report.duration,
           startTs: play.report.startTs,
           source: play.report.source.historySource,
-        );
+        ));
       }),
     );
   }
@@ -96,6 +99,9 @@ class WatchReporter {
   final BiliClient _client;
   final bool Function() _loggedIn;
   final HistoryOutbox? _outbox;
+  final int? ownerMid;
+  final int _clientGeneration;
+  bool get _sameSession => _clientGeneration == _client.sessionGeneration;
 
   /// Where the page was opened from. Asked as a play starts, not as the reporter is made: the page that takes
   /// 推荐's card over names it only when it attaches.
@@ -217,14 +223,20 @@ class WatchReporter {
 
   /// One after another, so a late answer never reorders the history Bilibili keeps.
   void _send(({String bvid, int cid}) item, int played) {
+    if (!_sameSession) return;
     final duration = _controller.page?.duration ?? 0;
     onProgress?.call(item.bvid, item.cid, played == HeartbeatSchedule.finished ? duration : played);
     if (!_loggedIn() || _officialNow()) return;
-    Future<void> beat() => _client.heartbeat(bvid: item.bvid, cid: item.cid, playedTime: played);
+    bool current() => _sameSession && _loggedIn();
+    Future<void> beat() async {
+      if (!current()) return;
+      await _client.runInSession(_clientGeneration,
+          () => _client.heartbeat(bvid: item.bvid, cid: item.cid, playedTime: played));
+    }
     // Handed to the outbox at once, whose lane keeps the order: a page opening this part next must know a report of
     // it is on its way.
     final queued = _outbox
-        ?.send(item.bvid, item.cid, played, beat)
+        ?.send(item.bvid, item.cid, played, beat, ownerMid: ownerMid, isCurrent: current)
         .then<Object?>((_) => null, onError: (Object error) => error);
     _sending = _sending.then((_) async {
       Object? failure = await queued;
@@ -236,6 +248,7 @@ class WatchReporter {
         }
       }
       if (failure == null) return;
+      if (failure is BiliSessionChangedError) return;
       // The Windows guard refuses every beat and logs the first itself.
       if (failure is BiliAPIError && failure.code == GuardedTransport.readOnlyCode) return;
       _logger.warn(LogCategory.api, 'heartbeat failed', {'played': played, 'error': '$failure'});
@@ -314,7 +327,7 @@ class WatchReporter {
     final page = _controller.page;
     final token = _client.appToken;
     if (video == null || page == null || token == null || token.identity != OfficialIdentity.iphone) return;
-    if (!_loggedIn()) return;
+    if (!_sameSession || !_loggedIn()) return;
     final play = _play = _Play(
       mid: token.mid,
       aid: video.aid,
@@ -331,7 +344,7 @@ class WatchReporter {
         .then(
           (_) => _reported(_logger, 'start', () {
             _checkToken(_client, play.mid);
-            return _client.mobileHeartbeat(report);
+            return _client.runInSession(_clientGeneration, () => _client.mobileHeartbeat(report));
           }),
         )
         // Logged already, and a start report is not sent again.
@@ -339,7 +352,7 @@ class WatchReporter {
   }
 
   void _keepPlay(_Play play) {
-    if (!_loggedIn()) return;
+    if (!_sameSession || !_loggedIn()) return;
     final totals = play.watch.totals;
     play.keptAt = totals.playedTime;
     _plays.keepPlay(_pending(play, totals, finished: false));
@@ -352,6 +365,10 @@ class WatchReporter {
     if (play == null) return;
     _play = null;
     final outbox = _plays;
+    if (!_sameSession) {
+      outbox.endPlay(play.session);
+      return;
+    }
     if (!_loggedIn()) {
       outbox.dropPlay(play.session);
       return;
@@ -361,9 +378,13 @@ class WatchReporter {
     outbox.keepPlay(_pending(play, play.watch.totals, finished: finished));
     _sending = _sending.then((_) async {
       outbox.endPlay(play.session);
+      if (!_sameSession) return;
       // Without the token now, it waits in the outbox for a flush that has one.
       final sender = playSender(_client, logger: _logger);
-      if (sender != null) await outbox.sendPlays(sender, recent: _client.history);
+      if (sender != null) {
+        await outbox.sendPlays(sender, recent: () => _client.runInSession(_clientGeneration, _client.history),
+            ownerMid: ownerMid);
+      }
     });
   }
 

@@ -204,6 +204,8 @@ final class Rig {
   Duration continuedUpdateGap = const Duration(seconds: 2);
   Duration awayProgressGap = const Duration(seconds: 30);
   OfflineWifiGate wifiGate = OfflineWifiGate.open;
+  int? Function()? accountMid;
+  int Function()? accountGeneration;
 
   /// The signed URLs are good for two more hours.
   DateTime now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 7200) * 1000);
@@ -236,6 +238,8 @@ final class Rig {
       continuedStartWait: continuedStartWait,
       continuedUpdateGap: continuedUpdateGap,
       awayProgressGap: awayProgressGap,
+      accountMid: accountMid,
+      accountGeneration: accountGeneration,
     );
     libraries.add(library);
     return library;
