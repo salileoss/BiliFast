@@ -47,7 +47,7 @@ class _BtrPageState extends State<BtrPage> {
         SettingsSection(
           label: 'CDN 节点',
           look: SettingsSectionLook.labelled,
-          footer: '从下一个视频开始使用。',
+          footer: '自动优选会比较原始地址、海外及大陆节点。从下一个视频开始使用。',
           children: [
             for (final choice in NodeChoice.values)
               SettingsPickRow(
