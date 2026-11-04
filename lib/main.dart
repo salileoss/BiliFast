@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemEntity, Platform;
 
 import 'package:bili_core/devlog.dart';
@@ -109,7 +110,7 @@ Future<void> main(List<String> args) async {
     environment = await (Platform.isWindows
         ? loadWindowsEnvironment(
             realAccount: args.contains('--real-account') && !args.contains('--fake-account'))
-        : AppEnvironment.load());
+        : AppEnvironment.load(legacyAuthDeclined: await readLegacyAuthDeclined(appDevicePath())));
     recents = await RecentStore.load(supportFilePath('recents.json'));
     PlayerPrefs.shared = await PlayerPrefs.load(supportFilePath('player_prefs.json'));
     searchHistory = await SearchHistoryStore.load(supportFilePath('search_history.json'));
@@ -273,6 +274,17 @@ Future<AppEnvironment> loadWindowsEnvironment({bool realAccount = false}) {
       guarded: true,
       serverLogout: true,
       pcLogin: loginFile != null);
+}
+
+/// Read before the first account check so migration cannot outrun the existing authorization preference.
+Future<bool> readLegacyAuthDeclined(String? path) async {
+  if (path == null) return false;
+  try {
+    final json = jsonDecode(await File(path).readAsString());
+    return json is Map<String, Object?> && json['authDeclined'] == true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// The launch's account check fails without a network; as Swift's RootView did on becoming active, coming back to

@@ -184,8 +184,8 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
   /// The keychain threw on the read, so a token may well be stored: the launch doesn't ask for another.
   bool _storeUnreadable = false;
 
-  /// The confirm was turned down. Kept in the device file, so the app doesn't ask by itself again, at this launch or
-  /// the next, until a confirm goes through or the account logs out; what needs the token, and 开发者, still ask.
+  /// The confirm was turned down. Saved with its account (the device file for legacy stores), so an automatic
+  /// prompt stays declined across launches; what needs the token, and 开发者, can still ask.
   bool _declined = false;
   Future<bool>? _request;
 
@@ -263,7 +263,7 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
     final generation = environment.sessionGeneration;
     if (environment.account is! LoggedIn || environment.accountTransitioning) return false;
     final accepted = await confirm(context);
-    if (!_current(generation)) return false;
+    if (!_current(generation) || environment.accountTransitioning) return false;
     if (!accepted) {
       _logger.info(LogCategory.app, 'app auth declined');
       // 取消 on 重新授权 keeps the token, which is no refusal of the official calls.
@@ -380,7 +380,7 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
     if (!authorized) _askLater();
   }
 
-  bool _current(int generation) => !_disposed && generation == environment.sessionGeneration && !environment.accountTransitioning;
+  bool _current(int generation) => !_disposed && generation == environment.sessionGeneration;
 
   /// The environment has already restored the selected account's own token.
   void _sessionChanged() {
@@ -420,7 +420,7 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
   void _askLater() {
     final generation = environment.sessionGeneration;
     Timer.run(() {
-      if (!_current(generation) || authorized || _declined || environment.account is! LoggedIn) return;
+      if (!_current(generation) || environment.accountTransitioning || authorized || _declined || environment.account is! LoggedIn) return;
       final context = navigator.currentContext;
       if (context == null) {
         _logger.warn(LogCategory.app, 'app auth not asked', {'reason': 'no navigator'});

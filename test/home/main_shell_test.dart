@@ -49,7 +49,7 @@ void main() {
 
   /// The shell at [size] (440×956 unless given) over a 34 pt home indicator; [phone] makes it KaiC's iPhone at 3×
   /// under the system font. [messages] builds 消息's model in place of the app's; 关注's count is [badge].
-  Future<void> show(
+  Future<AppEnvironment> show(
     WidgetTester tester, {
     bool phone = false,
     Size size = const Size(440, 956),
@@ -102,6 +102,7 @@ void main() {
         home: MainShell(developerPage: (context) => const Text('开发者页面')),
       ),
     );
+    return environment;
   }
 
   /// Lets requests answer and frames run without waiting on the loading cards' endless sweep.
@@ -125,6 +126,23 @@ void main() {
       .position;
 
   bool meActive(WidgetTester tester) => tester.widget<MePage>(find.byType(MePage, skipOffstage: false)).active;
+
+  testWidgets('switching between logged-in accounts resets root pages and selects 我的', (tester) async {
+    final environment = await show(tester);
+    await settle(tester);
+    final oldHome = tester.state(find.byType(HomePage, skipOffstage: false));
+    environment.useFakeAccount();
+    await environment.switchAccount(2);
+    await settle(tester);
+    expect(environment.activeAccountMid, 2);
+    expect(meActive(tester), isTrue);
+    expect(tester.state(find.byType(HomePage, skipOffstage: false)), isNot(same(oldHome)));
+    final services = AppScope.of(tester.element(find.byType(MainShell)));
+    await tester.pumpWidget(const SizedBox.shrink());
+    services.dispose();
+    environment.dispose();
+    await tester.pump();
+  });
 
   void expectSelected(WidgetTester tester, HomeTab selected) {
     for (final tab in HomeTab.values) {

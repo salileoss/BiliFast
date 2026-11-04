@@ -38,42 +38,54 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: LoginTheme.page,
-    appBar: AppBar(
-      backgroundColor: LoginTheme.bar,
-      surfaceTintColor: LoginTheme.bar,
-      centerTitle: true,
-      automaticallyImplyLeading: false,
-      leading: _CloseButton(onTap: () => Navigator.of(context).pop(false)),
-      title: Text('登录', style: LoginTheme.titleStyle),
+  Widget build(BuildContext context) {
+    final environment = AppScope.of(context).environment;
+    return ListenableBuilder(
+    listenable: environment,
+    builder: (context, _) => Scaffold(
+      backgroundColor: LoginTheme.page,
+      appBar: AppBar(
+        backgroundColor: LoginTheme.bar,
+        surfaceTintColor: LoginTheme.bar,
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leading: _CloseButton(onTap: environment.accountCommitting ? null : () {
+          if (!environment.accountCommitting) {
+            Navigator.of(context).pop(false);
+          }
+        }),
+        title: Text('登录', style: LoginTheme.titleStyle),
+      ),
+      body: Platform.isIOS
+          ? _WebLogin(
+              environment: environment,
+              expectedMid: widget.expectedMid,
+              onLoggedIn: _loggedIn,
+            )
+          : environment.pcLogin
+          ? QrLogin(
+              environment: environment,
+              expectedMid: widget.expectedMid,
+              onLoggedIn: _loggedIn,
+            )
+          : Center(
+              child: Text('请在手机上登录', key: const ValueKey('login-on-phone'),
+                  style: LoginTheme.messageStyle),
+            ),
     ),
-    body: Platform.isIOS
-        ? _WebLogin(
-            environment: AppScope.of(context).environment,
-            expectedMid: widget.expectedMid,
-            onLoggedIn: _loggedIn,
-          )
-        : AppScope.of(context).environment.pcLogin
-        ? QrLogin(
-            environment: AppScope.of(context).environment,
-            expectedMid: widget.expectedMid,
-            onLoggedIn: _loggedIn,
-          )
-        : Center(
-            child: Text('请在手机上登录', key: const ValueKey('login-on-phone'), style: LoginTheme.messageStyle),
-          ),
-  );
+    );
+  }
 }
 
 class _CloseButton extends StatelessWidget {
   const _CloseButton({required this.onTap});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
+    enabled: onTap != null,
     label: '关闭',
     onTap: onTap,
     excludeSemantics: true,
