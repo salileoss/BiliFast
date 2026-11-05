@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:bili_core/api.dart' show FeedCard, VideoDetail;
 import 'package:bili_core/devlog.dart';
@@ -102,9 +101,9 @@ abstract interface class FeedInlineCard {
 ValueListenable<bool>? scrollingOf(BuildContext context) =>
     context.findAncestorStateOfType<ScrollableState>()?.position.isScrollingNotifier;
 
-/// Which of 推荐's big cards plays: the one with the most of its video box on screen, at least
-/// [FeedBigCardTheme.visibleToPlay] of it, looked at once a scroll has come to rest (KaiC: a card dragged half off keeps
-/// playing until the finger lets go), while 首页 shows with nothing over it and the app is in front. One at a time, and
+/// Which of 推荐's cards plays: the one with the most of its video box on screen, at least
+/// [FeedBigCardTheme.visibleToPlay] for a new focus and over [FeedBigCardTheme.visibleToKeepPlaying] to retain it.
+/// Visibility is checked while the list scrolls, while 首页 shows with nothing over it and the app is in front. One at a time, and
 /// only while [autoplay]'s rule lets it, read at each settle: a choice changed in 设置 applies once the list shows again,
 /// a change of network at once. A card that stops being the one is let go when another takes over or the app leaves,
 /// and only paused (for [FeedBigCardTheme.releaseAfter]) while nothing plays in its place. A new card starts only once
@@ -153,9 +152,6 @@ class FeedInlineHost with WidgetsBindingObserver {
   bool _queued = false;
   bool _disposed = false;
 
-  /// Registration during a drag must not change focus before scrolling settles.
-  bool scrolling = false;
-
   @visibleForTesting
   FeedInlineCard? get playing => _playing;
 
@@ -194,21 +190,26 @@ class FeedInlineHost with WidgetsBindingObserver {
   void settle() {
     _hearLists();
     final area = _shown && _foreground && !_pip.showing ? viewport() : null;
-    if (area != null && scrolling) return;
     FeedInlineCard? best;
     var bestShare = 0.0;
     var playingSeen = false;
+    var bestTop = double.infinity;
     if (area != null) {
       for (final card in _cards) {
         final box = card.videoRect();
-        if (box == null || box.height <= 0) continue;
-        final seen = math.min(box.bottom, area.bottom) - math.max(box.top, area.top);
-        final share = (seen / box.height).clamp(0.0, 1.0);
-        if (share < FeedBigCardTheme.visibleToPlay) continue;
-        if (identical(card, _playing)) playingSeen = true;
-        if (share > bestShare) {
+        if (box == null || box.isEmpty || !box.overlaps(area)) continue;
+        final seen = box.intersect(area);
+        final share = (seen.width * seen.height) / (box.width * box.height);
+        final active = identical(card, _playing);
+        final eligible = active
+            ? share > FeedBigCardTheme.visibleToKeepPlaying
+            : share >= FeedBigCardTheme.visibleToPlay;
+        if (!eligible) continue;
+        if (active) playingSeen = true;
+        if (share > bestShare || (share == bestShare && box.top < bestTop)) {
           best = card;
           bestShare = share;
+          bestTop = box.top;
         }
       }
     }
