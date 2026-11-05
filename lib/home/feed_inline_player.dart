@@ -151,6 +151,7 @@ class FeedInlineHost with WidgetsBindingObserver {
   bool _foreground = true;
   bool _queued = false;
   bool _disposed = false;
+  bool _scrolling = false;
 
   @visibleForTesting
   FeedInlineCard? get playing => _playing;
@@ -173,6 +174,23 @@ class FeedInlineHost with WidgetsBindingObserver {
       _playing = null;
       settleSoon();
     }
+  }
+
+  /// Listen to the outer list, including ballistic scrolling. A fresh gesture cancels the idle wait.
+  bool onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || _disposed) return false;
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification ||
+        notification is OverscrollNotification) {
+      _scrolling = true;
+      _listsMoved();
+      settleSoon();
+    } else if (notification is ScrollEndNotification) {
+      _scrolling = false;
+      _listsMoved();
+      settleSoon();
+    }
+    return false;
   }
 
   /// After the frame being built, once everything has its place.
@@ -252,7 +270,7 @@ class FeedInlineHost with WidgetsBindingObserver {
   }
 
   void _listsMoved() {
-    final moving = _lists.any((list) => list.value);
+    final moving = _scrolling || _lists.any((list) => list.value);
     if (moving == _moving || _disposed) return;
     _moving = moving;
     _rest?.cancel();
