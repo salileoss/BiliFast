@@ -185,6 +185,7 @@ FeedCard bigCard(
   int? idx,
   String? trackId,
   String? flowData,
+  int published = 0,
 }) =>
     FeedCard(
   aid: 80433022,
@@ -205,6 +206,7 @@ FeedCard bigCard(
   idx: idx,
   trackId: trackId,
   flowData: flowData,
+  published: published,
 );
 
 /// A small card, as the web feed's.
