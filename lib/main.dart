@@ -32,6 +32,7 @@ import 'devtools/log_forwarder.dart';
 import 'dynamic/fake_dynamic_api.dart';
 import 'dynamic/follow_tab/follow_badge.dart';
 import 'favourites/fake_favourites_api.dart';
+import 'home/feed_preferences.dart';
 import 'home/main_shell.dart';
 import 'home/recent_store.dart';
 import 'me/fake_me_api.dart';
@@ -96,6 +97,7 @@ Future<void> main(List<String> args) async {
   }
   final AppEnvironment environment;
   final RecentStore recents;
+  final FeedPreferences feedPreferences;
   final SearchHistoryStore searchHistory;
   final DanmakuSettingsStore danmakuSettings;
   final CodecMemory codecMemory;
@@ -112,6 +114,9 @@ Future<void> main(List<String> args) async {
             realAccount: args.contains('--real-account') && !args.contains('--fake-account'))
         : AppEnvironment.load(legacyAuthDeclined: await readLegacyAuthDeclined(appDevicePath())));
     recents = await RecentStore.load(supportFilePath('recents.json'));
+    feedPreferences = await FeedPreferences.load(
+      args.contains('--fake-account') ? null : supportFilePath('feed_preferences.json'),
+    );
     PlayerPrefs.shared = await PlayerPrefs.load(supportFilePath('player_prefs.json'));
     searchHistory = await SearchHistoryStore.load(supportFilePath('search_history.json'));
     danmakuSettings = await DanmakuSettingsStore.load(supportFilePath('danmaku_settings.json'));
@@ -203,6 +208,7 @@ Future<void> main(List<String> args) async {
     environment: environment,
     playback: playback,
     recents: recents,
+    feedPreferences: feedPreferences,
     device: device,
     pageApi: fakeAccount ? FakePageApi.demo() : null,
     searchApi: fakeAccount ? FakeSearchApi.demo() : null,

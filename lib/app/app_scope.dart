@@ -20,6 +20,7 @@ import '../dynamic/dynamic_api.dart';
 import '../dynamic/dynamic_like_book.dart';
 import '../dynamic/follow_tab/follow_badge.dart';
 import '../favourites/favourites_api.dart';
+import '../home/feed_preferences.dart';
 import '../home/recent_store.dart';
 import '../live/fake_live_api.dart';
 import '../live/live_api.dart';
@@ -236,6 +237,7 @@ class AppServices {
     required this.environment,
     required this.playback,
     required this.recents,
+    FeedPreferences? feedPreferences,
     PlayerDevice? device,
     PageApi? pageApi,
     this._searchApi,
@@ -275,7 +277,8 @@ class AppServices {
     NetworkMonitor? network,
     this.logFiles = const NoLogFiles(),
     this.logs,
-  }) : appAuth = appAuth ?? NoAppAuth(),
+  }) : feedPreferences = feedPreferences ?? FeedPreferences.memory(),
+       appAuth = appAuth ?? NoAppAuth(),
        historyOutbox = historyOutbox ?? HistoryOutbox.memory(),
        navigator = navigator ?? GlobalKey<NavigatorState>(),
        device = device ?? PlayerDevice.inWindow(),
@@ -376,11 +379,13 @@ class AppServices {
     _madeMessages?.dispose();
     _madeFollowBadge?.dispose();
     _madeFavAutoCache?.dispose();
+    feedPreferences.dispose();
   }
 
   final AppEnvironment environment;
   final AppPlayback playback;
   final RecentStore recents;
+  final FeedPreferences feedPreferences;
   final PlayerDevice device;
   final PageApi pageApi;
   final SearchApi? _searchApi;
