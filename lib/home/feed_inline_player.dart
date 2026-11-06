@@ -112,7 +112,7 @@ ValueListenable<bool>? scrollingOf(BuildContext context) =>
 /// a change of network at once. A card that stops being the one is let go when another takes over or the app leaves,
 /// and only paused (for [FeedBigCardTheme.releaseAfter]) while nothing plays in its place. A new card starts only once
 /// its list has rested [FeedBigCardTheme.startAfterRest].
-class FeedInlineHost with WidgetsBindingObserver {
+class FeedInlineHost extends ChangeNotifier with WidgetsBindingObserver {
   FeedInlineHost({required this.viewport, required this._pip, required this.autoplay, Logger? logger})
     : _logger = logger ?? Logger.shared {
     _pip.addListener(settleSoon);
@@ -159,6 +159,9 @@ class FeedInlineHost with WidgetsBindingObserver {
 
   @visibleForTesting
   FeedInlineCard? get playing => _playing;
+
+  /// Exposure waits until scrolling rests; covered/background tiles never count.
+  bool get allowsExposure => _shown && _foreground && !_pip.showing && !_scrolling && _autoplayWait == null;
 
   /// 首页 is the tab shown and no route is over it (a page, a sheet, ⋮'s menu).
   set shown(bool value) {
@@ -257,6 +260,7 @@ class FeedInlineHost with WidgetsBindingObserver {
     }
     _playing = best;
     best?.inlinePlay();
+    notifyListeners();
   }
 
   void _hearLists() {
@@ -298,6 +302,7 @@ class FeedInlineHost with WidgetsBindingObserver {
     }
   }
 
+  @override
   void dispose() {
     _disposed = true;
     _pip.removeListener(settleSoon);
@@ -309,6 +314,7 @@ class FeedInlineHost with WidgetsBindingObserver {
     _rest?.cancel();
     _rest = null;
     WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 }
 
@@ -468,10 +474,13 @@ class FeedInlinePlayback extends ChangeNotifier {
     final playback = _playback;
     if (playback == null) {
       _start();
-    } else if (_controller case final controller?) {
-      _hold(controller, false);
-      controller.holdAutoplay(false, play: true);
-      _quietly(controller.player.play, 'play');
+    } else {
+      playback.localVisible = true;
+      if (_controller case final controller?) {
+        _hold(controller, false);
+        controller.holdAutoplay(false, play: true);
+        _quietly(controller.player.play, 'play');
+      }
     }
     notifyListeners();
   }
@@ -479,6 +488,7 @@ class FeedInlinePlayback extends ChangeNotifier {
   void pause() {
     if (!_wanted || _disposed) return;
     _wanted = false;
+    _playback?.localVisible = false;
     cancelGesture();
     if (_controller case final controller?) {
       controller.holdAutoplay(true);
