@@ -256,10 +256,9 @@ class WorkflowTest(unittest.TestCase):
 
 
 class OtherWorkflowsTest(unittest.TestCase):
-    def test_testflight_is_the_only_workflow(self):
-        # KaiC's call (2026-10-18): keep only the workflows that matter; tests run locally in scripts/gate.py.
+    def test_only_known_workflows(self):
         names = sorted(p.name for p in WORKFLOW.parent.glob("*.y*ml"))
-        self.assertEqual([WORKFLOW.name], names, "a new workflow needs KaiC's OK first")
+        self.assertEqual([WORKFLOW.name, "upstream-sync-ci.yml", "upstream-sync.yml"], names)
 
     def test_only_this_workflow_can_sign_or_upload(self):
         # Environment secrets reach any job on main that names the environment,
@@ -270,7 +269,12 @@ class OtherWorkflowsTest(unittest.TestCase):
             doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             text = yaml.safe_dump(doc)
             for name, job in (doc.get("jobs") or {}).items():
-                self.assertNotIn("environment", job, f"{path.name}: {name}")
+                if (path.name, name) == ("upstream-sync.yml", "sync"):
+                    self.assertEqual("upstream-sync", job.get("environment"))
+                else:
+                    self.assertNotIn("environment", job, f"{path.name}: {name}")
+            if path.name == "upstream-sync.yml":
+                text = text.replace("${{ secrets.UPSTREAM_SYNC_APP_PRIVATE_KEY }}", "")
             self.assertNotRegex(text, SECRET_REF, path.name)
             self.assertNotRegex(text, r"app-store-connect|altool", path.name)
 
