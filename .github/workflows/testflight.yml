@@ -1,6 +1,7 @@
-# Signed device build to TestFlight on GitHub Actions. Free and queue-free on a public
-# repo. The only workflow (KaiC's call, 2026-10-18): tests run locally (scripts/gate.py), and a
-# dry run of this one is the iOS compile check. It runs only when dispatched.
+# A release on GitHub Actions: the unsigned IPA and source.json as a GitHub release, and, only when asked
+# (`testflight`), a signed build uploaded to TestFlight. KaiC installs dev builds from the Mac and rarely uses
+# TestFlight (2026-11-19), so it is opt-in but kept working. Free and queue-free on a public repo. The only workflow
+# (KaiC's call, 2026-10-18): tests run locally (scripts/gate.py). It runs only when dispatched.
 #
 # Start it with `python scripts/testflight.py start`, never by hand: that hands main's
 # exact head to this workflow and checks the environment first.
@@ -8,10 +9,10 @@
 # The repo is public, so this log and every artifact are public too. Secrets live in
 # the `testflight` environment, which only main can use (ios-testflight manual-steps §5),
 # and reach only the steps that need them. Never upload the signed IPA, Xcode logs or
-# ios/Flutter/Generated.xcconfig, never `set -x`, `flutter -v` or `env`. An upload also publishes an
-# unsigned IPA, built apart (the sideload job), as a GitHub release.
-name: TestFlight
-run-name: TestFlight ${{ inputs.upload && 'upload' || 'dry run' }} ${{ inputs.sha }}
+# ios/Flutter/Generated.xcconfig, never `set -x`, `flutter -v` or `env`. The unsigned IPA is built apart (the
+# sideload job), with the source.json sideloading stores read.
+name: Release
+run-name: ${{ inputs.release && 'Release' || 'Dry run' }}${{ inputs.testflight && ' + TestFlight' || '' }} ${{ inputs.sha }}
 
 on:
   workflow_dispatch:
@@ -20,8 +21,13 @@ on:
         description: "Head of main to build"
         required: true
         type: string
-      upload:
-        description: "Upload to TestFlight (off: sign and check the IPA only)"
+      release:
+        description: "Publish the GitHub release (off: a dry run, nothing published)"
+        required: true
+        type: boolean
+        default: false
+      testflight:
+        description: "Also sign the build, and upload it to TestFlight when releasing"
         required: true
         type: boolean
         default: false
@@ -52,7 +58,7 @@ env:
   ASC_APP_ID: "6823476667"
   # Must match pubspec.yaml's version. Build numbers count from 1 within each version: iOS needs them unique only
   # per version (the Swift app shipped 0.1.0 (1-8), the first Flutter builds 0.2.0 (100)).
-  BUILD_NAME: 1.3.0
+  BUILD_NAME: 1.5.0
   FLUTTER_VERSION: 3.47.7
   # Flutter 3.47.7 with Xcode 26.6 is the pair Kazumi has proven. The image keeps the
   # Xcode_26.6.app path across patch releases, so the build number is checked too.
@@ -60,11 +66,12 @@ env:
   XCODE_BUILD: 17F113
 
 jobs:
+  # Picks the build number, and with `testflight` signs, checks and uploads the signed IPA.
   build:
-    name: Signed build
+    name: ${{ inputs.testflight && 'Signed build' || 'Build number' }}
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
-    # About 6 minutes of build, then up to an hour of Apple processing on uploads.
+    # About 6 minutes of signed build, then up to an hour of Apple processing on uploads.
     timeout-minutes: 90
     environment: testflight
     outputs:
@@ -84,6 +91,7 @@ jobs:
           persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        if: inputs.testflight
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -94,6 +102,8 @@ jobs:
           python-version: "3.13"
 
       - name: Toolchain
+        env:
+          SIGNED: ${{ inputs.testflight }}
         run: |
           xcode="/Applications/Xcode_${XCODE_VERSION}.app"
           if [ ! -d "$xcode" ]; then
@@ -106,9 +116,12 @@ jobs:
             echo "Xcode_$XCODE_VERSION.app is now $(xcodebuild -version | tr '\n' ' ')"
             exit 1
           fi
-          # The iOS engine artifacts and packages download while cli-tools installs.
-          (flutter precache --ios && flutter pub get) > "$RUNNER_TEMP/flutter-prep.log" 2>&1 &
-          prep=$!
+          # The iOS engine artifacts and packages download while cli-tools installs. Without a signed build only
+          # cli-tools is needed, for the build number.
+          if [ "$SIGNED" = true ]; then
+            (flutter precache --ios && flutter pub get) > "$RUNNER_TEMP/flutter-prep.log" 2>&1 &
+            prep=$!
+          fi
           # cli-tools shells out to `openssl smime`; keep OpenSSL 3 first on PATH.
           if [ -d /opt/homebrew/opt/openssl@3/bin ]; then
             echo /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH"
@@ -116,6 +129,9 @@ jobs:
           fi
           # Homebrew's Python refuses global installs (PEP 668), hence setup-python.
           python -m pip install --quiet --require-hashes -r scripts/testflight-requirements.txt
+          if [ "$SIGNED" != true ]; then
+            exit 0
+          fi
           if ! wait "$prep"; then
             cat "$RUNNER_TEMP/flutter-prep.log"
             exit 1
@@ -141,6 +157,7 @@ jobs:
           cat "$RUNNER_TEMP/toolchain.json"
 
       - name: Create signing files
+        if: inputs.testflight
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -185,6 +202,7 @@ jobs:
             "$(security default-keychain | sed -e 's/^ *"//' -e 's/"$//')" > /dev/null
 
       - name: Apply signing settings
+        if: inputs.testflight
         run: |
           xcode-project use-profiles \
             --project ios/Runner.xcodeproj \
@@ -198,7 +216,8 @@ jobs:
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
-          # A new version has no builds yet; anything else non-numeric is an error.
+          # Past both App Store Connect's latest build of this version and its latest GitHub release, since most
+          # releases never reach TestFlight. A new version has no builds yet; anything else non-numeric is an error.
           # For a new app the CLI exits 0 and prints "Did not find latest build ...". Otherwise it
           # logs "Found build number N ..." and then prints N alone on the last line.
           status=0
@@ -213,12 +232,19 @@ jobs:
           case "$latest" in
             ''|*[!0-9]*) echo "App Store Connect gave no build number: '$output'"; exit 1 ;;
           esac
-          next=$(( 10#$latest + 1 ))
-          echo "latest uploaded build of $BUILD_NAME is $latest; this one is $next"
+          # Every release is the tag v<version>-<build>; the repo is public, so listing them needs no token.
+          released=$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/v$BUILD_NAME-*" \
+            | sed -n 's|.*refs/tags/v[0-9.]*-\([0-9][0-9]*\)$|\1|p' | sort -n | tail -n 1)
+          released=${released:-0}
+          top=$(( 10#$latest > 10#$released ? 10#$latest : 10#$released ))
+          next=$(( top + 1 ))
+          echo "latest of $BUILD_NAME: $latest on TestFlight, $released released; this one is $next"
           echo "BUILD_NUMBER=$next" >> "$GITHUB_ENV"
           echo "number=$next" >> "$GITHUB_OUTPUT"
+          echo "### $BUILD_NAME ($next) from ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build IPA
+        if: inputs.testflight
         run: |
           flutter build ipa --release \
             --build-name="$BUILD_NAME" \
@@ -235,6 +261,7 @@ jobs:
           echo "IPA=$GITHUB_WORKSPACE/$1" >> "$GITHUB_ENV"
 
       - name: Describe the IPA
+        if: inputs.testflight
         run: |
           python scripts/ipa_manifest.py describe "$IPA" --sha "$GITHUB_SHA" \
             --toolchain "$RUNNER_TEMP/toolchain.json" \
@@ -243,6 +270,7 @@ jobs:
       # Public: holds no secrets. overwrite: a rerun of this job would otherwise fail on
       # the existing name.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.testflight
         with:
           name: testflight-build
           path: ${{ runner.temp }}/testflight-build.json
@@ -251,13 +279,13 @@ jobs:
           overwrite: true
 
       - name: Check the IPA
+        if: inputs.testflight
         run: |
           python scripts/ipa_manifest.py check "$RUNNER_TEMP/testflight-build.json" \
             --bundle-id "$BUNDLE_ID" --build "$BUILD_NUMBER"
-          echo "### $BUILD_NAME ($BUILD_NUMBER) from ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload to TestFlight
-        if: inputs.upload
+        if: inputs.testflight && inputs.release
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -267,7 +295,7 @@ jobs:
       # Green means Apple has processed the build; testers can install it minutes later. In this job rather than its
       # own, so cli-tools is already installed and no second runner has to start.
       - name: Wait for Apple to finish processing
-        if: inputs.upload
+        if: inputs.testflight && inputs.release
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -302,8 +330,8 @@ jobs:
           echo "Still processing after an hour; TestFlight will still show it once Apple is done."
           exit 1
 
-  # An unsigned IPA for sideloading (AltStore, SideStore, Sideloadly, TrollStore re-sign it with the user's own
-  # Apple ID). Its own runner without the environment: no secret, certificate or profile (they carry KaiC's legal
+  # An unsigned IPA for sideloading (SideStore, AltStore, Sideloadly or Feather sign it with the user's own Apple ID
+  # or certificate). Its own runner without the environment: no secret, certificate or profile (they carry KaiC's legal
   # name) is ever near it, and the signed IPA never leaves the build job. Dry runs build it too, as its check.
   sideload:
     name: Unsigned IPA
@@ -339,7 +367,7 @@ jobs:
           BUILD_NUMBER: ${{ needs.build.outputs.number }}
         run: |
           case "$BUILD_NUMBER" in
-            ''|*[!0-9]*) echo "the signed build gave no build number: '$BUILD_NUMBER'"; exit 1 ;;
+            ''|*[!0-9]*) echo "the build job gave no build number: '$BUILD_NUMBER'"; exit 1 ;;
           esac
           flutter build ios --release --no-codesign \
             --build-name="$BUILD_NAME" \
@@ -357,20 +385,66 @@ jobs:
           cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/BiliFast-$BUILD_NAME-$BUILD_NUMBER.ipa" Payload)
 
+      # The release's source.json shows the deployment target and the usage descriptions iOS asks permissions with,
+      # read from the built app so the source can't drift from Info.plist.
+      - name: Describe the unsigned app
+        env:
+          BUILD_NUMBER: ${{ needs.build.outputs.number }}
+        run: |
+          plutil -convert json -o "$RUNNER_TEMP/info.json" build/ios/iphoneos/Runner.app/Info.plist
+          # AltStore and SideStore want the source to declare every key containing UsageDescription, NS or not, so a
+          # key the privacy filter below would leave out (or an empty one) fails here instead of going missing.
+          unlisted=$(jq -r 'to_entries[] | select(.key | contains("UsageDescription"))
+            | select((.key | test("^NS[A-Za-z]+UsageDescription$")) and (.value | type == "string" and length > 0) | not)
+            | .key' "$RUNNER_TEMP/info.json")
+          if [ -n "$unlisted" ]; then
+            echo "usage descriptions source.json would leave out or carry empty: $unlisted"
+            exit 1
+          fi
+          jq '{
+            bundleIdentifier: .CFBundleIdentifier,
+            version: .CFBundleShortVersionString,
+            buildVersion: .CFBundleVersion,
+            minOSVersion: .MinimumOSVersion,
+            privacy: with_entries(select(.key | test("^NS[A-Za-z]+UsageDescription$")))
+          }' "$RUNNER_TEMP/info.json" > "$RUNNER_TEMP/sideload-app.json"
+          cat "$RUNNER_TEMP/sideload-app.json"
+          if ! jq -e --arg bundle "$BUNDLE_ID" --arg version "$BUILD_NAME" --arg build "$BUILD_NUMBER" \
+              '.bundleIdentifier == $bundle and .version == $version and .buildVersion == $build
+               and (.minOSVersion | type == "string") and (.privacy | length > 0)' \
+              "$RUNNER_TEMP/sideload-app.json" > /dev/null; then
+            echo "the unsigned app isn't $BUNDLE_ID $BUILD_NAME ($BUILD_NUMBER) with a target and usage descriptions"
+            exit 1
+          fi
+
+      # What this build changed, for the release page and the source. It rides the artifact because the release job
+      # checks nothing out; testflight.py refuses a release whose notes are still the last one's.
+      - name: Take the release notes
+        run: |
+          if ! grep -q '[^[:space:]]' docs/release-notes.md; then
+            echo "docs/release-notes.md is empty"
+            exit 1
+          fi
+          cp docs/release-notes.md "$RUNNER_TEMP/release-notes.md"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-ipa
-          path: ${{ runner.temp }}/BiliFast-*.ipa
+          path: |
+            ${{ runner.temp }}/BiliFast-*.ipa
+            ${{ runner.temp }}/sideload-app.json
+            ${{ runner.temp }}/release-notes.md
           retention-days: 7
           if-no-files-found: error
           overwrite: true
 
-  # Publishes the unsigned IPA once Apple has accepted the same build, named by its TestFlight number. The only job
-  # with a write token, and it runs nothing from the repo.
+  # Publishes the unsigned IPA and source.json under the build job's number, once Apple has accepted the same build
+  # when it went to TestFlight too. The only job with a write token, and it runs nothing from the repo: inline shell
+  # and jq only.
   release:
     name: GitHub release
     needs: [build, sideload]
-    if: inputs.upload
+    if: inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -380,6 +454,73 @@ jobs:
         with:
           name: unsigned-ipa
           path: ipa
+
+      # AltStore's source format (faq.altstore.io/developers/make-a-source), which SideStore and Feather read too. The
+      # app and the README point at releases/latest/download/source.json, so every release carries one by that name.
+      - name: Write the source
+        env:
+          BUILD_NUMBER: ${{ needs.build.outputs.number }}
+        run: |
+          set -- ipa/*.ipa
+          if [ $# -ne 1 ] || [ ! -f "$1" ]; then
+            echo "expected exactly one IPA, found: $*"
+            exit 1
+          fi
+          size=$(stat -c %s "$1")
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cat > "$RUNNER_TEMP/source.jq" <<'JQ'
+          # The input is the sideload job's sideload-app.json; it crossed a job boundary, so it is checked first.
+          def fail($why): error("source.json: \($why)");
+          if .bundleIdentifier != $bundle then fail("the app is \(.bundleIdentifier), not \($bundle)")
+          elif .version != $version or .buildVersion != $build then
+            fail("the app is \(.version) (\(.buildVersion)), not \($version) (\($build))")
+          elif (.minOSVersion | type == "string" and test("^[0-9]+(\\.[0-9]+)*$")) | not then
+            fail("no deployment target")
+          elif (.privacy | type == "object" and all(.[]; type == "string" and length > 0)
+                and (keys | all(test("^NS[A-Za-z]+UsageDescription$")))) | not then fail("bad usage descriptions")
+          elif ($size | type == "number" and . > 0) | not then fail("empty IPA")
+          else . end
+          | {
+            name: "BiliFast",
+            identifier: "\($bundle).source",
+            subtitle: "BiliFast 的安装和更新",
+            iconURL: $icon,
+            website: $website,
+            tintColor: "#FB7299",
+            apps: [{
+              name: "BiliFast",
+              bundleIdentifier: $bundle,
+              developerName: "KaiC",
+              subtitle: "还是熟悉的味道，就是快了亿点点。",
+              localizedDescription: "从零写的第三方 B 站客户端：界面和官方 App 一样，内置 BTR 下载引擎，视频同时从多个 CDN 节点拉取，播放更快。\n\n非官方的个人项目，与哔哩哔哩无关。",
+              iconURL: $icon,
+              tintColor: "#FB7299",
+              category: "entertainment",
+              versions: [{
+                version: $version,
+                buildVersion: $build,
+                date: $date,
+                localizedDescription: "\($notes | sub("\\s+$"; ""))\n\n发布页：\($website)/releases/tag/v\($version)-\($build)",
+                downloadURL: $url,
+                size: $size,
+                minOSVersion: .minOSVersion
+              }],
+              # Unsigned, the app carries no entitlements; the signer adds its own.
+              appPermissions: {entitlements: [], privacy: .privacy}
+            }],
+            news: []
+          }
+          JQ
+          jq --arg bundle "$BUNDLE_ID" \
+            --arg version "$BUILD_NAME" \
+            --arg build "$BUILD_NUMBER" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg url "$repo/releases/download/v$BUILD_NAME-$BUILD_NUMBER/${1#ipa/}" \
+            --argjson size "$size" \
+            --arg icon "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/icon-1024.png" \
+            --arg website "$repo"             --rawfile notes ipa/release-notes.md \
+            -f "$RUNNER_TEMP/source.jq" ipa/sideload-app.json > "$RUNNER_TEMP/source.json"
+          cat "$RUNNER_TEMP/source.json"
 
       - name: Publish
         env:
@@ -392,12 +533,21 @@ jobs:
             exit 1
           fi
           notes="$RUNNER_TEMP/notes.md"
-          cat > "$notes" <<EOF
-          未签名的 IPA，需要用 AltStore、SideStore、Sideloadly 或 TrollStore 自签安装。免费 Apple ID 签名 7 天后过期，到期重签即可。
+          {
+            echo "## 更新内容"
+            echo
+            cat ipa/release-notes.md
+            echo
+            echo "## 安装"
+            echo
+          } > "$notes"
+          # The address in backticks: GitHub's autolinker would run a bare one on into the full-width comma after it.
+          cat >> "$notes" <<EOF
+          未签名的 IPA，用 SideStore、AltStore、Sideloadly 或 Feather 签名后安装。免费 Apple ID 的签名 7 天后过期，到期重签就行，数据不会丢。
 
-          和 TestFlight 的 $BUILD_NAME ($BUILD_NUMBER) 是同一个版本。
+          SideStore、AltStore Classic 和 Feather 可以添加源 \`$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/source.json\`，之后新版本直接在里面更新。
           EOF
-          gh release create "v$BUILD_NAME-$BUILD_NUMBER" "$1" \
+          gh release create "v$BUILD_NAME-$BUILD_NUMBER" "$1" "$RUNNER_TEMP/source.json" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "BiliFast $BUILD_NAME ($BUILD_NUMBER)" \

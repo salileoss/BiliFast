@@ -55,3 +55,6 @@ app.*.map.json
 .fvm/
 # Agent worktrees
 /.claude/worktrees/
+
+# Claude Code's project notes, with KaiC's own setup (machines, local paths) in them: kept on the PC only.
+/CLAUDE.md

@@ -11,7 +11,6 @@ import 'package:bilifast/home/feed_model.dart';
 import 'package:bilifast/home/home_page.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,7 +57,7 @@ void main() {
     showAsPhone(tester);
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
@@ -70,7 +69,6 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: systemFont ? (FontStore.memory()..select(FontChoice.system)) : null,
       loginGate: FakeLoginGate(),
       searchApi: FakeSearchApi(defaultWord: '菲欧妮'),
       appAuth: FakeAppAuth(),

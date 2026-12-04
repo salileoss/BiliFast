@@ -59,7 +59,7 @@ void main() {
     for (final word in words.reversed) {
       history.add(word);
     }
-    model = SearchModel(api: api, history: history, placeholder: '默认词');
+    model = SearchModel(api: api, history: history, placeholder: const SearchDefaultWord.plain('默认词'));
     addTearDown(model.dispose);
     await model.loadHome();
     await tester.pumpWidget(

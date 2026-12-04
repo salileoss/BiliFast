@@ -318,11 +318,20 @@ final class DynamicItem {
 
 /// A page of posts; [offset] goes with the next ask, which stops once [hasMore] is false or a page comes back empty.
 final class DynamicPage {
-  const DynamicPage({required this.items, this.offset = '', this.hasMore = false, this.skipped = const {}});
+  const DynamicPage({
+    required this.items,
+    this.offset = '',
+    this.hasMore = false,
+    this.skipped = const {},
+    this.updateBaseline = '',
+  });
 
   final List<DynamicItem> items;
   final String offset;
   final bool hasMore;
+
+  /// `update_baseline`: the newest post the page knows of, which `feed/all/update` counts from; empty when absent.
+  final String updateBaseline;
 
   /// Items dropped while decoding, by `type`, and reposts whose original was reduced to its kind, by `orig:<type>`,
   /// for the log.
@@ -341,12 +350,38 @@ final class DynamicUp {
   final bool hasUpdate;
 }
 
+/// A followed account that is live now (the portal's `live_users.items`), led in 最常访问 with 直播中 (263).
+final class DynamicLiveUp {
+  const DynamicLiveUp({required this.mid, required this.name, required this.face, this.roomId = 0});
+
+  final int mid;
+  final String name;
+  final String face;
+
+  /// 0 when the answer gave none.
+  final int roomId;
+}
+
 final class DynamicUpList {
-  const DynamicUpList({required this.ups, this.offset = '', this.hasMore = false});
+  const DynamicUpList({
+    required this.ups,
+    this.offset = '',
+    this.hasMore = false,
+    this.dropped = 0,
+    this.liveUps = const [],
+  });
 
   final List<DynamicUp> ups;
   final String offset;
   final bool hasMore;
+
+  /// Faces that wouldn't decode (no usable mid), for the log.
+  final int dropped;
+
+  /// The portal's `live_users`: the followed who are live now, kept apart from [ups]; empty on uplist's pages.
+  final List<DynamicLiveUp> liveUps;
+
+  List<int> get liveMids => [for (final up in liveUps) up.mid];
 }
 
 /// 我的关注's sort (130). 推荐排序 has no known web call and asks as 最常访问 does (KaiC's call, 2026-10-26).
@@ -431,7 +466,14 @@ abstract final class DynamicDecode {
       offset: _string(data.map['offset']),
       hasMore: data.flag('has_more'),
       skipped: skipped,
+      updateBaseline: _string(data.map['update_baseline']),
     );
+  }
+
+  /// `feed/all/update`'s `update_num`, never below zero.
+  static int updateCount(Object? json) {
+    final count = JsonObject.from(json, 'dynamic update').count('update_num');
+    return count > 0 ? count : 0;
   }
 
   /// The detail's `data.item`.
@@ -440,14 +482,18 @@ abstract final class DynamicDecode {
     return _item(data.map['item'] ?? data.map);
   }
 
-  /// The portal's `up_list` or uplist's `data`.
+  /// The portal's `up_list` and `live_users`, or uplist's `data`.
   static DynamicUpList ups(Object? json) {
     final data = JsonObject.from(json, 'up list');
     final list = data.nested('up_list') ?? data;
+    final raw = _list(list.map['items']);
+    final ups = lossy(raw, _up);
     return DynamicUpList(
-      ups: list.lenientList('items', _up),
+      ups: ups,
       offset: _string(list.map['offset']),
       hasMore: list.flag('has_more'),
+      dropped: raw.length - ups.length,
+      liveUps: lossy(_list(data.nested('live_users')?.map['items']), _liveUp),
     );
   }
 
@@ -826,6 +872,35 @@ DynamicUp _up(Object? json) {
     face: up.text('face') ?? '',
     hasUpdate: up.flag('has_update'),
   );
+}
+
+/// No answer we have logged held a live user, so the shape is PiliPlus's (`mid`, `uname`, `face`, `room_id`,
+/// `jump_url`) with the older `w_live_users` call's spellings (`uid`, `link`) also read.
+DynamicLiveUp _liveUp(Object? json) {
+  final user = JsonObject.from(json, 'live user');
+  final mid = _int(user.map['mid']) ?? _int(user.map['uid']);
+  if (mid == null || mid <= 0) throw const DecodeError('live user: missing mid');
+  final room = _int(user.map['room_id']) ?? _roomIn(user.map['jump_url']) ?? _roomIn(user.map['link']) ?? 0;
+  return DynamicLiveUp(
+    mid: mid,
+    name: user.text('uname') ?? '',
+    face: user.text('face') ?? '',
+    roomId: room > 0 ? room : 0,
+  );
+}
+
+/// The room in `https://live.bilibili.com/<id>?…` or `bilibili://live/<id>`.
+int? _roomIn(Object? link) {
+  if (link is! String) return null;
+  final uri = Uri.tryParse(link.startsWith('//') ? 'https:$link' : link);
+  if (uri == null) return null;
+  final segments = uri.pathSegments.where((segment) => segment.isNotEmpty);
+  final id = switch (uri.host) {
+    'live.bilibili.com' => segments.firstOrNull,
+    'live' when uri.scheme == 'bilibili' => segments.firstOrNull,
+    _ => null,
+  };
+  return id == null ? null : int.tryParse(id);
 }
 
 FollowingUser _following(Object? json) {

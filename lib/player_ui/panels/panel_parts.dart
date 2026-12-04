@@ -266,7 +266,7 @@ class PanelCardRow extends StatelessWidget {
                                 child: AnimatedDefaultTextStyle(
                                   duration: const Duration(milliseconds: 160),
                                   style: DefaultTextStyle.of(context).style.copyWith(
-                                    color: selected ? BiliColors.pink : BiliColors.panelText,
+                                    color: selected ? BiliColors.videoPink : BiliColors.panelText,
                                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                   ),
                                   child: Text(
@@ -327,7 +327,7 @@ class _Badge extends StatelessWidget {
     alignment: Alignment.center,
     padding: const EdgeInsets.symmetric(horizontal: BiliMetrics.panelBadgePad),
     decoration: BoxDecoration(
-      color: BiliColors.pink,
+      color: BiliColors.videoPink,
       borderRadius: BorderRadius.circular(BiliMetrics.panelBadgeHeight / 2),
     ),
     child: Text(text, style: _style, strutStyle: BiliFonts.strutOf(context, _style)),
@@ -385,7 +385,8 @@ class PanelRowFrame extends StatelessWidget {
   );
 }
 
-/// Where the official card has a row this app doesn't (后台听视频, 色觉辅助), so the rest sit where they do in 21.
+/// Where the official card has a row this app doesn't (色觉辅助; in release builds 播放反馈 and 编辑播放器 too), so the rest sit
+/// where they do in 21.
 class PanelBlankRow extends StatelessWidget {
   const PanelBlankRow({super.key, this.divider = true});
 
@@ -474,7 +475,7 @@ class PanelSwitch extends StatelessWidget {
       height: BiliMetrics.panelSwitchHeight,
       padding: const EdgeInsets.all(inset),
       decoration: BoxDecoration(
-        color: on ? BiliColors.pink : BiliColors.panelTrackOff,
+        color: on ? BiliColors.videoPink : BiliColors.panelTrackOff,
         borderRadius: BorderRadius.circular(BiliMetrics.panelSwitchHeight / 2),
       ),
       child: AnimatedAlign(
@@ -511,7 +512,7 @@ class PanelSegments<T> extends StatelessWidget {
     final chosen = value == selected;
     final style = DefaultTextStyle.of(context).style.copyWith(
       fontSize: BiliMetrics.panelDetailText,
-      color: chosen ? BiliColors.pink : BiliColors.panelText,
+      color: chosen ? BiliColors.videoPink : BiliColors.panelText,
       fontWeight: chosen ? FontWeight.w600 : FontWeight.w400,
     );
     final label = AnimatedDefaultTextStyle(

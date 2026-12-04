@@ -78,4 +78,114 @@ void main() {
     final silent = Dash(duration: dash.duration, video: dash.video, audio: const []);
     expect(TrackSelector.choose(silent, quality: 120, codecOrder: [VideoCodec.hevc]), isNull);
   });
+
+  group('优先播放HDR清晰度', () {
+    late Dash hdr;
+
+    DashStream video(int id) {
+      final template = dash.video.first;
+      return DashStream(
+        id: id,
+        baseURL: 'https://upos.example.com/upgcxcode/1/2/3/3-1-$id.m4s?deadline=1',
+        backupURLs: const [],
+        bandwidth: id * 100000,
+        mimeType: 'video/mp4',
+        codecs: id == 126 ? 'dvh1.08.07' : 'hvc1.2.4.L153.90',
+        codecid: 12,
+        width: 3840,
+        height: 2160,
+        frameRate: null,
+        initialization: template.initialization,
+        indexRange: template.indexRange,
+      );
+    }
+
+    Dash offering(List<int> ids) =>
+        Dash(duration: dash.duration, video: [for (final id in ids) video(id)], audio: dash.audio);
+
+    int? picked(Dash dash, int quality, {required bool preferHdr}) =>
+        TrackSelector.choose(dash, quality: quality, codecOrder: [VideoCodec.hevc], preferHdr: preferHdr)?.video.id;
+
+    setUp(() => hdr = offering([126, 125, 120, 80]));
+
+    test('only 真彩 HDR and 杜比视界 count as HDR', () {
+      expect([for (final qn in [127, 126, 125, 120, 116]) TrackSelector.isHdr(qn)], [false, true, true, false, false]);
+    });
+
+    test('off, the best below HDR plays', () {
+      expect(picked(hdr, 127, preferHdr: false), 120);
+      expect(picked(dash, 127, preferHdr: false), 120, reason: 'the fixture offers 杜比视界 over 4K');
+      expect(picked(offering([127, 126, 125, 120]), 127, preferHdr: false), 127, reason: '8K is not HDR');
+    });
+
+    test('on, as before: HDR when the ceiling reaches it', () {
+      expect(picked(hdr, 127, preferHdr: true), 126);
+      expect(picked(dash, 127, preferHdr: true), 126);
+      expect(TrackSelector.choose(hdr, quality: 127, codecOrder: [VideoCodec.hevc])?.video.id, 126,
+          reason: 'on unless asked');
+    });
+
+    test('a hand pick of 125 or 126 still wins with it off', () {
+      expect(picked(hdr, 125, preferHdr: false), 125);
+      expect(picked(hdr, 126, preferHdr: false), 126);
+      expect(picked(offering([125, 120]), 126, preferHdr: false), 125, reason: '杜比视界 asked, 真彩 HDR offered');
+    });
+
+    test('a video offering only HDR still plays', () {
+      final only = offering([126, 125]);
+      expect(picked(only, 127, preferHdr: false), 126);
+      expect(picked(only, 120, preferHdr: false), 125, reason: 'the lowest offered, as below everything');
+    });
+
+    test('below every HDR quality nothing changes', () {
+      expect(picked(hdr, 120, preferHdr: false), 120);
+      expect(picked(hdr, 116, preferHdr: false), 80);
+      expect(picked(hdr, 16, preferHdr: false), 80);
+    });
+  });
+
+  group('Hi-Res', () {
+    late DashStream flac;
+    late Dash lossless;
+
+    setUp(() {
+      final template = dash.audio.first;
+      flac = DashStream(
+        id: 30251,
+        baseURL: 'https://upos.example.com/upgcxcode/1/2/3/3-1-30251.m4s?deadline=1',
+        backupURLs: const [],
+        bandwidth: 1600000,
+        mimeType: 'audio/mp4',
+        codecs: 'fLaC',
+        codecid: 0,
+        width: 0,
+        height: 0,
+        frameRate: null,
+        initialization: template.initialization,
+        indexRange: template.indexRange,
+      );
+      lossless = Dash(duration: dash.duration, video: dash.video, audio: dash.audio, flac: flac);
+    });
+
+    test('hiRes takes the FLAC track when the answer offers one', () {
+      final choice = TrackSelector.choose(lossless, quality: 120, codecOrder: [VideoCodec.hevc], hiRes: true);
+      expect(choice?.audio, flac);
+      expect(choice?.video.codecs, 'hev1.1.6.L153.90', reason: 'the video is chosen as without it');
+    });
+
+    test('without hiRes the best AAC plays, FLAC offered or not', () {
+      expect(TrackSelector.choose(lossless, quality: 120, codecOrder: [VideoCodec.hevc])?.audio.id, 30280);
+      expect(TrackSelector.bestAudio(lossless.audio)?.id, 30280);
+    });
+
+    test('hiRes without a FLAC track falls back to the best AAC', () {
+      expect(TrackSelector.choose(dash, quality: 120, codecOrder: [VideoCodec.hevc], hiRes: true)?.audio.id, 30280);
+    });
+
+    test('hiRes plays FLAC even when no AAC track decoded', () {
+      final flacOnly = Dash(duration: dash.duration, video: dash.video, audio: const [], flac: flac);
+      expect(TrackSelector.choose(flacOnly, quality: 120, codecOrder: [VideoCodec.hevc], hiRes: true)?.audio, flac);
+      expect(TrackSelector.choose(flacOnly, quality: 120, codecOrder: [VideoCodec.hevc]), isNull);
+    });
+  });
 }

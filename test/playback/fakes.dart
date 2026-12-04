@@ -74,6 +74,10 @@ final class FakeEngine implements PlaybackEngine {
   Completer<void>? ensureGate;
   String? sourceEntry = 'hvc1';
   bool rewroteHEV1 = false;
+
+  /// The start segment a warm prepare reports; one over [PlaybackRequest.warmPrimeMaxBytes] is reported unprimed.
+  int warmSegmentBytes = 1500000;
+  final promoted = <({String token, double startSeconds})>[];
   bool disposed = false;
   final statsController = StreamController<EngineSnapshot>.broadcast(sync: true);
   final fatalController = StreamController<FatalReport>.broadcast(sync: true);
@@ -106,8 +110,18 @@ final class FakeEngine implements PlaybackEngine {
       rewroteHEV1: rewroteHEV1,
       sourceEntry: sourceEntry,
       mediaHeaders: direct ? request.mediaHeaders : const {},
+      warm: request.warm
+          ? (segmentBytes: warmSegmentBytes, primed: warmSegmentBytes <= PlaybackRequest.warmPrimeMaxBytes)
+          : null,
     );
   }
+
+  /// The prepares made warm, in order.
+  List<PlaybackRequest> get warmed => [for (final request in prepared) if (request.warm) request];
+
+  @override
+  void promote(String token, {required double startSeconds}) =>
+      promoted.add((token: token, startSeconds: startSeconds));
 
   @override
   Future<void> release(String token) async {
@@ -142,6 +156,11 @@ final class FakeEngine implements PlaybackEngine {
   @override
   void dropPrefetch(String token) => prefetchDrops.add(token);
 
+  final idles = <({String token, bool idle})>[];
+
+  @override
+  void setIdle(String token, bool idle) => idles.add((token: token, idle: idle));
+
   @override
   void hint(String token, double? seconds) => hints.add((token: token, seconds: seconds));
 
@@ -165,8 +184,13 @@ final class FakeEngine implements PlaybackEngine {
     if (error != null) throw error;
     final restarted = restartOnEnsure;
     restartOnEnsure = false;
+    if (restarted) serverGeneration++;
     return restarted;
   }
+
+  /// Raised by a restart [ensureServing] reports, or by a test as another controller's probe would.
+  @override
+  int serverGeneration = 0;
 
   @override
   Stream<EngineSnapshot> get stats => statsController.stream;
@@ -302,6 +326,9 @@ final class RefusingPlayer implements BiliPlayer {
   Future<void> setMirrored(bool mirrored) => _call('mirrored', () => inner.setMirrored(mirrored));
 
   @override
+  Future<void> setForwardBuffer(Duration ahead) => inner.setForwardBuffer(ahead);
+
+  @override
   Future<void> startPictureInPicture() => _call('pip', inner.startPictureInPicture);
 
   @override
@@ -312,6 +339,12 @@ final class RefusingPlayer implements BiliPlayer {
 
   @override
   Future<void> setRestorable(bool restorable) => inner.setRestorable(restorable);
+
+  @override
+  Future<void> setBackgroundPlayback(bool enabled) => inner.setBackgroundPlayback(enabled);
+
+  @override
+  Future<void> setNowPlaying(NowPlayingInfo? info) => inner.setNowPlaying(info);
 
   @override
   Future<bool> captureFrame() => inner.captureFrame();

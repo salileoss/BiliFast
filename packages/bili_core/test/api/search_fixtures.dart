@@ -6,6 +6,9 @@ abstract final class SearchFixtures {
   static const defaultWordNameOnly = r'''
 {"code":0,"message":"0","ttl":1,"data":{"seid":"1000000000000000003","id":1000000000000000004,"type":0,"show_name":"","name":"只有名字","goto_type":0,"goto_value":"","url":""}}''';
 
+  static const defaultWordShowNameOnly = r'''
+{"code":0,"message":"0","ttl":1,"data":{"seid":"1000000000000000007","id":1000000000000000008,"type":0,"show_name":"只有展示 ·2小时前更新","goto_type":0,"goto_value":"","url":""}}''';
+
   static const defaultWordEmpty = r'''
 {"code":0,"message":"0","ttl":1,"data":{"seid":"1000000000000000005","id":0,"type":0,"show_name":"","name":"","goto_type":0,"goto_value":"","url":""}}''';
 

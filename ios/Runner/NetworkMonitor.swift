@@ -34,11 +34,15 @@ enum NetworkMonitor {
   }
 
   private static func pathUpdated(_ path: NetworkPath, kind: NativeNetwork) {
-    if kind != lastKind {
+    let newKind = kind != lastKind
+    if newKind {
       lastKind = kind
       kindChanged?()
     }
-    guard let interfaceChanged = changes.next(path) else { return }
+    // AutoplayPolicy asks the kind again on every event, so the first path and a change of kind alone (a path going
+    // down, a VPN's) go too, as no interface change. The engine still drops its node timings on one, as it does on any
+    // change, which costs nothing at launch and is redone anyway when a path that went down comes back.
+    guard let interfaceChanged = changes.next(path) ?? (newKind ? false : nil) else { return }
     Task { @MainActor in try? await DeviceChannel.events?.onNetworkChanged(interfaceChanged: interfaceChanged) }
   }
 }

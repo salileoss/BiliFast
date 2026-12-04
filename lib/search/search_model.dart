@@ -67,13 +67,13 @@ class SearchModel extends ChangeNotifier {
   SearchModel({
     required this._api,
     required this.history,
-    String? placeholder,
+    SearchDefaultWord? placeholder,
     this.debounce = const Duration(milliseconds: 300),
     this.searchGap = const Duration(milliseconds: 500),
     DateTime Function()? now,
     Logger? logger,
-  }) : _placeholder = placeholder ?? '',
-       _placeholderGiven = placeholder != null && placeholder.isNotEmpty,
+  }) : _placeholder = placeholder,
+       _placeholderGiven = placeholder != null && placeholder.showName.isNotEmpty,
        _now = now ?? DateTime.now,
        _logger = logger ?? Logger.shared;
 
@@ -92,7 +92,7 @@ class SearchModel extends ChangeNotifier {
 
   final DateTime Function() _now;
   final Logger _logger;
-  String _placeholder;
+  SearchDefaultWord? _placeholder;
   final bool _placeholderGiven;
   SearchStage _stage = SearchStage.home;
   String _keyword = '';
@@ -125,8 +125,22 @@ class SearchModel extends ChangeNotifier {
   DateTime? _asOf;
   bool _answered = false;
 
-  /// The grey word in the empty field, which 搜索 searches; '' until known.
-  String get placeholder => _placeholder;
+  /// The grey word in the empty field; '' until known.
+  String get placeholder => _placeholder?.showName ?? '';
+
+  /// What 搜索 with the field empty searches: the grey word's keyword, less an update note after its last separator
+  /// (`某某 ·2小时前更新`) in case the keyword carries the shown text's. A name such as 列夫·托尔斯泰 stays whole.
+  String get placeholderKeyword {
+    final keyword = _placeholder?.keyword ?? '';
+    final cut = _separator.allMatches(keyword).lastOrNull?.start;
+    if (cut == null || !keyword.substring(cut + 1).trim().endsWith('更新')) return keyword;
+    final word = keyword.substring(0, cut).trim();
+    return word.isEmpty ? keyword : word;
+  }
+
+  /// ·, the katakana ・, the halfwidth ･ and •.
+  static final _separator = RegExp('[\u00B7\u30FB\uFF65\u2022]');
+
   SearchStage get stage => _stage;
 
   /// The search the results are for.
@@ -152,8 +166,7 @@ class SearchModel extends ChangeNotifier {
     await Future.wait([
       if (!_placeholderGiven)
         _homePart('default word', () async {
-          final word = await _api.defaultWord();
-          _placeholder = word ?? '';
+          _placeholder = await _api.defaultWord();
         }),
       _homePart('hot words', () async {
         _hotWords = await _api.hotWords();

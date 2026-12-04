@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -23,8 +24,10 @@ import '../shared/release_refresh.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
 import '../skin/skin.dart';
+import '../video/intro/collection_row.dart' show PlayingBars;
 import '../video/link_opener.dart';
 import '../video/page_playback.dart';
+import '../video/player_prefs.dart';
 import '../video/video_route.dart';
 import 'avatar_page.dart';
 import 'feed_big_card.dart';
@@ -33,11 +36,14 @@ import 'feed_divider.dart';
 import 'feed_inline_player.dart';
 import 'feed_model.dart';
 import 'home_header.dart';
+import 'hot/hot_list.dart';
+import 'live/live_tab.dart';
 import 'tab_bar_icons.dart' show SkinDecodeGate;
 
-/// 首页 (01, port of HomeView.swift): the avatar and the search entry, the 推荐 tab and its feed, above the bottom bar
-/// `MainShell` holds. The entry opens 搜索 with the default word; the avatar opens its page (49), with 设置, the
-/// shortcuts and the last of 最近打开.
+/// 首页 (01, 204, 205, port of HomeView.swift): the avatar and the search entry, the tab row, and 直播, 推荐's feed and
+/// 热门 side by side as pages, swiped between or chosen in the row, opening on 推荐, above the bottom bar `MainShell`
+/// holds. The iPad has 推荐 alone under its one row. The entry opens 搜索 with the default word; the avatar opens its
+/// page (49), with 设置, the shortcuts and the last of 最近打开.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.developerPage, this.initialLink, this.reloads, this.skin});
 
@@ -83,11 +89,25 @@ class _HomePageState extends State<HomePage> {
 
   /// How far 推荐 is scrolled, which folds the header's top row away (121).
   final _feedOffset = ValueNotifier<double>(0);
+  final _headerReveal = HeaderReveal();
+
+  /// 直播 (page 0), 推荐 (page 1) and 热门 (page 2); [_pagePosition] follows the slide, [_shownPage] is the one holding
+  /// most of the screen, whose list folds the header and takes 首页's taps.
+  static const _livePage = 0;
+  static const _feedPage = 1;
+  static const _hotPage = 2;
+  final _pages = PageController(initialPage: _feedPage);
+  final _pagePosition = ValueNotifier<double>(_feedPage.toDouble());
+  int _shownPage = _feedPage;
+  final _hotOffset = ValueNotifier<double>(0);
+  final _hotReloads = _Reloads();
+  final _liveOffset = ValueNotifier<double>(0);
+  final _liveReloads = _Reloads();
   late final _opener = LinkOpener(onPushed: (pushed) => unawaited(_visit(pushed)));
   bool _opening = false;
 
   /// The search entry's grey word, asked for once; null until it comes, and after a failure.
-  String? _searchWord;
+  SearchDefaultWord? _searchWord;
 
   /// Whether the feed on screen was fetched logged in; null until the first account check has answered.
   bool? _feedSignedIn;
@@ -109,6 +129,9 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     widget.reloads?.addListener(_reload);
+    _pages.addListener(_pageMoved);
+    // Read at launch, so 大卡默认声音 changed in 设置 waits for the next one whether or not a big card has shown yet.
+    FeedInlineChoices.sound;
   }
 
   @override
@@ -130,9 +153,11 @@ class _HomePageState extends State<HomePage> {
       client: _environment.client,
       minimumRefresh: HomePage.feedMinimumRefresh,
       webPage: HomePage.feedPages,
+      refreshPages: () => PlayerPrefs.shared.feedRefreshSize.pages,
     );
     unawaited(LoadingTv.precache(context));
     unawaited(PlayerLoading.precache());
+    unawaited(PlayingBars.precache());
     unawaited(SeekBar.precache());
     unawaited(_refreshFeed());
     _environment.addListener(_accountChanged);
@@ -156,7 +181,38 @@ class _HomePageState extends State<HomePage> {
     _services.appAuth.removeListener(_authChanged);
     _feed?.dispose();
     _feedOffset.dispose();
+    _headerReveal.dispose();
+    _pages.dispose();
+    _pagePosition.dispose();
+    _hotOffset.dispose();
+    _hotReloads.dispose();
+    _liveOffset.dispose();
+    _liveReloads.dispose();
     super.dispose();
+  }
+
+  void _pageMoved() {
+    if (!_pages.hasClients || !_pages.position.hasContentDimensions) return;
+    final page = _pages.page ?? _feedPage.toDouble();
+    _pagePosition.value = page.clamp(0.0, 2.0);
+    final shown = page.round().clamp(_livePage, _hotPage);
+    if (shown == _shownPage) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pageMoved();
+      });
+      return;
+    }
+    setState(() => _shownPage = shown);
+  }
+
+  void _turnTo(int page) {
+    if (!_pages.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(page);
+    } else {
+      unawaited(_pages.animateToPage(page, duration: HomeTabRowTheme.pageTurn, curve: HomeTabRowTheme.pageCurve));
+    }
   }
 
   void _busyChanged() => setState(() => _opening = _opener.busy.value);
@@ -256,11 +312,31 @@ class _HomePageState extends State<HomePage> {
 
   void _openSearch() => unawaited(_visit(openSearchPage(context, placeholder: _searchWord)));
 
-  void _reload() => unawaited(_grid.currentState?.reload());
+  /// 首页's tap reloads the page on screen.
+  void _reload() {
+    switch (FormFactor.of(context).isPad ? _feedPage : _shownPage) {
+      case _livePage:
+        _liveReloads.request();
+      case _hotPage:
+        _hotReloads.request();
+      default:
+        unawaited(_grid.currentState?.reload());
+    }
+  }
 
   void _openCard(FeedCard card, ZoomSource source) => unawaited(
     _visit(
-      openVideoPage(context, VideoRoute(bvid: card.bvid, title: card.title, cover: card.cover, zoomSource: source)),
+      openVideoPage(
+        context,
+        VideoRoute(
+          bvid: card.bvid,
+          cidHint: card.cid > 0 ? card.cid : null,
+          title: card.title,
+          cover: card.cover,
+          zoomSource: source,
+          source: PlaySource.recommend(card),
+        ),
+      ),
     ),
   );
 
@@ -276,6 +352,7 @@ class _HomePageState extends State<HomePage> {
         title: card.title,
         cover: playback == null ? card.cover : null,
         playback: playback,
+        source: PlaySource.recommend(card),
       ),
     ),
   );
@@ -345,10 +422,33 @@ class _HomePageState extends State<HomePage> {
   /// [head] dresses the top once its pictures have decoded; null keeps 01's.
   Widget _page(BuildContext context, Skin? head) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final pad = FormFactor.of(context).isPad;
+    // 首页 shown: MainShell stills the places out of sight.
+    final placeShown = TickerMode.valuesOf(context).enabled;
+    final hotShown = !pad && _shownPage == _hotPage;
+    final liveShown = !pad && _shownPage == _livePage;
+    final feed = _FeedGrid(
+      key: _grid,
+      feed: _feed!,
+      onOpen: _openCard,
+      onOpenBig: _openBig,
+      onWatchLater: _watchLater,
+      onDislike: _dislike,
+      onUndo: _undoDislike,
+      onReason: _dislikeReason,
+      onRefresh: _refreshFeed,
+      onPull: _pullRefresh,
+      onPullArmed: _pullArmed,
+      onPullDisarmed: _pullDisarmed,
+      refreshing: () => _refreshing,
+      scrollOffset: _feedOffset,
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: head != null && head.lightStatusHome ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: (head != null ? head.lightStatusHome : BiliTheme.dark)
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: FormFactor.of(context).isPad ? PadHomeTheme.page : BiliColors.pageGrey,
+        backgroundColor: pad ? PadHomeTheme.page : BiliColors.pageGrey,
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
@@ -359,30 +459,52 @@ class _HomePageState extends State<HomePage> {
                   builder: (context, _) => HomeHeader(
                     skin: head,
                     face: _environment.face,
-                    searchWord: _searchWord,
-                    feedOffset: _feedOffset,
+                    searchWord: _searchWord?.showName,
+                    // Each page keeps its own scroll; the header folds by the one on screen.
+                    feedOffset: hotShown
+                        ? _hotOffset
+                        : liveShown
+                        ? _liveOffset
+                        : _feedOffset,
+                    page: _pagePosition,
+                    onPage: _turnTo,
                     onAvatar: _openAvatarPage,
                     onSearch: _openSearch,
                     onHistory: _openHistory,
+                    reveal: _headerReveal,
                   ),
                 ),
                 Expanded(
-                  child: _FeedGrid(
-                    key: _grid,
-                    feed: _feed!,
-                    onOpen: _openCard,
-                    onOpenBig: _openBig,
-                    onWatchLater: _watchLater,
-                    onDislike: _dislike,
-                    onUndo: _undoDislike,
-                    onReason: _dislikeReason,
-                    onRefresh: _refreshFeed,
-                    onPull: _pullRefresh,
-                    onPullArmed: _pullArmed,
-                    onPullDisarmed: _pullDisarmed,
-                    refreshing: () => _refreshing,
-                    scrollOffset: _feedOffset,
-                  ),
+                  child: pad
+                      ? feed
+                      : NotificationListener<ScrollNotification>(
+                          onNotification: _headerReveal.onScroll,
+                          child: PageView(
+                          key: const ValueKey('home-pages'),
+                          controller: _pages,
+                          // Nothing lies left of 直播 or right of 热门 to bounce into.
+                          physics: const ClampingScrollPhysics(),
+                          children: [
+                            _HomeTabPage(
+                              shown: liveShown,
+                              child: LiveTab(
+                                active: placeShown && liveShown,
+                                scrollOffset: _liveOffset,
+                                reloads: _liveReloads,
+                              ),
+                            ),
+                            _HomeTabPage(shown: !hotShown && !liveShown, child: feed),
+                            _HomeTabPage(
+                              shown: hotShown,
+                              child: HotList(
+                                active: placeShown && hotShown,
+                                scrollOffset: _hotOffset,
+                                reloads: _hotReloads,
+                              ),
+                            ),
+                          ],
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -421,6 +543,36 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+/// 直播, 推荐 or 热门 as a page, kept alive off screen, where it is still and out of Hero flights as MainShell keeps a
+/// hidden place: 推荐's big card pauses as it does under 我的, and no page's covers fly to a pushed page.
+class _HomeTabPage extends StatefulWidget {
+  const _HomeTabPage({required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  State<_HomeTabPage> createState() => _HomeTabPageState();
+}
+
+class _HomeTabPageState extends State<_HomeTabPage> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return TickerMode(
+      enabled: widget.shown,
+      child: HeroMode(enabled: widget.shown, child: widget.child),
+    );
+  }
+}
+
+class _Reloads extends ChangeNotifier {
+  void request() => notifyListeners();
 }
 
 /// Builds its child only while [visible] or animating out, so nothing in it (a spinner above all) keeps ticking once
@@ -535,6 +687,14 @@ class _FeedGrid extends StatefulWidget {
 /// A card leaving in a refresh's hand-off, drawn as it was.
 typedef _Going = ({FeedCard card, CardDislike? dislike});
 
+typedef _FeedShown = ({
+  List<FeedCard> cards,
+  int? divider,
+  bool emptyLoading,
+  String? emptyError,
+  List<CardDislike?> dislikes,
+});
+
 class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixin, SkinRefreshRoom {
   static const _skeletons = 6;
 
@@ -567,6 +727,9 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   /// The cards fading out, by grid slot, while a refresh's cards come in; null otherwise.
   List<_Going>? _going;
 
+  /// How many slots the hand-off's batch had at the swap: an extra page going in under it mid-fade takes no part.
+  int _handOffSlots = 0;
+
   /// The refresh [FeedModel.beforeShow] last saw, until its cards show (a held pull's may never): its cards, the
   /// ones they replace, and those as they will fade out.
   ({List<FeedCard> fresh, List<FeedCard> old, List<_Going> going})? _coming;
@@ -582,11 +745,15 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   double _inset = 0;
   TextScaler _scaler = TextScaler.noScaling;
 
+  /// The feed as the last build read it.
+  _FeedShown? _built;
+
   /// Whether the last build asked for Reduce Motion or had 首页 out of sight; either makes a hand-off instant.
   bool _still = false;
   bool _ticking = true;
 
-  late final _inline = FeedInlineHost(viewport: _feedArea, pip: AppScope.of(context).pipKeeper);
+  late final _inline =
+      FeedInlineHost(viewport: _feedArea, pip: AppScope.of(context).pipKeeper, autoplay: InlineAutoplay.home);
 
   @override
   void initState() {
@@ -615,11 +782,13 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
 
   void _attach(FeedModel feed) => feed
     ..addListener(_feedChanged)
-    ..beforeShow = _beforeShow;
+    ..beforeShow = _beforeShow
+    ..beforeInsert = _beforeInsert;
 
   void _detach(FeedModel feed) {
     feed.removeListener(_feedChanged);
     if (feed.beforeShow == _beforeShow) feed.beforeShow = null;
+    if (feed.beforeInsert == _beforeInsert) feed.beforeInsert = null;
   }
 
   /// Whether the last build laid the cards out as the iPad's three columns, where a big card is an ordinary one.
@@ -651,6 +820,20 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     final feed = widget.feed;
     final old = feed.cards;
     _coming = (fresh: fresh, old: old, going: _goingOf(old));
+    return _coversOnScreen(fresh);
+  }
+
+  /// A refresh's extra page going in under [above]: the covers of its cards that land on screen, as the list is
+  /// scrolled now. On the iPad page 1 is about three rows, so these show at once.
+  CoverPrefetch _beforeInsert(List<FeedCard> above, List<FeedCard> added) {
+    if (!mounted) return const CoverPrefetch.skipped(CoverSkip.unmounted);
+    // Mid-way through 首页's scroll back to the top, the top is where the list is going.
+    final scrolled = _toTop || !_scroll.hasClients ? 0.0 : math.max(0.0, _scroll.position.pixels);
+    return _coversOnScreen([...above, ...added], from: above.length, scrolled: scrolled);
+  }
+
+  /// Asks for the covers of [cards] from [from] on whose rows the list's top shows, [scrolled] down.
+  CoverPrefetch _coversOnScreen(List<FeedCard> cards, {int from = 0, double scrolled = 0}) {
     final viewport = _viewport;
     if (viewport == null) return const CoverPrefetch.skipped(CoverSkip.noLayout);
     const spacing = BiliMetrics.feedSpacing;
@@ -659,20 +842,25 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     final bigWidth = _bigWidth(viewport.width);
     final rowExtent = _cardHeight(width) + _rowGap;
     final size = _pad ? Size(width, PadHomeTheme.coverHeight(width)) : FeedCardSize.cover(width);
-    final bottom = viewport.height - _inset;
+    final bottom = viewport.height - _inset + scrolled;
     final asks = <Future<bool>>[];
+    void ask(int slot) {
+      if (slot >= from) asks.add(HomePage.precacheCover(context, cards[slot].cover, size));
+    }
+
     var top = _pad ? PadHomeTheme.firstRow : spacing;
     var slot = 0;
-    while (slot < fresh.length && top < bottom) {
-      final card = fresh[slot++];
+    while (slot < cards.length && top < bottom) {
+      final card = cards[slot];
       if (_isBig(card)) {
-        asks.add(HomePage.precacheBigCover(context, card.cover, FeedBigCardSize.video(bigWidth)));
+        if (slot >= from) asks.add(HomePage.precacheBigCover(context, card.cover, FeedBigCardSize.video(bigWidth)));
+        slot++;
         top += FeedBigCardSize.height(bigWidth) + spacing;
         continue;
       }
-      asks.add(HomePage.precacheCover(context, card.cover, size));
-      for (var column = 1; column < columns && slot < fresh.length && !_isBig(fresh[slot]); column++) {
-        asks.add(HomePage.precacheCover(context, fresh[slot++].cover, size));
+      ask(slot++);
+      for (var column = 1; column < columns && slot < cards.length && !_isBig(cards[slot]); column++) {
+        ask(slot++);
       }
       top += rowExtent;
     }
@@ -684,17 +872,42 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     for (final card in cards) (card: card, dislike: widget.feed.dislikeOf(card)),
   ];
 
+  /// What the grid's build reads from the feed. The footer listens for itself, so a load starting or ending with cards
+  /// on screen rebuilds no card.
+  _FeedShown _feedShown() {
+    final feed = widget.feed;
+    final cards = feed.cards;
+    return (
+      cards: cards,
+      divider: feed.dividerAt,
+      // Outside the footer these show only while the list is empty: the skeleton, or the message with 重试.
+      emptyLoading: cards.isEmpty && feed.loading,
+      emptyError: cards.isEmpty ? feed.error : null,
+      dislikes: [for (final card in cards) feed.dislikeOf(card)],
+    );
+  }
+
+  static bool _sameShown(_FeedShown a, _FeedShown b) =>
+      identical(a.cards, b.cards) &&
+      a.divider == b.divider &&
+      a.emptyLoading == b.emptyLoading &&
+      a.emptyError == b.emptyError &&
+      listEquals(a.dislikes, b.dislikes);
+
   void _feedChanged() {
     final cards = widget.feed.cards;
     final coming = _coming;
-    if (coming != null && identical(widget.feed.newest, coming.fresh)) {
+    var handOff = false;
+    if (coming != null && identical(widget.feed.refreshed, coming.fresh)) {
       _coming = null;
-      _handOffFrom(coming.going, coming.fresh);
+      _handOffFrom(coming.going, widget.feed.newest);
+      handOff = true;
     } else if (coming != null && identical(cards, coming.old)) {
       // A 不感兴趣 or 撤销 before the swap, read now: by the swap the refresh has dropped every one.
       _coming = (fresh: coming.fresh, old: coming.old, going: _goingOf(cards));
     }
-    setState(() {});
+    final built = _built;
+    if (handOff || built == null || !_sameShown(built, _feedShown())) setState(() {});
     _inline.settleSoon();
     // A page too short to scroll leaves the end on screen with no scrolling to notice it; look once it is laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -708,6 +921,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   void _handOffFrom(List<_Going> old, List<FeedCard> fresh) {
     if (old.isEmpty) return;
     _entered.addAll([for (final card in fresh) card.bvid]);
+    _handOffSlots = fresh.length;
     if (_still || !_ticking) {
       _going = null;
       _handOff.value = 1;
@@ -801,12 +1015,13 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
           final slot = from + index;
           final card = cards[slot];
           final enter = !still && _entered.add(card.bvid);
-          final gone = going != null && slot < going.length && !_isBig(going[slot].card) ? going[slot] : null;
+          final handOff = going != null && slot < _handOffSlots;
+          final gone = handOff && slot < going.length && !_isBig(going[slot].card) ? going[slot] : null;
           return _Entrance(
             key: ValueKey('feed-card-${card.bvid}'),
             delay: enter ? _nextStagger() : null,
             child: _HandOffSlot(
-              incoming: going == null ? null : _incoming,
+              incoming: handOff ? _incoming : null,
               outgoing: _outgoing,
               going: gone == null
                   ? null
@@ -845,7 +1060,8 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   Widget _bigCard(List<FeedCard> cards, int slot, {required List<_Going>? going, required bool still}) {
     final feed = widget.feed;
     final card = cards[slot];
-    final gone = going != null && slot < going.length && going[slot].card.big != null ? going[slot] : null;
+    final handOff = going != null && slot < _handOffSlots;
+    final gone = handOff && slot < going.length && going[slot].card.big != null ? going[slot] : null;
     return SliverList(
       delegate: SliverChildBuilderDelegate((context, _) {
         final enter = !still && _entered.add(card.bvid);
@@ -853,7 +1069,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
           key: ValueKey('feed-card-${card.bvid}'),
           delay: enter ? _nextStagger() : null,
           child: _HandOffSlot(
-            incoming: going == null ? null : _incoming,
+            incoming: handOff ? _incoming : null,
             outgoing: _outgoing,
             going: gone == null
                 ? null
@@ -939,6 +1155,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     // Under a dressed bar the feed runs to the screen's bottom; its end stays above the bar's row.
     final inset = _inset = MediaQuery.paddingOf(context).bottom;
     final pad = _pad = FormFactor.of(context).isPad;
+    _built = _feedShown();
     _rebuilt = true;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1150,7 +1367,9 @@ class _Footer extends StatelessWidget {
   final FeedModel feed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: feed, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
     final error = feed.error;
     return Padding(
       padding: const EdgeInsets.only(top: BiliMetrics.rowGap, bottom: BiliMetrics.sectionGap + BiliMetrics.rowGap),
@@ -1190,7 +1409,7 @@ class _RetryMessage extends StatelessWidget {
           message,
           key: messageKey,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: BiliMetrics.bodyText, color: BiliColors.secondaryText),
+          style: TextStyle(fontSize: BiliMetrics.bodyText, color: BiliColors.secondaryText),
           strutStyle: BiliFonts.strutOf(context, const TextStyle(fontSize: BiliMetrics.bodyText)),
         ),
         const SizedBox(height: BiliMetrics.rowGap),
@@ -1203,10 +1422,10 @@ class _RetryMessage extends StatelessWidget {
             height: BiliMetrics.pillHeight,
             padding: const EdgeInsets.symmetric(horizontal: BiliMetrics.sectionGap),
             alignment: Alignment.center,
-            decoration: const ShapeDecoration(
+            decoration: ShapeDecoration(
               shape: StadiumBorder(side: BorderSide(color: BiliColors.pink)),
             ),
-            child: const Text(
+            child: Text(
               '重试',
               style: TextStyle(fontSize: BiliMetrics.bodyText, color: BiliColors.pink),
             ),

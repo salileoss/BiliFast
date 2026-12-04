@@ -44,7 +44,8 @@ class DeveloperGroup extends StatelessWidget {
 
 /// A row that does something at once: its title in [color], no ›.
 class DeveloperActionRow extends StatelessWidget {
-  const DeveloperActionRow({super.key, required this.title, required this.onTap, this.color = DevToolsTheme.actionInk});
+  DeveloperActionRow({super.key, required this.title, required this.onTap, Color? color})
+    : color = color ?? DevToolsTheme.actionInk;
 
   final String title;
 
@@ -74,7 +75,7 @@ class DeveloperActionRow extends StatelessWidget {
   );
 }
 
-/// One of a choice's rows, as CDN 节点's are: the title, a grey [value] when there is one, and a pink check on the
+/// One of a choice's rows: the title, a grey [value] when there is one, and a pink check on the
 /// chosen.
 class DeveloperCheckRow extends StatelessWidget {
   const DeveloperCheckRow({super.key, required this.title, this.value, required this.selected, required this.onTap});
@@ -109,7 +110,7 @@ class DeveloperCheckRow extends StatelessWidget {
                     Text(value, maxLines: 1, style: valueStyle, strutStyle: BiliFonts.strutOf(context, valueStyle)),
                   if (selected) ...[
                     const SizedBox(width: SettingsTheme.valueGap),
-                    const Icon(Icons.check, size: BiliMetrics.fontCheck, color: BiliColors.pink),
+                    Icon(Icons.check, size: BiliMetrics.fontCheck, color: BiliColors.pink),
                   ],
                 ],
               ),
@@ -181,7 +182,7 @@ class DeveloperFootnote extends StatelessWidget {
   );
 }
 
-/// A choice on a page of its own, picked with a tap as CDN 节点's nodes are.
+/// A choice on a page of its own, picked with a tap.
 class DeveloperChoicePage<T> extends StatefulWidget {
   const DeveloperChoicePage({
     super.key,

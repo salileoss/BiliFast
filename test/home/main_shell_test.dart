@@ -5,6 +5,7 @@ import 'package:bili_core/devlog.dart';
 import 'package:bilifast/account/keychain_store.dart';
 import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
+import 'package:bilifast/dynamic/fake_dynamic_api.dart';
 import 'package:bilifast/home/feed_card.dart';
 import 'package:bilifast/home/home_page.dart';
 import 'package:bilifast/home/home_tab_bar.dart';
@@ -13,8 +14,10 @@ import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/home/tab_bar_icons.dart';
 import 'package:bilifast/me/fake_me_api.dart';
 import 'package:bilifast/me/me_page.dart';
+import 'package:bilifast/message/fake_message_api.dart';
+import 'package:bilifast/message/message_model.dart';
+import 'package:bilifast/message/message_page.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/loading_tv.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../app/fake_keychain.dart';
+import '../dynamic/follow_tab/follow_fixtures.dart' show BadgeServices, RecordingFollowBadge, faces, posts;
 import '../playback/fakes.dart';
 import '../support/look_alike.dart';
 import '../support/stand_in_fonts.dart';
@@ -33,13 +37,24 @@ const _screen = ValueKey('screen');
 
 void main() {
   late FeedHttp http;
+  late FakeDynamicApi dynamicApi;
+
+  /// 关注's count in the shell [show] last built.
+  late RecordingFollowBadge badge;
 
   setUp(() {
     http = FeedHttp()..pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1c$i')];
+    dynamicApi = FakeDynamicApi(posts: posts(30), upList: faces);
   });
 
-  /// The shell at 440×956 over a 34 pt home indicator; [phone] makes it KaiC's iPhone at 3× under the system font.
-  Future<void> show(WidgetTester tester, {bool phone = false}) async {
+  /// The shell at [size] (440×956 unless given) over a 34 pt home indicator; [phone] makes it KaiC's iPhone at 3×
+  /// under the system font. [messages] builds 消息's model in place of the app's; 关注's count is [badge].
+  Future<void> show(
+    WidgetTester tester, {
+    bool phone = false,
+    Size size = const Size(440, 956),
+    MessageModel Function(AppEnvironment environment)? messages,
+  }) async {
     if (phone) {
       final saved = BiliFonts.family;
       addTearDown(() => BiliFonts.family = saved);
@@ -47,7 +62,7 @@ void main() {
       showAsPhone(tester);
     } else {
       tester.view
-        ..physicalSize = const Size(440, 956)
+        ..physicalSize = size
         ..devicePixelRatio = 1
         ..padding = const FakeViewPadding(bottom: 34)
         ..viewPadding = const FakeViewPadding(bottom: 34);
@@ -55,21 +70,26 @@ void main() {
     }
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
     await environment.refreshAccount();
     final playback = AppPlayback(() => throw StateError('no playback here'));
     addTearDown(playback.dispose);
-    final services = AppServices(
+    badge = RecordingFollowBadge(environment);
+    addTearDown(badge.dispose);
+    final services = BadgeServices(
+      badge: badge,
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: FontStore.memory()..select(FontChoice.system),
       searchApi: FakeSearchApi(defaultWord: '崩铁新版本即将上线'),
       meApi: FakeMeApi.demo(),
+      dynamicApi: dynamicApi,
       loginGate: FakeLoginGate(),
+      messageApi: FakeMessageApi(),
+      messages: messages?.call(environment),
     );
     if (phone) BiliFonts.family = BiliFonts.system;
     await tester.pumpWidget(
@@ -237,7 +257,160 @@ void main() {
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
-  testWidgets('+ and 消息 say 暂未开放 and change nothing, from either tab', (tester) async {
+  testWidgets('消息 shows its page, active only while shown; 消息 again asks it to reload', (tester) async {
+    late _Messages model;
+    await show(tester, messages: (environment) => model = _Messages(environment));
+    await settle(tester);
+    expect(model.starts, 1, reason: 'the shell starts the counts once');
+    bool messagesActive() => tester.widget<MessagePage>(find.byType(MessagePage, skipOffstage: false)).active;
+    expect(messagesActive(), isFalse);
+
+    await tapTab(tester, HomeTab.messages);
+    await settle(tester);
+    expectSelected(tester, HomeTab.messages);
+    expect(messagesActive(), isTrue);
+    expect(find.byType(MessagePage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing, reason: 'offstage');
+    expect(model.refreshes, 1);
+
+    await tapTab(tester, HomeTab.messages);
+    await settle(tester);
+    expect(model.refreshes, 2, reason: 'reloaded');
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    expect(messagesActive(), isFalse);
+    expect(model.starts, 1);
+  });
+
+  testWidgets("the bar's 消息 count follows the model's badge: none at 0", (tester) async {
+    late _Messages model;
+    await show(tester, messages: (environment) => model = _Messages(environment));
+    await settle(tester);
+    final count = find.byKey(const ValueKey('home-tab-messages-count'));
+    expect(count, findsNothing);
+
+    model.setBadge(7);
+    await tester.pump();
+    expect(find.descendant(of: count, matching: find.text('7')), findsOneWidget);
+
+    model.setBadge(120);
+    await tester.pump();
+    expect(find.descendant(of: count, matching: find.text('99+')), findsOneWidget);
+
+    model.setBadge(0);
+    await tester.pump();
+    expect(count, findsNothing);
+  });
+
+  testWidgets('a show request (a tapped 私信 notification) switches to 消息 from any place, and again changes nothing', (
+    tester,
+  ) async {
+    late _Messages model;
+    await show(tester, messages: (environment) => model = _Messages(environment));
+    await settle(tester);
+    for (final from in [HomeTab.home, HomeTab.follow, HomeTab.mine]) {
+      if (from != HomeTab.home) {
+        await tapTab(tester, from);
+        await settle(tester);
+      }
+      model.requestShow();
+      await settle(tester);
+      expectSelected(tester, HomeTab.messages);
+      expect(tester.widget<MessagePage>(find.byType(MessagePage)).active, isTrue);
+    }
+    model.requestShow();
+    await settle(tester);
+    expectSelected(tester, HomeTab.messages);
+  });
+
+  testWidgets('the iPad has no 消息: the shell starts no counts, and a show request changes nothing', (tester) async {
+    late _Messages model;
+    await show(tester, size: const Size(834, 1194), messages: (environment) => model = _Messages(environment));
+    await settle(tester);
+    expect(model.starts, 0);
+    model.requestShow();
+    await settle(tester);
+    expect(tester.widget<MessagePage>(find.byType(MessagePage, skipOffstage: false)).active, isFalse);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(model.refreshes, 0);
+  });
+
+  testWidgets("the bar's 关注 count follows the badge: none at 0, and none while 关注 shows", (tester) async {
+    await show(tester);
+    await settle(tester);
+    expect(badge.starts, 1, reason: 'the shell starts the count once');
+    final count = find.byKey(const ValueKey('home-tab-follow-count'));
+    expect(count, findsNothing);
+
+    badge.show(3);
+    await tester.pump();
+    expect(find.descendant(of: count, matching: find.text('3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-tab-messages-count')), findsNothing);
+
+    badge.show(0);
+    await tester.pump();
+    expect(count, findsNothing);
+
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    badge.show(5);
+    await tester.pump();
+    expect(count, findsNothing, reason: '关注 shows');
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    expect(find.descendant(of: count, matching: find.text('5')), findsOneWidget);
+    expect((badge.starts, badge.clears), (1, 0));
+  });
+
+  testWidgets('关注 opened over its count clears it and asks the list again; opened at 0 it only shows it', (
+    tester,
+  ) async {
+    await show(tester);
+    await settle(tester);
+    badge.show(4);
+    await tester.pump();
+    await tapTab(tester, HomeTab.follow);
+    expect((badge.clears, badge.count), (1, 0));
+    await settle(tester);
+    expect(dynamicApi.calls, ['ups offset=', 'feed all offset='], reason: 'its first show loads once');
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(dynamicApi.calls, hasLength(2), reason: 'shown as it was');
+    expect(badge.clears, 1);
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    badge.show(2);
+    await tester.pump();
+    await tapTab(tester, HomeTab.follow);
+    expect(badge.clears, 2);
+    await settle(tester);
+    expect(dynamicApi.calls.sublist(2), ['ups offset=', 'feed all offset=']);
+    expect(find.byKey(const ValueKey('home-tab-follow-count')), findsNothing);
+    expect(badge.baselines, ['p0', 'p0']);
+  });
+
+  testWidgets("the iPad's bar draws no 关注 count: the shell starts none, and 动态 hands no baseline on", (tester) async {
+    await show(tester, size: const Size(834, 1194));
+    await settle(tester);
+    expect(badge.starts, 0);
+    badge.show(5);
+    await tester.pump();
+    expect(find.byType(TabCount), findsNothing);
+
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(dynamicApi.calls, contains('feed all offset='));
+    expect(badge.baselines, isEmpty);
+    expect(badge.clears, 0);
+  });
+
+  testWidgets('+ says 暂未开放 and changes nothing, from either tab', (tester) async {
     await show(tester);
     await settle(tester, 40);
     final asked = List.of(http.asked);
@@ -246,13 +419,11 @@ void main() {
         await tapTab(tester, from);
         await settle(tester, 20);
       }
-      for (final tab in [HomeTab.post, HomeTab.messages]) {
-        await tapTab(tester, tab);
-        expect(find.text('暂未开放'), findsOneWidget, reason: tab.label);
-        await settle(tester, 60);
-        expectSelected(tester, from);
-        expect(meActive(tester), from == HomeTab.mine);
-      }
+      await tapTab(tester, HomeTab.post);
+      expect(find.text('暂未开放'), findsOneWidget);
+      await settle(tester, 60);
+      expectSelected(tester, from);
+      expect(meActive(tester), from == HomeTab.mine);
     }
     expect(http.asked, asked, reason: 'no refresh');
   });
@@ -338,5 +509,31 @@ void main() {
       final shots = Platform.environment['BILIFAST_SHOTS'];
       if (shots != null) await saveShot(tester, find.byKey(_screen), '$shots/$shot-bar-ours.png');
     });
+  }
+}
+
+/// 消息's model counting the shell's and the page's asks, its badge set by the test; it asks Bilibili nothing.
+class _Messages extends MessageModel {
+  _Messages(AppEnvironment environment) : super(api: FakeMessageApi(), environment: environment);
+
+  int starts = 0;
+  int refreshes = 0;
+  int _badge = 0;
+
+  void setBadge(int badge) {
+    _badge = badge;
+    notifyListeners();
+  }
+
+  @override
+  int get badge => _badge;
+
+  @override
+  void start() => starts++;
+
+  @override
+  Future<bool> refresh() async {
+    refreshes++;
+    return true;
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:bili_core/api.dart' show BiliClient, ClientHTTPTransport, HTTPRequest, HTTPResponse, HTTPTransport;
@@ -24,7 +25,13 @@ typedef PictureDownload = ({int firstByteMs, int totalMs, int bytes});
 /// hash of the address, in the caches folder iOS may empty when storage runs short; past [capBytes] the least recently
 /// read go first.
 class ImageDiskCache {
-  ImageDiskCache({required this.folder, this.capBytes = defaultCapBytes, this._fetch});
+  /// [trimRunner] runs each trim's plan; a test runs it inline or stands in a failure.
+  ImageDiskCache({
+    required this.folder,
+    this.capBytes = defaultCapBytes,
+    this._fetch,
+    Future<TrimResult> Function(TrimPlan plan)? trimRunner,
+  }) : _runTrim = trimRunner ?? _trimInIsolate;
 
   static const defaultCapBytes = 500 * 1024 * 1024;
 
@@ -38,6 +45,7 @@ class ImageDiskCache {
   final String folder;
   final int capBytes;
   final ImageFetch? _fetch;
+  final Future<TrimResult> Function(TrimPlan plan) _runTrim;
 
   /// Asks in flight by address, so a second ask for one shares the first's download.
   final _loads = <String, _Load>{};
@@ -50,6 +58,9 @@ class ImageDiskCache {
   bool _started = false;
 
   Future<void>? _trimming;
+
+  /// Pictures stored while a trim runs, by file name: its counts come from a listing that may predate them.
+  Map<String, int>? _storedDuringTrim;
 
   /// After a trim failed, stores to let by before the next is tried; doubled for each failure in a row.
   int _trimBackoff = 0;
@@ -108,23 +119,39 @@ class ImageDiskCache {
     if (running != null) return running.bytes.future;
     final load = _Load();
     _loads[url] = load;
-    load.done = _load(url, headers, load.bytes, onDownloaded).whenComplete(() {
+    load.done = _load(url, headers, load, onDownloaded).whenComplete(() {
       if (identical(_loads[url], load)) _loads.remove(url);
     });
     return load.bytes.future;
   }
 
+  /// As [bytes], but answers the picture's stored file once it is written; null when nothing was stored (an empty
+  /// answer, a failed write, a [clear] meanwhile).
+  Future<File?> storedFile(
+    String url, {
+    Map<String, String>? headers,
+    ValueChanged<PictureDownload>? onDownloaded,
+  }) async {
+    final bytes = this.bytes(url, headers: headers, onDownloaded: onDownloaded);
+    final load = _loads[url]!;
+    await bytes;
+    await load.done;
+    return load.stored;
+  }
+
   Future<void> _load(
     String url,
     Map<String, String>? headers,
-    Completer<Uint8List> result,
+    _Load load,
     ValueChanged<PictureDownload>? onDownloaded,
   ) async {
+    final result = load.bytes;
     try {
       final file = fileOf(url);
       final stored = await _read(file);
       if (stored != null) {
         result.complete(stored);
+        load.stored = file;
         // Trimming goes by modification time, so a picture still being looked at is kept over one long unseen.
         file.setLastModified(DateTime.now()).ignore();
         return;
@@ -141,7 +168,7 @@ class ImageDiskCache {
       onDownloaded?.call((firstByteMs: answeredMs ?? totalMs, totalMs: totalMs, bytes: fetched.length));
       result.complete(fetched);
       if (fetched.isEmpty || generation != _generation) return;
-      await _store(file, fetched, generation);
+      if (await _store(file, fetched, generation)) load.stored = file;
     } catch (error, stack) {
       if (!result.isCompleted) {
         result.completeError(error, stack);
@@ -160,8 +187,9 @@ class ImageDiskCache {
     }
   }
 
-  /// Written under a temporary name and renamed into place, so a picture is never read half written.
-  Future<void> _store(File file, Uint8List bytes, int generation) async {
+  /// Written under a temporary name and renamed into place, so a picture is never read half written. True once it is
+  /// in place.
+  Future<bool> _store(File file, Uint8List bytes, int generation) async {
     final temporary = File('${file.path}.$_run-${_serial++}.tmp');
     try {
       try {
@@ -175,23 +203,25 @@ class ImageDiskCache {
     } on FileSystemException catch (error) {
       temporary.delete().ignore();
       // A clear meanwhile deleted the temporary file; that is no failure.
-      if (generation != _generation) return;
+      if (generation != _generation) return false;
       _storeFailed(error);
-      return;
+      return false;
     }
     if (generation != _generation) {
       file.delete().ignore();
-      return;
+      return false;
     }
+    _storedDuringTrim?[_nameOf(file.path)] = bytes.length;
     final total = _bytes;
     if (total == null) {
       // [start] couldn't total the folder, or a clear couldn't list it: a trim counts it afresh.
       if (_started) _trimInBackground();
-      return;
+      return true;
     }
     _bytes = total + bytes.length;
     _files = (_files ?? 0) + 1;
     if (total + bytes.length > capBytes) _trimInBackground();
+    return true;
   }
 
   /// Each reason once a run: a full disk or a folder iOS refuses fails every picture alike.
@@ -226,40 +256,43 @@ class ImageDiskCache {
 
   /// Totals the folder and, past the cap, deletes the least recently read pictures until well under it. With
   /// [leftovers], also deletes the temporary files a run that died mid-write left behind.
-  Future<({int files, int bytes, int trimmed})> _trim({required bool leftovers}) async {
-    final pictures = <(File, int, DateTime)>[];
-    var total = 0;
-    await for (final file in _listed()) {
-      if (file.path.endsWith('.tmp')) {
-        if (leftovers && !file.path.contains('.$_run-')) await _delete(file);
-        continue;
-      }
-      try {
-        final stat = await file.stat();
-        pictures.add((file, stat.size, stat.modified));
-        total += stat.size;
-      } on FileSystemException {
-        continue;
-      }
-    }
-    var trimmed = 0;
-    if (total > capBytes) {
-      pictures.sort((a, b) => a.$3.compareTo(b.$3));
-      final target = capBytes * 0.8;
-      for (final (file, size, _) in pictures) {
-        if (total <= target) break;
-        if (await _delete(file)) {
-          total -= size;
-          trimmed += 1;
+  Future<TrimResult> _trim({required bool leftovers}) async {
+    final generation = _generation;
+    final stored = _storedDuringTrim = <String, int>{};
+    try {
+      final trim = await _runTrim(
+        TrimPlan(
+          folder: folder,
+          capBytes: capBytes,
+          leftovers: leftovers,
+          runTag: _run,
+          freshSince: DateTime.now().subtract(TrimPlan.freshMargin),
+        ),
+      );
+      // After a clear meanwhile, this trim's counts are stale: the clear's stay.
+      if (generation == _generation) {
+        var bytes = trim.bytes;
+        var files = trim.files;
+        for (final MapEntry(key: name, value: size) in stored.entries) {
+          if (trim.fresh.contains(name)) continue;
+          bytes += size;
+          files += 1;
         }
+        _bytes = bytes;
+        _files = files;
       }
+      return trim;
+    } finally {
+      if (identical(_storedDuringTrim, stored)) _storedDuringTrim = null;
     }
-    _bytes = total;
-    _files = pictures.length - trimmed;
-    return (files: pictures.length - trimmed, bytes: total, trimmed: trimmed);
   }
 
-  Map<String, Object> _summary(({int files, int bytes, int trimmed}) trim) => {
+  static String _nameOf(String path) => path.substring(math.max(path.lastIndexOf('/'), path.lastIndexOf(r'\')) + 1);
+
+  /// Off the UI isolate: some 17,000 awaited stats and deletes there took a second of event-loop turns at launch.
+  static Future<TrimResult> _trimInIsolate(TrimPlan plan) => Isolate.run(plan.run, debugName: 'image cache trim');
+
+  Map<String, Object> _summary(TrimResult trim) => {
     'files': trim.files,
     'mb': _megabytes(trim.bytes),
     'trimmed': trim.trimmed,
@@ -282,8 +315,10 @@ class ImageDiskCache {
     }
   }
 
-  /// What the folder takes in bytes, temporary files included.
+  /// What the stored pictures take in bytes: the total kept since the last trim, or, before one could count the folder,
+  /// the folder walked, temporary files included.
   Future<int> sizeBytes() async {
+    if (_bytes case final known?) return known;
     var total = 0;
     try {
       await for (final file in _listed()) {
@@ -586,9 +621,103 @@ final class _AnsweredClient extends http.BaseClient {
   void close() => _inner.close();
 }
 
+/// A trim's plain data, so [run] can go to another isolate.
+final class TrimPlan {
+  const TrimPlan({
+    required this.folder,
+    required this.capBytes,
+    required this.leftovers,
+    required this.runTag,
+    required this.freshSince,
+  });
+
+  /// A picture's file carries its write time, and a store under way as the trim began wrote it moments before; a
+  /// minute is far past any write.
+  static const freshMargin = Duration(minutes: 1);
+
+  final String folder;
+  final int capBytes;
+
+  /// Whether to delete the temporary files other runs left.
+  final bool leftovers;
+
+  /// The running cache's tag, whose temporary files are its writes under way.
+  final String runTag;
+
+  /// Listed pictures modified since are named in [TrimResult.fresh], so the cache can tell which of the pictures it
+  /// stored meanwhile the listing already counted.
+  final DateTime freshSince;
+
+  /// Lists, stats and deletes with blocking calls. A picture written or read since the listing began is never deleted,
+  /// as its file is checked again just before; a folder that can't be listed throws.
+  TrimResult run() {
+    final began = DateTime.now();
+    final List<FileSystemEntity> entries;
+    try {
+      entries = Directory(folder).listSync(followLinks: false);
+    } on PathNotFoundException {
+      return const TrimResult(files: 0, bytes: 0, trimmed: 0);
+    }
+    final pictures = <(File, int, DateTime)>[];
+    final fresh = <String>{};
+    var total = 0;
+    for (final file in entries.whereType<File>()) {
+      if (file.path.endsWith('.tmp')) {
+        if (leftovers && !file.path.contains('.$runTag-')) _delete(file);
+        continue;
+      }
+      final stat = file.statSync();
+      if (stat.type == FileSystemEntityType.notFound) continue;
+      pictures.add((file, stat.size, stat.modified));
+      if (!stat.modified.isBefore(freshSince)) fresh.add(ImageDiskCache._nameOf(file.path));
+      total += stat.size;
+    }
+    var trimmed = 0;
+    if (total > capBytes) {
+      pictures.sort((a, b) => a.$3.compareTo(b.$3));
+      final target = capBytes * 0.8;
+      for (final (file, size, modified) in pictures) {
+        if (total <= target) break;
+        // A store renames over the same name, so the listing's stat can be older than the file now there.
+        if (!modified.isBefore(began) || !file.statSync().modified.isBefore(began)) continue;
+        if (_delete(file)) {
+          total -= size;
+          trimmed += 1;
+        }
+      }
+    }
+    return TrimResult(files: pictures.length - trimmed, bytes: total, trimmed: trimmed, fresh: fresh);
+  }
+
+  static bool _delete(File file) {
+    try {
+      file.deleteSync();
+      return true;
+    } on FileSystemException {
+      // Windows can't delete a file another reader still holds.
+      return false;
+    }
+  }
+}
+
+/// What a trim left: the pictures and their bytes, and how many it deleted.
+final class TrimResult {
+  const TrimResult({required this.files, required this.bytes, required this.trimmed, this.fresh = const {}});
+
+  final int files;
+  final int bytes;
+  final int trimmed;
+
+  /// The listed pictures modified since [TrimPlan.freshSince], deleted or not, by file name.
+  final Set<String> fresh;
+}
+
 final class _Load {
   final bytes = Completer<Uint8List>();
   late final Future<void> done;
+
+  /// Set once the picture is read from storage or written there.
+  File? stored;
 }
 
 class _MemoryPressure with WidgetsBindingObserver {

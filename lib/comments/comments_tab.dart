@@ -96,6 +96,7 @@ class _CommentsTabState extends State<CommentsTab> {
                     ),
                   ),
                   ...commentListSlivers(model: model, callbacks: widget.callbacks, headerKept: _listShown),
+                  const ReserveRoom(),
                 ],
               ),
             ),
@@ -264,13 +265,12 @@ class CommentSortHeader extends StatelessWidget {
   /// Where the title's and the button's line centres, down from the header's top.
   final double centre;
 
-  TextStyle _style(double size, double spacing) => TextStyle(
+  TextStyle _style(double size) => TextStyle(
     fontFamily: BiliFonts.family,
     fontSize: size,
     color: CommentListTheme.sortInk,
     height: CommentListTheme.sortLine / size,
     leadingDistribution: TextLeadingDistribution.even,
-    letterSpacing: spacing,
   );
 
   @override
@@ -278,7 +278,7 @@ class CommentSortHeader extends StatelessWidget {
     final label = sort == CommentSort.hot ? '按热度' : '按时间';
     void toggle() => onChange(sort == CommentSort.hot ? CommentSort.time : CommentSort.hot);
     const line = CommentListTheme.sortLine;
-    final titleStyle = _style(CommentListTheme.sortTitleText, CommentListTheme.sortTitleSpacing);
+    final titleStyle = _style(CommentListTheme.sortTitleText);
     return SizedBox(
       height: height,
       child: Stack(
@@ -328,12 +328,7 @@ class CommentSortHeader extends StatelessWidget {
                             painter: _SortGlyphPainter(),
                           ),
                           const SizedBox(width: CommentListTheme.sortIconGap),
-                          Text(
-                            label,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: _style(CommentListTheme.sortText, CommentListTheme.sortSpacing),
-                          ),
+                          Text(label, maxLines: 1, softWrap: false, style: _style(CommentListTheme.sortText)),
                         ],
                       ),
                     ),
@@ -488,7 +483,7 @@ class _ClosedNotice extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const ExcludeSemantics(
+          ExcludeSemantics(
             child: Icon(
               Icons.chat_bubble_outline,
               size: CommentListTheme.closedIcon,
@@ -524,11 +519,10 @@ class CommentWriteBar extends StatelessWidget {
       fontFamily: BiliFonts.family,
       fontSize: CommentListTheme.fieldText,
       color: CommentListTheme.fieldInk,
-      letterSpacing: CommentListTheme.fieldSpacing,
     );
     return DecoratedBox(
       key: const ValueKey('comment-bar'),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: CommentListTheme.background,
         border: Border(
           top: BorderSide(color: CommentListTheme.rule, width: CommentListTheme.barHairline),
@@ -556,7 +550,7 @@ class CommentWriteBar extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onWrite(false),
                     child: DecoratedBox(
-                      decoration: const ShapeDecoration(color: CommentListTheme.fieldFill, shape: StadiumBorder()),
+                      decoration: ShapeDecoration(color: CommentListTheme.fieldFill, shape: const StadiumBorder()),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: CommentListTheme.fieldPadding),
                         child: Align(
@@ -665,7 +659,7 @@ class PadCommentWriteBar extends StatelessWidget {
     );
     return DecoratedBox(
       key: const ValueKey('comment-bar'),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: CommentListTheme.background,
         border: Border(
           top: BorderSide(color: PadPageTheme.commentRule, width: CommentListTheme.barHairline),
@@ -682,7 +676,7 @@ class PadCommentWriteBar extends StatelessWidget {
               height: PadPageTheme.commentFieldHeight,
               child: DecoratedBox(
                 key: const ValueKey('comment-field-box'),
-                decoration: const ShapeDecoration(color: PadPageTheme.commentFieldFill, shape: StadiumBorder()),
+                decoration: ShapeDecoration(color: PadPageTheme.commentFieldFill, shape: const StadiumBorder()),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -800,9 +794,15 @@ class _BackToTopPainter extends CustomPainter {
 
 /// 评论 before the video's aid is known: the loading TV under the reserve, centred in a box as tall as the list, as 64
 /// has it before its write bar comes (lower than [CommentsTab]'s first load). It doesn't scroll: the box runs past the
-/// screen's bottom, and a drag would carry the collapsing player with it.
+/// screen's bottom, and a drag would carry the collapsing player with it. [CommentsSlot.failed] is for a video that
+/// failed to load, whose aid never comes: the list's own failure footer under the reserve, [onRetry] retrying the video.
 class CommentsSlot extends StatelessWidget {
-  const CommentsSlot({super.key});
+  const CommentsSlot({super.key}) : error = null, onRetry = null;
+
+  const CommentsSlot.failed({super.key, required String this.error, required VoidCallback this.onRetry});
+
+  final String? error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -814,14 +814,19 @@ class CommentsSlot extends StatelessWidget {
         SliverToBoxAdapter(
           child: Builder(builder: (context) => SizedBox(height: PlayerReserve.of(context))),
         ),
-        SliverLayoutBuilder(
-          builder: (context, constraints) => SliverToBoxAdapter(
-            child: SizedBox(
-              height: constraints.viewportMainAxisExtent,
-              child: const Center(child: LoadingTvState(key: ValueKey('comments-slot-loading'))),
+        switch ((error, onRetry)) {
+          (final error?, final onRetry?) => SliverToBoxAdapter(
+            child: CommentListFooter(loading: false, error: error, isEnd: false, isEmpty: true, onRetry: onRetry),
+          ),
+          _ => SliverLayoutBuilder(
+            builder: (context, constraints) => SliverToBoxAdapter(
+              child: SizedBox(
+                height: constraints.viewportMainAxisExtent,
+                child: const Center(child: LoadingTvState(key: ValueKey('comments-slot-loading'))),
+              ),
             ),
           ),
-        ),
+        },
       ],
     ),
   );
@@ -958,7 +963,7 @@ class PadCommentsHeader extends StatelessWidget {
     ).copyWith(fontWeight: PadPageTheme.headerTitleWeight);
     return DecoratedBox(
       key: const ValueKey('pad-comments-header'),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: CommentListTheme.background,
         border: Border(
           top: BorderSide(color: PadPageTheme.ruleColour, width: PadPageTheme.rule),
@@ -999,7 +1004,7 @@ class PadCommentsHeader extends StatelessWidget {
                       child: Container(
                         width: PadPageTheme.headerFieldWidth,
                         height: PadPageTheme.headerFieldHeight,
-                        decoration: const ShapeDecoration(color: PadPageTheme.headerFieldFill, shape: StadiumBorder()),
+                        decoration: ShapeDecoration(color: PadPageTheme.headerFieldFill, shape: const StadiumBorder()),
                         padding: const EdgeInsets.only(left: PadPageTheme.headerFieldPadding),
                         child: Row(
                           children: [
@@ -1063,7 +1068,7 @@ class PadCommentsHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: PadPageTheme.headerRuleGap),
-                  const SizedBox(
+                  SizedBox(
                     width: PadPageTheme.rule,
                     height: PadPageTheme.headerRuleHeight,
                     child: ColoredBox(color: PadPageTheme.ruleColour),

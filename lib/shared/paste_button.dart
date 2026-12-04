@@ -30,7 +30,7 @@ class PasteButton extends StatelessWidget {
       onPressed: enabled ? _read : null,
       tooltip: '粘贴',
       visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.content_paste_rounded, size: BiliMetrics.iconSize, color: BiliColors.pink),
+      icon: Icon(Icons.content_paste_rounded, size: BiliMetrics.iconSize, color: BiliColors.pink),
     );
   }
 }
@@ -51,13 +51,14 @@ class _NativePasteControl extends StatefulWidget {
 class _NativePasteControlState extends State<_NativePasteControl> {
   /// The control must get the touch itself: the system pastes only on a real tap on it.
   static final _gestures = <Factory<OneSequenceGestureRecognizer>>{
-    Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+    const Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
   };
 
   MethodChannel? _channel;
 
   void _created(int id) {
     if (!mounted) return;
+    _channel?.setMethodCallHandler(null);
     _channel = MethodChannel('${_NativePasteControl.viewType}/$id')..setMethodCallHandler(_handle);
   }
 
@@ -89,6 +90,8 @@ class _NativePasteControlState extends State<_NativePasteControl> {
       width: BiliMetrics.pasteControlWidth,
       height: BiliMetrics.pasteControlHeight,
       child: UiKitView(
+        // Its colours are set only when it's made, so a change of 深色模式 makes it again.
+        key: ValueKey(BiliTheme.dark),
         viewType: _NativePasteControl.viewType,
         creationParams: <String, Object?>{
           'fill': BiliColors.pink.toARGB32(),

@@ -69,6 +69,12 @@ final class FakePlayer implements BiliPlayer {
   @override
   Future<void> setMirrored(bool mirrored) async => _record('mirrored $mirrored');
 
+  /// Kept apart from the calls, so lists of them read as before.
+  final forwardBuffers = <Duration>[];
+
+  @override
+  Future<void> setForwardBuffer(Duration ahead) async => forwardBuffers.add(ahead);
+
   @override
   Future<void> startPictureInPicture() async => _record('pip start');
 
@@ -80,6 +86,25 @@ final class FakePlayer implements BiliPlayer {
 
   @override
   Future<void> setRestorable(bool restorable) async => _record('restorable $restorable');
+
+  /// Thrown by every setBackgroundPlayback and setNowPlaying while set, after the call is recorded.
+  Object? backgroundError;
+
+  @override
+  Future<void> setBackgroundPlayback(bool enabled) async {
+    _record('background $enabled');
+    if (backgroundError case final error?) throw error;
+  }
+
+  /// What the last [setNowPlaying] asked for.
+  NowPlayingInfo? nowPlaying;
+
+  @override
+  Future<void> setNowPlaying(NowPlayingInfo? info) async {
+    _record('now playing ${info?.title}');
+    if (backgroundError case final error?) throw error;
+    nowPlaying = info;
+  }
 
   @override
   Future<bool> captureFrame() async {

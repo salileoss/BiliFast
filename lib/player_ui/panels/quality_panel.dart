@@ -94,9 +94,8 @@ class QualityPanel extends StatelessWidget {
   );
 
   void _chooseAuto(List<QualityOption> options) {
-    final best = QualityRules.auto(offered: [for (final option in options) option.id], isVip: session.isVip);
-    if (best == null) return;
-    _apply(best);
+    if (QualityRules.auto(offered: [for (final option in options) option.id], isVip: session.isVip) == null) return;
+    _apply(session.setAutoQuality());
   }
 
   void _choose(QualityOption option) {
@@ -104,11 +103,11 @@ class QualityPanel extends StatelessWidget {
       toast('开通大会员后可观看');
       return;
     }
-    _apply(option.id);
+    _apply(session.setQuality(option.id));
   }
 
-  void _apply(int qn) {
-    toastFailure(session.setQuality(qn), toast);
+  void _apply(Future<String?> change) {
+    toastFailure(change, toast);
     close();
   }
 }

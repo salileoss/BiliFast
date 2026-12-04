@@ -19,10 +19,15 @@ enum OfflineHost {
 
 /// Pigeon calls in on the main thread.
 final class OfflineHostApiImpl: OfflineHostApi {
-  func freeBytes() throws -> Int64? {
-    let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
-    let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-    return values?.volumeAvailableCapacityForImportantUsage
+  /// Measured off the main thread, which is also Flutter's UI thread: iOS can take its time over the volume.
+  func freeBytes() async throws -> Int64? {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global(qos: .utility).async {
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        continuation.resume(returning: values?.volumeAvailableCapacityForImportantUsage)
+      }
+    }
   }
 
   func inBackground() throws -> Bool {
@@ -72,11 +77,24 @@ final class OfflineHostApiImpl: OfflineHostApi {
   static let shared = ContinuedDownloads()
   static let identifier = "com.kaichuan.bilifast.offline.continued"
 
+  /// How a refusal that holds for the rest of the run begins; Dart then stops asking (ios_offline_host.dart).
+  static let unavailable = "unavailable"
+
   /// A request whose launch hasn't come by then no longer holds back a new one.
   private static let pendingLimit: TimeInterval = 10
 
+  /// BGContinuedProcessingTaskRequest's identifier must begin with the app's bundle id. SideStore and AltStore re-sign
+  /// under their own (com.kaichuan.bilifast.ABCDE12345) and leave Info.plist's permitted identifier as built, so such
+  /// an install never registers or submits one.
+  private static var underBundleId: Bool {
+    guard let bundle = Bundle.main.bundleIdentifier else { return false }
+    return identifier.hasPrefix(bundle + ".")
+  }
+
   /// Registering an identifier twice raises, so the first answer is kept for the process.
   private var registered: Bool?
+  /// Why iOS won't take the request for the rest of the run, once known.
+  private var refusedForGood: String?
   private var task: BGContinuedProcessingTask?
   private var pendingSince: Date?
   /// Dart ended a request before it started: its launch, if it still comes, completes at once.
@@ -95,7 +113,9 @@ final class OfflineHostApiImpl: OfflineHostApi {
       return nil
     }
     if let pendingSince, Date().timeIntervalSince(pendingSince) < Self.pendingLimit { return nil }
-    guard register() else { return "not registered" }
+    if let refusedForGood { return refusedForGood }
+    guard Self.underBundleId else { return refuseForGood("identifier outside the bundle id") }
+    guard register() else { return refuseForGood("not registered") }
     let request = BGContinuedProcessingTaskRequest(identifier: Self.identifier, title: title, subtitle: subtitle)
     request.strategy = .fail
     // Set before submitting, in case iOS ever runs the launch handler before submit returns.
@@ -107,9 +127,18 @@ final class OfflineHostApiImpl: OfflineHostApi {
     } catch {
       pendingSince = nil
       let failure = error as NSError
-      return "\(failure.domain) \(failure.code)"
+      let reason = "\(failure.domain) \(failure.code)"
+      // Busy or ineligible right now may pass at the user's next action; not permitted never will.
+      if (error as? BGTaskScheduler.Error)?.code == .notPermitted { return refuseForGood(reason) }
+      return reason
     }
     return nil
+  }
+
+  private func refuseForGood(_ reason: String) -> String {
+    let refusal = "\(Self.unavailable): \(reason)"
+    refusedForGood = refusal
+    return refusal
   }
 
   func update(done: Int64, total: Int64, subtitle: String) {

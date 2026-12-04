@@ -11,7 +11,6 @@ import 'package:bilifast/home/main_shell.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/me/fake_me_api.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/loading_tv.dart';
 import 'package:bilifast/video/video_route.dart';
 import 'package:flutter/material.dart';
@@ -45,7 +44,7 @@ void main() {
     addTearDown(tester.view.reset);
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
@@ -56,7 +55,6 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: FontStore.memory(),
       searchApi: FakeSearchApi(defaultWord: 'w'),
       meApi: me,
       loginGate: FakeLoginGate(),
@@ -258,16 +256,14 @@ void main() {
     testWidgets('the hidden page is out of flights both ways', (tester) async {
       await show(tester);
       await settle(tester, 40);
-      bool flying(String list) => tester
-          .widget<HeroMode>(
-            find
-                .ancestor(
-                  of: find.byKey(ValueKey(list), skipOffstage: false),
-                  matching: find.byType(HeroMode, skipOffstage: false),
-                )
-                .first,
+      // Out of flights when any HeroMode above it is off: 首页's pages have their own under MainShell's.
+      bool flying(String list) => find
+          .ancestor(
+            of: find.byKey(ValueKey(list), skipOffstage: false),
+            matching: find.byType(HeroMode, skipOffstage: false),
           )
-          .enabled;
+          .evaluate()
+          .every((element) => (element.widget as HeroMode).enabled);
       await tapTab(tester, HomeTab.mine);
       await settle(tester, 20);
       expect((flying('feed'), flying('me-list')), (false, true), reason: '我的 shown');

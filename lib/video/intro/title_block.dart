@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:bili_core/api.dart' show VideoDetail, VideoTag, VideoTagKind;
+import 'package:bili_core/api.dart' show RichRun, VideoDetail, VideoTag, VideoTagKind;
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/logic.dart';
 import 'package:flutter/foundation.dart';
@@ -87,15 +87,7 @@ class _TitleBlockState extends State<TitleBlock> with SingleTickerProviderStateM
     }
   }
 
-  Future<void> _openLink(Uri link) async {
-    var opened = false;
-    try {
-      opened = await widget.openLink(link);
-    } catch (error) {
-      Logger.shared.warn(LogCategory.ui, 'description link failed', {'error': '$error'});
-    }
-    if (!opened && mounted) showToast(context, '无法打开链接');
-  }
+  Future<void> _openLink(Uri link) => openDescriptionLink(context, link, widget.openLink);
 
   @override
   Widget build(BuildContext context) {
@@ -156,14 +148,13 @@ class _TitleBlockState extends State<TitleBlock> with SingleTickerProviderStateM
   }
 }
 
-TextStyle _style(double size, Color color, {double? line, FontWeight? weight, double spacing = 0}) => TextStyle(
+TextStyle _style(double size, Color color, {double? line, FontWeight? weight}) => TextStyle(
   fontFamily: BiliFonts.family,
   // The description's spans take no fallback from the page's style.
   fontFamilyFallback: BiliFonts.fallback,
   fontSize: size,
   height: (line ?? size) / size,
   leadingDistribution: TextLeadingDistribution.even,
-  letterSpacing: spacing,
   fontWeight: weight,
   color: color,
 );
@@ -225,7 +216,7 @@ class _HonorTag extends StatelessWidget {
     height: IntroTheme.titleRow,
     padding: const EdgeInsets.symmetric(horizontal: IntroTheme.honorPadding),
     alignment: Alignment.center,
-    decoration: BoxDecoration(color: BiliColors.softGrey, borderRadius: BorderRadius.circular(IntroTheme.titleRow / 2)),
+    decoration: BoxDecoration(color: PageTheme.chipFill, borderRadius: BorderRadius.circular(IntroTheme.titleRow / 2)),
     child: Text('活动', style: _style(IntroTheme.honorText, BiliColors.pink, line: IntroTheme.titleRow)),
   );
 }
@@ -265,12 +256,7 @@ class _MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = _style(
-      IntroTheme.metaText,
-      BiliColors.secondaryText,
-      line: IntroTheme.metaLine,
-      spacing: IntroTheme.metaSpacing,
-    );
+    final text = _style(IntroTheme.metaText, BiliColors.secondaryText, line: IntroTheme.metaLine);
     final strut = BiliFonts.strut(text);
     const icon = Size(IntroTheme.metaIconWidth, IntroTheme.metaIconHeight);
     return SizedBox(
@@ -281,14 +267,14 @@ class _MetaLine extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: IntroTheme.metaLead),
-            const CustomPaint(
+            CustomPaint(
               size: icon,
               painter: CountPainter(CountGlyph.views, color: BiliColors.secondaryText),
             ),
             const SizedBox(width: IntroTheme.metaIconGap),
             Text(CountFormat.short(detail.stat.view), style: text, strutStyle: strut),
             const SizedBox(width: IntroTheme.metaGroupGap),
-            const CustomPaint(
+            CustomPaint(
               size: icon,
               painter: CountPainter(CountGlyph.danmaku, color: BiliColors.secondaryText),
             ),
@@ -329,12 +315,7 @@ class _NoticeLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _style(
-      IntroTheme.noticeText,
-      BiliColors.secondaryText,
-      line: IntroTheme.noticeLine,
-      spacing: IntroTheme.proseSpacing,
-    );
+    final style = _style(IntroTheme.noticeText, BiliColors.secondaryText, line: IntroTheme.noticeLine);
     return Padding(
       padding: const EdgeInsets.only(top: IntroTheme.noticeGap),
       child: SizedBox(
@@ -463,7 +444,7 @@ class _Details extends StatelessWidget {
                 Flexible(
                   child: Text(
                     '未经作者授权禁止转载',
-                    style: meta.copyWith(letterSpacing: IntroTheme.proseSpacing),
+                    style: meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -474,18 +455,7 @@ class _Details extends StatelessWidget {
         ),
         if (runs.isNotEmpty) ...[
           const SizedBox(height: IntroTheme.descGap),
-          DescriptionText(
-            runs: runs,
-            style: _style(
-              IntroTheme.descText,
-              BiliColors.secondaryText,
-              line: IntroTheme.descLine,
-              spacing: IntroTheme.proseSpacing,
-            ),
-            onSeek: onSeek,
-            onOpenVideo: onOpenVideo,
-            onOpenLink: openLink,
-          ),
+          IntroDescription(runs: runs, onSeek: onSeek, onOpenVideo: onOpenVideo, onOpenLink: openLink),
         ],
         if (plain.isNotEmpty) ...[
           const SizedBox(height: IntroTheme.tagsGap),
@@ -501,6 +471,46 @@ class _Details extends StatelessWidget {
   }
 }
 
+/// Opens a web address from the description with [open], the browser by default; a toast says so when nothing could.
+Future<void> openDescriptionLink(
+  BuildContext context,
+  Uri link, [
+  Future<bool> Function(Uri link) open = TitleBlock._openInBrowser,
+]) async {
+  var opened = false;
+  try {
+    opened = await open(link);
+  } catch (error) {
+    Logger.shared.warn(LogCategory.ui, 'description link failed', {'error': '$error'});
+  }
+  if (!opened && context.mounted) showToast(context, '无法打开链接');
+}
+
+/// The description in the expanded 简介's style (18), which the 竖屏 sheet's 简介 shares.
+class IntroDescription extends StatelessWidget {
+  const IntroDescription({
+    super.key,
+    required this.runs,
+    required this.onSeek,
+    required this.onOpenVideo,
+    required this.onOpenLink,
+  });
+
+  final List<RichRun> runs;
+  final ValueChanged<double> onSeek;
+  final ValueChanged<String> onOpenVideo;
+  final ValueChanged<Uri> onOpenLink;
+
+  @override
+  Widget build(BuildContext context) => DescriptionText(
+    runs: runs,
+    style: _style(IntroTheme.descText, BiliColors.secondaryText, line: IntroTheme.descLine),
+    onSeek: onSeek,
+    onOpenVideo: onOpenVideo,
+    onOpenLink: onOpenLink,
+  );
+}
+
 /// A plain tag leads nowhere until there is a search page, so it is not a button (as in Swift).
 class _PlainTag extends StatelessWidget {
   const _PlainTag({required this.name});
@@ -509,17 +519,12 @@ class _PlainTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _style(
-      IntroTheme.tagText,
-      IntroTheme.tagInk,
-      line: IntroTheme.tagHeight,
-      spacing: IntroTheme.proseSpacing,
-    );
+    final style = _style(IntroTheme.tagText, IntroTheme.tagInk, line: IntroTheme.tagHeight);
     return Container(
       height: IntroTheme.tagHeight,
       padding: const EdgeInsets.symmetric(horizontal: IntroTheme.tagPadding),
       decoration: BoxDecoration(
-        color: BiliColors.softGrey,
+        color: PageTheme.chipFill,
         borderRadius: BorderRadius.circular(IntroTheme.tagHeight / 2),
       ),
       child: Center(

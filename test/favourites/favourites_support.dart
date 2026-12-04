@@ -6,6 +6,7 @@ import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
 import 'package:bilifast/favourites/fake_favourites_api.dart';
 import 'package:bilifast/home/recent_store.dart';
+import 'package:bilifast/offline/auto/folder_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../app/fake_keychain.dart';
@@ -18,6 +19,7 @@ Future<AppServices> favouritesServices({
   required bool loggedIn,
   required FakeFavouritesApi api,
   LoginGate? gate,
+  FolderCache? folderCache,
 }) async {
   final environment = await AppEnvironment.load(
     keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
@@ -33,6 +35,7 @@ Future<AppServices> favouritesServices({
     recents: await RecentStore.load(null, logger: Logger(session: 'test')),
     loginGate: gate ?? FakeLoginGate(),
     favouritesApi: api,
+    folderCache: folderCache,
   );
 }
 

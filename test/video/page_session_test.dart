@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory, File, FileSystemException;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
@@ -8,6 +10,7 @@ import 'package:bili_core/shared.dart';
 import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/player/playback_clock.dart';
+import 'package:bilifast/shared/image_disk_cache.dart';
 import 'package:bilifast/video/page_session.dart';
 import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/player_session.dart';
@@ -58,6 +61,27 @@ String seasonView(String bvid, int cid) =>
     '{"id":1,"title":"正片","episodes":[${_episode('BV1AA411a1aa', 1001, '第一集')},${_episode('BV1BB411b1bb', 1002, '第二集')}]},'
     '{"id":2,"title":"特别篇","episodes":[${_episode('BV1CC411c1cc', 1003, '番外')}]}]}}}';
 
+/// The app's controller, telling what the sessions said of the background.
+final class HeardController extends PlaybackController {
+  HeardController({
+    required super.client,
+    required super.engine,
+    required super.player,
+    super.clock,
+    super.now,
+    super.startTimer,
+    super.logger,
+  });
+
+  final inBackgroundHeard = <bool>[];
+
+  @override
+  set inBackground(bool value) {
+    inBackgroundHeard.add(value);
+    super.inBackground = value;
+  }
+}
+
 final class FakePeriodic {
   final ticks = <void Function()>[];
   final timers = <FakeTimer>[];
@@ -87,11 +111,13 @@ void main() {
   late FakeTimers timers;
   late PlayerPrefs prefs;
   late List<String> opened;
+  late List<bool> followedOpens;
   late List<double> seeks;
   late PlaybackController controller;
   late Set<String> refused;
   late MemorySink logs;
   late bool loggedIn;
+  late bool vip;
   late int logins;
   final sessions = <PagePlayerSession>[];
   final controllers = <PlaybackController>[];
@@ -107,10 +133,12 @@ void main() {
     timers = FakeTimers();
     prefs = PlayerPrefs.memory();
     opened = [];
+    followedOpens = [];
     seeks = [];
     refused = {};
     logs = MemorySink();
     loggedIn = true;
+    vip = false;
     logins = 0;
   });
 
@@ -129,7 +157,7 @@ void main() {
     final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     final logger = Logger(session: 'test');
     final client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), now: () => now, logger: logger);
-    controller = PlaybackController(
+    controller = HeardController(
       client: client,
       engine: engine,
       player: RefusingPlayer(player, refused),
@@ -144,21 +172,27 @@ void main() {
 
   /// A session as the video page makes it: `open` plays on the same controller. [on] is a controller another page's
   /// session already has; [onSeeked] hears the seeks the page's watch reports would, else [seeks] keeps them.
-  PagePlayerSession makeSession({PlaybackController? on, void Function(double seconds)? onSeeked}) {
+  PagePlayerSession makeSession({
+    PlaybackController? on,
+    void Function(double seconds)? onSeeked,
+    CoverFile? coverFile,
+  }) {
     final controller = on ?? makeController();
     final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     final session = PagePlayerSession(
       controller: controller,
       client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), now: () => now),
-      open: (bvid, {cid}) {
+      open: (bvid, {cid, followed = false}) {
         opened.add('$bvid ${cid ?? '-'}');
+        followedOpens.add(followed);
         unawaited(controller.openVideo(bvid, cid: cid));
       },
-      isVip: () => false,
+      isVip: () => vip,
       isLoggedIn: () => loggedIn,
       requestLogin: () => logins += 1,
       onSeeked: onSeeked ?? seeks.add,
       prefs: prefs,
+      coverFile: coverFile,
       clock: time.clock,
       periodic: periodic.start,
       startTimer: timers.start,
@@ -198,7 +232,7 @@ void main() {
     final next = PagePlayerSession(
       controller: controller,
       client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies)),
-      open: (_, {cid}) {},
+      open: (_, {cid, followed = false}) {},
       isVip: () => false,
       isLoggedIn: () => true,
       requestLogin: () {},
@@ -290,6 +324,7 @@ void main() {
       playing();
       await ended();
       expect(opened, ['$bv $p2']);
+      expect(followedOpens, [true], reason: 'nobody asked for it, which its watch reports say');
       expect(controller.page?.cid, p2);
     });
 
@@ -450,8 +485,9 @@ void main() {
       expect(session.ended, isTrue);
     });
 
-    test('in the background it starts over too: paused by the background check without picture in picture, '
-        'playing on in it', () async {
+    test('in the background it starts over too: with 后台听视频 off, paused by the background check without picture in '
+        'picture, playing on in it', () async {
+      prefs.backgroundListen = false;
       final session = makeSession()..loopsAtEnd = true;
       await controller.openVideo(bv, cid: p1);
       playing();
@@ -462,7 +498,7 @@ void main() {
       expect(opened, isEmpty);
       player.emit(const StatusChanged(PlayerStatus.playing));
       timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
-      expect(player.calls.last, 'pause');
+      expect(player.calls.skip(player.calls.length - 2), ['pause', 'now playing null']);
 
       session.didChangeAppLifecycleState(AppLifecycleState.resumed);
       player.emit(const StatusChanged(PlayerStatus.playing));
@@ -541,7 +577,9 @@ void main() {
     expect(session.shareLink.toString(), 'https://www.bilibili.com/video/$bv');
   });
 
-  group('in the background', () {
+  group('in the background with 后台听视频 off', () {
+    setUp(() => prefs.backgroundListen = false);
+
     test('without picture in picture the player pauses; with it, it plays on', () async {
       final session = makeSession();
       await controller.openVideo(bv, cid: p1);
@@ -549,7 +587,7 @@ void main() {
       player.calls.clear();
       session.didChangeAppLifecycleState(AppLifecycleState.paused);
       timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
-      expect(player.calls, ['pause']);
+      expect(player.calls, ['pause', 'now playing null'], reason: 'nothing on the lock screen may play it');
 
       session.didChangeAppLifecycleState(AppLifecycleState.resumed);
       player.emit(const StatusChanged(PlayerStatus.playing));
@@ -578,6 +616,836 @@ void main() {
       session.didChangeAppLifecycleState(AppLifecycleState.paused);
       await ended();
       expect(opened, ['$bv $p2']);
+    });
+  });
+
+  group('后台听视频 (on by default)', () {
+    test("the player's policy is applied at the start, by the switch, and at every inactive", () async {
+      final session = makeSession();
+      expect(player.calls, contains('background true'));
+      player.calls.clear();
+      session.setBackgroundListen(false);
+      expect(player.calls, ['background false']);
+      expect(prefs.backgroundListen, isFalse);
+
+      // 设置's row, while the page was covered.
+      prefs.backgroundListen = true;
+      player.calls.clear();
+      session.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      expect(player.calls, ['background true'], reason: 'iOS reads the policy as the app leaves');
+      session
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(player.calls, ['background true']);
+    });
+
+    test('nothing pauses in the background; each change is logged with what decided it', () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      player.calls.clear();
+      session
+        ..didChangeAppLifecycleState(AppLifecycleState.inactive)
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(timers.activeWith(PagePlayerSession.backgroundGrace), isNull);
+      player.emit(const StatusChanged(PlayerStatus.buffering));
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      expect(player.calls, isNot(contains('pause')));
+      final lines = [
+        for (final event in logs.events)
+          if (event.msg == 'lifecycle') event.f.map((key, value) => MapEntry(key, value.toJson())),
+      ];
+      expect(lines.map((line) => line['state']), ['inactive', 'hidden', 'paused']);
+      expect(lines.last, {
+        'state': 'paused',
+        'active': true,
+        'wantsPlay': true,
+        'pictureInPicture': false,
+        'backgroundListen': true,
+      });
+    });
+
+    test('the controller hears when the app is in the background', () async {
+      final session = makeSession();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        session.didChangeAppLifecycleState(state);
+      }
+      expect((controller as HeardController).inBackgroundHeard, [false, true, false]);
+    });
+  });
+
+  group('后台连播 (on by default)', () {
+    test('a part ending in the background opens the next on the same controller, 自动连播 off or not', () async {
+      final session = makeSession()..setAutoplayNext(false);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await ended();
+      expect(opened, ['$bv $p2']);
+      expect(followedOpens, [true]);
+      expect(controller.page?.cid, p2);
+      expect(player.loaded?.autoplay, isTrue);
+      expect(session.ended, isFalse);
+      expect(logs.events.map((event) => event.msg), contains('background autoplay'));
+    });
+
+    test("a 合集's next episode plays too", () async {
+      http.routes[Canned.signedViewPath] = (200, seasonView('BV1AA411a1aa', 1001));
+      makeSession().setAutoplayNext(false);
+      await controller.openVideo('BV1AA411a1aa');
+      playing();
+      sessions.single.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await ended();
+      expect(opened, ['BV1BB411b1bb 1002']);
+    });
+
+    test('after the last part the first related video plays; in front the end screen shows as before', () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p2);
+      await settle();
+      playing();
+      await ended();
+      expect(opened, isEmpty, reason: 'in front, 自动连播 has nothing after the last part');
+      expect(session.ended, isTrue);
+
+      await session.replay();
+      playing();
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await ended();
+      expect(opened, ['BV1EF411e9oF -']);
+      expect(followedOpens, [true]);
+      expect(session.ended, isFalse);
+    });
+
+    for (final (name, answer) in [('answered empty', (200, '{"code":0,"data":[]}')), ('failed', (500, ''))]) {
+      test('after the last part with the related videos $name, it ends and opens nothing', () async {
+        http.routes[relatedPath] = answer;
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p2);
+        await settle();
+        playing();
+        session.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await ended();
+        expect(opened, isEmpty);
+        expect(session.ended, isTrue);
+      });
+    }
+
+    test('after the last part with the related videos still on their way, it ends; their answer opens nothing',
+        () async {
+      final gate = http.gates[relatedPath] = Completer<void>();
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p2);
+      await settle();
+      playing();
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await ended();
+      expect(opened, isEmpty);
+      expect(session.ended, isTrue);
+      gate.complete();
+      await settle();
+      expect(session.related, isNotEmpty);
+      expect(opened, isEmpty);
+    });
+
+    test('单集循环 still plays the same part again', () async {
+      makeSession().setLoop(LoopMode.single);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      sessions.single.didChangeAppLifecycleState(AppLifecycleState.paused);
+      player.calls.clear();
+      await ended();
+      expect(player.calls, containsAllInOrder(['seek 0.0 precise', 'play']));
+      expect(opened, isEmpty);
+    });
+
+    for (final (name, change) in [
+      ('后台连播 off', (PlayerPrefs saved) => saved.backgroundNext = false),
+      ('后台听视频 off', (PlayerPrefs saved) => saved.backgroundListen = false),
+    ]) {
+      test('with $name the end screen shows, the next part skipped', () async {
+        change(prefs);
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        await settle();
+        playing();
+        session.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await ended();
+        expect(opened, isEmpty);
+        expect(session.ended, isTrue);
+        expect(logs.events.map((event) => event.msg), contains('autoplay skipped in the background'));
+      });
+    }
+  });
+
+  group('the lock screen', () {
+    const cover = 'http://i0.hdslb.com/bfs/archive/cover.jpg';
+    late List<String> coversAsked;
+    late CoverFile coverFile;
+
+    setUp(() {
+      http.routes[Canned.signedViewPath] = (200, Canned.view.replaceFirst('"title"', '"pic":"$cover","title"'));
+      coversAsked = [];
+      coverFile = (url) async {
+        coversAsked.add(url);
+        return 'covers/one.jpg';
+      };
+    });
+
+    List<String> lockScreen() => [
+      for (final call in player.calls)
+        if (call.startsWith('now playing')) call,
+    ];
+
+    const shown = NowPlayingInfo(
+      title: '测试视频',
+      artist: 'UP主',
+      artworkPath: 'covers/one.jpg',
+      hasPrevious: true,
+      hasNext: true,
+    );
+
+    test("shows the page's video once it plays: its title, uploader, cover file and both skips; told again for the "
+        'next part and as play starts again; cleared when the player lets it go', () async {
+      final session = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      await settle();
+      expect(lockScreen(), isEmpty, reason: 'not before it plays');
+      playing();
+      await settle();
+      expect(coversAsked, ['https://i1.hdslb.com/bfs/archive/cover.jpg']);
+      expect(player.nowPlaying, shown);
+
+      player.calls.clear();
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      expect(lockScreen(), isEmpty, reason: 'paused on the page shown, it keeps the lock screen');
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      expect(lockScreen(), ['now playing 测试视频'], reason: 'taken back from any other page');
+
+      player.calls.clear();
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      expect(lockScreen(), ['now playing 测试视频'], reason: 'P2, its ⏭ the related video');
+      expect(player.nowPlaying, shown);
+      expect(coversAsked, hasLength(1), reason: 'the same cover');
+
+      // As PagePlayback closes a page left playing.
+      playing();
+      player.calls.clear();
+      session.active = false;
+      expect(lockScreen(), isEmpty);
+      controller.close();
+      await settle();
+      expect(player.calls.last, 'now playing null');
+      expect(player.nowPlaying, isNull);
+    });
+
+    test('⏭ is off on the last part without related videos; the cover is left out when its file cannot be had',
+        () async {
+      http.routes[relatedPath] = (200, '{"code":0,"data":[]}');
+      makeSession(coverFile: (url) async => throw const FileSystemException('gone'));
+      await controller.openVideo(bv, cid: p2);
+      playing();
+      await settle();
+      expect(
+        player.nowPlaying,
+        const NowPlayingInfo(title: '测试视频', artist: 'UP主', hasPrevious: true, hasNext: false),
+      );
+      final failed = logs.events.where((event) => event.msg == 'now playing cover failed');
+      expect(failed.length, inInclusiveRange(1, 2), reason: 'asked once more at the next update');
+      expect(failed.map((event) => event.f['error']?.toJson()).toSet(), {'FileSystemException'});
+    });
+
+    test('a covered page keeps it only while its video plays, and shown again paused leaves it to the others', () async {
+      final session = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      player.calls.clear();
+      session.active = false;
+      expect(lockScreen(), isEmpty);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      expect(lockScreen(), ['now playing null']);
+
+      player.calls.clear();
+      session.active = true;
+      await settle();
+      expect(lockScreen(), isEmpty, reason: 'another page may have it, playing in the small window');
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      expect(lockScreen(), ['now playing 测试视频']);
+    });
+
+    test("推荐's card never sets it; the page that takes the card over does", () async {
+      final session = makeSession(coverFile: coverFile)..active = false;
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      expect(lockScreen(), isEmpty);
+      session.active = true;
+      await settle();
+      expect(player.nowPlaying, shown);
+    });
+
+    test('a session let go while it has the lock screen clears it', () async {
+      final session = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      session.dispose();
+      sessions.remove(session);
+      expect(player.calls.last, 'now playing null');
+    });
+
+    test('its buttons: ▶ and ❚❚ as the page\'s, seeks the page hears, ▶▶ as ⏭ then the related video, ◀◀ to the '
+        'part before or the start', () async {
+      makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      await settle();
+      playing();
+      await settle();
+      Future<void> press(RemoteCommandKind kind, {double? seconds}) async {
+        player.emit(RemoteCommand(kind, seconds: seconds));
+        await settle();
+      }
+
+      player.calls.clear();
+      await press(RemoteCommandKind.play);
+      expect(player.calls, isEmpty, reason: 'already playing');
+      await press(RemoteCommandKind.pause);
+      expect(player.calls, ['pause']);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      player.calls.clear();
+      await press(RemoteCommandKind.pause);
+      expect(player.calls, isEmpty);
+      await press(RemoteCommandKind.toggle);
+      expect(player.calls, ['play']);
+      player.emit(const StatusChanged(PlayerStatus.playing));
+
+      player.calls.clear();
+      await press(RemoteCommandKind.seek, seconds: 30);
+      expect(player.calls, ['seek 30.0']);
+      expect(seeks, [30]);
+
+      player.calls.clear();
+      await press(RemoteCommandKind.previous);
+      expect(player.calls, ['seek 0.0'], reason: 'P1 has nothing before it');
+      expect(seeks, [30, 0]);
+
+      await press(RemoteCommandKind.next);
+      expect(opened, ['$bv $p2']);
+      playing();
+      await press(RemoteCommandKind.previous);
+      expect(opened, ['$bv $p2', '$bv $p1']);
+      playing();
+      await press(RemoteCommandKind.next);
+      playing();
+      await press(RemoteCommandKind.next);
+      expect(opened.last, 'BV1EF411e9oF -', reason: 'after the last part, the related video');
+      expect(followedOpens, everyElement(isFalse), reason: 'the lock screen\'s buttons are the user asking');
+    });
+
+    test("the app's cover file is the picture cache's copy, once written; else why there is none", () async {
+      const url = 'https://i1.hdslb.com/bfs/archive/cover.jpg';
+      Future<String?> missing(String url) async {
+        try {
+          await cachedCoverFile(url);
+          return null;
+        } on CoverMissing catch (missing) {
+          return missing.reason;
+        }
+      }
+
+      expect(await missing(url), 'no cache');
+      final folder = await Directory.systemTemp.createTemp('covers');
+      addTearDown(() => folder.delete(recursive: true));
+      final saved = ImageDiskCache.shared;
+      addTearDown(() => ImageDiskCache.shared = saved);
+      var answer = [1, 2, 3];
+      final cache = ImageDiskCache.shared = ImageDiskCache(
+        folder: folder.path,
+        fetch: (url, headers) async => Uint8List.fromList(answer),
+      );
+      final path = await cachedCoverFile(url);
+      expect(await File(path).readAsBytes(), [1, 2, 3], reason: 'written by the time it answers');
+
+      answer = [];
+      expect(await missing('$url?empty'), 'empty');
+      answer = [4];
+      // A folder where the picture's file should be: the rename into place fails.
+      Directory(cache.fileOf('$url?blocked').path).createSync();
+      expect(await missing('$url?blocked'), 'store failed');
+    });
+
+    test('a cover with no file is logged with why, never its address, and asked once more at the next update',
+        () async {
+      final asked = <String>[];
+      makeSession(coverFile: (url) async {
+        asked.add(url);
+        throw const CoverMissing('store failed');
+      });
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      for (var i = 0; i < 3; i++) {
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        await settle();
+      }
+      expect(asked, hasLength(2), reason: 'once more, not on every update');
+      expect(player.nowPlaying?.artworkPath, isNull);
+      final lines = logs.events.where((event) => event.msg == 'now playing cover missing').toList();
+      expect(lines, hasLength(2));
+      expect(lines.first.f.map((key, value) => MapEntry(key, value.toJson())), {'reason': 'store failed'});
+    });
+
+    test('across 后台连播 to a related video it is never cleared, then shows the new video', () async {
+      final session = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p2);
+      await settle();
+      playing();
+      await settle();
+      expect(player.nowPlaying, shown);
+      http.routes[Canned.signedViewPath] = (
+        200,
+        Canned.view.replaceAll(bv, 'BV1EF411e9oF').replaceFirst('测试视频', '相关视频'),
+      );
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      player.calls.clear();
+      await ended();
+      expect(opened, ['BV1EF411e9oF -']);
+      await settle();
+      playing();
+      await settle();
+      expect(lockScreen(), isNot(contains('now playing null')));
+      expect(player.nowPlaying?.title, '相关视频');
+    });
+
+    test('two pages: the lower one, shown again beside the upper one in the small window, takes nothing until it '
+        'plays; letting the upper one go clears only its own', () async {
+      final lowerPlayer = player;
+      final lower = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      expect(lowerPlayer.nowPlaying, shown);
+      lower.active = false;
+      lowerPlayer.emit(const StatusChanged(PlayerStatus.paused));
+      expect(lowerPlayer.nowPlaying, isNull, reason: 'covered and paused');
+
+      final upperPlayer = player = FakePlayer();
+      final upper = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p2);
+      playing();
+      await settle();
+      expect(upperPlayer.nowPlaying, shown);
+      upperPlayer.emit(const PictureInPictureChanged(true));
+      lowerPlayer.calls.clear();
+      lower.active = true;
+      await settle();
+      expect(lowerPlayer.calls.where((call) => call.startsWith('now playing')), isEmpty);
+      expect(upperPlayer.nowPlaying, shown);
+
+      upper.dispose();
+      sessions.remove(upper);
+      expect(upperPlayer.nowPlaying, isNull);
+      expect(lowerPlayer.calls.where((call) => call.startsWith('now playing')), isEmpty);
+      lowerPlayer.emit(const StatusChanged(PlayerStatus.playing));
+      expect(lowerPlayer.nowPlaying, shown);
+    });
+
+    test('a covered page ignores its buttons, even before its pause lands; one kept for the small window does not',
+        () async {
+      final session = makeSession(coverFile: coverFile);
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await settle();
+      session.active = false;
+      player.calls.clear();
+      for (final kind in RemoteCommandKind.values) {
+        player.emit(RemoteCommand(kind, seconds: kind == RemoteCommandKind.seek ? 30 : null));
+      }
+      await settle();
+      expect(opened, isEmpty);
+      expect(player.calls, isEmpty);
+      expect(logs.events.where((event) => event.msg == 'remote command ignored'), hasLength(6));
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      expect(player.nowPlaying, isNull);
+
+      // Shown again and played, then popped into the small window: still active.
+      session.active = true;
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      player.emit(const PictureInPictureChanged(true));
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      player.emit(const RemoteCommand(RemoteCommandKind.next));
+      await settle();
+      expect(opened, ['$bv $p2']);
+    });
+
+    group('with 后台听视频 off', () {
+      setUp(() => prefs.backgroundListen = false);
+
+      /// Playing with the lock screen, then away: iOS pauses it as the app leaves, unless the small window plays it.
+      Future<PagePlayerSession> inBackground({bool pictureInPicture = false}) async {
+        final session = makeSession(coverFile: coverFile);
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        await settle();
+        expect(player.nowPlaying, shown);
+        if (pictureInPicture) player.emit(const PictureInPictureChanged(true));
+        player.calls.clear();
+        session
+          ..didChangeAppLifecycleState(AppLifecycleState.inactive)
+          ..didChangeAppLifecycleState(AppLifecycleState.hidden);
+        if (!pictureInPicture) player.emit(const StatusChanged(PlayerStatus.paused));
+        return session;
+      }
+
+      test('away without the small window it comes off once the grace is over, and back on return', () async {
+        final session = await inBackground();
+        expect(lockScreen(), isEmpty, reason: 'the small window can report its start late');
+        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+        expect(lockScreen(), ['now playing null']);
+        session.didChangeAppLifecycleState(AppLifecycleState.paused);
+        expect(lockScreen(), ['now playing null']);
+
+        session.didChangeAppLifecycleState(AppLifecycleState.inactive);
+        expect(lockScreen(), ['now playing null', 'now playing 测试视频']);
+        expect(player.nowPlaying, shown);
+      });
+
+      test('in the small window it stays, and comes off if the window goes while away', () async {
+        final session = await inBackground(pictureInPicture: true);
+        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+        expect(lockScreen(), isEmpty);
+        player.emit(const PictureInPictureChanged(false));
+        expect(lockScreen(), ['now playing null']);
+        session.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        expect(player.nowPlaying, shown);
+      });
+
+      test('away without the small window, no button plays it: ▶, ⏯, ⏭ and ◀◀ do nothing; ❚❚ and seeking still go',
+          () async {
+        await inBackground();
+        Future<void> press(RemoteCommandKind kind, {double? seconds}) async {
+          player.emit(RemoteCommand(kind, seconds: seconds));
+          await settle();
+        }
+
+        player.calls.clear();
+        for (final kind in [
+          RemoteCommandKind.play,
+          RemoteCommandKind.toggle,
+          RemoteCommandKind.next,
+          RemoteCommandKind.previous,
+        ]) {
+          await press(kind);
+        }
+        expect(player.calls, isEmpty);
+        expect(opened, isEmpty);
+        expect(
+          logs.events.where((event) => event.msg == 'remote command ignored').map((event) => event.f['kind']?.toJson()),
+          ['play', 'toggle', 'next', 'previous'],
+        );
+        await press(RemoteCommandKind.seek, seconds: 30);
+        expect(player.calls, ['seek 30.0']);
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        player.calls.clear();
+        await press(RemoteCommandKind.toggle);
+        expect(player.calls, ['pause'], reason: 'a ⏯ that pauses');
+
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        player.emit(const PictureInPictureChanged(true));
+        player.calls.clear();
+        await press(RemoteCommandKind.play);
+        expect(player.calls, ['play'], reason: 'the small window plays on in the background');
+      });
+    });
+
+    test('▶ after the end plays from the start', () async {
+      final session = makeSession(coverFile: coverFile)..setAutoplayNext(false);
+      await controller.openVideo(bv, cid: p2);
+      playing();
+      await ended();
+      expect(session.ended, isTrue);
+      player.calls.clear();
+      player.emit(const RemoteCommand(RemoteCommandKind.play));
+      await settle();
+      expect(player.calls, containsAllInOrder(['seek 0.0 precise', 'play']));
+    });
+  });
+
+  group('an interruption', () {
+    Future<void> interrupt({required bool began, bool shouldResume = false}) async {
+      player.emit(AudioInterruption(began: began, shouldResume: shouldResume));
+      await settle();
+    }
+
+    test('ended with the hint plays again what was playing when it began, whichever came first', () async {
+      makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      player.calls.clear();
+      await interrupt(began: true);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls, ['play']);
+
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      player.calls.clear();
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      time.advance(200);
+      await interrupt(began: true);
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls, ['play'], reason: "the player's own pause reached the page first");
+    });
+
+    test('a page covered during it stays paused when it ends: covering it decided that', () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await interrupt(began: true);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      session.active = false;
+      player.calls.clear();
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls.where((call) => call == 'play'), isEmpty);
+    });
+
+    test('without the hint, or over a video already paused, nothing plays', () async {
+      makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await interrupt(began: true);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      player.calls.clear();
+      await interrupt(began: false);
+      expect(player.calls, isEmpty);
+
+      time.advance(60000);
+      await interrupt(began: true);
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls, isEmpty, reason: 'paused a minute before it began');
+    });
+
+    for (final (name, pause) in <(String, void Function(PagePlayerSession session))>[
+      ('❚❚ on the page', (session) => session.togglePlay()),
+      ("the lock screen's ❚❚", (_) => player.emit(const RemoteCommand(RemoteCommandKind.pause))),
+      ('定时关闭', (session) {
+        session.setSleepTimer(const Duration(minutes: 1));
+        time.advance(60000);
+        periodic.tick();
+      }),
+    ]) {
+      test('a pause asked by $name just before it began is not undone, landed or still on its way', () async {
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        await settle();
+        pause(session);
+        await settle();
+        expect(player.calls.last, 'pause');
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        time.advance(500);
+        player.calls.clear();
+        await interrupt(began: true);
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls, isEmpty);
+
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        time.advance(5000);
+        pause(session);
+        await interrupt(began: true);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        player.calls.clear();
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls, isEmpty);
+      });
+    }
+
+    test('a pause the page asked for, then played again, leaves the next interruption its own', () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      session.togglePlay();
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      session.togglePlay();
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      time.advance(200);
+      player.calls.clear();
+      await interrupt(began: true);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls, ['play']);
+    });
+
+    test('定时关闭 firing during it is not undone at its end', () async {
+      final session = makeSession()..setSleepTimer(const Duration(minutes: 1));
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      await interrupt(began: true);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      time.advance(60000);
+      periodic.tick();
+      expect(session.sleepTimer, isNull);
+      player.calls.clear();
+      await interrupt(began: false, shouldResume: true);
+      expect(player.calls, isNot(contains('play')));
+    });
+
+    group('with 后台听视频 off', () {
+      setUp(() => prefs.backgroundListen = false);
+
+      void away(PagePlayerSession session) => session
+        ..didChangeAppLifecycleState(AppLifecycleState.inactive)
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.paused);
+
+      void back(PagePlayerSession session) => session
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.inactive)
+        ..didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+      /// A call while it played in front; the app went away for it, past the grace.
+      Future<PagePlayerSession> calledAway() async {
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        await settle();
+        expect(player.nowPlaying, isNotNull);
+        await interrupt(began: true);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        away(session);
+        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+        return session;
+      }
+
+      List<String> lockScreen() => [
+        for (final call in player.calls)
+          if (call.startsWith('now playing')) call,
+      ];
+
+      test('ending with the app still away it plays nothing; the lock screen stays for its end, then comes off',
+          () async {
+        await calledAway();
+        expect(lockScreen(), isNot(contains('now playing null')), reason: 'its end goes to the lock screen\'s player');
+        player.calls.clear();
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls, ['now playing null']);
+        expect(logs.events.map((event) => event.msg), contains('not resumed in the background'));
+      });
+
+      test('back in front before it ends, it plays again, the lock screen kept throughout', () async {
+        final session = await calledAway();
+        back(session);
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls.last, 'play');
+        expect(lockScreen(), isNot(contains('now playing null')));
+      });
+
+      test("the background check's own pause just before it began is not undone after the return", () async {
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        away(session);
+        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+        expect(player.calls, contains('pause'));
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        time.advance(500);
+        await interrupt(began: true);
+        back(session);
+        player.calls.clear();
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls, isNot(contains('play')));
+      });
+
+      test('in the small window, a call that takes the window down while away keeps the lock screen for its end',
+          () async {
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        player.emit(const PictureInPictureChanged(true));
+        await settle();
+        away(session);
+        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+        await interrupt(began: true);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        player.emit(const PictureInPictureChanged(false));
+        await settle();
+        expect(lockScreen(), isNot(contains('now playing null')));
+        player.calls.clear();
+        await interrupt(began: false, shouldResume: true);
+        expect(player.calls, ['now playing null'], reason: 'no window, so nothing plays in the background');
+      });
+    });
+  });
+
+  group('人像防挡', () {
+    const maskUrl = 'https://upos-sz-mirrorcos.bilivideo.com/dm_mask/mask.webmask';
+    String withMask(int cid) =>
+        playerInfo(lastPlayCid: p1).replaceFirst('"data":{', '"data":{"dm_mask":{"cid":$cid,"plat":0,"fps":30,'
+            '"time":7,"mask_url":"$maskUrl"},');
+
+    test('the mask of the part playing: from the player info that chose it, else its own; none until known',
+        () async {
+      http.routes[playerInfoPath] = (200, withMask(p1));
+      final session = makeSession();
+      await controller.openVideo(bv);
+      await settle();
+      expect(session.danmakuMask.value?.cid, p1);
+      expect(session.danmakuMask.value?.url, Uri.parse(maskUrl));
+
+      final gate = http.gates[playerInfoPath] = Completer<void>();
+      http.routes[playerInfoPath] = (200, withMask(p2));
+      final heard = <DanmakuMaskInfo?>[];
+      session.danmakuMask.addListener(() => heard.add(session.danmakuMask.value));
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      expect(session.danmakuMask.value, isNull, reason: "P2's isn't known yet");
+      gate.complete();
+      await settle();
+      expect(session.danmakuMask.value?.cid, p2);
+      expect(heard.map((mask) => mask?.cid), [null, p2]);
+
+      http.routes[playerInfoPath] = (200, playerInfo());
+      await controller.openVideo(bv, cid: p1);
+      await settle();
+      expect(session.danmakuMask.value, isNull, reason: 'a part without one');
+    });
+
+    test('each part logs once whether it has one: present, refused with its host alone, or none', () async {
+      http.routes[playerInfoPath] = (200, withMask(p1));
+      final session = makeSession();
+      await controller.openVideo(bv);
+      await settle();
+      http.routes[playerInfoPath] = (
+        200,
+        playerInfo().replaceFirst(
+          '"data":{',
+          '"data":{"dm_mask":{"cid":$p2,"mask_url":"https://masks.example.com/dm_mask/x.webmask?sign=SECRET"},',
+        ),
+      );
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      http.routes[playerInfoPath] = (200, playerInfo());
+      await controller.openVideo(bv, cid: p1);
+      await settle();
+      final lines = [
+        for (final event in logs.events)
+          if (event.msg == 'danmaku mask info') event.f.map((key, value) => MapEntry(key, value.toJson())),
+      ];
+      expect(lines, [
+        {'cid': p1, 'mask': 'present'},
+        {'cid': p2, 'mask': 'refused', 'host': 'masks.example.com'},
+        {'cid': p1, 'mask': 'none'},
+      ]);
     });
   });
 
@@ -644,6 +1512,83 @@ void main() {
     expect(opened, ['BV1EF411e9oF -']);
   });
 
+  test('related videos are asked for as the open starts, not after its view answers', () async {
+    final gate = http.gates[Canned.signedViewPath] = Completer<void>();
+    final controller = makeController();
+    unawaited(controller.openVideo(bv));
+    final session = makeSession(on: controller);
+    await settle();
+    expect(controller.video, isNull, reason: 'the view is still out');
+    expect(http.to(relatedPath), hasLength(1));
+    expect(session.related.single.bvid, 'BV1EF411e9oF');
+    gate.complete();
+    await settle();
+    expect(controller.video?.bvid, bv);
+    expect(http.to(relatedPath), hasLength(1), reason: 'the view landing asks nothing more');
+    expect(session.related.single.bvid, 'BV1EF411e9oF');
+  });
+
+  test('a card\'s session (set inactive as made) asks nothing at the open; released before its view, nothing at all',
+      () async {
+    final gate = http.gates[Canned.signedViewPath] = Completer<void>();
+    final controller = makeController();
+    unawaited(controller.openVideo(bv));
+    final card = makeSession(on: controller)..active = false;
+    await settle();
+    expect(controller.video, isNull, reason: 'the view is still out');
+    expect(http.to(relatedPath), isEmpty);
+    card.dispose();
+    sessions.remove(card);
+    controller.close();
+    gate.complete();
+    await settle();
+    expect(http.to(relatedPath), isEmpty);
+  });
+
+  test('a card handed to a page before its view lands asks then; after, on its video', () async {
+    final gate = http.gates[Canned.signedViewPath] = Completer<void>();
+    final controller = makeController();
+    unawaited(controller.openVideo(bv));
+    final card = makeSession(on: controller)..active = false;
+    await settle();
+    card.active = true;
+    await settle();
+    expect(controller.video, isNull);
+    expect(http.to(relatedPath), hasLength(1));
+    expect(card.related.single.bvid, 'BV1EF411e9oF');
+    gate.complete();
+    await settle();
+    expect(http.to(relatedPath), hasLength(1), reason: 'the view landing asks nothing more');
+  });
+
+  test('a card whose view lands while inactive asks once a page takes it over', () async {
+    final gate = http.gates[Canned.signedViewPath] = Completer<void>();
+    final controller = makeController();
+    unawaited(controller.openVideo(bv));
+    final card = makeSession(on: controller)..active = false;
+    gate.complete();
+    await settle();
+    expect(controller.video?.bvid, bv);
+    expect(http.to(relatedPath), isEmpty);
+    card.active = true;
+    await settle();
+    expect(http.to(relatedPath), hasLength(1));
+    expect(card.related.single.bvid, 'BV1EF411e9oF');
+  });
+
+  test('a failed related call logs its kind and code, never its text', () async {
+    http.routes[relatedPath] = (200, '{"code":-352,"message":"https://api.bilibili.com/secret"}');
+    final session = makeSession();
+    await controller.openVideo(bv, cid: p1);
+    await settle();
+    expect(session.related, isEmpty);
+    final line = logs.events.singleWhere((event) => event.msg == 'related failed');
+    final fields = line.f.map((key, value) => MapEntry(key, value.toJson()));
+    expect(fields['error'], 'BiliAPIError');
+    expect(fields['code'], -352);
+    expect('$fields', isNot(contains('http')));
+  });
+
   test('once its page left, the session ignores the next page\'s video', () async {
     final session = makeSession();
     await controller.openVideo(bv, cid: p1);
@@ -673,9 +1618,8 @@ void main() {
       gate.complete();
       await settle();
       expect(controller.page?.cid, p2);
-      expect(http.to(relatedPath), hasLength(1));
+      expect(http.to(relatedPath), hasLength(2), reason: 'each page asked for its related videos as its open began');
       expect(http.to(playerInfoPath), hasLength(1));
-      expect(first.related, isEmpty);
       expect(second.related.single.bvid, 'BV1EF411e9oF');
     });
 
@@ -717,6 +1661,7 @@ void main() {
     });
 
     test('a covered page leaves the background alone', () async {
+      prefs.backgroundListen = false;
       final session = makeSession();
       await controller.openVideo(bv, cid: p1);
       playing();
@@ -726,7 +1671,7 @@ void main() {
       session.active = true;
       player.calls.clear();
       timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
-      expect(player.calls, ['pause'], reason: 'active again in the background, it checks again');
+      expect(player.calls, ['pause', 'now playing null'], reason: 'active again in the background, it checks again');
     });
 
     test('active again, it catches up with its player at once', () async {
@@ -770,7 +1715,9 @@ void main() {
     });
   });
 
-  group('backgrounded during a load', () {
+  group('backgrounded during a load with 后台听视频 off', () {
+    setUp(() => prefs.backgroundListen = false);
+
     test('the load is paused as soon as it starts playing, once', () async {
       final session = makeSession();
       await controller.openVideo(bv, cid: p1);
@@ -1096,6 +2043,7 @@ void main() {
   });
 
   test('settings that Swift kept are saved and applied to the next page', () async {
+    prefs.rememberDanmaku = true;
     final session = makeSession();
     session
       ..setLoop(LoopMode.list)
@@ -1115,6 +2063,7 @@ void main() {
       'coinAlsoLike': true,
       'quality': 80,
       'codec': 'avc',
+      'rememberDanmaku': true,
     });
 
     final fresh = PlaybackController(
@@ -1125,7 +2074,7 @@ void main() {
     final next = PagePlayerSession(
       controller: fresh,
       client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies)),
-      open: (_, {cid}) {},
+      open: (_, {cid, followed = false}) {},
       isVip: () => true,
       isLoggedIn: () => true,
       requestLogin: () {},
@@ -1141,6 +2090,315 @@ void main() {
     expect(next.loop, LoopMode.list);
     controllers.add(fresh);
   });
+
+  group('记忆弹幕开关状态', () {
+    test('off, a page starts with danmaku on and its switch never reaches the prefs', () {
+      final before = prefs.toJson();
+      final first = makeSession();
+      expect(first.danmakuOn, isTrue);
+      var heard = 0;
+      first.addListener(() => heard++);
+      first.setDanmakuOn(false);
+      expect(first.danmakuOn, isFalse);
+      expect(heard, 1);
+      expect(prefs.danmakuOn, isTrue);
+      expect(prefs.toJson(), before);
+
+      final next = makeSession();
+      expect(next.danmakuOn, isTrue, reason: 'another video page');
+      expect(first.danmakuOn, isFalse, reason: 'each page keeps its own');
+    });
+
+    test('off, a switch saved while it was on is not where pages start, nor where an open page goes once it is on', () {
+      prefs.danmakuOn = false;
+      expect(PagePlayerSession.danmakuAtStart(prefs), isTrue);
+      final page = makeSession();
+      expect(page.danmakuOn, isTrue);
+      prefs.rememberDanmaku = true;
+      expect(page.danmakuOn, isTrue, reason: 'the page keeps its own until toggled');
+    });
+
+    test('on, each toggle is saved and the pages opened after start with it; a page already open keeps its own', () {
+      prefs.rememberDanmaku = true;
+      expect(PagePlayerSession.danmakuAtStart(prefs), isTrue);
+      final first = makeSession();
+      expect(first.danmakuOn, isTrue);
+      first.setDanmakuOn(false);
+      expect(prefs.danmakuOn, isFalse);
+      expect(PagePlayerSession.danmakuAtStart(prefs), isFalse);
+      final next = makeSession();
+      expect(next.danmakuOn, isFalse);
+      next.setDanmakuOn(true);
+      expect(prefs.danmakuOn, isTrue);
+      expect(first.danmakuOn, isFalse, reason: 'each page keeps its own');
+    });
+
+    test('read at each toggle: turned on during a page, its toggles from then on are saved for the next video', () {
+      final page = makeSession();
+      // From this video's ⋮ → 更多播放设置 → 弹幕/字幕设置.
+      prefs.rememberDanmaku = true;
+      page.setDanmakuOn(false);
+      expect(prefs.danmakuOn, isFalse, reason: 'though the page started without it');
+      expect(makeSession().danmakuOn, isFalse, reason: 'the next video opens with danmaku off');
+      page.setDanmakuOn(true);
+      expect(prefs.danmakuOn, isTrue);
+
+      prefs.rememberDanmaku = false;
+      page.setDanmakuOn(false);
+      expect(page.danmakuOn, isFalse);
+      expect(prefs.danmakuOn, isTrue, reason: 'turned off again, a toggle stays on its page');
+    });
+
+    for (final remember in [false, true]) {
+      test('the parts opened on the page keep its switch, and so does showing it again (记忆 ${remember ? '开' : '关'})',
+          () async {
+        prefs.rememberDanmaku = remember;
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p1);
+        session.setDanmakuOn(false);
+        expect(prefs.danmakuOn, !remember);
+        // Another page's toggle, saved while this one was covered.
+        prefs.danmakuOn = true;
+        session.playEpisode(session.episodes[1]);
+        await settle();
+        expect(controller.page?.cid, p2);
+        expect(session.danmakuOn, isFalse);
+        session
+          ..active = false
+          ..active = true;
+        expect(session.danmakuOn, isFalse);
+      });
+    }
+
+    test("a page taking 推荐's card over starts there", () {
+      prefs
+        ..rememberDanmaku = true
+        ..danmakuOn = false;
+      final card = makeSession()
+        ..holdForCard()
+        ..active = false;
+      expect(card.danmakuOn, isFalse);
+      prefs.rememberDanmaku = false;
+      card.active = true;
+      expect(card.danmakuOn, isTrue);
+      card.setDanmakuOn(false);
+      card
+        ..active = false
+        ..active = true;
+      expect(card.danmakuOn, isFalse, reason: 'shown again is no new start');
+    });
+  });
+
+  group('优先播放HDR清晰度', () {
+    late MemorySink choices;
+
+    String hdrStream(int id, String codecs) =>
+        '{"id":$id,"baseUrl":"https://upos-sz-mirrorcos.bilivideo.com/v/$id.m4s?deadline=${Canned.deadline}&upsig=a",'
+        '"backupUrl":[],"bandwidth":20000000,"mimeType":"video/mp4","codecs":"$codecs","width":3840,"height":2160,'
+        '"SegmentBase":{"Initialization":"0-1200","indexRange":"1201-1800"},"codecid":12}';
+
+    setUp(() {
+      final hdr = '${hdrStream(126, 'dvh1.08.07')},${hdrStream(125, 'hvc1.2.4.L153.90')}';
+      http.routes[Canned.playUrlPath] = (200, Canned.playUrl().replaceFirst('"video":[', '"video":[$hdr,'));
+      // 自动 on an 8K video saved this ceiling: HDR is the best below it.
+      prefs.quality = 127;
+      choices = MemorySink();
+    });
+
+    PlaybackController logged() {
+      final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
+      final logger = Logger(session: 'test')..add(choices);
+      final made = controller = PlaybackController(
+        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), now: () => now),
+        engine: engine,
+        player: player,
+        clock: time.clock,
+        now: () => now,
+        startTimer: FakeTimers().start,
+        logger: logger,
+      );
+      controllers.add(made);
+      return made;
+    }
+
+    Iterable<Map<String, Object?>> passedOver() => choices.events
+        .where((event) => event.msg == 'hdr passed over')
+        .map((event) => event.f.map((key, value) => MapEntry(key, value.toJson())));
+
+    int chosen() => engine.prepared.last.choice.video.id;
+
+    test('on, HDR plays as before', () async {
+      makeSession(on: logged());
+      expect(controller.preferHdr, isTrue);
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 126);
+      expect(passedOver(), isEmpty);
+    });
+
+    test('off, the page opens at the best below HDR and says what it passed over', () async {
+      prefs.preferHdr = false;
+      makeSession(on: logged());
+      expect(controller.preferHdr, isFalse, reason: 'handed over as the page starts');
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 120);
+      expect(passedOver(), [
+        {'hdr': '125,126', 'quality': 120},
+      ]);
+    });
+
+    test('off, a hand pick of 真彩 HDR still plays', () async {
+      prefs
+        ..preferHdr = false
+        ..quality = 125;
+      makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 125);
+      expect(passedOver(), isEmpty);
+    });
+
+    test('each open takes it as it stands; the part playing keeps its choice', () async {
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 126);
+      prefs.preferHdr = false;
+      expect(controller.preferHdr, isTrue, reason: 'nothing reopens for it');
+
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      expect(controller.page?.cid, p2);
+      expect(controller.preferHdr, isFalse);
+      expect(chosen(), 120);
+    });
+
+    test('自动 saves the ceiling the account may play: turned off afterwards, the next open passes HDR over', () async {
+      vip = true;
+      prefs.quality = null;
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 120, reason: 'nothing saved: 4K');
+      await session.setAutoQuality();
+      await settle();
+      expect(prefs.quality, 127);
+      expect(chosen(), 126);
+      expect(session.playingQuality, 126, reason: '清晰度 marks the stream it landed on, as when it saved that');
+
+      prefs.preferHdr = false;
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      expect(controller.page?.cid, p2);
+      expect(controller.preferHdr, isFalse);
+      expect(chosen(), 120, reason: 'off, a video offering HDR opens at the best below it');
+    });
+
+    test('自动 tapped with it off saves the same ceiling: turned on afterwards, the next open reaches HDR', () async {
+      vip = true;
+      prefs
+        ..quality = null
+        ..preferHdr = false;
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      await session.setAutoQuality();
+      await settle();
+      expect(prefs.quality, 127);
+      expect(chosen(), 120);
+
+      prefs.preferHdr = true;
+      session.playEpisode(session.episodes[1]);
+      await settle();
+      expect(chosen(), 126);
+    });
+
+    test('自动 chooses the part playing again by the pref as it stands, its ceiling already saved', () async {
+      vip = true;
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 126);
+      prefs.preferHdr = false;
+      await session.setAutoQuality();
+      await settle();
+      expect(prefs.quality, 127);
+      expect(chosen(), 120);
+      expect(controller.preferHdr, isFalse);
+    });
+
+    test('a tap on a quality still saves that quality: 杜比视界 picked with it off plays', () async {
+      vip = true;
+      prefs.preferHdr = false;
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      expect(chosen(), 120);
+      await session.setQuality(126);
+      await settle();
+      expect(prefs.quality, 126);
+      expect(chosen(), 126);
+    });
+
+    test("without 大会员 自动's ceiling is 1080P, so no 大会员 stream is chosen", () async {
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      await session.setAutoQuality();
+      await settle();
+      expect(prefs.quality, 80);
+      expect(chosen(), 80);
+    });
+
+    test("竖屏's next video, warmed after it changed over the page, is chosen as its open will and plays from the warm",
+        () async {
+      const nextBv = 'BV1Nx411c7mD';
+      const nextCid = 222;
+      final nextDetail = VideoDetail.fromJson({
+        'bvid': nextBv,
+        'aid': 2,
+        'title': '下一个',
+        'owner': {'mid': 3, 'name': 'UP'},
+        'pages': [
+          {'cid': nextCid, 'page': 1, 'part': '', 'duration': 60},
+        ],
+      });
+      final session = makeSession(on: logged());
+      await controller.openVideo(bv, cid: p1);
+      await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
+      expect(engine.warmed.single.choice.video.id, 126);
+
+      // 清晰度设置 over the page. Its cover drops the warm too (PagePlayback), which here is left to the ask again.
+      session.active = false;
+      prefs.preferHdr = false;
+      session.active = true;
+      expect(controller.preferHdr, isTrue, reason: 'the part playing keeps its choice');
+      await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
+      expect(engine.warmed.map((request) => request.choice.video.id), [126, 120]);
+
+      await controller.openVideo(nextBv, cid: nextCid);
+      final load = choices.events.where((event) => event.msg == 'load').last;
+      expect(load.f['warm']?.toJson(), 'hit');
+      expect(controller.playing?.quality, 120);
+    });
+
+    test('an offline page leaves it alone', () {
+      prefs.preferHdr = false;
+      final made = logged();
+      final session = PagePlayerSession(
+        controller: made,
+        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies)),
+        open: (_, {cid, followed = false}) {},
+        isVip: () => true,
+        isLoggedIn: () => true,
+        requestLogin: () {},
+        prefs: prefs,
+        playlist: _NoPlaylist(),
+      );
+      sessions.add(session);
+      expect(made.preferHdr, isTrue);
+    });
+  });
+}
+
+final class _NoPlaylist extends ChangeNotifier implements SessionPlaylist {
+  @override
+  List<Episode> get episodes => const [];
+
+  @override
+  String? coverFileOf(int cid) => null;
 }
 
 /// A controller whose switches fail outright.
@@ -1151,7 +2409,7 @@ final class _RefusingController extends PlaybackController {
   Future<void> setMode(PlaybackMode mode) => Future.error(StateError('mode refused'));
 
   @override
-  Future<void> setQuality(int quality) => Future.error(StateError('quality refused'));
+  Future<void> setQuality(int quality, {bool? preferHdr}) => Future.error(StateError('quality refused'));
 
   @override
   Future<void> setCodec(VideoCodec codec) => Future.error(StateError('codec refused'));

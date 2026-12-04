@@ -10,7 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../app/swipe_back_route.dart';
 import '../comments/composer_model.dart' show PickedPicture;
-import '../comments/picture_attach.dart' show PickFailure, withoutLocation;
+import '../comments/picture_attach.dart' show PickFailure, askPhotoAccess, withoutLocation;
 import '../history/history_glyphs.dart' show HistoryBackPainter;
 import '../home/feed_model.dart' show requestFailureMessage;
 import '../shared/menu.dart' show PressHighlight;
@@ -44,8 +44,13 @@ Future<FavFolder?> openNewFolder(BuildContext context, {required CreateFolder cr
       ),
     );
 
-/// 封面's picture from the library or the camera, without asking for library access.
-Future<CoverPick> pickFolderCover(ImageSource source, {ImagePicker? picker}) async {
+/// 封面's picture from the library (after [askAccess]) or the camera.
+Future<CoverPick> pickFolderCover(
+  ImageSource source, {
+  ImagePicker? picker,
+  Future<void> Function() askAccess = askPhotoAccess,
+}) async {
+  if (source == ImageSource.gallery) await askAccess();
   final XFile? file;
   try {
     file = await (picker ?? ImagePicker()).pickImage(
@@ -220,7 +225,7 @@ class _NewFolderPageState extends State<NewFolderPage> {
         child: page!,
       ),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: BiliTheme.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Material(
           type: MaterialType.transparency,
           child: DefaultTextStyle(
@@ -419,7 +424,7 @@ class _NewFolderPageState extends State<NewFolderPage> {
                     height: FavouritesTheme.newThumbHeight,
                     child: _Thumbnail(key: const ValueKey('fav-new-cover-thumb'), bytes: bytes, busy: _uploading),
                   ),
-                const Positioned(
+                Positioned(
                   right: FavouritesTheme.chevronRight,
                   top: (FavouritesTheme.newCoverHeight - FavouritesTheme.chevronHeight) / 2,
                   child: FavGlyphIcon(
@@ -541,7 +546,7 @@ class _Thumbnail extends StatelessWidget {
             cacheWidth: pixels,
             gaplessPlayback: true,
             excludeFromSemantics: true,
-            errorBuilder: (context, error, stack) => const ColoredBox(color: FavouritesTheme.tileEmpty),
+            errorBuilder: (context, error, stack) => ColoredBox(color: FavouritesTheme.tileEmpty),
           ),
           if (busy)
             const ColoredBox(
@@ -660,7 +665,7 @@ class _CoverSheetState extends State<_CoverSheet> with SingleTickerProviderState
                       children: [
                         _group(FavouritesTheme.coverSheetFill, [
                           _button('fav-new-cover-album', '从相册选择', () => widget.onChoose(ImageSource.gallery)),
-                          const SizedBox(
+                          SizedBox(
                             height: FavouritesTheme.coverSheetHairline,
                             child: ColoredBox(color: FavouritesTheme.coverSheetHairlineInk),
                           ),

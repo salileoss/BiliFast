@@ -172,6 +172,12 @@ class _FeedBigCardViewState extends State<FeedBigCardView> with TickerProviderSt
   @override
   void inlinePause() => _inline?.pause();
 
+  @override
+  void inlineRelease() => _inline?.release();
+
+  @override
+  ValueListenable<bool>? scrolling() => mounted ? scrollingOf(context) : null;
+
   FeedInlinePlayback _makeInline() {
     final host = widget.host!;
     final bvid = widget.card.bvid;
@@ -696,7 +702,7 @@ class _Progress extends StatelessWidget {
         return FractionallySizedBox(
           key: const ValueKey('big-card-progress'),
           widthFactor: share,
-          child: const SizedBox(
+          child: SizedBox(
             height: FeedBigCardTheme.progress,
             child: ColoredBox(color: FeedBigCardTheme.progressInk),
           ),
@@ -724,7 +730,7 @@ class _TitleBand extends StatelessWidget {
   final VoidCallback onLike;
   final VoidCallback onMore;
 
-  static const _title = TextStyle(
+  static TextStyle get _title => TextStyle(
     fontSize: FeedBigCardTheme.titleText,
     color: FeedBigCardTheme.title,
     height: FeedBigCardTheme.titleLine / FeedBigCardTheme.titleText,
@@ -838,7 +844,7 @@ class _TitleBand extends StatelessWidget {
             key: const ValueKey('big-card-more'),
             behavior: HitTestBehavior.opaque,
             onTap: onMore,
-            child: const Center(
+            child: Center(
               child: Icon(Icons.more_vert, size: BiliMetrics.cardFooterText + 4, color: BiliColors.secondaryText),
             ),
           ),

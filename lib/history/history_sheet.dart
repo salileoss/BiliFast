@@ -128,10 +128,7 @@ class _HistorySheetState extends State<HistorySheet> with SingleTickerProviderSt
   }
 }
 
-Widget _text(String text, double size, Color color) => Transform.translate(
-  offset: Offset(0, HistoryTheme.sheetTextDrop),
-  child: Text(text, style: _style(size, color)),
-);
+Widget _text(String text, double size, Color color) => Text(text, style: _style(size, color));
 
 TextStyle _style(double size, Color color) => TextStyle(
   fontFamily: BiliFonts.family,
@@ -181,7 +178,7 @@ class _Sheet extends StatelessWidget {
                       Container(
                         width: HistoryTheme.sheetCircle,
                         height: HistoryTheme.sheetCircle,
-                        decoration: const BoxDecoration(color: HistoryTheme.sheetCircleFill, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: HistoryTheme.sheetCircleFill, shape: BoxShape.circle),
                         child: const CustomPaint(painter: HistorySharePainter()),
                       ),
                       const SizedBox(height: HistoryTheme.sheetLabelGap),
@@ -193,7 +190,7 @@ class _Sheet extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(
+        SizedBox(
           height: HistoryTheme.sheetDivider,
           child: ColoredBox(color: HistoryTheme.sheetDividerInk),
         ),
@@ -227,7 +224,7 @@ class _Sheet extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(
+        SizedBox(
           height: HistoryTheme.sheetBand,
           child: ColoredBox(color: HistoryTheme.sheetBandFill),
         ),

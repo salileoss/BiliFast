@@ -29,6 +29,21 @@ class PlayerReserve extends InheritedWidget {
   bool updateShouldNotify(PlayerReserve oldWidget) => oldWidget.height != height;
 }
 
+/// Room after a tab's content so it can always scroll its reserve away: a short list (评论's first page still out, a
+/// few comments) then takes the offset that holds the box at the other tab's height, where it would sit at its top
+/// and spring the box back to full (30, the first visit to 评论).
+class ReserveRoom extends StatelessWidget {
+  const ReserveRoom({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final room = PlayerReserve.of(context) + constraints.viewportMainAxisExtent - constraints.precedingScrollExtent;
+      return SliverToBoxAdapter(child: SizedBox(height: math.max(0, room)));
+    },
+  );
+}
+
 /// [PlayerReserve] at [collapse]'s reserve, following it through a change of shape without rebuilding [child]: only
 /// the lists' gaps (each tab reads it in a Builder around its gap) rebuild, in the frame the box changes and their
 /// offsets are kept.
@@ -337,7 +352,57 @@ class CollapsingPlayer extends ChangeNotifier {
       final offset = tabs.offsetOf(tab);
       if (offset < (_from[tab] ?? 0)) _from[tab] = math.max(0, offset);
     }
+    _keepInStep();
     _update();
+  }
+
+  /// The tab out of sight scrolls on with the shown one as far as it must to be at the box's height, so switching
+  /// tabs never grows the box back: the official page keeps it small whichever tab shrank it. A tab further down
+  /// keeps its content where it is and takes the box's height by its pause point instead, so a swipe to it doesn't
+  /// shrink the box either (30): the box is one height whichever tab shows.
+  void _keepInStep() {
+    if (_only != null || _steppingIn || (!_paused && _grow.isAnimating)) return;
+    final position = tabs.position;
+    if ((position - position.roundToDouble()).abs() > 1e-6) return;
+    final shown = PageTab.values[position.round().clamp(0, PageTab.values.length - 1)];
+    final height = _following(shown).$1;
+    for (final tab in PageTab.values) {
+      if (tab == shown) continue;
+      final needed = _offsetAt(tab, height);
+      final offset = tabs.offsetOf(tab);
+      if (offset > needed + 1e-6) {
+        if (_paused && _following(tab).$1 < height - 1e-6) _from[tab] = _pauseFor(offset, height);
+        continue;
+      }
+      if (offset >= needed - 1e-6) continue;
+      final positions = tabs.scrollOf(tab).positions;
+      if (positions.isEmpty) {
+        tabs.carry(tab, needed);
+        continue;
+      }
+      final scroll = positions.last;
+      if (!scroll.hasContentDimensions) continue;
+      _steppingIn = true;
+      try {
+        scroll.jumpTo(math.min(needed, scroll.maxScrollExtent));
+      } finally {
+        _steppingIn = false;
+      }
+    }
+  }
+
+  bool _steppingIn = false;
+
+  /// The pause point at which a tab at [offset], further down than the box's [height] asks, holds it at that height:
+  /// past `full - floor` the start is the floor, so the height is the floor less what is scrolled after the point. An
+  /// upright video's box taller than 16:9 can't be held that far down, and takes the tallest it can there.
+  double _pauseFor(double offset, double height) => math.min(offset, height + offset - _floor);
+
+  /// The offset at which [tab] would hold the box at [height].
+  double _offsetAt(PageTab tab, double height) {
+    if (!_paused) return _full - height;
+    final from = _from[tab] ?? 0;
+    return from + playingHeight(full: _full, floor: _floor, offset: from) - height;
   }
 
   (double, double) _compute() {

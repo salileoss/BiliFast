@@ -103,6 +103,28 @@ final class HighlightRun {
   String toString() => highlighted ? '<$text>' : text;
 }
 
+/// The grey word in the empty search field: [showName] is drawn and [keyword] is what 搜索 with the field empty
+/// searches. The shown text can carry a note the keyword doesn't (`某某 ·2小时前更新`).
+final class SearchDefaultWord {
+  const SearchDefaultWord({required this.keyword, required this.showName});
+
+  /// A word shown as it is searched.
+  const SearchDefaultWord.plain(String word) : keyword = word, showName = word;
+
+  final String keyword;
+  final String showName;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SearchDefaultWord && other.keyword == keyword && other.showName == showName;
+
+  @override
+  int get hashCode => Object.hash(keyword, showName);
+
+  @override
+  String toString() => 'SearchDefaultWord($keyword, $showName)';
+}
+
 /// One of bilibili热搜's words (52); [icon] is the picture of its 热 or 新 badge, if it has one.
 final class HotWord {
   const HotWord({required this.keyword, required this.showName, this.icon});
@@ -204,6 +226,7 @@ final class SearchVideo {
     required this.title,
     required this.author,
     required this.mid,
+    this.face = '',
     required this.cover,
     required this.play,
     required this.danmaku,
@@ -225,6 +248,7 @@ final class SearchVideo {
       title: HighlightedText.parse(object.text('title') ?? ''),
       author: object.text('author') ?? '',
       mid: object.count('mid'),
+      face: _secure(object.text('upic') ?? ''),
       cover: _secure(object.text('pic') ?? ''),
       play: object.count('play'),
       danmaku: object.count('video_review', 'danmaku'),
@@ -238,6 +262,9 @@ final class SearchVideo {
   final HighlightedText title;
   final String author;
   final int mid;
+
+  /// The uploader's face, an https URL; the answer's are protocol-relative.
+  final String face;
 
   /// An https URL; the answer's are protocol-relative.
   final String cover;
@@ -269,6 +296,7 @@ final class SearchVideo {
       other.title == title &&
       other.author == author &&
       other.mid == mid &&
+      other.face == face &&
       other.cover == cover &&
       other.play == play &&
       other.danmaku == danmaku &&
@@ -276,7 +304,7 @@ final class SearchVideo {
       other.published == published;
 
   @override
-  int get hashCode => Object.hash(aid, bvid, title, author, mid, cover, play, danmaku, duration, published);
+  int get hashCode => Object.hash(aid, bvid, title, author, mid, face, cover, play, danmaku, duration, published);
 }
 
 /// An uploader row of 用户 (60).

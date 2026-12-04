@@ -124,8 +124,8 @@ void main() {
       expect(collapse.height, full - 40, reason: 'shrinking from where it was scrolled back to');
     });
 
-    testWidgets('switching tabs follows the shown tab from its own pause point, the height passing between the two '
-        'with the swipe', (tester) async {
+    testWidgets('switching tabs keeps the height the shown tab gave it: the tab out of sight scrolls on with it from '
+        'its own pause point', (tester) async {
       await host(tester);
       await showComments(tester);
       scroll(PageTab.comments).jumpTo(500);
@@ -135,15 +135,90 @@ void main() {
 
       scroll(PageTab.intro).jumpTo(100);
       expect(collapse.height, full - 100);
+      expect(tabs.offsetOf(PageTab.comments), 600, reason: '100 past its own pause point at 500');
       await showComments(tester);
-      expect(collapse.height, full, reason: 'scrolled while playing, not since the pause');
-      scroll(PageTab.comments).jumpTo(560);
-      expect(collapse.height, full - 60);
+      expect(collapse.height, full - 100);
+      scroll(PageTab.comments).jumpTo(660);
+      expect(collapse.height, full - 160);
+      expect(tabs.offsetOf(PageTab.intro), 160);
 
       tabs.pager.jumpTo(220);
       await tester.pump();
       expect(tabs.position, 0.5);
-      expect(collapse.height, closeTo(full - 80, 1e-9));
+      expect(collapse.height, closeTo(full - 160, 1e-9), reason: 'nothing to bounce through the swipe');
+    });
+
+    testWidgets('paused, 评论 scrolled to the bar keeps it the bar back on 简介 at its top; 简介 scrolled back up grows '
+        'it, and 评论 further down keeps its place and takes the same height, through the swipe too (30)', (tester) async {
+      await host(tester);
+      collapse.paused = true;
+      await showComments(tester);
+      scroll(PageTab.comments).jumpTo(2000);
+      expect(collapse.height, bar);
+
+      tabs.select(PageTab.intro, animate: false);
+      await tester.pump();
+      expect(collapse.height, bar);
+      expect(tabs.offsetOf(PageTab.intro), closeTo(reserve, 1e-9), reason: 'its content just under the bar');
+
+      scroll(PageTab.intro).jumpTo(reserve - 50);
+      expect(collapse.height, closeTo(bar + 50, 1e-9));
+      expect(tabs.offsetOf(PageTab.comments), 2000);
+
+      tabs.pager.jumpTo(220);
+      await tester.pump();
+      expect(tabs.position, 0.5);
+      expect(collapse.height, closeTo(bar + 50, 1e-9), reason: 'nothing to dip through the swipe');
+      await showComments(tester);
+      expect(collapse.height, closeTo(bar + 50, 1e-9));
+      expect(tabs.offsetOf(PageTab.comments), 2000, reason: '评论 keeps its content where it was read');
+
+      scroll(PageTab.comments).jumpTo(2010);
+      expect(collapse.height, closeTo(bar + 40, 1e-9));
+      scroll(PageTab.comments).jumpTo(1980);
+      expect(collapse.height, closeTo(bar + 70, 1e-9), reason: 'it grows as 评论 scrolls back up from there');
+    });
+
+    testWidgets('a first visit to 评论 while its first page is out keeps the bar: its room lets it take the offset (30)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(440, 956);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget loading() => CustomScrollView(
+        key: const PageStorageKey('评论'),
+        primary: true,
+        slivers: [
+          SliverToBoxAdapter(child: Builder(builder: (context) => SizedBox(height: PlayerReserve.of(context)))),
+          const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('loading'))),
+          const ReserveRoom(),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CollapseReserve(
+            collapse: collapse,
+            child: PageTabs(controller: tabs, intro: list('简介'), comments: loading()),
+          ),
+        ),
+      );
+      collapse.paused = true;
+      scroll(PageTab.intro).jumpTo(2000);
+      expect(collapse.height, bar);
+
+      await showComments(tester);
+      await tester.pumpAndSettle();
+      expect(tabs.offsetOf(PageTab.comments), closeTo(reserve, 1e-9));
+      expect(collapse.height, closeTo(bar, 1e-9));
+    });
+
+    testWidgets('a tab never laid out starts at the height the shown one gave the box', (tester) async {
+      await host(tester);
+      collapse.paused = true;
+      scroll(PageTab.intro).jumpTo(150);
+      expect(tabs.offsetOf(PageTab.comments), 150);
+      await showComments(tester);
+      expect(collapse.height, full - 150);
     });
 
     testWidgets('once it plays it grows back to full over 300 ms, never behind a scroll back to the top', (
@@ -656,11 +731,11 @@ void main() {
         'it) and keeps 评论\'s', (tester) async {
       collapse.width = 440;
       await host(tester);
-      scroll(PageTab.intro).jumpTo(reserve / 2);
-      collapse.paused = true;
       await showComments(tester);
       scroll(PageTab.comments).jumpTo(600);
       await showIntro(tester);
+      scroll(PageTab.intro).jumpTo(reserve / 2);
+      collapse.paused = true;
       const wider = 880.0;
       const widerReserve = wider / BiliMetrics.videoAspect - bar;
       collapse.turn(wider, sideways: true);
@@ -846,8 +921,8 @@ void main() {
     ) async {
       await show(tester, 0.5);
       await tester.tapAt(const Offset(220, 100));
-      await tester.tapAt(Offset(CollapseTheme.backLeft + 4, bar / 2));
-      await tester.tapAt(Offset(440 - CollapseTheme.moreRight, bar / 2));
+      await tester.tapAt(const Offset(CollapseTheme.backLeft + 4, bar / 2));
+      await tester.tapAt(const Offset(440 - CollapseTheme.moreRight, bar / 2));
       expect(calls, ['resume', 'resume', 'resume']);
 
       calls.clear();

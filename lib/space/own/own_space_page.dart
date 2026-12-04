@@ -163,6 +163,16 @@ class _OwnSpacePageState extends State<OwnSpacePage> with RouteAware {
       'bannerVideo': own.bannerVideo != null,
       'bannerLabel': own.bannerLabel != null,
     });
+    if (own.banner == null) return;
+    // The video's host name only: its path and query can carry a signature.
+    final video = own.bannerVideo;
+    Logger.shared.info(LogCategory.api, 'own space banner', {
+      ...own.bannerFacts,
+      'videoHost': video == null ? 'none' : (Uri.tryParse(video)?.host ?? 'unparsed'),
+      'backups': own.bannerVideoBackups.length,
+      'glyph': own.bannerLabel?.glyph.name ?? 'none',
+      'labelIcon': own.bannerLabel?.icon != null,
+    });
   }
 
   /// 主页, 投稿, 收藏 and 追番 as the profile orders them, 投稿 added when it has none; without the extras only 投稿
@@ -188,7 +198,7 @@ class _OwnSpacePageState extends State<OwnSpacePage> with RouteAware {
     final url = profile.own?.banner ?? profile.banner;
     if (url == null || url.isEmpty) return;
     final width = MediaQuery.sizeOf(context).width;
-    final alignY = profile.own?.bannerAlignY ?? 0;
+    final alignY = profile.own?.bannerAlignIn(width, OwnSpaceTheme.bannerHeight) ?? 0;
     final stream = OwnSpaceBanner.imageOf(context, url).resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     // A cached picture answers inside addListener, so each answer takes the listener off its own stream.
@@ -272,9 +282,13 @@ class _OwnSpacePageState extends State<OwnSpacePage> with RouteAware {
     final profile = _profile;
     final banner = profile?.own?.banner ?? profile?.banner;
     final collapsed = profile == null || _collapsed;
-    // Over a picture banner what it measured (light until then); over the default banner dark, and on the bar
+    // Over a picture banner what it measured (light until then); over the default banner by the mode, and on the bar
     // whatever its colour wants.
-    final lightStatus = collapsed ? look.lightStatus : banner != null && banner.isNotEmpty && (_bannerLight ?? true);
+    final lightStatus = collapsed
+        ? look.lightStatus
+        : banner != null && banner.isNotEmpty
+        ? (_bannerLight ?? true)
+        : BiliTheme.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: lightStatus ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       // Pushed on a plain route with no Material above it, text would otherwise take the app's fallback style.

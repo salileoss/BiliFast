@@ -244,6 +244,11 @@ final class EngineLease implements PlaybackEngine {
   }
 
   @override
+  void setIdle(String token, bool idle) {
+    if (!_released) engine.setIdle(token, idle);
+  }
+
+  @override
   void hint(String token, double? seconds) {
     if (!_released) engine.hint(token, seconds);
   }
@@ -251,6 +256,11 @@ final class EngineLease implements PlaybackEngine {
   @override
   void preconnect(List<String> urls) {
     if (!_released) engine.preconnect(urls);
+  }
+
+  @override
+  void promote(String token, {required double startSeconds}) {
+    if (!_released) engine.promote(token, startSeconds: startSeconds);
   }
 
   /// The CDN 节点 is the app's, not a page's.
@@ -265,6 +275,9 @@ final class EngineLease implements PlaybackEngine {
 
   @override
   Future<bool> ensureServing() => _call(() => _shared._ensureServing(engine));
+
+  @override
+  int get serverGeneration => engine.serverGeneration;
 
   @override
   Future<void> dispose() async {

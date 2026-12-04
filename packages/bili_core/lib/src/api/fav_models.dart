@@ -89,6 +89,7 @@ final class FavVideo {
     this.play = 0,
     this.danmaku = 0,
     this.favTime = 0,
+    this.parts = 0,
     this.invalid = false,
   });
 
@@ -111,6 +112,7 @@ final class FavVideo {
       play: counts?.count('play') ?? 0,
       danmaku: counts?.count('danmaku') ?? 0,
       favTime: object.count('fav_time'),
+      parts: object.count('page'),
       // 1: taken down, 9: deleted by its uploader (PiliPlus's reading).
       invalid: const {1, 9}.contains(object.count('attr')),
     );
@@ -130,6 +132,9 @@ final class FavVideo {
   final int play;
   final int danmaku;
   final int favTime;
+
+  /// How many parts the video has; 0 when the answer didn't say.
+  final int parts;
   final bool invalid;
 }
 

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/offline/disk/background_trials.dart';
+import 'package:bilifast/offline/disk/wifi_gate.dart';
 import 'package:bilifast/offline/offline_host.dart';
 import 'package:bilifast/offline/offline_library.dart';
 import 'package:bilifast/offline/offline_models.dart';
@@ -16,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../playback/fakes.dart';
 
 /// The background session as a test drives it: every call recorded, takeBack answering [results] once.
-final class FakeOfflineHost implements OfflineHost {
+base class FakeOfflineHost implements OfflineHost {
   FakeOfflineHost({this.backgroundTransfers = true});
 
   @override
@@ -202,6 +203,7 @@ final class Rig {
   Duration continuedStartWait = const Duration(seconds: 5);
   Duration continuedUpdateGap = const Duration(seconds: 2);
   Duration awayProgressGap = const Duration(seconds: 30);
+  OfflineWifiGate wifiGate = OfflineWifiGate.open;
 
   /// The signed URLs are good for two more hours.
   DateTime now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 7200) * 1000);
@@ -221,6 +223,7 @@ final class Rig {
       engine: () async => engine,
       host: host,
       codecMemory: memory,
+      wifiGate: wifiGate,
       trials: trials(),
       logger: logger,
       pictures: (url) async {

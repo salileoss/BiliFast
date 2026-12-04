@@ -21,6 +21,9 @@ final class FeedCard {
     this.big,
     this.ownerFace = '',
     this.published = 0,
+    this.idx,
+    this.trackId,
+    this.flowData,
   });
 
   factory FeedCard.fromJson(Object? json) {
@@ -51,9 +54,11 @@ final class FeedCard {
 
   /// A card of the official app's feed (`/x/v2/feed/index`), which the caller has already found to be a video.
   /// Its counts come as the cover's text ("10.4万", "-"), kept to show as sent. The big card (`inline_av_v2`) has no
-  /// top-level bvid (its share_plane does) and names its reason in `rcmd_reason_style`.
+  /// top-level bvid (its share_plane does) and names its reason in `rcmd_reason_style`. The iPhone identity's cards
+  /// name their track data beside `idx`; the `uri` repeats it, and is read where the card itself doesn't.
   factory FeedCard.fromOfficial(Object? json) {
     final object = JsonObject.from(json);
+    final link = Uri.tryParse(object.text('uri') ?? '')?.queryParameters ?? const <String, String>{};
     final player = object.nested('player_args');
     final args = object.nested('args');
     final param = int.tryParse(object.text('param') ?? '');
@@ -88,7 +93,7 @@ final class FeedCard {
       ownerName: args?.text('up_name') ?? '',
       ownerMid: asInt(args?.map['up_id']) ?? 0,
       reason: reason,
-      isVertical: markedVertical || _uriVertical(object.text('uri')),
+      isVertical: markedVertical || _uriVertical(link),
       viewsText: views,
       danmakuText: danmaku,
       dislike: FeedDislike._from(object.map['three_point_v2'], goto: dislikeGoto, id: param ?? aid),
@@ -100,13 +105,16 @@ final class FeedCard {
             )
           : null,
       ownerFace: face ?? '',
+      idx: asInt(object.map['idx']),
+      trackId: _filled(object.text('track_id')) ?? _filled(link['trackid']),
+      flowData: _filled(object.text('report_flow_data')) ?? _filled(link['report_flow_data']),
     );
   }
 
+  static String? _filled(String? text) => text == null || text.isEmpty ? null : text;
+
   /// The official card's uri names the player's size, which is how the app itself tells a vertical video.
-  static bool _uriVertical(String? uri) {
-    if (uri == null) return false;
-    final query = Uri.tryParse(uri)?.queryParameters ?? const {};
+  static bool _uriVertical(Map<String, String> query) {
     final width = int.tryParse(query['player_width'] ?? '') ?? 0;
     final height = int.tryParse(query['player_height'] ?? '') ?? 0;
     final rotated = query['player_rotate'] == '1';
@@ -153,6 +161,14 @@ final class FeedCard {
   /// Unix seconds, 0 when unknown: the web feed's `pubdate` (the official feed sends none).
   final int published;
 
+  /// The official feed's own position number for the card, which the next request names; null on the web feed's.
+  final int? idx;
+
+  /// The official feed's `track_id` and `report_flow_data`, sent back with the reports of a play opened from the
+  /// card; null on the web feed's.
+  final String? trackId;
+  final String? flowData;
+
   String get id => bvid;
 
   @override
@@ -175,10 +191,13 @@ final class FeedCard {
       other.dislike == dislike &&
       other.big == big &&
       other.ownerFace == ownerFace &&
-      other.published == published;
+      other.published == published &&
+      other.idx == idx &&
+      other.trackId == trackId &&
+      other.flowData == flowData;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     aid,
     bvid,
     cid,
@@ -197,7 +216,10 @@ final class FeedCard {
     big,
     ownerFace,
     published,
-  );
+    idx,
+    trackId,
+    flowData,
+  ]);
 }
 
 /// What the official feed's big card (`inline_av_v2` / `large_cover_v9`) adds to a card: its 👍 and count.
@@ -337,6 +359,8 @@ final class HistoryItem {
     required this.title,
     required this.cover,
     required this.ownerName,
+    this.ownerMid = 0,
+    this.ownerFace = '',
     required this.progress,
     required this.duration,
     required this.viewAt,
@@ -363,6 +387,8 @@ final class HistoryItem {
       title: object.string('title') ?? '',
       cover: object.string('cover') ?? '',
       ownerName: object.string('author_name') ?? '',
+      ownerMid: object.integer('author_mid') ?? 0,
+      ownerFace: object.string('author_face') ?? '',
       progress: object.integer('progress') ?? 0,
       duration: object.integer('duration') ?? 0,
       viewAt: object.integer('view_at') ?? 0,
@@ -377,6 +403,8 @@ final class HistoryItem {
   final String title;
   final String cover;
   final String ownerName;
+  final int ownerMid;
+  final String ownerFace;
 
   /// Seconds watched; -1 means watched to the end.
   final int progress;
@@ -405,6 +433,8 @@ final class HistoryItem {
       other.title == title &&
       other.cover == cover &&
       other.ownerName == ownerName &&
+      other.ownerMid == ownerMid &&
+      other.ownerFace == ownerFace &&
       other.progress == progress &&
       other.duration == duration &&
       other.viewAt == viewAt &&
@@ -412,8 +442,8 @@ final class HistoryItem {
       other.part == part;
 
   @override
-  int get hashCode =>
-      Object.hash(aid, bvid, cid, title, cover, ownerName, progress, duration, viewAt, device, part);
+  int get hashCode => Object.hash(
+      aid, bvid, cid, title, cover, ownerName, ownerMid, ownerFace, progress, duration, viewAt, device, part);
 }
 
 /// Where the next page of history starts: the last row's target id and view time.

@@ -18,6 +18,8 @@ enum NativeInterfaceOrientation { portrait, landscapeLeft, landscapeRight, unkno
 
 enum NativeNetwork { wifi, cellular, none }
 
+enum NativeInterfaceStyle { system, light, dark }
+
 /// Rotation, brightness and volume for full screen (DeviceChannel.swift, DeviceControls.swift). The rules about
 /// when to rotate live in Dart (lib/device/orientation.dart); the host only applies masks and reports.
 @HostApi()
@@ -62,6 +64,42 @@ abstract class DeviceHostApi {
   /// Starts or stops battery and network reports to [DeviceEventApi.onStatus] for the status bar landscape full screen
   /// draws (04); one report comes at once on start. iOS's battery monitoring is on only while they are.
   void setStatusEvents(bool enabled);
+
+  /// The network the phone is on now (NetworkMonitor.swift's path), for 自动播放设置's Wi-Fi rules.
+  NativeNetwork network();
+
+  /// UIDevice's identifierForVendor, which the official app's watch reports carry; null while iOS has none yet
+  /// (before the first unlock after a restart).
+  String? idfv();
+
+  /// A sideloaded install's 到期提醒: asks iOS for alert and sound permission (UNUserNotificationCenter); true when
+  /// granted. Asked only after the user said 好 in the app's own alert.
+  @async
+  bool requestReminderPermission();
+
+  /// Replaces the one pending signature reminder with one delivered at [epochMs] (milliseconds since the epoch).
+  @async
+  void scheduleReminder(int epochMs, String title, String body);
+
+  void cancelReminder();
+
+  /// The alternate icon the home screen shows (an icon set named in ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES),
+  /// or null for the primary one.
+  String? alternateIconName();
+
+  /// Sets the home screen's icon; null goes back to the primary one. iOS shows its own alert after a change. Throws
+  /// when iOS refuses (no alternate icons on this device, or an unknown name).
+  @async
+  void setAlternateIconName(String? name);
+
+  /// Asks iOS for the whole photo library (PHPhotoLibrary's read-write), as the official app holds for its own
+  /// picture grid (220). iOS's picker needs no access, so the answer changes nothing; iOS asks only once.
+  @async
+  void requestPhotoAccess();
+
+  /// The app's windows drawn light or dark (深色模式), or as iOS is set: iOS's own sheets, alerts, pickers and the
+  /// keyboard follow it.
+  void setInterfaceStyle(NativeInterfaceStyle style);
 }
 
 @FlutterApi()
@@ -81,11 +119,16 @@ abstract class DeviceEventApi {
   /// ints, doubles and bools only.
   void onTurnLog(String kind, Map<String, Object?> fields);
 
-  /// The phone's network path changed and is up (NWPathMonitor). [interfaceChanged] when its interfaces or gateways
-  /// differ from the last path that was up, so the engine's speed measurements no longer hold.
+  /// The phone's network path changed and is up (NWPathMonitor), or its kind alone changed (the first path among
+  /// them). [interfaceChanged] when its interfaces or gateways differ from the last path that was up, so the engine's
+  /// speed measurements no longer hold.
   void onNetworkChanged(bool interfaceChanged);
 
   /// The battery's level (0 to 1, or -1 when iOS can't tell), whether it is charging or full on power, and the network
   /// the phone is on, after [DeviceHostApi.setStatusEvents] and whenever one of them changes.
   void onStatus(double battery, bool charging, NativeNetwork network);
+
+  /// iOS's own memory warning (UIApplication.didReceiveMemoryWarningNotification), unlike Flutter's low-memory notice,
+  /// which also comes on every trip to the background. [footprintMB] is the process's phys_footprint, or -1.
+  void onMemoryWarning(int footprintMB);
 }

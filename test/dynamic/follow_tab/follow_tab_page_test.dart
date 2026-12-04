@@ -13,11 +13,14 @@ import 'package:bilifast/shared/loading_tv.dart';
 import 'package:bilifast/space/own/own_space_page.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/skin/skin.dart';
+import 'package:bilifast/video/player_prefs.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../home/autoplay_rules.dart';
 import '../../home/skin_fixtures.dart';
 import '../../playback/fakes.dart' show Canned;
 import 'follow_fixtures.dart';
@@ -40,6 +43,12 @@ final class _FakeInlineCard implements FeedInlineCard {
 
   @override
   void inlinePause() => pauses++;
+
+  @override
+  void inlineRelease() {}
+
+  @override
+  ValueListenable<bool>? scrolling() => null;
 }
 
 /// A login page that logs in through [login] before answering.
@@ -348,6 +357,39 @@ void main() {
     expect(find.byType(FollowTabPage), findsOneWidget);
   });
 
+  testWidgets('the face sheet frosts the whole screen while it moves, only the strip above it once open', (tester) async {
+    await showShell(tester, api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces));
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    CustomClipper<Rect>? clipper() => tester
+        .widget<ClipRect>(
+          find.descendant(of: find.byKey(const ValueKey('face-sheet-frost')), matching: find.byType(ClipRect)),
+        )
+        .clipper;
+
+    await tester.tap(find.byKey(const ValueKey('follow-face-101')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(clipper(), isNull, reason: 'opening');
+    await settle(tester, 12);
+    final sheetTop = tester.getRect(find.byKey(const ValueKey('face-sheet'))).top;
+    expect(clipper()!.getClip(const Size(440, 956)).height, sheetTop + DynamicFeedTheme.sheetRadius);
+
+    await tester.tap(find.byKey(const ValueKey('face-sheet-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(clipper(), isNull, reason: 'closing');
+    await settle(tester, 12);
+    expect(find.byKey(const ValueKey('face-sheet')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('follow-face-101')));
+    await settle(tester, 12);
+    expect(clipper(), isNotNull);
+    await tester.tapAt(const Offset(400, 70));
+    await settle(tester, 12);
+    expect(find.byKey(const ValueKey('face-sheet')), findsNothing, reason: 'the frost above the sheet still closes it');
+  });
+
   testWidgets('cards play while 关注 shows with nothing over it: not under 首页, the face sheet or a page', (tester) async {
     await showShell(tester, routes: {'/other': (_) => const Scaffold(body: Text('other page'))});
     await tapTab(tester, HomeTab.follow);
@@ -378,6 +420,52 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await settle(tester, 12);
     expect(inline.playing, same(card));
+    inline.unregister(card);
+  });
+
+  testWidgets('关注 and the face sheet follow 动态视频是否自动播放, not 首页自动播放, read again when they show', (
+    tester,
+  ) async {
+    final prefs = autoplayRules()..homeAutoplay = AutoplayChoice.off;
+    final hosts = <FeedInlineHost>{};
+    FollowPosts.cardOverride = (item, inline) {
+      hosts.add(host = inline);
+      return SizedBox(height: 300, child: Text('post ${item.id}'));
+    };
+    await showShell(tester, api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces));
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    final inline = host!;
+    final card = _FakeInlineCard(const Rect.fromLTWH(0, 400, 440, 200));
+    inline.register(card);
+    await settle(tester, 2);
+    expect(inline.playing, same(card), reason: '首页自动播放 holds only 推荐');
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester, 2);
+    prefs.listAutoplay = AutoplayChoice.off;
+    final pauses = card.pauses;
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester, 2);
+    expect(inline.playing, isNull);
+    expect(card.plays, 1, reason: 'not played again');
+    expect(card.pauses, greaterThan(pauses));
+
+    await tester.tap(find.byKey(const ValueKey('follow-face-101')));
+    await settle(tester, 12);
+    final sheet = hosts.singleWhere((each) => !identical(each, inline));
+    final sheetCard = _FakeInlineCard(const Rect.fromLTWH(0, 400, 440, 200));
+    sheet.register(sheetCard);
+    await settle(tester, 2);
+    expect(sheet.playing, isNull);
+    onCellular(true);
+    prefs.listAutoplay = AutoplayChoice.always;
+    sheet.settle();
+    expect(sheet.playing, same(sheetCard), reason: '默认 plays on mobile data too');
+    prefs.listAutoplay = AutoplayChoice.wifiOnly;
+    sheet.settle();
+    expect(sheet.playing, isNull);
+    sheet.unregister(sheetCard);
     inline.unregister(card);
   });
 
@@ -610,6 +698,84 @@ void main() {
     expect(find.byKey(const ValueKey('face-sheet')), findsNothing);
     expect(rig.api.calls.sublist(before), ['ups offset=', 'feed all offset=']);
     semantics.dispose();
+  });
+
+  testWidgets("全部's first page hands its baseline to 关注's count, on the first show and each refresh; 视频's never", (
+    tester,
+  ) async {
+    final api = FakeDynamicApi(posts: posts(30), videoPosts: posts(12, from: 100), upList: faces);
+    final rig = await showShell(tester, api: api);
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(rig.badge.baselines, ['p0']);
+
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(rig.badge.baselines, ['p0', 'p0']);
+
+    await tester.tap(find.byKey(const ValueKey('follow-switch-video')));
+    await settle(tester);
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(rig.api.calls.where((call) => call.startsWith('feed video')), hasLength(2));
+    expect(rig.api.calls.where((call) => call == 'feed all offset='), hasLength(2), reason: '视频 refreshes alone');
+    expect(rig.badge.baselines, ['p0', 'p0']);
+  });
+
+  testWidgets('opened over its count, 关注 goes back to the top and refreshes as a tap while shown does', (tester) async {
+    final rig = await showShell(tester);
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    await tester.drag(find.byKey(const ValueKey('follow-list')), const Offset(0, -600));
+    await settle(tester);
+    expect(listScroll(tester).pixels, greaterThan(300));
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+
+    rig.badge.show(2);
+    await tester.pump();
+    rig.api.holds['feed'] = Completer<void>();
+    final before = rig.api.calls.length;
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester, 12);
+    expect(rig.badge.clears, 1);
+    expect(listScroll(tester).pixels, 0);
+    expect(find.byKey(const ValueKey('follow-reload')), findsOneWidget);
+    expect(rig.api.calls.sublist(before), ['ups offset=', 'feed all offset=']);
+
+    rig.api.holds.remove('feed')!.complete();
+    await settle(tester);
+    expect(find.byKey(const ValueKey('follow-reload')), findsNothing);
+    expect(rig.badge.baselines, ['p0', 'p0']);
+  });
+
+  testWidgets('opened over its count while 视频 shows, 关注 asks 全部 again too, so its baseline moves', (tester) async {
+    final api = FakeDynamicApi(posts: posts(30), videoPosts: posts(12, from: 100), upList: faces);
+    final rig = await showShell(tester, api: api);
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('follow-switch-video')));
+    await settle(tester);
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    final before = rig.api.calls.length;
+
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(rig.api.calls.length, before, reason: 'at 0 it only shows');
+
+    await tapTab(tester, HomeTab.home);
+    await settle(tester);
+    rig.badge.show(3);
+    await tester.pump();
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    expect(
+      rig.api.calls.sublist(before),
+      unorderedEquals(['feed all offset=', 'ups offset=', 'feed video offset=', 'bangumi page=1']),
+    );
+    expect(rig.badge.baselines, ['p0', 'p0']);
+    expect(find.text('post p100'), findsOneWidget, reason: '视频 still shows');
   });
 
   testWidgets('logging out while 关注 shows with the face sheet open closes it, empties the tab for the login prompt '

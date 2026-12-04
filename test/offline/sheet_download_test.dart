@@ -1,8 +1,9 @@
-import 'package:bili_core/api.dart' show Dash;
+import 'package:bili_core/api.dart' show Dash, VideoPage, VideoView;
 import 'package:bilifast/device/orientation.dart';
 import 'package:bilifast/offline/fake_offline_library.dart';
 import 'package:bilifast/offline/offline_models.dart';
 import 'package:bilifast/offline/offline_size.dart';
+import 'package:bilifast/offline/sheet/download_entries.dart';
 import 'package:bilifast/offline/sheet/download_mark.dart';
 import 'package:bilifast/offline/sheet/download_rows.dart';
 import 'package:bilifast/offline/sheet/sheet_art.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../player_ui/panels/sheet_rig.dart';
+import '../support/fake_player_session.dart';
 
 void main() {
   int estimate(int quality, int seconds) => estimateBytes(dash, quality: quality, seconds: seconds)!;
@@ -139,7 +141,7 @@ void main() {
       tester,
     ) async {
       final session = singleVideo();
-      final request = OfflineRequest(
+      const request = OfflineRequest(
         bvid: 'BV1single',
         aid: 11,
         cid: 501,
@@ -172,7 +174,7 @@ void main() {
     });
 
     testWidgets('a paused part resumes on a tap', (tester) async {
-      final request = OfflineRequest(
+      const request = OfflineRequest(
         bvid: 'BV1single',
         aid: 11,
         cid: 501,
@@ -266,8 +268,72 @@ void main() {
     await tester.pumpAndSettle();
     final request = rig.library.enqueued.single.parts.single;
     expect((request.bvid, request.aid, request.cid, request.duration), ('BV1ep3', 803, 703, 433));
-    expect(request.collection, const OfflineCollection(id: 4001, title: '星铁'));
+    expect(request.collection, const OfflineCollection(id: 4001, title: '星铁', index: 3), reason: 'its place kept');
     expect((request.ownerMid, request.ownerName), (9, '问寒不留白'));
+  });
+
+  group("a 合集 episode's place", () {
+    Map<String, Object?> episode(int n) => {
+      'aid': 800 + n,
+      'bvid': 'BV1ep$n',
+      'cid': 700 + n,
+      'title': '第$n集',
+      'arc': {'pic': '', 'duration': 100},
+    };
+
+    FakePlayerSession inSeason(VideoView video, VideoPage part, {required bool inParts}) => FakePlayerSession()
+      ..video = video
+      ..part = part
+      ..detail = detailJson({
+        'bvid': video.bvid,
+        'aid': video.aid,
+        'title': video.title,
+        'owner': {'mid': 9, 'name': 'UP', 'face': ''},
+        'pages': [
+          for (final page in video.pages) {'cid': page.cid, 'page': page.page, 'part': page.part, 'duration': 100},
+        ],
+        'ugc_season': {
+          'id': 4001,
+          'title': '星铁',
+          'sections': [
+            {'id': 1, 'title': '上', 'episodes': [episode(0), episode(1)]},
+            {'id': 2, 'title': '下', 'episodes': [episode(2), episode(3), episode(4)]},
+          ],
+        },
+      })
+      ..title = video.title
+      ..episodesAreParts = inParts;
+
+    test('is counted across every section, from 0', () {
+      const page = VideoPage(cid: 703, page: 1, part: '', duration: 100);
+      final session = inSeason(
+        const VideoView(bvid: 'BV1ep3', aid: 803, title: '第3集', owner: 'UP', pages: [page]),
+        page,
+        inParts: false,
+      );
+      final entries = downloadEntries(session);
+      expect([for (final entry in entries) (entry.cid, entry.request.collection?.index)], [
+        (702, 2),
+        (703, 3),
+        (704, 4),
+      ]);
+    });
+
+    test("is a multi-part episode's for each of its parts", () {
+      const pages = [
+        VideoPage(cid: 701, page: 1, part: '开头', duration: 100),
+        VideoPage(cid: 711, page: 2, part: '结尾', duration: 100),
+      ];
+      final session = inSeason(
+        const VideoView(bvid: 'BV1ep1', aid: 801, title: '第1集', owner: 'UP', pages: pages),
+        pages[0],
+        inParts: true,
+      );
+      expect([for (final entry in downloadEntries(session)) (entry.cid, entry.request.collection?.index)], [
+        (701, 1),
+        (711, 1),
+      ]);
+    });
   });
 
   testWidgets('every row answers an accessibility press with its title and state', (tester) async {

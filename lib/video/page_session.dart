@@ -4,7 +4,8 @@ import 'dart:math' show max;
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/engine.dart' show PlaybackMode;
-import 'package:bili_core/logic.dart' as logic show Autoplay, LoopMode, NextPlay, NextReplay, NextStop, PlayItem;
+import 'package:bili_core/logic.dart' as logic
+    show Autoplay, LoopMode, NextPlay, NextReplay, NextStop, PlayItem, QualityRules;
 import 'package:bili_core/shared.dart' show MonotonicClock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -16,14 +17,45 @@ import '../playback/overlay_stats.dart';
 import '../playback/playback_controller.dart';
 import '../player/bili_player.dart';
 import '../player/playback_clock.dart';
+import '../player_ui/player_notes.dart';
 import '../player_ui/player_readout.dart';
+import '../shared/image_disk_cache.dart';
+import '../shared/remote_image.dart' show secureImageUrl;
 import 'player_prefs.dart';
 import 'player_session.dart';
 
 /// Plays another part or video on the same playback: PagePlayback opens it, so its watch reports stay right.
-typedef SessionOpen = void Function(String bvid, {int? cid});
+/// [followed] when it follows the one that just ended on its own, with nobody asking.
+typedef SessionOpen = void Function(String bvid, {int? cid, bool followed});
 
 typedef PeriodicTimer = Timer Function(Duration period, void Function() tick);
+
+/// A picture file on the phone for the cover at [url], for the lock screen; [CoverMissing] when there is none.
+typedef CoverFile = Future<String> Function(String url);
+
+/// Why there is no cover file: `no cache`, `empty` (the answer had no bytes) or `store failed`; never the address.
+final class CoverMissing implements Exception {
+  const CoverMissing(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'CoverMissing: $reason';
+}
+
+/// [ImageDiskCache]'s copy of [url], once written.
+Future<String> cachedCoverFile(String url) async {
+  final cache = ImageDiskCache.shared;
+  if (cache == null) throw const CoverMissing('no cache');
+  var empty = false;
+  final file = await cache.storedFile(
+    url,
+    headers: BiliClient.mediaHeaders,
+    onDownloaded: (download) => empty = download.bytes == 0,
+  );
+  if (file == null) throw CoverMissing(empty ? 'empty' : 'store failed');
+  return file.path;
+}
 
 /// A timestamp in the description seeks there and plays, as Swift's `activate(.timestamp)` does.
 extension SeekAndPlay on PlayerSession {
@@ -81,6 +113,9 @@ abstract interface class SessionPlaylist implements Listenable {
   /// In order; [Episode.current] is left false, the session sets it.
   List<Episode> get episodes;
 
+  /// The cover saved with part [cid], for the lock screen; null when none was saved.
+  String? coverFileOf(int cid);
+
   void dispose();
 }
 
@@ -89,6 +124,11 @@ abstract interface class SessionPlaylist implements Listenable {
 /// play it starts (play, 重播, a timestamp), so another page's small window closes first. With a [playlist] it is an
 /// offline page's: the cached videos stand in for the parts and the 合集, and it fetches nothing (no related videos,
 /// 看点 or seek frames) and changes no quality, codec or mode.
+///
+/// 后台听视频 keeps the video playing with the app away, and then 后台连播 opens the next one on the same controller when
+/// it ends. Once a page has shown its video playing, the lock screen shows it ([NowPlayingInfo], given up when the page
+/// lets the player go, or once paused while covered) and its buttons reach the session; 推荐's card, which never shows
+/// on a page, sets nothing.
 class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver implements PlayerSession {
   PagePlayerSession({
     required PlaybackController controller,
@@ -102,6 +142,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     this._willPlay,
     PlayerPrefs? prefs,
     SessionPlaylist? playlist,
+    CoverFile? coverFile,
     MonotonicClock? clock,
     PeriodicTimer? periodic,
     StartTimer? startTimer,
@@ -109,7 +150,9 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   })  : _controller = controller,
         _accountChanges = accountChanges,
         _prefs = prefs ?? PlayerPrefs.shared,
+        _pageDanmaku = danmakuAtStart(prefs ?? PlayerPrefs.shared),
         _playlist = playlist,
+        _coverFile = coverFile ?? cachedCoverFile,
         _monotonic = clock ?? MonotonicClock.system,
         _periodic = periodic ?? _systemPeriodic,
         _startTimer = startTimer ?? Timer.new,
@@ -117,12 +160,18 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     readout = PlayerReadout(clock: controller.clock, events: controller.player.events);
     final state = WidgetsBinding.instance.lifecycleState;
     _background = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    controller.inBackground = _background;
     WidgetsBinding.instance.addObserver(this);
     controller.addListener(_controllerChanged);
-    accountChanges?.addListener(notifyListeners);
-    playlist?.addListener(notifyListeners);
+    accountChanges?.addListener(_accountChanged);
+    playlist?.addListener(_playlistChanged);
+    readout.status.addListener(_statusChanged);
     _endings = controller.endings.listen((_) => unawaited(_handleEnd()));
+    _commands = controller.remoteCommands.listen(_remoteCommand);
+    _interruptions = controller.interruptions.listen(_interrupted);
+    _flacRefusals = controller.hiResRefusals.listen((_) => _flacRefused());
     _applyPrefs();
+    _applyBackgroundListen();
     _controllerChanged();
     // Made after the app went to the background (the controller comes asynchronously), no lifecycle change follows.
     if (_background && _active) _startBackgroundCheck();
@@ -134,7 +183,19 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   /// Auto picture in picture can report its start after the app is already in the background.
   static const backgroundGrace = Duration(seconds: 1);
 
+  /// A page shown again, or one taking a card's playback over, is still sliding in (CupertinoPageRoute's 500 ms) and
+  /// may then turn into full screen (up to 250 ms waiting for the turn, then 300 ms drawing it); a reopen for Hi-Res
+  /// would stop its picture mid-way, so it waits for [settled], or this long at most.
+  static const hiResSettle = Duration(milliseconds: 1500);
+
+  /// A pause this close before an interruption is reported is the one the interruption made.
+  static const interruptionPause = Duration(seconds: 1);
+
   static Timer _systemPeriodic(Duration period, void Function() tick) => Timer.periodic(period, (_) => tick());
+
+  /// The danmaku switch a page starts with, which its row shows before the session is made: the saved one under
+  /// 记忆弹幕开关状态, else on.
+  static bool danmakuAtStart(PlayerPrefs prefs) => !prefs.rememberDanmaku || prefs.danmakuOn;
 
   final PlaybackController _controller;
   final BiliClient _client;
@@ -147,11 +208,15 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   final VoidCallback? _willPlay;
   final PlayerPrefs _prefs;
   final SessionPlaylist? _playlist;
+  final CoverFile _coverFile;
   final MonotonicClock _monotonic;
   final PeriodicTimer _periodic;
   final StartTimer _startTimer;
   final Logger _logger;
   late final StreamSubscription<void> _endings;
+  late final StreamSubscription<RemoteCommand> _commands;
+  late final StreamSubscription<AudioInterruption> _interruptions;
+  late final StreamSubscription<void> _flacRefusals;
 
   @override
   late final PlayerReadout readout;
@@ -186,10 +251,54 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   /// The part [chapters] belong to, and the video [related] belongs to.
   logic.PlayItem? _chaptersFor;
   String? _relatedFor;
+  String? _relatedWaiting;
   logic.PlayItem? _current;
   PlaybackPhase? _phaseSeen;
   bool _disposed = false;
   bool _active = true;
+
+  /// What the lock screen was last told, and for which part; null while the lock screen isn't this page's.
+  NowPlayingInfo? _nowPlaying;
+  logic.PlayItem? _nowPlayingFor;
+
+  /// The lock screen is this page's but taken off it while [_heldAway]; it comes back on return.
+  bool _nowPlayingAway = false;
+
+  /// The cover asked for the lock screen, and its file once there.
+  String? _coverUrl;
+  String? _coverPath;
+
+  /// The cover asked for once more after its first ask got no file.
+  String? _coverRetried;
+
+  bool _wasPlaying = false;
+
+  /// When the player last went from playing to paused by itself, not at the page's ask.
+  double? _pausedAtMs;
+
+  /// When the page last asked the player to pause ([_pause]); forgotten once it plays again.
+  double? _pauseAskedAtMs;
+
+  /// It was playing, or the player had paused by itself within [interruptionPause], when the interruption under way
+  /// began.
+  bool _resumeAfterInterruption = false;
+
+  /// 推荐's card's ([holdForCard]), on AAC until a page shows it.
+  bool _hiResHeld = false;
+
+  /// The page's own danmaku switch, from [danmakuAtStart].
+  bool _pageDanmaku;
+
+  /// The controller's open whose picks last took the pref ([PlaybackController.opens]).
+  int? _hiResOpen;
+
+  /// The open whose picks last took 优先播放HDR清晰度.
+  int? _preferHdrOpen;
+
+  /// Hi-Res无损音质开启中 is up, waiting for the FLAC stream to play.
+  bool _hiResPending = false;
+  bool? _hiResOfferSeen;
+  Timer? _hiResSettle;
 
   /// What a new page starts with: the saved settings, at 1× and unmirrored (Swift kept those per page). Before the
   /// part is chosen none of these restarts anything.
@@ -199,6 +308,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     if (controller.mirrored) _quietly(() => controller.setMirrored(false), 'mirror');
     if (controller.fit != _prefs.fit) _quietly(() => controller.setFit(_prefs.fit), 'fit');
     if (offline) return;
+    _followPreferHdr();
     final mode = _prefs.btr ? PlaybackMode.btr : PlaybackMode.direct;
     if (controller.mode != mode) _quietly(() => controller.setMode(mode), 'mode');
     final quality = _prefs.quality;
@@ -207,6 +317,17 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     }
     final codec = _prefs.codec;
     if (codec != null && codec != controller.codec) _quietly(() => controller.setCodec(codec), 'codec');
+  }
+
+  /// Each open chooses by 优先播放HDR清晰度 as it stands then (清晰度设置 opens over the page), and so does 竖屏's next
+  /// video warmed ahead of its open; the part playing keeps what it opened with.
+  void _followPreferHdr() {
+    final controller = _controller;
+    if (offline) return;
+    controller.nextPreferHdr = _prefs.preferHdr;
+    if (controller.opens == _preferHdrOpen) return;
+    _preferHdrOpen = controller.opens;
+    controller.preferHdr = _prefs.preferHdr;
   }
 
   @override
@@ -275,6 +396,10 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
 
   @override
   List<Chapter> get chapters => _chapters;
+
+  @override
+  ValueListenable<DanmakuMaskInfo?> get danmakuMask => _danmakuMask;
+  final _danmakuMask = ValueNotifier<DanmakuMaskInfo?>(null);
 
   @override
   List<VideoCard> get related => _related;
@@ -410,11 +535,25 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   void _controllerChanged() {
     // Kept while covered too: the page can be shown again mid-open.
     if (videoShape != null) _shapeVertical = isVertical;
-    if (_disposed || !_active) return;
+    if (_disposed) return;
+    _followPreferHdr();
+    final offerChanged = _followHiRes();
+    if (!_active) {
+      if (offerChanged) notifyListeners();
+      // Only the lock screen follows it now, so it is taken off once a closed page's player lets its video go.
+      _updateNowPlaying();
+      return;
+    }
     _follow();
   }
 
-  /// Follows the controller's video: 看点 once per part, related videos once per video.
+  void _playlistChanged() {
+    notifyListeners();
+    _updateNowPlaying();
+  }
+
+  /// Follows the controller's video: 看点 and the 人像防挡 mask once per part, related videos once per video, from its
+  /// open.
   void _follow() {
     final video = _controller.video;
     final page = _controller.page;
@@ -432,13 +571,23 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
         _current = item;
         _ended = false;
       }
+      _updateNowPlaying();
       notifyListeners();
       return;
     }
-    if (video != null && video.bvid != _relatedFor) {
-      _relatedFor = video.bvid;
-      _related = const [];
-      unawaited(_loadRelated(video.bvid));
+    if (video != null) {
+      _askRelated(video.bvid);
+    } else if (_controller.requestedBvid case final requested?
+        when requested != _relatedFor && requested != _relatedWaiting) {
+      // A page asks as the open starts: the list needs only the video's id. A card's session is made active and set
+      // inactive at once, so the ask waits a microtask: a card asks only once a page takes it over, and one released
+      // first costs no call.
+      _relatedWaiting = requested;
+      scheduleMicrotask(() {
+        if (_relatedWaiting != requested) return;
+        _relatedWaiting = null;
+        if (!_disposed && _active && _controller.requestedBvid == requested) _askRelated(requested);
+      });
     }
     final item = video == null || page == null ? null : logic.PlayItem(bvid: video.bvid, cid: page.cid);
     if (item != null && item != _current) {
@@ -448,10 +597,23 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
         _chaptersFor = item;
         final known = _controller.playerInfoFor(item.cid);
         _chapters = known?.chapters ?? const [];
-        if (known == null) unawaited(_loadChapters(item));
+        _danmakuMask.value = known?.mask;
+        if (known == null) {
+          unawaited(_loadChapters(item));
+        } else {
+          _logMask(item.cid, known);
+        }
       }
     }
+    _updateNowPlaying();
     notifyListeners();
+  }
+
+  void _askRelated(String bvid) {
+    if (bvid == _relatedFor) return;
+    _relatedFor = bvid;
+    _related = const [];
+    unawaited(_loadRelated(bvid));
   }
 
   Future<void> _loadRelated(String bvid) async {
@@ -459,9 +621,16 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       final cards = await _client.related(bvid: bvid);
       if (_disposed || _relatedFor != bvid) return;
       _related = cards;
+      _updateNowPlaying();
       notifyListeners();
     } catch (error) {
-      _logger.warn(LogCategory.api, 'related failed', {'bvid': bvid, 'error': '$error'});
+      // A transport error's text carries the URL.
+      final code = switch (error) {
+        BiliAPIError(:final code) => code,
+        BiliHTTPError(:final status) => status,
+        _ => null,
+      };
+      _logger.warn(LogCategory.api, 'related failed', {'bvid': bvid, 'error': '${error.runtimeType}', 'code': ?code});
     }
   }
 
@@ -495,16 +664,28 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       final info = await _client.playerInfo(bvid: item.bvid, cid: item.cid);
       if (_disposed || _chaptersFor != item) return;
       _chapters = info.chapters;
+      _danmakuMask.value = info.mask;
+      _logMask(item.cid, info);
       notifyListeners();
     } catch (error) {
       _logger.warn(LogCategory.api, 'player info failed', {'bvid': item.bvid, 'cid': item.cid, 'error': '$error'});
     }
   }
 
+  /// A refused mask's host alone: its address is signed.
+  void _logMask(int cid, PlayerInfo info) {
+    final refused = info.refusedMaskHost;
+    _logger.info(LogCategory.player, 'danmaku mask info', {
+      'cid': cid,
+      'mask': info.mask != null ? 'present' : (refused != null ? 'refused' : 'none'),
+      'host': ?refused,
+    });
+  }
+
   @override
   void togglePlay() {
     if (readout.wantsPlay) {
-      _quietly(player.pause, 'pause');
+      _pause();
       return;
     }
     if (_ended || readout.status.value == PlayerStatus.ended) {
@@ -540,7 +721,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   }
 
   @override
-  Future<void> commitSeek(double seconds) async {
+  Future<void> commitSeek(double seconds, {bool precise = false}) async {
     // No duration yet, or it went with the video under the finger: the bar lets go rather than holding a target.
     if (duration.value <= 0) {
       cancelScrub();
@@ -551,8 +732,8 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     scrubbing.value = seconds;
     _setEnded(false);
     try {
-      final seeked = player.seek(seconds, precise: false);
-      _controller.userSeeked(seconds, precise: false);
+      final seeked = player.seek(seconds, precise: precise);
+      _controller.userSeeked(seconds, precise: precise);
       _onSeeked?.call(seconds);
       readout.refresh();
       await seeked;
@@ -602,11 +783,27 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   Future<String?> setMirrored(bool on) => _attempt(() => _controller.setMirrored(on), 'mirror', '切换镜像失败');
 
   @override
+  bool get backgroundListen => _prefs.backgroundListen;
+
+  @override
+  void setBackgroundListen(bool on) {
+    _prefs.backgroundListen = on;
+    _applyBackgroundListen();
+    notifyListeners();
+  }
+
+  void _applyBackgroundListen() {
+    final on = _prefs.backgroundListen;
+    _quietly(() => _controller.setBackgroundPlayback(on), 'background playback');
+  }
+
+  @override
   LoopMode get loop => _prefs.loop;
 
   @override
   void setLoop(LoopMode mode) {
     _prefs.loop = mode;
+    _updateNowPlaying();
     notifyListeners();
   }
 
@@ -670,16 +867,18 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       return;
     }
     _logger.info(LogCategory.ui, 'sleep timer fired');
-    _quietly(player.pause, 'pause');
+    _pause();
     setSleepTimer(null);
   }
 
   @override
-  bool get danmakuOn => _prefs.danmakuOn;
+  bool get danmakuOn => _pageDanmaku;
 
+  /// 记忆弹幕开关状态 is read at each toggle, not as the page starts: it can be turned on from this page's own ⋮.
   @override
   void setDanmakuOn(bool on) {
-    _prefs.danmakuOn = on;
+    _pageDanmaku = on;
+    if (_prefs.rememberDanmaku) _prefs.danmakuOn = on;
     notifyListeners();
   }
 
@@ -714,7 +913,19 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   int get quality => _controller.selectedQuality;
 
   @override
-  int get playingQuality => _controller.playing?.quality ?? quality;
+  int get playingQuality {
+    final playing = _controller.playing;
+    if (playing != null) return playing.quality;
+    final ceiling = quality;
+    // 自动 saves a ceiling (127), not what this part plays: until a stream is chosen, name the best the part offers under
+    // it, so a 4K-only video doesn't read 8K while it loads.
+    final offered = [
+      for (final option in qualities)
+        if (option.id == ceiling || (option.id < ceiling && (_prefs.preferHdr || !TrackSelector.isHdr(option.id))))
+          option.id,
+    ];
+    return offered.isEmpty ? ceiling : offered.reduce(max);
+  }
 
   @override
   String qualityName(int qn) => _controller.qualityName(qn);
@@ -726,8 +937,13 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   Future<String?> setQuality(int qn) {
     if (offline) return Future.value();
     _prefs.quality = qn;
-    return _attempt(() => _controller.setQuality(qn), 'quality', '切换清晰度失败');
+    return _attempt(() => _controller.setQuality(qn, preferHdr: _prefs.preferHdr), 'quality', '切换清晰度失败');
   }
+
+  /// Saves a ceiling rather than the quality it lands on: a saved 真彩 HDR or 杜比视界 counts as a hand pick, and a saved
+  /// quality below them never reaches them, so neither would follow a later change of 优先播放HDR清晰度.
+  @override
+  Future<String?> setAutoQuality() => setQuality(logic.QualityRules.autoCeiling(isVip: _isVip()));
 
   @override
   VideoCodec get codec => _controller.codec;
@@ -737,6 +953,110 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     if (offline) return Future.value();
     _prefs.codec = codec;
     return _attempt(() => _controller.setCodec(codec), 'codec', '切换编码失败');
+  }
+
+  /// Only 大会员 see it, whatever an answer carried.
+  @override
+  bool get hiResOffered => !offline && _isVip() && _controller.hiResOffered;
+
+  @override
+  bool get hiResOn => _prefs.hiRes;
+
+  /// What this page's picks take: the pref, for an account with 大会员; never for a card's playback or a cached part.
+  bool get _hiResWanted => !offline && !_hiResHeld && _prefs.hiRes && _isVip();
+
+  @override
+  Future<String?> setHiRes(bool on) async {
+    _prefs.hiRes = on;
+    final offered = hiResOffered;
+    _hiResPending = offered && on;
+    if (offered) notes.add(on ? 'Hi-Res无损音质开启中，请稍候' : 'Hi-Res无损音质已关闭');
+    notifyListeners();
+    final failure = await _attempt(
+      () => _controller.setHiRes(_hiResWanted, reopen: offered),
+      'hi-res',
+      '切换音质失败',
+    );
+    // The stream may already have been the FLAC one, with nothing to reopen.
+    if (!_disposed) _followHiRes();
+    return failure;
+  }
+
+  /// Every open picks by the pref as it stands then (another page may have changed it), and 开启中 is answered once
+  /// the FLAC stream plays. Says whether the offer changed.
+  bool _followHiRes() {
+    final controller = _controller;
+    if (controller.opens != _hiResOpen) {
+      _hiResOpen = controller.opens;
+      _hiResPending = false;
+      unawaited(controller.setHiRes(_hiResWanted, reopen: false));
+    }
+    if (controller.phase == PlaybackPhase.failed) _hiResPending = false;
+    if (_hiResPending && controller.playingFlac && controller.hasPlayed && controller.phase == PlaybackPhase.playing) {
+      _hiResPending = false;
+      notes.add('Hi-Res无损音质已开启');
+    }
+    final offered = hiResOffered;
+    final changed = offered != _hiResOfferSeen;
+    _hiResOfferSeen = offered;
+    return changed;
+  }
+
+  /// The wording is ours: no reference shows a refusal.
+  void _flacRefused() {
+    if (_disposed) return;
+    _hiResPending = false;
+    notes.add('Hi-Res无损音质开启失败');
+  }
+
+  void _accountChanged() {
+    notifyListeners();
+    _matchHiRes();
+  }
+
+  /// The part playing is put on the audio [_hiResWanted] says when the two differ, quietly: its open picked by an
+  /// account not yet known, a pref another page changed while this one was covered, or a card's AAC. While covered or
+  /// until the page is [settled] only the picks to come follow.
+  void _matchHiRes() {
+    if (_disposed) return;
+    final wanted = _hiResWanted;
+    if (!_active || _hiResSettle != null) {
+      unawaited(_controller.setHiRes(wanted, reopen: false));
+      return;
+    }
+    _quietly(() => _controller.matchHiRes(wanted), 'hi-res match');
+  }
+
+  void _settleHiRes() {
+    _hiResSettle?.cancel();
+    _hiResSettle = _startTimer(hiResSettle, settled);
+  }
+
+  @override
+  void settled() {
+    if (_disposed || _hiResSettle == null) return;
+    _hiResSettle!.cancel();
+    _hiResSettle = null;
+    _matchHiRes();
+  }
+
+  @override
+  void holdForCard() {
+    if (_disposed || _hiResHeld) return;
+    _hiResHeld = true;
+    unawaited(_controller.setHiRes(false, reopen: false));
+  }
+
+  @override
+  final notes = PlayerNotes();
+
+  @override
+  bool get chapterBar => _prefs.chapterBar;
+
+  @override
+  void setChapterBar(bool on) {
+    _prefs.chapterBar = on;
+    notifyListeners();
   }
 
   @override
@@ -760,11 +1080,14 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       await replay();
       return;
     }
+    // 后台连播 goes on as 自动连播 would, whatever 自动连播 says, with the related video after the last.
+    final listening = _background && !_controller.pictureInPicture;
+    final backgroundNext = listening && _prefs.backgroundListen && _prefs.backgroundNext;
     final step = logic.Autoplay.next(
       after: current,
       parts: _partItems,
       episodes: _episodeItems,
-      autoplay: autoplayNext,
+      autoplay: autoplayNext || backgroundNext,
       loop: switch (loop) {
         LoopMode.single => logic.LoopMode.single,
         LoopMode.list => logic.LoopMode.list,
@@ -775,15 +1098,25 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       case logic.NextReplay():
         await replay();
       case logic.NextPlay(:final item):
-        // The next part would play as audio only.
-        if (_background && !_controller.pictureInPicture) {
+        // Without 后台连播 the next part would play as audio only, unasked.
+        if (listening && !backgroundNext) {
           _logger.info(LogCategory.ui, 'autoplay skipped in the background', {'cid': item.cid});
           _setEnded(true);
           return;
         }
-        _logger.info(LogCategory.ui, 'autoplay', {'bvid': item.bvid, 'cid': item.cid});
-        _open(item.bvid, cid: item.cid);
+        _logger.info(LogCategory.ui, backgroundNext ? 'background autoplay' : 'autoplay', {
+          'bvid': item.bvid,
+          'cid': item.cid,
+        });
+        _open(item.bvid, cid: item.cid, followed: true);
       case logic.NextStop():
+        // In front the end screen offers the related videos; in the background nobody sees it, so the first one plays.
+        if (_related.firstOrNull case final card? when backgroundNext) {
+          _logger.info(LogCategory.ui, 'background autoplay', {'bvid': card.bvid, 'related': true});
+          _setEnded(false);
+          _open(card.bvid, followed: true);
+          return;
+        }
         _setEnded(true);
     }
   }
@@ -873,9 +1206,24 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   set active(bool value) {
     if (_disposed || value == _active) return;
     _active = value;
+    if (value) {
+      // Only holdForCard sets _hiResHeld: this is 推荐's card becoming the page, whose danmaku switch starts here.
+      if (_hiResHeld) _pageDanmaku = danmakuAtStart(_prefs);
+      _hiResHeld = false;
+      // 清晰度设置 over the page may have changed it.
+      _followPreferHdr();
+      // The picks to come take the pref at once; the part playing waits for the slide.
+      _settleHiRes();
+      _matchHiRes();
+    }
     if (!value) {
+      _hiResSettle?.cancel();
+      _hiResSettle = null;
       _pauseSleepTimer();
       _stopBackgroundChecks();
+      // A covered page doesn't come back by itself when a call ends: covering it decided that.
+      _resumeAfterInterruption = false;
+      _updateNowPlaying();
       return;
     }
     _resumeSleepTimer();
@@ -885,15 +1233,34 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _logger.info(LogCategory.ui, 'lifecycle', {
+      'state': state.name,
+      'active': _active,
+      'wantsPlay': readout.wantsPlay,
+      'pictureInPicture': _controller.pictureInPicture,
+      'backgroundListen': _prefs.backgroundListen,
+    });
+    // iOS reads the player's policy as the app leaves, and 设置's row may have changed it while the page was covered.
+    if (state == AppLifecycleState.inactive) _applyBackgroundListen();
     final background = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
     if (background == _background) return;
     _background = background;
+    _controller.inBackground = background;
     _stopBackgroundChecks();
     if (background && _active) _startBackgroundCheck();
+    _updateNowPlaying();
   }
 
+  /// 后台听视频 off, and the app away without the small window: iOS paused the video there, and nothing on the page
+  /// may play it.
+  bool get _heldAway => !_prefs.backgroundListen && _background && !_controller.pictureInPicture;
+
+  /// Pauses a video left playing in the background, unless 后台听视频 or the small window plays it on, and takes the
+  /// lock screen off.
   void _startBackgroundCheck() {
     _backgroundCheck?.cancel();
+    _backgroundCheck = null;
+    if (_prefs.backgroundListen) return;
     _backgroundCheck = _startTimer(backgroundGrace, () {
       _backgroundCheck = null;
       if (_disposed || !_active || !_background || _controller.pictureInPicture) return;
@@ -904,6 +1271,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
         _watchingLoad = true;
         readout.status.addListener(_loadStatusChanged);
       }
+      _updateNowPlaying();
     });
   }
 
@@ -924,7 +1292,219 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
 
   void _pauseInBackground() {
     _logger.info(LogCategory.ui, 'paused in the background');
+    _pause();
+  }
+
+  /// Every pause the page asks for, so an interruption beginning about then doesn't take it for its own; one asked
+  /// during an interruption isn't undone at its end either.
+  void _pause() {
+    _pauseAskedAtMs = _monotonic.nowMs();
+    if (_resumeAfterInterruption) {
+      _resumeAfterInterruption = false;
+      _updateNowPlaying();
+    }
     _quietly(player.pause, 'pause');
+  }
+
+  /// [atMs] is at most [interruptionPause] ago.
+  bool _justNow(double? atMs) => atMs != null && _monotonic.nowMs() - atMs <= interruptionPause.inMilliseconds;
+
+  void _statusChanged() {
+    final playing = readout.wantsPlay;
+    if (_wasPlaying && readout.status.value == PlayerStatus.paused) {
+      // The page's own pause lands well within [interruptionPause] of its ask.
+      _pausedAtMs = _justNow(_pauseAskedAtMs) ? null : _monotonic.nowMs();
+    }
+    final started = playing && !_wasPlaying;
+    _wasPlaying = playing;
+    if (started) {
+      _pauseAskedAtMs = null;
+      _resumeAfterInterruption = false;
+    }
+    // Told again as it starts, the lock screen comes back from another page's player that had it meanwhile.
+    _updateNowPlaying(again: started);
+  }
+
+  /// Whether the lock screen is this page's: not until its video plays on the page shown (a page shown again beside
+  /// another's small window leaves that one the lock screen), then while the page shows, its video plays or a resume
+  /// after an interruption is pending, so a covered page gives it up once paused.
+  bool get _holdsNowPlaying {
+    if (_active && readout.wantsPlay) return true;
+    final held = _nowPlaying != null || _nowPlayingAway;
+    return held && (_active || readout.wantsPlay || _resumeAfterInterruption);
+  }
+
+  /// [_heldAway] past [backgroundGrace] (the small window can report its start after the app is away), unless a resume
+  /// after an interruption is pending: the interruption's end goes to the player holding the lock screen.
+  bool get _offLockScreen => _heldAway && _backgroundCheck == null && !_resumeAfterInterruption;
+
+  /// What the lock screen shows of the page's video while it [_holdsNowPlaying]; none while [_offLockScreen], when
+  /// nothing on it may play the video.
+  NowPlayingInfo? _nowPlayingInfo(VideoView video, VideoPage page) {
+    if (!_holdsNowPlaying || _offLockScreen) return null;
+    return NowPlayingInfo(
+      title: video.title,
+      artist: video.owner ?? _detailOf(video.bvid)?.owner.name ?? '',
+      artworkPath: _playlist?.coverFileOf(page.cid) ?? _coverOf(video.bvid),
+      // ◀◀ always has somewhere to go: the part or episode before, else the start.
+      hasPrevious: true,
+      hasNext: next != null || _related.isNotEmpty,
+    );
+  }
+
+  VideoDetail? _detailOf(String bvid) => switch (_controller.detail) {
+        final detail? when detail.bvid == bvid => detail,
+        _ => null,
+      };
+
+  /// The cover's file once [_coverFile] has it; the first ask for a cover starts fetching it.
+  String? _coverOf(String bvid) {
+    if (offline) return null;
+    final cover = _detailOf(bvid)?.cover ??
+        _controller.season?.sections
+            .expand((section) => section.episodes)
+            .where((episode) => episode.bvid == bvid)
+            .firstOrNull
+            ?.cover;
+    if (cover == null || cover.isEmpty) return null;
+    final url = secureImageUrl(cover);
+    if (url == _coverUrl) return _coverPath;
+    _coverUrl = url;
+    _coverPath = null;
+    unawaited(_fetchCover(url));
+    return null;
+  }
+
+  Future<void> _fetchCover(String url) async {
+    String? path;
+    try {
+      path = await _coverFile(url);
+    } on CoverMissing catch (missing) {
+      _logger.info(LogCategory.ui, 'now playing cover missing', {'reason': missing.reason});
+    } catch (error) {
+      _logger.warn(LogCategory.ui, 'now playing cover failed', {'error': '${error.runtimeType}'});
+    }
+    if (_disposed || _coverUrl != url) return;
+    if (path == null) {
+      // The next update asks once more.
+      if (_coverRetried != url) {
+        _coverRetried = url;
+        _coverUrl = null;
+      }
+      return;
+    }
+    _coverPath = path;
+    _updateNowPlaying();
+  }
+
+  /// Sent when the info changes or another part plays, and [again] even when neither did; null once the player let its
+  /// video go.
+  void _updateNowPlaying({bool again = false}) {
+    if (_disposed) return;
+    final video = _controller.video;
+    final page = _controller.page;
+    if (video == null || page == null) {
+      // While the next part or video loads on the shown page, the lock screen keeps the last one rather than going
+      // blank.
+      if (_active && _controller.phase == PlaybackPhase.loading) return;
+      _nowPlayingAway = false;
+      _sendNowPlaying(null, null);
+      return;
+    }
+    final info = _nowPlayingInfo(video, page);
+    _nowPlayingAway = info == null && _offLockScreen && _holdsNowPlaying;
+    final item = info == null ? null : logic.PlayItem(bvid: video.bvid, cid: page.cid);
+    if (info == _nowPlaying && item == _nowPlayingFor && !(again && info != null)) return;
+    _sendNowPlaying(info, item);
+  }
+
+  void _sendNowPlaying(NowPlayingInfo? info, logic.PlayItem? item) {
+    if (info == null && _nowPlaying == null) return;
+    _nowPlaying = info;
+    _nowPlayingFor = item;
+    _quietly(() => _controller.setNowPlaying(info), 'now playing');
+  }
+
+  /// ◀◀'s part or 合集 episode: the one before the playing one, in the order [next] goes.
+  logic.PlayItem? get _previous {
+    final current = _current;
+    if (current == null) return null;
+    final siblings = [
+      for (final part in _partItems)
+        if (part.bvid == current.bvid) part,
+    ];
+    final index = siblings.indexWhere((part) => part.cid == current.cid);
+    if (index > 0) return siblings[index - 1];
+    final episodes = _episodeItems;
+    var position = episodes.indexWhere((episode) => episode.cid == current.cid);
+    if (position < 0) position = episodes.indexWhere((episode) => episode.bvid == current.bvid);
+    return position > 0 ? episodes[position - 1] : null;
+  }
+
+  /// The lock screen's, headphones' and car's buttons, while the lock screen shows this page's video and the page isn't
+  /// covered (one kept for the small window isn't).
+  void _remoteCommand(RemoteCommand command) {
+    if (_disposed || _nowPlaying == null) return;
+    final plays = switch (command.kind) {
+      RemoteCommandKind.play || RemoteCommandKind.next || RemoteCommandKind.previous => true,
+      RemoteCommandKind.toggle => !readout.wantsPlay,
+      RemoteCommandKind.pause || RemoteCommandKind.seek => false,
+    };
+    // A covered page's pause may not have landed yet, and a part opened under the page on top would play.
+    final ignored = !_active ? 'covered' : (plays && _heldAway ? 'held in the background' : null);
+    if (ignored != null) {
+      _logger.info(LogCategory.ui, 'remote command ignored', {'kind': command.kind.name, 'reason': ignored});
+      return;
+    }
+    switch (command.kind) {
+      case RemoteCommandKind.play:
+        if (!readout.wantsPlay) togglePlay();
+      case RemoteCommandKind.pause:
+        if (readout.wantsPlay) togglePlay();
+      case RemoteCommandKind.toggle:
+        togglePlay();
+      case RemoteCommandKind.seek:
+        if (command.seconds case final seconds?) unawaited(commitSeek(seconds));
+      case RemoteCommandKind.next:
+        // The page's ⏭, then the first related video after the last part, which the page's ⏭ doesn't offer.
+        if (next case final episode?) {
+          playEpisode(episode);
+        } else if (_related.firstOrNull case final card?) {
+          playRelated(card);
+        }
+      case RemoteCommandKind.previous:
+        if (_previous case final item?) {
+          _setEnded(false);
+          _open(item.bvid, cid: item.cid);
+        } else if (_ended) {
+          unawaited(replay());
+        } else {
+          unawaited(commitSeek(0));
+        }
+    }
+  }
+
+  /// The player paused itself when the interruption began, and its pause can reach here before or after the
+  /// interruption does.
+  void _interrupted(AudioInterruption event) {
+    if (_disposed) return;
+    if (event.began) {
+      // A pause the page asked for just before is no interruption's, landed or not.
+      _resumeAfterInterruption = !_justNow(_pauseAskedAtMs) && (readout.wantsPlay || _justNow(_pausedAtMs));
+      _updateNowPlaying();
+      return;
+    }
+    final resume = _resumeAfterInterruption && event.shouldResume && !readout.wantsPlay;
+    _resumeAfterInterruption = false;
+    if (resume && !_heldAway) {
+      _logger.info(LogCategory.player, 'resumed after the interruption');
+      _willPlay?.call();
+      _quietly(player.play, 'play');
+      return;
+    }
+    if (resume) _logger.info(LogCategory.player, 'not resumed in the background');
+    // No longer kept for the resume.
+    _updateNowPlaying();
   }
 
   /// A setter's work: a failure is logged and answered with [toast].
@@ -950,18 +1530,29 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_controllerChanged);
-    _accountChanges?.removeListener(notifyListeners);
+    _accountChanges?.removeListener(_accountChanged);
+    _hiResSettle?.cancel();
     _playlist
-      ?..removeListener(notifyListeners)
+      ?..removeListener(_playlistChanged)
       ..dispose();
     unawaited(_endings.cancel());
+    unawaited(_commands.cancel());
+    unawaited(_interruptions.cancel());
+    unawaited(_flacRefusals.cancel());
     _sleepTicker?.cancel();
     _stopBackgroundChecks();
     if (_speedingUp) _quietly(() => player.setRate(_controller.rate), 'speed up');
+    if (_nowPlaying != null) {
+      _nowPlaying = null;
+      _quietly(() => _controller.setNowPlaying(null), 'now playing');
+    }
+    readout.status.removeListener(_statusChanged);
     readout.dispose();
     scrubbing.dispose();
     _seekFrames.dispose();
+    _danmakuMask.dispose();
     sleepRemaining.dispose();
+    notes.dispose();
     super.dispose();
   }
 }

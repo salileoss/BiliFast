@@ -1,9 +1,11 @@
 import 'package:bili_core/api.dart'
-    show Chapter, Dash, QualityOption, VideoCard, VideoCodec, VideoDetail, VideoPage, VideoShot, VideoView;
+    show Chapter, DanmakuMaskInfo, Dash, QualityOption, VideoCard, VideoCodec, VideoDetail, VideoPage, VideoShot, VideoView;
 import 'package:bilifast/playback/overlay_stats.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/player/playback_clock.dart';
+import 'package:bilifast/player_ui/player_notes.dart';
 import 'package:bilifast/player_ui/player_readout.dart';
+import 'package:bilifast/shared/theme.dart' show LivePlayerTheme;
 import 'package:bilifast/video/player_session.dart';
 import 'package:flutter/foundation.dart';
 
@@ -63,6 +65,9 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
   List<Chapter> chapters = const [];
 
   @override
+  final ValueNotifier<DanmakuMaskInfo?> danmakuMask = ValueNotifier(null);
+
+  @override
   List<VideoCard> related = const [];
 
   @override
@@ -116,8 +121,8 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
   void wantSeekFrames() => calls.add('wantSeekFrames');
 
   @override
-  Future<void> commitSeek(double seconds) async {
-    calls.add('commitSeek $seconds');
+  Future<void> commitSeek(double seconds, {bool precise = false}) async {
+    calls.add(precise ? 'commitSeek $seconds precise' : 'commitSeek $seconds');
     scrubbing.value = null;
   }
 
@@ -165,6 +170,16 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
     mirrored = on;
     notifyListeners();
     return failure;
+  }
+
+  @override
+  bool backgroundListen = true;
+
+  @override
+  void setBackgroundListen(bool on) {
+    calls.add('setBackgroundListen $on');
+    backgroundListen = on;
+    notifyListeners();
   }
 
   @override
@@ -264,6 +279,13 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
   }
 
   @override
+  Future<String?> setAutoQuality() async {
+    calls.add('setAutoQuality');
+    notifyListeners();
+    return failure;
+  }
+
+  @override
   VideoCodec codec = VideoCodec.hevc;
 
   @override
@@ -272,6 +294,33 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
     this.codec = codec;
     notifyListeners();
     return failure;
+  }
+
+  @override
+  bool hiResOffered = false;
+
+  @override
+  bool hiResOn = false;
+
+  @override
+  Future<String?> setHiRes(bool on) async {
+    calls.add('setHiRes $on');
+    hiResOn = on;
+    notifyListeners();
+    return failure;
+  }
+
+  @override
+  final notes = PlayerNotes(shownFor: LivePlayerTheme.noteShown);
+
+  @override
+  bool chapterBar = true;
+
+  @override
+  void setChapterBar(bool on) {
+    calls.add('setChapterBar $on');
+    chapterBar = on;
+    notifyListeners();
   }
 
   @override
@@ -323,6 +372,17 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
   @override
   bool active = true;
 
+  /// How many times the page said it was at rest; kept out of [calls].
+  int settles = 0;
+
+  @override
+  void settled() => settles += 1;
+
+  bool heldForCard = false;
+
+  @override
+  void holdForCard() => heldForCard = true;
+
   @override
   void dispose() {
     readout.dispose();
@@ -330,6 +390,7 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
     scrubbing.dispose();
     sleepRemaining.dispose();
     stats.dispose();
+    notes.dispose();
     super.dispose();
   }
 }

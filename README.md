@@ -1,20 +1,19 @@
 <div align="center">
-  <img src="ios/Runner/Assets.xcassets/AppIcon.appiconset/icon-1024.png" width="140" height="140" alt="BiliFast 图标" />
+  <img src="docs/icons/cat.png" width="140" height="140" alt="BiliFast 图标" />
   <h1>BiliFast</h1>
   <p><b>还是熟悉的味道，就是快了亿点点。</b></p>
 
   [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-iPhone%20%7C%20iPad-black?style=flat-square&logo=apple)](#-安装)
   [![系统](https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-iOS%2026%2B-555555?style=flat-square)](#-安装)
   [![引擎](https://img.shields.io/badge/%E5%BC%95%E6%93%8E-BTR-fb7299?style=flat-square)](https://github.com/MrTangLuyao/Bilibili-thread-ripper)
-  [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-TestFlight%20%7C%20IPA-0D96F6?style=flat-square)](#-安装)
+  [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-IPA-0D96F6?style=flat-square)](#-安装)
 
   [**安装**](#-安装) · [功能](#-功能) · [常见问题](#-常见问题) · [播放原理](#-播放原理) · [实测](#-实测) · [Releases](https://github.com/KaiC5504/BiliFast/releases)
 
   <!-- 截图都是我们自己的 App（Windows 版，未登录），不放官方 App 的截图。 -->
-  <img src="docs/screenshots/home.png" width="32%" alt="首页" />
-  <img src="docs/screenshots/video.png" width="32%" alt="视频页" />
-  <br/>
-  <img src="docs/screenshots/landscape.png" width="65%" alt="全屏" />
+  <img src="docs/screenshots/home.png" width="15.5%" alt="首页" />
+  <img src="docs/screenshots/video.png" width="15.5%" alt="视频页" />
+  <img src="docs/screenshots/landscape.png" width="64.1%" alt="全屏" />
 </div>
 
 BiliFast 是一个从零开始写的第三方 B 站客户端，用 Flutter 开发，不是在官方 App 上打补丁。目标就两个：
@@ -26,12 +25,22 @@ BiliFast 是一个从零开始写的第三方 B 站客户端，用 Flutter 开�
 
 需要 iOS / iPadOS 26 及以上。
 
-| 方式 | 安装 | 更新 |
-| --- | --- | --- |
-| **TestFlight** | 公开测试正在审核，通过后会把链接放在这里 | 自动更新 |
-| **IPA** | 到 [Releases](https://github.com/KaiC5504/BiliFast/releases) 下载，用 AltStore、SideStore、Sideloadly 或 TrollStore 自签安装 | 下载新版覆盖安装；免费 Apple ID 签名 7 天后过期，需要重签 |
+> [!NOTE]
+> TestFlight 公开测试被苹果拒了，第三方 B 站客户端过不了审，目前只能自签安装 IPA。
 
-两种方式是同一个版本，Release 标题里的版本号和 TestFlight 对应。
+到 [Releases](https://github.com/KaiC5504/BiliFast/releases) 下载最新的 IPA，任选一种方式安装：
+
+| 方式 | 需要 | 7 天后 |
+| --- | --- | --- |
+| **电脑签名** | 电脑 + Sideloadly 或 AltServer | 用电脑重签；AltServer 开着且在同一 Wi-Fi 下会自动续签 |
+| **SideStore** | 第一次用电脑装好 SideStore，再从 App Store 装 LocalDevVPN | 打开 LocalDevVPN，在 SideStore 里刷新，手机上就能完成 |
+| **已有证书** | 付费开发者账号，或 Feather 等签名工具里已有的证书 | 不用管，到证书过期为止 |
+
+iOS 27 及以上可以不使用电脑：按 [SideInstaller](https://github.com/FrizzleM/SideInstaller) 的步骤，在手机上就能装好 SideStore。
+
+更新：下载新版 IPA，用同一种方式覆盖安装，数据会保留。每个版本的更新内容写在 Releases 里。
+
+SideStore、AltStore Classic 和 Feather 可以添加源 `https://github.com/KaiC5504/BiliFast/releases/latest/download/source.json`，之后新版本直接在里面更新。
 
 > [!NOTE]
 > iPad 版还在早期开发阶段，目前只适配了首页、视频页和全屏播放，其他页面暂时是 iPhone 布局拉宽，很多功能还没做完。
@@ -41,17 +50,23 @@ BiliFast 是一个从零开始写的第三方 B 站客户端，用 Flutter 开�
 ### 播放
 - [x] BTR 多节点并行下载，支持 4K、8K、真彩 HDR、杜比视界
 - [x] 画中画，退出视频页也能继续播
-- [x] 和官方一样的横竖屏旋转动画
+- [x] 后台听视频：锁屏、切到后台继续播，锁屏上有封面、进度条和上一个 / 下一个，支持后台连播
 - [x] 手势调节亮度、音量、进度，双击暂停，长按倍速
-- [x] 清晰度、倍速、选集面板，竖屏模式，播放结束页
-- [x] 进度条上的小电视会跟着拖动方向看，按住进度条显示预览图
+- [x] 清晰度、倍速、选集面板，播放结束页
+- [x] 竖屏模式：上下滑切换视频，清屏，长按倍速可锁定；评论和简介在底部面板里看，视频不停
+- [x] 按住进度条显示预览图
+- [x] 视频章节：进度条上的章节点，全屏可打开章节列表跳转
+- [x] Hi-Res 无损音质（大会员）
 - [x] 记住播放进度，并同步到历史记录
+- [x] 播放设置：详情页是否直接播放、直接全屏，流量下是否自动播放，竖屏视频用不用竖屏模式，全屏是否显示同时在看人数，是否优先 HDR
 
 ### 弹幕
-- [x] 弹幕设置即改即生效，屏幕上的弹幕立刻跟着变
+- [x] 弹幕设置：字体大小、不透明度、速度、显示区域、按类型屏蔽
+- [x] 人像防挡：弹幕不挡人（视频本身支持才有）
 - [x] 屏蔽词与账号同步
 - [x] 当前弹幕列表，可点赞、屏蔽
 - [x] 横屏、竖屏、小窗都能发弹幕，支持颜色和位置
+- [x] 可选记住弹幕开关
 
 ### 视频页
 - [x] 简介、标签、合集、分 P、相关推荐
@@ -60,27 +75,38 @@ BiliFast 是一个从零开始写的第三方 B 站客户端，用 Flutter 开�
 - [x] 点 UP 主头像弹出卡片，不打断播放
 
 ### 首页、动态、搜索
-- [x] 官方推荐流，支持个性化推荐和不感兴趣，大卡片静音自动播放
-- [x] 下拉刷新，没松手就开始加载
-- [x] 动态：全部 / 视频、最常访问、图文、转发，视频自动播放
+- [x] 官方推荐流，支持个性化推荐和不感兴趣，大卡片自动播放，可以关掉或默认静音
+- [x] 每次刷新的视频数量可调
+- [x] 热门
+- [x] 动态：全部 / 视频、最常访问（正在直播的 UP 主排在最前）、图文、转发，视频自动播放，底栏显示新动态数
 - [x] 搜索：热搜、搜索历史、联想词、综合筛选、用户
+
+### 直播
+- [x] 直播推荐、分区、我的关注正在直播
+- [x] 直播间：弹幕、醒目留言、高能榜、大航海，发弹幕和表情，切换清晰度
+- [x] 直播也能画中画、锁屏播放
+
+### 消息
+- [x] 回复与@、收到喜欢、新增粉丝，可直接回复、点赞
+- [x] 私信聊天，发文字和表情，左滑置顶、删除
+- [x] 一键已读、消息设置
+- [x] 推送通知：点赞、评论、@、私信、关注的 UP 主更新，显示对方头像
 
 ### 我的
 - [x] 个人数据、会员卡、常用入口
-- [x] 装扮：首页、我的、底栏都会换成你穿戴的装扮，状态栏颜色自动适配
-- [x] UP 主空间、个人空间
+- [x] 装扮：首页、我的、底栏都会换成你穿戴的装扮
+- [x] UP 主空间、个人空间（空间头图、收藏集视频）
+- [x] 我的好友：关注、粉丝、搜索、取消关注、特别关注
 - [x] 收藏夹、稍后再看（支持批量管理）、历史记录
 - [x] 离线缓存：视频保存在本地，原视频下架也能看，弹幕一并保存；切到后台继续下载
-- [x] 设置：字体、CDN 节点、图片缓存、开发者日志
-
-### 加载优化
-- [x] 图片本地缓存（最多 500 MB），返回页面不用重新加载
-- [x] 封面使用和官方 App 相同的 CDN 和尺寸，复用同一个连接
+- [x] 收藏夹一键缓存全部，也可以收藏后自动缓存（默认仅Wi-Fi）
+- [x] 设置：播放、首页推荐、推送、BTR 加速与 CDN 节点、图片缓存
+- [x] 应用图标：猫猫或小电视，随时切换
+- [x] 深色模式：一键切换，也可以跟随系统
+- [x] 自签安装：设置里显示签名到期时间，到期前一天提醒，有新版本会提示
 
 ### 计划中
 - [ ] 番剧
-- [ ] 直播
-- [ ] 人像防挡
 - [ ] 完善 iPad 版
 
 ## ❓ 常见问题
@@ -115,12 +141,9 @@ BiliFast 的下载引擎是从 BTR 移植过来的，在此基础上又做了提
 
 ## ⚡ 播放原理
 
-```
- B 站 CDN 节点 ──┬──▶  BTR 引擎  ──▶  本地 HLS 服务  ──▶  AVPlayer
-  （多个同时）   │    （后台 isolate）    （运行在手机上）   （系统播放器：
-                 │                                         画中画、HDR、杜比视界）
-                 └──  节点健康检测、失败重试、优先最快节点
-```
+<p align="center">
+  <img src="docs/diagrams/playback.svg" width="100%" alt="B 站 CDN 节点（多个同时）→ BTR 引擎（后台 isolate）→ 本地 HLS 服务（运行在手机上）→ AVPlayer（系统播放器：画中画、HDR、杜比视界）；引擎负责节点健康检测、失败重试、优先最快节点" />
+</p>
 
 引擎运行在独立的 isolate 里，所有视频页共用一个。对播放器来说，它拿到的只是一个普通的 HLS 流，所以画中画、HDR、杜比视界都和系统自带 App 表现一致。
 
@@ -132,17 +155,27 @@ BiliFast 的下载引擎是从 BTR 移植过来的，在此基础上又做了提
 
 ## 🛠️ 开发
 
-整个项目没有用 Mac：代码在 Windows 上编写和测试，iOS 版通过 GitHub Actions 构建并上传到 TestFlight。
+代码在 Windows 上编写和测试，iOS 版由 GitHub Actions 构建并发布 IPA。
 
 - Flutter 3.47.7，用 [fvm](https://fvm.app) 管理版本：`fvm flutter test`、`fvm flutter analyze`
 - `python scripts/gate.py` 一键跑完全部检查：引擎、App、工作流、Swift 语法检查，以及运行真实引擎的 Windows 版
 - Windows 版会以 iPhone 尺寸的窗口运行，每次发版前都会在上面把改动过的按钮逐个点一遍
 
-`lib/` 是 App 本体；`packages/bili_core/` 是纯 Dart 代码，包括 API 客户端、BTR 引擎和本地 HLS 服务、弹幕、日志和业务逻辑。设计上的取舍记录在 `CLAUDE.md` 和 `docs/` 里。
+`lib/` 是 App 本体；`packages/bili_core/` 是纯 Dart 代码，包括 API 客户端、BTR 引擎和本地 HLS 服务、弹幕、日志和业务逻辑。设计上的取舍记录在 `docs/` 里。
 
 ## 🔒 隐私
 
 不收集任何数据，没有服务器、统计、广告或追踪。详见[隐私政策](docs/privacy.md)。
+
+自签安装时：
+- 每次启动、以及点「检查更新」时，会向 GitHub 查一次有没有新版本。GitHub 能看到你的 IP 地址，开发者收不到任何信息。
+- 通知权限只用来在签名到期前一天提醒你，你同意后才会申请。
+
+## 📜 许可证
+
+代码以 [GPL-3.0](LICENSE) 发布：可以自由使用、修改和分发，但分发修改版时必须以 GPL-3.0 公开完整源码，并保留原作者的版权声明。修改版请勿使用 BiliFast 的名称和图标。
+
+不在许可范围内：`assets/` 中取自哔哩哔哩官方 App 的素材，版权归哔哩哔哩所有。移植自线程撕裂者的引擎代码同时保留其 MIT 许可证（`packages/bili_core/lib/src/engine/LICENSE-BTR.txt`）。
 
 ## 📄 声明与致谢
 
@@ -150,5 +183,4 @@ BiliFast 的下载引擎是从 BTR 移植过来的，在此基础上又做了提
 
 - [Bilibili 线程撕裂者](https://github.com/MrTangLuyao/Bilibili-thread-ripper)：下载引擎的来源，MIT 许可证，移植的代码中保留了原版权声明
 - [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)：B 站接口行为的参考，部分官方素材也取自这里（见 `assets/README.md`），未使用其代码
-- [MiSans](https://hyperos.mi.com/font/zh/)：内置字体，版权归小米所有，按其免费授权使用，不属于本仓库代码的许可范围
 - [lottie](https://pub.dev/packages/lottie)、[cupertino_http](https://pub.dev/packages/cupertino_http)、[pigeon](https://pub.dev/packages/pigeon) 以及 `pubspec.yaml` 中的其他依赖

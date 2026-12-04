@@ -18,7 +18,9 @@ import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/player_ui/player_loading.dart';
 import 'package:bilifast/shared/theme.dart';
+import 'package:bilifast/shared/remote_image.dart';
 import 'package:bilifast/video/fake_page_api.dart';
+import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/video_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../app/fake_keychain.dart';
 import '../playback/fakes.dart';
 import '../support/fake_player.dart';
+import 'autoplay_rules.dart';
 import 'fake_login_gate.dart';
 import 'feed_fakes.dart';
 
@@ -41,6 +44,7 @@ void main() {
   late FakeLoginGate gate;
   late List<FakePlayer> players;
   late List<PlaybackController> controllers;
+  late List<FakeEngine> engines;
   late Map<int, List<FeedCard>> pages;
 
   /// While set, a player asked for comes only once it completes; [createError] fails it instead.
@@ -53,6 +57,7 @@ void main() {
     gate = FakeLoginGate();
     players = [];
     controllers = [];
+    engines = [];
     pages = {
       1: [bigCard(_bv), ...smalls('a', 12)],
     };
@@ -85,9 +90,11 @@ void main() {
       if (createError case final error?) throw error;
       final player = FakePlayer();
       players.add(player);
+      final engine = FakeEngine();
+      engines.add(engine);
       final controller = PlaybackController(
         client: environment.client,
-        engine: FakeEngine(),
+        engine: engine,
         player: player,
         clock: ManualClock(10000).clock,
         now: () => now,
@@ -121,6 +128,10 @@ void main() {
   }
 
   Finder card(String bvid) => find.byKey(ValueKey('feed-card-$bvid'));
+
+  /// 推荐's list, inside the PageView it shares with 热门.
+  Finder feedScrollable() =>
+      find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)).first;
   Finder inCard(String bvid, Key key) => find.descendant(of: card(bvid), matching: find.byKey(key));
   FakePlayer player([int index = 0]) => players[index];
 
@@ -191,11 +202,11 @@ void main() {
     expect(fresh.left, FeedBigCardTheme.spacing);
     expect(fresh.width, 440 - FeedBigCardTheme.spacing * 2);
     expect(tester.getRect(card('BV1n0')).top, closeTo(fresh.bottom + FeedBigCardTheme.spacing, 0.01));
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('feed-divider')), 200);
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('feed-divider')), 200, scrollable: feedScrollable());
     await frames(tester, 10);
     final divider = tester.getRect(find.byKey(const ValueKey('feed-divider'))).bottom + position.pixels;
-    await tester.scrollUntilVisible(card(_bv), 200);
+    await tester.scrollUntilVisible(card(_bv), 200, scrollable: feedScrollable());
     await frames(tester, 10);
     expect(
       tester.getRect(card(_bv)).top + position.pixels,
@@ -291,7 +302,7 @@ void main() {
     await show(tester);
     await started(tester);
     final video = tester.getRect(inCard(_bv, const ValueKey('big-card-open')));
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     final half = FeedBigCardTheme.spacing + video.height / 2;
     position.jumpTo(half - 0.5);
     await frames(tester, 10);
@@ -349,17 +360,103 @@ void main() {
     expect(playingNow(player()), isTrue);
   });
 
-  testWidgets('the app in the background pauses it; back in front it plays on', (tester) async {
+  FeedInlineHost inlineHost(WidgetTester tester) =>
+      tester.widget<FeedBigCardView>(find.byType(FeedBigCardView, skipOffstage: false).first).host!;
+
+  testWidgets('the app in the background lets its player go; back in front it starts again where it stood', (
+    tester,
+  ) async {
     await show(tester);
     await started(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await frames(tester, 2);
-    expect(playingNow(player()), isFalse);
+    expect(services.playback.live, 0, reason: 'released at once, not kept paused');
+    expect(inlineHost(tester).positions, contains(_bv), reason: 'where it stood, kept for the next start');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await frames(tester, 2);
+    await started(tester);
+    expect(players, hasLength(2));
+    expect(services.playback.live, 1);
+    expect(playingNow(player(1)), isTrue);
+  });
+
+  testWidgets('paused, its player buffers 1 s and its engine session idles; playing, 8 s and awake', (tester) async {
+    await show(tester);
+    await started(tester);
+    expect(player().forwardBuffers.last, const Duration(seconds: 8));
+    expect(controllers.single.idle, isFalse);
+
+    await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.mine.name}')));
+    await frames(tester, 10);
+    expect(playingNow(player()), isFalse);
+    expect(player().forwardBuffers.last, const Duration(seconds: 1));
+    expect(controllers.single.idle, isTrue);
+
+    await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.home.name}')));
+    await frames(tester, 10);
     expect(playingNow(player()), isTrue);
+    expect(player().forwardBuffers.last, const Duration(seconds: 8));
+    expect(controllers.single.idle, isFalse);
+  });
+
+  testWidgets('a held card handed to a page is awake again', (tester) async {
+    await show(tester);
+    await started(tester);
+    inlineHost(tester).shown = false;
+    await frames(tester, 2);
+    expect(controllers.single.idle, isTrue);
+    await tester.tap(inCard(_bv, const ValueKey('big-card-open')));
+    await tester.pump();
+    expect(controllers.single.idle, isFalse);
+    await frames(tester, 30);
+    expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.playback?.controller, same(controllers.single));
+  });
+
+  testWidgets('paused while its player is still loading, the player comes in idle; shown again, awake', (tester) async {
+    createGate = Completer<void>();
+    await show(tester);
+    await frames(tester, 10);
+    expect(players, isEmpty, reason: 'held at the gate');
+    await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.mine.name}')));
+    await frames(tester, 2);
+    createGate!.complete();
+    await frames(tester, 20);
+    final controller = controllers.single;
+    expect(controller.idle, isTrue);
+    expect(player().forwardBuffers.last, const Duration(seconds: 1));
+    final token = engines.single.idles.last.token;
+    expect(engines.single.idles.last, (token: token, idle: true));
+
+    await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.home.name}')));
+    await frames(tester, 10);
+    expect(controller.idle, isFalse);
+    expect(engines.single.idles.last, (token: token, idle: false));
+  });
+
+  testWidgets('scrolled onto another big card, nothing starts until the list has rested a moment', (tester) async {
+    pages = {
+      1: [bigCard(_bv), bigCard('BV1two'), ...smalls('a', 8)],
+    };
+    await show(tester);
+    await started(tester);
+    final second = tester.getRect(card('BV1two'));
+    final gesture = await tester.startGesture(const Offset(220, 700));
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.moveBy(Offset(0, -(second.top - 160)));
+    await frames(tester, 6);
+    inlineHost(tester).settle();
+    await frames(tester, 2);
+    expect(players, hasLength(1), reason: 'the finger still on the list');
+    expect(playingNow(player()), isFalse, reason: 'the first is off screen');
+
+    await gesture.up();
+    await tester.pump(FeedBigCardTheme.startAfterRest - const Duration(milliseconds: 50));
+    expect(players, hasLength(1), reason: 'not yet rested long enough');
+    await frames(tester, 20);
+    expect(players, hasLength(2));
+    expect(playingNow(player(1)), isTrue);
+    expect(services.playback.live, 1, reason: 'the first let go as the second took over');
   });
 
   testWidgets('paused off screen a while, its player is let go; back, it starts again where it stood', (tester) async {
@@ -489,6 +586,89 @@ void main() {
     expect(http.canned.requests.where((request) => request.url.path == '/x/v2/history/toview/add'), hasLength(1));
     expect(find.text('已添加至稍后再看'), findsOneWidget);
     await frames(tester, 60);
+  });
+
+  group('首页自动播放', () {
+    /// The card as it shows when it isn't playing: its cover, ▶ and the duration.
+    void still(String why) {
+      expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget, reason: why);
+      expect(find.byKey(const ValueKey('big-card-duration')), findsOneWidget, reason: why);
+      expect(find.descendant(of: card(_bv), matching: find.byType(RemoteImage)), findsOneWidget, reason: why);
+      expect(find.byType(PlayerLoading), findsNothing, reason: why);
+    }
+
+    final holds = <String, PlayerPrefs Function()>{
+      '关闭 on Wi-Fi': () => autoplayRules()..homeAutoplay = AutoplayChoice.off,
+      '仅 Wi-Fi on mobile data': () => autoplayRules(cellular: true)..homeAutoplay = AutoplayChoice.wifiOnly,
+      '流量网络下自动播放 off on mobile data': () => autoplayRules(cellular: true)..cellularAutoplay = false,
+    };
+    for (final MapEntry(key: name, value: rules) in holds.entries) {
+      testWidgets('$name: the big card asks no player and keeps its cover, ▶ and duration; a tap opens its page', (
+        tester,
+      ) async {
+        rules();
+        await show(tester);
+        await frames(tester, 30);
+        expect(players, isEmpty);
+        still(name);
+        await tester.tap(inCard(_bv, const ValueKey('big-card-open')));
+        await frames(tester, 30);
+        final page = tester.widget<VideoPage>(find.byType(VideoPage));
+        expect(page.route.bvid, _bv);
+        expect(page.route.playback, isNull, reason: 'nothing to hand over: the page opens it afresh');
+      });
+    }
+
+    final plays = <String, PlayerPrefs Function()>{
+      '仅 Wi-Fi on Wi-Fi': () => autoplayRules()..homeAutoplay = AutoplayChoice.wifiOnly,
+      '默认 on mobile data': () => autoplayRules(cellular: true),
+    };
+    for (final MapEntry(key: name, value: rules) in plays.entries) {
+      testWidgets('$name: the big card plays, whatever 动态视频是否自动播放 says', (tester) async {
+        rules().listAutoplay = AutoplayChoice.off;
+        await show(tester);
+        await started(tester);
+        expect(playingNow(player()), isTrue);
+      });
+    }
+
+    testWidgets('仅 Wi-Fi: held on mobile data, a tap once the phone is back on Wi-Fi plays it', (tester) async {
+      autoplayRules(cellular: true).homeAutoplay = AutoplayChoice.wifiOnly;
+      await show(tester);
+      await frames(tester, 30);
+      expect(players, isEmpty);
+      onCellular(false);
+      await frames(tester, 10);
+      await tester.tap(inCard(_bv, const ValueKey('big-card-open')));
+      await frames(tester, 30);
+      expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.bvid, _bv);
+      expect(playingNow(players.last), isTrue);
+    });
+
+    testWidgets('turned off in 设置 while it plays, it pauses once 首页 shows again; a tap still opens its page', (
+      tester,
+    ) async {
+      final prefs = autoplayRules();
+      await show(tester);
+      await started(tester);
+      expect(playingNow(player()), isTrue);
+      await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.mine.name}')));
+      await frames(tester, 10);
+      prefs.homeAutoplay = AutoplayChoice.off;
+      await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.home.name}')));
+      await frames(tester, 10);
+      expect(playingNow(player()), isFalse);
+      expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget);
+      expect(find.byKey(const ValueKey('big-card-duration')), findsOneWidget);
+      await tester.pump(FeedBigCardTheme.releaseAfter);
+      await frames(tester, 2);
+      expect(services.playback.live, 0, reason: 'let go as any paused card');
+      still('let go');
+
+      await tester.tap(inCard(_bv, const ValueKey('big-card-open')));
+      await frames(tester, 30);
+      expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.bvid, _bv);
+    });
   });
 
   group('review fixes', () {

@@ -415,6 +415,45 @@ void main() {
     expect(lines().last['favourites'], 'absent');
   });
 
+  testWidgets('a 空间头图 logs where it came from and how it is cut: numbers and the video\'s host, no address', (
+    tester,
+  ) async {
+    final logs = MemorySink();
+    Logger.shared.add(logs);
+    addTearDown(() => Logger.shared.remove(logs));
+    api.answer = const SpaceProfile(
+      mid: _mid,
+      name: '测试账号',
+      face: '',
+      tabs: _tabs,
+      own: OwnSpace(
+        banner: 'https://i0.hdslb.com/bfs/garb/made-up/banner.png',
+        bannerVideo: 'https://upos-hz-mirrorakam.akamaized.net/made-up/banner.mp4?e=made-up',
+        bannerVideoBackups: ['https://upos-sz-mirrorcos.bilivideo.com/made-up/banner.mp4?e=made-up'],
+        bannerFacts: {
+          'additional': true,
+          'played': 'additional',
+          'location': '0-8-1080-1000',
+          'cropFrom': 'additional',
+        },
+        bannerLabel: SpaceBannerLabel(title: '测试收藏集', glyph: SpaceBannerGlyph.collectible),
+      ),
+    );
+    await showOwn(tester);
+    final line = logs.events.singleWhere((event) => event.msg == 'own space banner');
+    expect(line.f.map((name, value) => MapEntry(name, value.toJson())), {
+      'additional': true,
+      'played': 'additional',
+      'location': '0-8-1080-1000',
+      'cropFrom': 'additional',
+      'videoHost': 'upos-hz-mirrorakam.akamaized.net',
+      'backups': 1,
+      'glyph': 'collectible',
+      'labelIcon': false,
+    });
+    expect(line.encode(), isNot(contains('made-up')));
+  });
+
   testWidgets('a failed load says why and offers a retry, which loads the space', (tester) async {
     api.ownFailure = const BiliError.http(500);
     await showOwn(tester, settle: false);
@@ -585,12 +624,12 @@ void main() {
   });
 
   testWidgets('收藏\'s header counts the space\'s folders at once', (tester) async {
-    api.answer = SpaceProfile(
+    api.answer = const SpaceProfile(
       mid: _mid,
       name: '测试账号',
       face: '',
       tabs: _tabs,
-      own: const OwnSpace(favourites: SpaceSection(count: 7)),
+      own: OwnSpace(favourites: SpaceSection(count: 7)),
     );
     favourites.holds['folders'] = Completer<void>();
     await showOwn(tester);
@@ -706,12 +745,12 @@ void main() {
   });
 
   testWidgets('a picture banner has the status bar light until the bar comes in', (tester) async {
-    api.answer = SpaceProfile(
+    api.answer = const SpaceProfile(
       mid: _mid,
       name: '测试账号',
       face: '',
       tabs: _tabs,
-      own: const OwnSpace(banner: 'https://i0.hdslb.com/bfs/garb/banner.png'),
+      own: OwnSpace(banner: 'https://i0.hdslb.com/bfs/garb/banner.png'),
     );
     await showOwn(tester);
     expect(statusStyle(tester), SystemUiOverlayStyle.light);
@@ -888,12 +927,12 @@ void main() {
       NetworkImage(OwnSpaceBanner.address(url, 440), headers: BiliClient.mediaHeaders),
       () => completer,
     );
-    api.answer = SpaceProfile(
+    api.answer = const SpaceProfile(
       mid: _mid,
       name: '测试账号',
       face: '',
       tabs: _tabs,
-      own: const OwnSpace(banner: url),
+      own: OwnSpace(banner: url),
     );
     await showOwn(tester);
     for (var i = 0; i < 5; i++) {
@@ -912,12 +951,12 @@ void main() {
   });
 
   testWidgets('an animated banner is muted when a page covers the space and when the space goes', (tester) async {
-    api.answer = SpaceProfile(
+    api.answer = const SpaceProfile(
       mid: _mid,
       name: '测试账号',
       face: '',
       tabs: _tabs,
-      own: const OwnSpace(
+      own: OwnSpace(
         banner: 'https://i0.hdslb.com/bfs/garb/banner.png',
         bannerVideo: 'https://i0.hdslb.com/bfs/garb/banner.mp4',
       ),

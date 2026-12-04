@@ -7,7 +7,6 @@ import '../danmaku/danmaku_segment.dart';
 import '../devlog/log_event.dart';
 import '../devlog/logger.dart';
 import 'action_models.dart';
-import 'app_signer.dart';
 import 'app_token.dart';
 import 'bili_error.dart';
 import 'bili_hosts.dart';
@@ -20,13 +19,19 @@ import 'form_encoding.dart';
 import 'http.dart';
 import 'json.dart';
 import 'link_parser.dart';
+import 'live_models.dart';
 import 'login_models.dart';
 import 'me_models.dart';
+import 'message_models.dart';
 import 'models.dart';
+import 'official_identity.dart';
+import 'play_source.dart';
+import 'popular_models.dart';
 import 'relation_models.dart';
 import 'search_models.dart';
 import 'skin_models.dart';
 import 'space_models.dart';
+import 'story_models.dart';
 import 'video_models.dart';
 import 'watch_later_models.dart';
 import 'wbi.dart';
@@ -39,14 +44,19 @@ part 'bili_client_danmaku.dart';
 part 'bili_client_fav.dart';
 part 'bili_client_login.dart';
 part 'bili_client_me.dart';
+part 'bili_client_message.dart';
 part 'bili_client_feed.dart';
 part 'bili_client_feed_official.dart';
+part 'bili_client_live.dart';
 part 'bili_client_official.dart';
+part 'bili_client_popular.dart';
 part 'bili_client_actions_official.dart';
 part 'bili_client_relation.dart';
+part 'bili_client_report.dart';
 part 'bili_client_search.dart';
 part 'bili_client_skin.dart';
 part 'bili_client_space.dart';
+part 'bili_client_story.dart';
 part 'bili_client_toview.dart';
 part 'bili_client_video.dart';
 
@@ -70,6 +80,7 @@ final class BiliClient {
   static const api = 'https://api.bilibili.com';
   static const passport = 'https://passport.bilibili.com';
   static const appAPI = 'https://app.bilibili.com';
+  static const liveAPI = 'https://api.live.bilibili.com';
   static const _origin = 'https://www.bilibili.com';
   static const _spiPath = '/x/frontend/finger/spi';
 
@@ -88,6 +99,19 @@ final class BiliClient {
 
   /// The device id the official calls name (`buvid`), made once by the app and kept, so the feed learns one device.
   String? appBuvid;
+
+  /// The identity a new app login is made under, and the one calls go out as while no token is held: the iPhone
+  /// app's on iOS, the Android app's elsewhere.
+  OfficialIdentity loginIdentity = OfficialIdentity.android;
+
+  /// The identity official calls go out as now: a held token's own, since it only works with its own pair.
+  OfficialIdentity get officialIdentity => appToken?.identity ?? loginIdentity;
+
+  /// The iPhone identity's `session_id` header, one per launch.
+  late final String appSessionId = [for (var i = 0; i < 8; i++) _random.nextInt(16).toRadixString(16)].join();
+
+  /// iOS's identifierForVendor, sent with the iPhone identity's watch reports; null elsewhere.
+  String? appIdfv;
 
   /// The cookie every write call must echo back as the `csrf` form field.
   String? get csrf {
@@ -305,9 +329,12 @@ final class BiliClient {
     return _decodeEnvelope(sent, path, decode);
   }
 
+  /// [query] goes in the URL beside the form, WBI-signed when [signed], as the website's send_msg asks it.
   Future<BiliEnvelope<T>> _postEnvelope<T>(
     String path, {
     required Map<String, String> form,
+    Map<String, String> query = const {},
+    bool signed = false,
     String? referer,
     required String host,
     bool cookies = true,
@@ -317,7 +344,8 @@ final class BiliClient {
     final sent = await _send(
       method: 'POST',
       path: path,
-      signed: false,
+      query: query,
+      signed: signed,
       host: host,
       form: form,
       referer: referer,

@@ -100,27 +100,19 @@ void main() {
     }
 
     await _mount(tester, UploaderRow(detail: _detail(), card: _card()));
-    expect(spaced(), isEmpty, reason: 'MiSans has its own nudge');
-
-    final family = BiliFonts.family;
-    addTearDown(() => BiliFonts.family = family);
-    BiliFonts.family = BiliFonts.system;
-    await _mount(tester, UploaderRow(detail: _detail(), card: _card()));
     expect(spaced(), ['5', '0']);
   });
 
-  testWidgets('the name\'s style, which replaces the page\'s, keeps the system font\'s fallback; MiSans has none', (
-    tester,
-  ) async {
+  testWidgets('the name\'s style, which replaces the page\'s, keeps the system font\'s fallback; an imported font has '
+      'none', (tester) async {
     List<String>? fallback() => tester.renderObject<RenderParagraph>(find.text('星宇动漫社')).text.style?.fontFamilyFallback;
 
     final family = BiliFonts.family;
     addTearDown(() => BiliFonts.family = family);
-    BiliFonts.family = BiliFonts.system;
     await _mount(tester, UploaderRow(detail: _detail(), card: _card()));
     expect(fallback(), ['PingFang SC']);
 
-    BiliFonts.family = BiliFonts.miSans;
+    BiliFonts.family = 'imported-test';
     await _mount(tester, UploaderRow(detail: _detail(), card: _card()));
     expect(fallback(), isNull);
   });

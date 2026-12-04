@@ -199,7 +199,7 @@ void main() {
     await pumpEventQueue();
     http.gates[Canned.navPath]!.complete();
     expect(await check, isTrue);
-    expect(await word, '默认词');
+    expect(await word, const SearchDefaultWord.plain('默认词'));
     expect(http.to(Canned.navPath), hasLength(1));
     expect(http.to(searchDefaultPath), hasLength(1));
   });

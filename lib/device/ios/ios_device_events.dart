@@ -24,6 +24,7 @@ final class IosDeviceEvents implements DeviceEventApi {
   final _turns = StreamController<TurnStart>.broadcast();
   final _network = StreamController<bool>.broadcast();
   final _status = StreamController<DeviceStatusReport>.broadcast();
+  final _memory = StreamController<int>.broadcast();
 
   void connect({BinaryMessenger? binaryMessenger}) => DeviceEventApi.setUp(this, binaryMessenger: binaryMessenger);
 
@@ -35,11 +36,18 @@ final class IosDeviceEvents implements DeviceEventApi {
 
   Stream<TurnStart> get turns => _turns.stream;
 
-  /// NetworkMonitor.swift's changes to a path that is up: true when its interfaces or gateways changed.
+  /// NetworkMonitor.swift's changes to a path that is up, the first path and changes of kind: true when its
+  /// interfaces or gateways changed.
   Stream<bool> get networkChanges => _network.stream;
 
   /// The battery and network while status events are on.
   Stream<DeviceStatusReport> get statusReports => _status.stream;
+
+  /// iOS's own memory warnings, with the process's footprint in MB (-1 when unknown).
+  Stream<int> get memoryWarnings => _memory.stream;
+
+  @override
+  void onMemoryWarning(int footprintMB) => _memory.add(footprintMB);
 
   @override
   void onDeviceOrientation(NativeDeviceOrientation orientation) => _orientations.add(orientation);

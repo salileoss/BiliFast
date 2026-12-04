@@ -82,6 +82,8 @@ class MoreRows {
 
   void setMirrored(bool on) => report(session.setMirrored(on));
 
+  void setBackgroundListen(bool on) => session.setBackgroundListen(on);
+
   void setFit(FitMode fit) => report(session.setFit(fit));
 
   void setBtr(bool on) => report(session.setBtr(on));
@@ -118,7 +120,7 @@ class MorePanel extends StatefulWidget {
 }
 
 class _MorePanelState extends State<MorePanel> {
-  static const _remainingStyle = TextStyle(fontSize: BiliMetrics.panelDetailText, color: BiliColors.pink);
+  static TextStyle get _remainingStyle => TextStyle(fontSize: BiliMetrics.panelDetailText, color: BiliColors.videoPink);
 
   var _page = _Page.root;
   var _customMinutes = 30;
@@ -276,8 +278,13 @@ class _MorePanelState extends State<MorePanel> {
                   value: _session.mirrored,
                   onChanged: rows.setMirrored,
                 ),
-                // 后台听视频.
-                const PanelBlankRow(),
+                PanelToggleRow(
+                  key: const ValueKey('more-background-listen'),
+                  icon: const PanelGlyph(PanelGlyphKind.backgroundListen),
+                  title: '后台听视频',
+                  value: _session.backgroundListen,
+                  onChanged: rows.setBackgroundListen,
+                ),
                 Semantics(
                   button: true,
                   child: GestureDetector(
@@ -346,7 +353,7 @@ class _MorePanelState extends State<MorePanel> {
             height: BiliMetrics.panelButtonHeight,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: BiliColors.pink,
+              color: BiliColors.videoPink,
               borderRadius: BorderRadius.circular(BiliMetrics.panelButtonHeight / 2),
             ),
             child: const Text('确定', style: TextStyle(color: BiliColors.onPink)),

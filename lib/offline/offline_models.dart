@@ -1,25 +1,58 @@
 import 'package:bili_core/engine.dart' show LocalPlaybackRequest;
 import 'package:flutter/foundation.dart';
 
-/// The 合集 a part was cached from; 离线缓存 groups its parts under [title] (155, 156).
+/// The 合集 a part was cached from; 离线缓存 groups its parts under [title] (155, 156), unless it has an
+/// [OfflineRequest.favFolder].
 @immutable
 final class OfflineCollection {
-  const OfflineCollection({required this.id, required this.title});
+  const OfflineCollection({required this.id, required this.title, this.index});
+
+  final int id;
+  final String title;
+
+  /// The episode's place in the 合集 (0-based, across its sections) when it was cached; null when cached before places
+  /// were kept, or when the 合集 doesn't list it.
+  final int? index;
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title, 'index': ?index};
+
+  static OfflineCollection? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final title = json['title'];
+    final index = json['index'];
+    return id is int && title is String
+        ? OfflineCollection(id: id, title: title, index: index is int ? index : null)
+        : null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is OfflineCollection && other.id == id && other.title == title && other.index == index;
+
+  @override
+  int get hashCode => Object.hash(id, title, index);
+}
+
+/// The 收藏夹 a part was cached for by 收藏后自动缓存; 离线缓存 groups its parts under [title], as of the caching.
+@immutable
+final class OfflineFavFolder {
+  const OfflineFavFolder({required this.id, required this.title});
 
   final int id;
   final String title;
 
   Map<String, Object?> toJson() => {'id': id, 'title': title};
 
-  static OfflineCollection? fromJson(Object? json) {
+  static OfflineFavFolder? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'];
     final title = json['title'];
-    return id is int && title is String ? OfflineCollection(id: id, title: title) : null;
+    return id is int && title is String ? OfflineFavFolder(id: id, title: title) : null;
   }
 
   @override
-  bool operator ==(Object other) => other is OfflineCollection && other.id == id && other.title == title;
+  bool operator ==(Object other) => other is OfflineFavFolder && other.id == id && other.title == title;
 
   @override
   int get hashCode => Object.hash(id, title);
@@ -42,6 +75,8 @@ final class OfflineRequest {
     this.partTitle,
     this.ownerFace = '',
     this.collection,
+    this.favFolder,
+    this.autoCached = false,
   });
 
   final String bvid;
@@ -61,6 +96,15 @@ final class OfflineRequest {
   final String? partTitle;
   final OfflineCollection? collection;
 
+  /// Set only on parts 收藏后自动缓存 queued: 离线缓存 groups them by the folder rather than by [collection].
+  final OfflineFavFolder? favFolder;
+
+  /// Queued by 收藏后自动缓存 without a folder, to join a video's parts already cached elsewhere; with [favFolder], what
+  /// 仅Wi-Fi下自动缓存 holds back.
+  final bool autoCached;
+
+  bool get isAutoCached => autoCached || favFolder != null;
+
   Map<String, Object?> toJson() => {
     'bvid': bvid,
     'aid': aid,
@@ -74,6 +118,8 @@ final class OfflineRequest {
     'page': page,
     'partTitle': ?partTitle,
     'collection': ?collection?.toJson(),
+    'favFolder': ?favFolder?.toJson(),
+    if (autoCached) 'autoCached': true,
   };
 
   static OfflineRequest? fromJson(Object? json) {
@@ -100,6 +146,8 @@ final class OfflineRequest {
       page: page is int ? page : 1,
       partTitle: partTitle is String ? partTitle : null,
       collection: OfflineCollection.fromJson(json['collection']),
+      favFolder: OfflineFavFolder.fromJson(json['favFolder']),
+      autoCached: json['autoCached'] == true,
     );
   }
 

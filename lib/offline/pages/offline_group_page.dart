@@ -8,7 +8,6 @@ import '../../app/app_scope.dart';
 import '../../shared/theme.dart';
 import '../../skin/skin.dart';
 import '../offline_library.dart';
-import '../offline_models.dart';
 import 'offline_bar.dart';
 import 'offline_page_kit.dart';
 import 'offline_rows.dart';
@@ -17,8 +16,9 @@ import 'offline_shelf.dart';
 
 typedef _T = OfflineListTheme;
 
-/// A 合集's page (156), or a multi-part video's (no screenshot, the same with each part by its name): its finished
-/// parts, each playing on a tap; ☰ is edit mode. Once its last part is deleted it closes.
+/// A 合集's page (156), a 收藏夹's (no screenshot, a 合集's) or a multi-part video's (no screenshot, the same): its
+/// finished parts, a multi-part video's each by its part's name ([partName]), each playing on a tap; ☰ is edit mode.
+/// Once its last part is deleted it closes.
 class OfflineGroupPage extends StatefulWidget {
   const OfflineGroupPage({super.key, required this.group, required this.title, this.library, this.skin, this.openItem});
 
@@ -53,9 +53,6 @@ class _OfflineGroupPageState extends State<OfflineGroupPage> with OfflineEditing
   Map<String, List<int>> selectable() => {
     for (final cid in _parts(library)) '$cid': [cid],
   };
-
-  String? _partTitle(OfflineItem item) =>
-      widget.group.bvid == null ? null : item.request.partTitle ?? 'P${item.request.page}';
 
   void _close() {
     if (_closing) return;
@@ -105,7 +102,7 @@ class _OfflineGroupPageState extends State<OfflineGroupPage> with OfflineEditing
                             editing: editing,
                             chosen: selection.contains('$cid'),
                             divider: index < parts.length - 1,
-                            titleOf: widget.group.bvid == null ? null : (item) => _partTitle(item)!,
+                            titleOf: (item) => partName(item.request, widget.group),
                             onTap: editing
                                 ? (_) => toggle('$cid', [cid])
                                 : (item) => (widget.openItem ?? openItemPage)(context, item),
