@@ -1,0 +1,99 @@
+name: Sideload IPA (upstream sync)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-sync-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sideload:
+    name: Build unsigned iPhone IPA
+    if: >-
+      github.repository == 'salileoss/BiliFast' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'automation/upstream-sync' &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    env:
+      XCODE_VERSION: '26.6'
+      XCODE_BUILD: 17F113
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: false
+
+      - name: Select the pinned Xcode
+        shell: bash
+        run: |
+          xcode="/Applications/Xcode_${XCODE_VERSION}.app"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version | grep -q "Build version $XCODE_BUILD"
+
+      - name: Compile without signing
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+
+      - name: Package and verify the unsigned IPA
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app"
+          test ! -e "$app/embedded.mobileprovision"
+          mkdir -p "$RUNNER_TEMP/sideload/Payload" "$RUNNER_TEMP/output"
+          cp -R "$app" "$RUNNER_TEMP/sideload/Payload/"
+          ipa="$RUNNER_TEMP/output/BiliFast-upstream-sync.ipa"
+          (cd "$RUNNER_TEMP/sideload" && zip -qry "$ipa" Payload)
+          IPA_PATH="$ipa" python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import plistlib
+          import struct
+          import zipfile
+          from pathlib import Path
+
+          path = Path(os.environ['IPA_PATH'])
+          with zipfile.ZipFile(path) as archive:
+              assert archive.testzip() is None
+              root = 'Payload/Runner.app/'
+              info = plistlib.loads(archive.read(root + 'Info.plist'))
+              assert info['CFBundleIdentifier'] == 'com.kaichuan.bilifast'
+              assert 'iPhoneOS' in info['CFBundleSupportedPlatforms']
+              assert not any(name.endswith('embedded.mobileprovision') for name in archive.namelist())
+              with archive.open(root + info['CFBundleExecutable']) as binary:
+                  assert struct.unpack('<II', binary.read(8)) == (0xfeedfacf, 0x0100000c), 'expected ARM64 Mach-O'
+              assert root + 'Frameworks/App.framework/App' in archive.namelist()
+          with path.open('rb') as ipa:
+              digest = hashlib.file_digest(ipa, 'sha256').hexdigest()
+          manifest = {
+              'source_commit': os.environ['GITHUB_SHA'],
+              'version': info['CFBundleShortVersionString'],
+              'build': info['CFBundleVersion'],
+              'bundle_id': info['CFBundleIdentifier'],
+              'minimum_ios': info.get('MinimumOSVersion'),
+              'unsigned': True,
+              'bytes': path.stat().st_size,
+              'sha256': digest,
+          }
+          path.with_suffix('.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-ipa
+          path: ${{ runner.temp }}/output/*
+          if-no-files-found: error
+          retention-days: 7
