@@ -180,7 +180,7 @@ class GitHubSyncTest(unittest.TestCase):
         automation = workflow("upstream-sync.yml")
         check = workflow("upstream-sync-ci.yml")
         self.assertTrue(automation[True]["workflow_dispatch"]["inputs"]["dry_run"]["default"])
-        self.assertNotIn("pull_request", check[True])
+        self.assertEqual({"paths": [".github/workflows/upstream-sync-ci.yml"]}, check[True]["pull_request"])
         self.assertEqual({"pr_number", "head_sha"}, set(check[True]["workflow_dispatch"]["inputs"]))
         self.assertEqual({"contents": "read"}, check["permissions"])
         self.assertEqual(sync.IPA_CHECK, check["jobs"]["sideload"]["name"])

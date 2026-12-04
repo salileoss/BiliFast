@@ -15,6 +15,9 @@ on:
         required: true
   pull_request_target:
     types: [opened, synchronize, reopened, edited]
+  # Give changes to this workflow a check during its initial rollout.
+  pull_request:
+    paths: [.github/workflows/upstream-sync-ci.yml]
 
 permissions:
   contents: read
