@@ -8,18 +8,19 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import urlopen
 
 FORK = "salileoss/BiliFast"
 UPSTREAM = "KaiC5504/BiliFast"
-REVIEWER = "salileoss"
+MAINTAINER = "salileoss"
 SYNC_BRANCH = "automation/upstream-sync"
 SYNC_REF = f"refs/heads/{SYNC_BRANCH}"
 FORK_URL = f"https://github.com/{FORK}"
 UPSTREAM_URL = f"https://github.com/{UPSTREAM}"
 ISSUE_MARKER = "<!-- bilifast-upstream-sync-conflict -->"
-REVIEW_PENDING = "<!-- upstream-sync-review-pending -->"
+IPA_CHECK = "Build unsigned iPhone IPA"
+GITHUB_ACTIONS_APP = 15368
 
 
 def git(repo, *args, check=True):
@@ -117,14 +118,14 @@ def report_conflict(issue, conflict, source, revision, run_url, dry_run, has_iss
     marker = f"<!-- upstream-sync-conflict: {fingerprint} -->"
     report(f"{conflict.phase} stopped on conflicts in {files}.")
     if issue and marker in (issue["body"] or "") and (
-        issue["state"] == "closed" or any(user["login"] == REVIEWER for user in issue["assignees"])
+        issue["state"] == "closed" or any(user["login"] == MAINTAINER for user in issue["assignees"])
     ):
         report(f"This conflict already has an alert in {issue['html_url']}.")
         return
 
     action = f"update issue #{issue['number']}" if issue else "open a conflict issue"
     if dry_run:
-        report(f"Would {action} assigned to @{REVIEWER}.")
+        report(f"Would {action} assigned to @{MAINTAINER}.")
         if not has_issues:
             report("Enable Issues in the fork's repository settings before publishing conflict alerts.")
         return
@@ -136,14 +137,14 @@ def report_conflict(issue, conflict, source, revision, run_url, dry_run, has_iss
             f"{conflict.phase} stopped on conflicts in these files.\n\n"
             f"```json\n{json.dumps(conflict.files, indent=2)}\n```\n\n"
             f"[Workflow run]({run_url})")
-    data = {"title": title, "body": body, "assignees": [REVIEWER]}
+    data = {"title": title, "body": body, "assignees": [MAINTAINER]}
     if issue:
         data["state"] = "open"
         updated = gh(f"issues/{issue['number']}", method="PATCH", data=data)
     else:
         updated = gh("issues", method="POST", data=data)
-    if not any(user["login"] == REVIEWER for user in updated["assignees"]):
-        raise RuntimeError(f"GitHub did not assign {updated['html_url']} to {REVIEWER}")
+    if not any(user["login"] == MAINTAINER for user in updated["assignees"]):
+        raise RuntimeError(f"GitHub did not assign {updated['html_url']} to {MAINTAINER}")
     report(f"Conflict alert: {updated['html_url']}")
 
 
@@ -156,16 +157,21 @@ def close_conflict(issue, dry_run):
             report(f"Closed the resolved conflict issue {issue['html_url']}.")
 
 
-def ensure_review(pr, path):
-    if any(user["login"] == REVIEWER for user in pr["requested_reviewers"]):
-        return
-    reviews = gh(f"{path}/reviews?per_page=100", pages=True)
-    if any(review["user"]["login"] == REVIEWER and review["submitted_at"] for review in reviews):
-        return
-    updated = gh(f"{path}/requested_reviewers", method="POST", data={"reviewers": [REVIEWER]})
-    if not any(user["login"] == REVIEWER for user in updated["requested_reviewers"]):
-        raise RuntimeError(f"GitHub did not request a review from {REVIEWER} on {pr['html_url']}")
-    report(f"Requested @{REVIEWER}'s review on {pr['html_url']}.")
+def require_auto_merge_gate(fork, branch):
+    if not fork["allow_auto_merge"] or not fork["allow_merge_commit"]:
+        raise RuntimeError("Enable auto-merge and merge commits on the fork")
+    rules = gh(f"rules/branches/{quote(branch, safe='')}")
+    for rule in rules:
+        if rule["type"] != "required_status_checks":
+            continue
+        parameters = rule["parameters"]
+        if parameters["strict_required_status_checks_policy"] and any(
+            check["context"] == IPA_CHECK and check.get("integration_id") == GITHUB_ACTIONS_APP
+            for check in parameters["required_status_checks"]
+        ):
+            return
+    raise RuntimeError(f"The active rules for {branch} must require '{IPA_CHECK}' from GitHub Actions "
+                       "and require the branch to be up to date before merging")
 
 
 def sync_release(repo, dry_run, run_url):
@@ -200,23 +206,22 @@ def sync_release(repo, dry_run, run_url):
     compare = f"{FORK_URL}/compare/{base}...{candidate}"
     marker = f"<!-- upstream-sync: {base} {revision} {candidate} -->"
     previous_body = (pr["body"] or "") if pr else ""
-    pending = REVIEW_PENDING in previous_body
     update = bool(pr and (marker not in previous_body or pr["base"]["ref"] != base_branch))
     report(f"Planned sync head `{candidate}` on `{SYNC_BRANCH}`.")
     if dry_run:
         if candidate != sync:
             report(f"Would push `{SYNC_BRANCH}` to `{FORK}`.")
         if not pr:
-            report(f"Would open a PR into `{base_branch}` and request @{REVIEWER}'s review.")
-        elif update or pending:
+            report(f"Would open a PR into `{base_branch}`.")
+        elif update:
             report(f"Would update PR {pr['html_url']} with base `{base_branch}`.")
         else:
             report(f"PR {pr['html_url']} is already up to date.")
-        if pending:
-            report(f"Would finish requesting @{REVIEWER}'s review if still pending.")
+        report(f"Would auto-merge after the required '{IPA_CHECK}' check passes.")
         close_conflict(issue, dry_run)
         return 0
 
+    require_auto_merge_gate(fork, base_branch)
     if candidate != sync:
         git(repo, "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
             "push", FORK_URL, f"{candidate}:{SYNC_REF}")
@@ -225,19 +230,16 @@ def sync_release(repo, dry_run, run_url):
     title = f"Sync upstream {tag}"
     body = (f"{marker}\nUpstream {source}.\n\n"
             f"- [Compare with the fork's default branch]({compare})\n"
-            f"- [Unsigned iOS CI runs]({ci})\n"
+            f"- [Unsigned IPA builds and artifacts]({ci})\n"
             f"- [Upstream sync run]({run_url})")
     changes = {"title": title, "body": body, "base": base_branch}
     if not pr:
-        pr = gh("pulls", method="POST", data={**changes, "head": SYNC_BRANCH,
-                "body": f"{body}\n\n{REVIEW_PENDING}"})
-        pending = True
-
-    path = f"pulls/{pr['number']}"
-    if pending:
-        ensure_review(pr, path)
-    if pending or update:
-        gh(path, method="PATCH", data=changes)
+        pr = gh("pulls", method="POST", data={**changes, "head": SYNC_BRANCH})
+    elif update:
+        pr = gh(f"pulls/{pr['number']}", method="PATCH", data=changes)
+    if pr.get("auto_merge") is None:
+        subprocess.run(["gh", "pr", "merge", str(pr["number"]), "--repo", FORK,
+                        "--merge", "--auto", "--match-head-commit", candidate], check=True)
     report(f"Sync PR: {pr['html_url']}")
     close_conflict(issue, dry_run)
     return 0

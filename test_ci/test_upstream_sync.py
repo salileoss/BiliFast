@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("upstream_sync", ROOT / "scripts/upstream_sync.py")
 sync = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sync)
+
+AUTO_MERGE = {"allow_auto_merge": True, "allow_merge_commit": True}
+IPA_RULE = {"type": "required_status_checks", "parameters": {
+    "strict_required_status_checks_policy": True,
+    "required_status_checks": [{"context": sync.IPA_CHECK, "integration_id": sync.GITHUB_ACTIONS_APP}],
+}}
 
 
 class GitSyncTest(unittest.TestCase):
@@ -75,28 +82,51 @@ class GitSyncTest(unittest.TestCase):
         gh.assert_called_once_with()
         self.assertTrue(any("already in the default branch" in call.args[0] for call in report.call_args_list))
 
-    def test_unchanged_open_pr_needs_no_write_after_review_is_requested(self):
+    def test_unchanged_open_pr_with_auto_merge_needs_no_write(self):
         revision = self.commit("upstream.txt", "new release", self.root)
         pr = {"number": 3, "html_url": "https://example.com/pull/3", "base": {"ref": "main"},
               "head": {"repo": {"full_name": sync.FORK}},
-              "body": f"<!-- upstream-sync: {self.root} {revision} {revision} -->"}
+              "body": f"<!-- upstream-sync: {self.root} {revision} {revision} -->",
+              "auto_merge": {"merge_method": "merge"}}
         release = {"tag_name": "v2", "html_url": "https://example.com/releases/v2"}
-        fork = {"default_branch": "main", "has_issues": False}
+        fork = {"default_branch": "main", "has_issues": False, **AUTO_MERGE}
         with (patch.object(sync, "latest_release", return_value=release),
               patch.object(sync, "fetch", return_value=(self.root, revision, revision)),
-              patch.object(sync, "gh", side_effect=[fork, [pr]]) as gh,
+              patch.object(sync, "gh", side_effect=[fork, [pr], [IPA_RULE]]) as gh,
               patch.object(sync, "git", wraps=sync.git) as git,
               patch.object(sync, "report")):
             self.assertEqual(0, sync.sync_release(self.repo, False, "https://example.com/run"))
-        self.assertEqual(2, gh.call_count)
+        self.assertEqual(3, gh.call_count)
         self.assertTrue(all(not call.kwargs for call in gh.call_args_list))
         self.assertTrue(all("push" not in call.args for call in git.call_args_list))
+
+    def test_new_pr_queues_auto_merge_for_the_exact_sync_head(self):
+        revision = self.commit("upstream.txt", "new release", self.root)
+        release = {"tag_name": "v2", "html_url": "https://example.com/releases/v2"}
+        fork = {"default_branch": "main", "has_issues": False, **AUTO_MERGE}
+        pr = {"number": 3, "html_url": "https://example.com/pull/3", "auto_merge": None}
+        run = subprocess.run
+
+        def run_except_github_merge(args, **kwargs):
+            if args[0] != "gh":
+                return run(args, **kwargs)
+            self.assertEqual(["gh", "pr", "merge", "3", "--repo", sync.FORK,
+                              "--merge", "--auto", "--match-head-commit", revision], args)
+
+        with (patch.object(sync, "latest_release", return_value=release),
+              patch.object(sync, "fetch", return_value=(self.root, revision, revision)),
+              patch.object(sync, "gh", side_effect=[fork, [], [IPA_RULE], pr]) as gh,
+              patch.object(sync.subprocess, "run", side_effect=run_except_github_merge) as runner,
+              patch.object(sync, "report")):
+            self.assertEqual(0, sync.sync_release(self.repo, False, "https://example.com/run"))
+        self.assertEqual(["POST"], [call.kwargs["method"] for call in gh.call_args_list if call.kwargs])
+        self.assertEqual(1, sum(call.args[0][0] == "gh" for call in runner.call_args_list))
 
 
 class GitHubSyncTest(unittest.TestCase):
     def test_same_conflict_reuses_issue_and_new_revision_updates_it(self):
         conflict = sync.MergeConflict("Merge upstream release v2", [b"shared.txt"])
-        assignees = [{"login": sync.REVIEWER}]
+        assignees = [{"login": sync.MAINTAINER}]
         issue = {"number": 4, "state": "open", "html_url": "https://example.com/issues/4", "assignees": assignees}
         with patch.object(sync, "gh", return_value=issue) as gh, patch.object(sync, "report"):
             sync.report_conflict(None, conflict, "release v2 at abc", "abc", "run/1", False, True)
@@ -114,16 +144,22 @@ class GitHubSyncTest(unittest.TestCase):
             self.assertEqual("PATCH", gh.call_args.kwargs["method"])
             self.assertIn("run/3", gh.call_args.kwargs["data"]["body"])
 
-    def test_review_retry_reuses_the_successful_request(self):
-        pr = {"html_url": "https://example.com/pull/3", "requested_reviewers": []}
-        with (patch.object(sync, "gh", side_effect=[[], {"requested_reviewers": [{"login": sync.REVIEWER}]}]) as gh,
-              patch.object(sync, "report")):
-            sync.ensure_review(pr, "pulls/3")
-            self.assertEqual(("pulls/3/requested_reviewers",), gh.call_args.args)
-            self.assertEqual({"reviewers": [sync.REVIEWER]}, gh.call_args.kwargs["data"])
-            pr["requested_reviewers"] = [{"login": sync.REVIEWER}]
-            gh.reset_mock()
-            sync.ensure_review(pr, "pulls/3")
+    def test_auto_merge_requires_the_exact_ipa_check_from_github_actions_and_a_current_base(self):
+        with patch.object(sync, "gh", return_value=[IPA_RULE]) as gh:
+            sync.require_auto_merge_gate(AUTO_MERGE, "release/main")
+            gh.assert_called_once_with("rules/branches/release%2Fmain")
+        for strict, app in ((False, sync.GITHUB_ACTIONS_APP), (True, None), (True, 12345)):
+            with self.subTest(strict=strict, app=app), patch.object(sync, "gh", return_value=[{
+                "type": "required_status_checks", "parameters": {
+                    "strict_required_status_checks_policy": strict,
+                    "required_status_checks": [{"context": sync.IPA_CHECK, "integration_id": app}],
+                },
+            }]):
+                with self.assertRaisesRegex(RuntimeError, "active rules"):
+                    sync.require_auto_merge_gate(AUTO_MERGE, "main")
+        with patch.object(sync, "gh") as gh:
+            with self.assertRaisesRegex(RuntimeError, "Enable auto-merge"):
+                sync.require_auto_merge_gate({**AUTO_MERGE, "allow_auto_merge": False}, "main")
             gh.assert_not_called()
 
     def test_preview_and_pr_ci_cannot_access_the_app_key(self):
@@ -135,6 +171,7 @@ class GitHubSyncTest(unittest.TestCase):
         self.assertTrue(automation[True]["workflow_dispatch"]["inputs"]["dry_run"]["default"])
         self.assertEqual({"opened", "synchronize", "reopened"}, set(check[True]["pull_request"]["types"]))
         self.assertEqual({"contents": "read"}, check["permissions"])
+        self.assertEqual(sync.IPA_CHECK, check["jobs"]["sideload"]["name"])
         for job in (automation["jobs"]["preview"], check["jobs"]["sideload"]):
             self.assertNotIn("environment", job)
             self.assertNotIn("secrets", json.dumps(job))

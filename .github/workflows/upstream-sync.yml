@@ -44,6 +44,7 @@ jobs:
           persist-credentials: false
 
       - name: Create fork-scoped GitHub App token
+        if: vars.UPSTREAM_SYNC_APP_CLIENT_ID != ''
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -55,6 +56,11 @@ jobs:
           permission-workflows: write
 
       - name: Check the latest stable release
+        if: steps.app.outputs.token != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: python3 scripts/upstream_sync.py --apply
+
+      - name: Report pending GitHub App setup
+        if: vars.UPSTREAM_SYNC_APP_CLIENT_ID == ''
+        run: echo 'Set up the fork GitHub App to enable syncing. See docs/reference/upstream-sync.md.' >> "$GITHUB_STEP_SUMMARY"
