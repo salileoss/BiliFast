@@ -20,7 +20,7 @@ import '../../playback/fakes.dart';
 /// A [SearchModel] whose state the test sets, so the view is checked apart from the model's own paging: it records
 /// what the view asks of it.
 class StubSearchModel extends SearchModel {
-  StubSearchModel() : super(api: FakeSearchApi(), history: SearchHistoryStore.memory(), placeholder: '');
+  StubSearchModel() : super(api: FakeSearchApi(), history: SearchHistoryStore.memory());
 
   String keywordValue = '测试';
   int searchesValue = 1;

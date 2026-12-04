@@ -14,17 +14,22 @@ import 'package:bilifast/player_ui/player_ui.dart';
 import 'package:bilifast/player_ui/portrait_controls.dart' show FullScreenPainter;
 import 'package:bilifast/player_ui/seek_bar.dart';
 import 'package:bilifast/player_ui/seek_preview.dart';
+import 'package:bilifast/player_ui/speed_lock.dart';
 import 'package:bilifast/player_ui/vertical_chrome.dart';
 import 'package:bilifast/shared/action_glyphs.dart';
 import 'package:bilifast/shared/theme.dart';
+import 'package:bilifast/space/uploader_tap.dart';
 import 'package:bilifast/video/fake_page_api.dart';
 import 'package:bilifast/video/player_session.dart' show Episode;
+import 'package:bilifast/video/story/story_drag.dart';
+import 'package:bilifast/video/story/story_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_player_session.dart';
 import '../support/fake_video_actions.dart';
+import 'vertical_clean_test.dart' show FakeFeed, drawnOpacity, entry, storyRig;
 
 class CountingChrome extends ChromeState {
   int shows = 0;
@@ -57,6 +62,19 @@ final class Rig {
   /// Set before [mount]: the page's action overlay.
   ValueNotifier<Object?>? overlay;
 
+  /// Set before [mount]: 竖屏's feed, its page under the finger, 清屏 and the held 2×.
+  ValueNotifier<StoryFeed?>? story;
+  StoryDrag? storyDrag;
+  ValueNotifier<bool>? clean;
+  SpeedLock? speedLock;
+
+  /// Set before [mount]: the page's uploader tap, keeping each uploader it is asked to open.
+  List<UploaderRef>? uploaders;
+
+  /// Set before [mount]: the page opens the 竖屏 sheet, counting each time it is asked for it on 简介.
+  bool introSheet = false;
+  int introSheets = 0;
+
   late final ui = PlayerUi(
     session: session,
     chrome: chrome,
@@ -69,6 +87,11 @@ final class Rig {
     danmaku: danmaku?.session,
     replyCount: replyCount,
     overlay: overlay,
+    story: story,
+    storyDrag: storyDrag,
+    clean: clean,
+    speedLock: speedLock,
+    onIntroSheet: introSheet ? () => introSheets += 1 : null,
   );
 
   /// [gestures] puts the player's gesture layer under the chrome, as the page does.
@@ -86,7 +109,14 @@ final class Rig {
       details?.dispose();
       danmaku?.dispose();
       replyCount?.dispose();
+      story?.dispose();
+      storyDrag?.dispose();
+      clean?.dispose();
+      speedLock?.dispose();
     });
+    final page = gestures
+        ? Stack(fit: StackFit.expand, children: [PlayerGestureLayer(ui: ui), VerticalChrome(ui: ui)])
+        : VerticalChrome(ui: ui);
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -94,15 +124,60 @@ final class Rig {
             data: MediaQuery.of(context).copyWith(disableAnimations: still),
             child: ColoredBox(
               color: Colors.black,
-              child: gestures
-                  ? Stack(fit: StackFit.expand, children: [PlayerGestureLayer(ui: ui), VerticalChrome(ui: ui)])
-                  : VerticalChrome(ui: ui),
+              child: switch (uploaders) {
+                final uploaders? => UploaderTap(open: uploaders.add, child: page),
+                null => page,
+              },
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The feed of a page opened from the 竖屏 sheet's 相关视频: its place counted out of [of].
+final class RelatedFeed extends StoryFeed {
+  RelatedFeed(this.entries, {this.of = 20});
+
+  @override
+  final List<StoryEntry> entries;
+
+  final int of;
+
+  @override
+  int index = 0;
+
+  @override
+  bool get loading => false;
+
+  @override
+  ({int at, int of})? get counter => (at: index + 1, of: of);
+
+  @override
+  bool moveNext() {
+    if (index + 1 >= entries.length) return false;
+    index += 1;
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  bool movePrevious() {
+    if (index == 0) return false;
+    index -= 1;
+    notifyListeners();
+    return true;
+  }
+}
+
+/// [storyRig]'s page opened from the sheet's 相关视频, 479 watching.
+Rig relatedRig() {
+  final rig = storyRig();
+  rig.story!.value!.dispose();
+  rig.story!.value = RelatedFeed([entry('BV1'), entry('BV2'), entry('BV3')]);
+  rig.details!.online.value = '479';
+  return rig;
 }
 
 VideoDetail detail({int reply = 239}) => VideoDetail.fromJson({
@@ -192,19 +267,18 @@ double opacityOf(WidgetTester tester, String key) => tester
     .fold(1.0, (opacity, fade) => opacity * fade.opacity);
 
 void main() {
-  testWidgets("under the system font the title and the uploader's name fall back to PingFang SC; MiSans "
+  testWidgets("under the system font the title and the uploader's name fall back to PingFang SC; an imported font "
       'names none', (tester) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     List<String>? fallbackOf(String key) =>
         tester.renderObject<RenderParagraph>(find.byKey(ValueKey(key))).text.style?.fontFamilyFallback;
 
-    BiliFonts.family = BiliFonts.system;
     await rig09().mount(tester);
     expect(fallbackOf('vertical-title'), ['PingFang SC']);
     expect(fallbackOf('vertical-name'), ['PingFang SC']);
 
-    BiliFonts.family = BiliFonts.miSans;
+    BiliFonts.family = 'imported-test';
     await rig09().mount(tester);
     // The name's style animates, so it settles on the new font's first.
     await tester.pumpAndSettle();
@@ -248,7 +322,7 @@ void main() {
   });
 
   testWidgets("16: an upright video's last button is the APK's phone and half screen, 24 pt where 16 has it; a wide "
-      "one keeps 09's corners; both still go to landscape", (tester) async {
+      "one keeps 09's corners; without 清屏 (outside a video page) both go to landscape", (tester) async {
     final rig = Rig()..session.isVertical = true;
     await rig.mount(tester);
     final glyph = find.descendant(
@@ -398,8 +472,7 @@ void main() {
       final text = find.text('发弹幕');
       expect(text, findsOneWidget);
       expect(tester.getTopLeft(text).dx, closeTo(27, 1));
-      // Centred on the field, then dropped to put MiSans's ink where 09's is.
-      expect(tester.getCenter(text).dy, closeTo(901 + VerticalActionTheme.fieldDrop, 0.5));
+      expect(tester.getCenter(text).dy, closeTo(901, 0.5));
       await tester.tap(field());
       expect(rig.danmaku!.session.sendOpen.value, isTrue);
       expect(rig.chrome.shows, 1);
@@ -461,7 +534,9 @@ void main() {
     const rows = ['vertical-avatar', 'vertical-title', 'vertical-bar', 'vertical-danmaku-field'];
 
     Future<Rig> mounted(WidgetTester tester) async {
-      final rig = rig09()..danmaku = DanmakuRig();
+      final rig = rig09()
+        ..danmaku = DanmakuRig()
+        ..uploaders = [];
       rig.session.duration.value = 100;
       await rig.mount(tester, gestures: true);
       return rig;
@@ -488,9 +563,8 @@ void main() {
       expect(rig.backs, rows.length + 1);
     });
 
-    testWidgets('a tap there does nothing, as anywhere on the edge; past the strip the bar seeks and 发弹幕 opens', (
-      tester,
-    ) async {
+    testWidgets('a tap there does nothing, as anywhere on the edge; past the strip the uploader opens, the bar seeks '
+        'and 发弹幕 opens', (tester) async {
       final rig = await mounted(tester);
       for (final key in rows) {
         await tester.tapAt(Offset(16, centre(tester, key).dy));
@@ -499,7 +573,10 @@ void main() {
       expect(rig.session.calls, isEmpty);
       expect(rig.danmaku!.session.sendOpen.value, isFalse);
       expect(rig.backs, 0);
+      expect(rig.uploaders, isEmpty);
 
+      await tester.tapAt(Offset(30, centre(tester, 'vertical-avatar').dy));
+      expect(rig.uploaders, hasLength(1));
       await tester.timedDragFrom(
         Offset(30, centre(tester, 'vertical-bar').dy),
         const Offset(100, 0),
@@ -803,6 +880,52 @@ void main() {
       expect(actionsOf(rig).calls, ['tapFollow', 'tapFollow']);
     });
 
+    testWidgets('the avatar, the name and 粉丝 are one target, opening the uploader as the page has it; 关注 keeps its '
+        'own tap', (tester) async {
+      final rig = rig09()..uploaders = [];
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+
+      for (final key in ['vertical-avatar', 'vertical-name', 'vertical-fans']) {
+        await tester.tap(find.byKey(ValueKey(key)));
+      }
+      final opened = [for (final uploader in rig.uploaders!) (uploader.mid, uploader.name, uploader.face)];
+      expect(opened, List.filled(3, (1, '我们一起去养猪', '')));
+      expect(rig.chrome.shows, 3);
+
+      await tester.tap(find.byKey(const ValueKey('vertical-follow')));
+      expect(actionsOf(rig).calls, ['tapFollow']);
+      expect(rig.uploaders, hasLength(3));
+    });
+
+    testWidgets('to VoiceOver it is one button named for the uploader, 粉丝 within it, and answers a press', (
+      tester,
+    ) async {
+      final rig = rig09()..uploaders = [];
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('我们一起去养猪')),
+        isSemantics(label: '我们一起去养猪', isButton: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel('6129粉丝'), findsNothing);
+
+      tester.semantics.tap(find.semantics.byLabel('我们一起去养猪'));
+      expect(rig.uploaders!.single.mid, 1);
+    });
+
+    testWidgets("without the page's uploader tap the row opens nothing and isn't a button", (tester) async {
+      final rig = rig09();
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('vertical-name')));
+      expect(rig.chrome.shows, 0);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('我们一起去养猪')),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+    });
+
     testWidgets('N人正在看 after the back arrow once the poll answers, gone while it hasn\'t', (tester) async {
       final rig = rig09()..details!.online.value = null;
       await rig.mount(tester);
@@ -912,8 +1035,8 @@ void main() {
       expect(textColour(tester, find.byKey(const ValueKey('vertical-name'))), BiliColors.onVideo);
     });
 
-    testWidgets('a panel takes the column and 关注 with the rest', (tester) async {
-      final rig = rig09();
+    testWidgets('a panel takes the column, the uploader and 关注 with the rest', (tester) async {
+      final rig = rig09()..uploaders = [];
       await rig.mount(tester);
       await tester.pumpAndSettle();
 
@@ -921,7 +1044,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('vertical-like')), warnIfMissed: false);
       await tester.tap(find.byKey(const ValueKey('vertical-follow')), warnIfMissed: false);
+      await tester.tap(find.byKey(const ValueKey('vertical-avatar')), warnIfMissed: false);
       expect(actionsOf(rig).calls, isEmpty);
+      expect(rig.uploaders, isEmpty);
     });
   });
 
@@ -1146,6 +1271,197 @@ void main() {
       final title = find.byKey(const ValueKey('vertical-title'));
       final text = tester.renderObject<RenderParagraph>(title).text.toPlainText();
       expect(text, isNot(contains('合集')));
+    });
+  });
+
+  group('the title opens the sheet on 简介 (265)', () {
+    testWidgets('a tap on the title opens it and keeps the controls up, playing on; so does an accessibility press', (
+      tester,
+    ) async {
+      final rig = rig09()..introSheet = true;
+      rig.session.duration.value = 100;
+      await rig.mount(tester, gestures: true);
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(Offset(60, centre(tester, 'vertical-title').dy));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.introSheets, 1);
+      expect(rig.chrome.shows, 1);
+      expect(rig.session.calls, isEmpty, reason: 'the tap is the title\'s, not the picture\'s');
+
+      final title = find.bySemanticsLabel('【VIT赛后】我们接受了LOUD的回溯！！ 5.6万播放');
+      expect(tester.getSemantics(title), isSemantics(isButton: true, hasTapAction: true));
+      tester.semantics.tap(find.semantics.byLabel('【VIT赛后】我们接受了LOUD的回溯！！ 5.6万播放'));
+      expect(rig.introSheets, 2);
+    });
+
+    testWidgets('a 合集 video names its episode to VoiceOver too', (tester) async {
+      final rig = rig09()
+        ..introSheet = true
+        ..session.detail = VideoDetail.fromJson({
+          'bvid': 'BV1',
+          'title': '“没错，你触发保底了”',
+          'owner': {'mid': 1, 'name': '小小小小小小小流萤', 'face': ''},
+          'stat': {'view': 34000, 'reply': 108, 'like': 5064, 'coin': 813, 'favorite': 1946, 'share': 122},
+          'ugc_season': {'id': 1, 'title': '合集', 'sections': <Object>[]},
+        })
+        ..session.title = '“没错，你触发保底了”'
+        ..session.episodesAreParts = false
+        ..session.episodes = [for (var i = 1; i <= 3; i++) Episode(bvid: 'BV$i', cid: i, title: '$i', current: i == 2)];
+      await rig.mount(tester);
+      expect(find.bySemanticsLabel('合集 第2集 “没错，你触发保底了” 3.4万播放'), findsOneWidget);
+    });
+
+    testWidgets('outside a video page the title opens nothing and is no button, as before', (tester) async {
+      final rig = rig09();
+      rig.session.duration.value = 100;
+      await rig.mount(tester, gestures: true);
+      await tester.pumpAndSettle();
+      await tester.tapAt(Offset(60, centre(tester, 'vertical-title').dy));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.session.calls, isEmpty);
+      expect(rig.chrome.shows, 0);
+      final title = find.bySemanticsLabel(RegExp('回溯'));
+      expect(title, findsOneWidget);
+      expect(tester.getSemantics(title), isSemantics(isButton: false, hasTapAction: false));
+    });
+
+    testWidgets("just swiped, the arriving video's title opens nothing until its page is in", (tester) async {
+      final rig = storyRig()..introSheet = true;
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      (rig.story!.value! as FakeFeed).moveNext();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('下一个视频的标题', findRichText: true), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('vertical-title')), warnIfMissed: false);
+      expect(rig.introSheets, 0);
+    });
+
+    testWidgets('清屏 takes the title and its tap with it', (tester) async {
+      final rig = storyRig()..introSheet = true;
+      rig.clean!.value = true;
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('vertical-title')), warnIfMissed: false);
+      expect(rig.introSheets, 0);
+    });
+
+    testWidgets('清屏 fades the title out and back in, as it does the top bar', (tester) async {
+      // The fade's value as drawn this frame, not its target.
+      double fading() => tester
+          .widgetList<FadeTransition>(
+            find.ancestor(of: find.byKey(const ValueKey('vertical-title')), matching: find.byType(FadeTransition)),
+          )
+          .fold(1.0, (opacity, fade) => opacity * fade.opacity.value);
+      final rig = storyRig();
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      rig.clean!.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(fading(), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      rig.clean!.value = false;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(fading(), inExclusiveRange(0, 1));
+    });
+  });
+
+  group('a page opened from the sheet\'s 相关视频 (270)', () {
+    Finder counter() => find.byKey(const ValueKey('vertical-counter'));
+
+    testWidgets('相关视频 (n/N) centred on ‹\'s line in N人正在看\'s stead; ‹ and ⋮ where they were, no search', (
+      tester,
+    ) async {
+      final rig = relatedRig();
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('相关视频 (1/20)'), findsOneWidget);
+      // 270 at 2.0 s: 467-853 × 180-276 px.
+      expect(tester.getCenter(counter()), within(distance: 0.01, from: const Offset(220, 76)));
+      expect(tester.getSize(counter()).height, 32);
+      expect(centre(tester, 'vertical-back'), within(distance: 1, from: const Offset(22, 76)));
+      expect(centre(tester, 'vertical-more'), within(distance: 1, from: const Offset(418, 76)));
+      expect(drawnOpacity(tester, 'vertical-counter'), 1);
+      expect(drawnOpacity(tester, 'vertical-online'), 0);
+      expect(find.bySemanticsLabel(RegExp('人正在看')), findsNothing);
+      expect(find.bySemanticsLabel('相关视频 (1/20)'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('搜索')), findsNothing);
+    });
+
+    testWidgets('n follows the feed as it moves; the bar stays still while the page moves under the finger', (
+      tester,
+    ) async {
+      final rig = relatedRig();
+      final feed = rig.story!.value! as RelatedFeed;
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+      final place = tester.getRect(counter());
+
+      rig.storyDrag!
+        ..start()
+        ..update(-300);
+      await tester.pump();
+      expect(tester.getRect(counter()), place);
+      expect(drawnOpacity(tester, 'vertical-counter'), 1);
+
+      feed.moveNext();
+      rig.storyDrag!.land();
+      await tester.pumpAndSettle();
+      expect(find.text('相关视频 (2/20)'), findsOneWidget);
+      expect(tester.getCenter(counter()), within(distance: 0.01, from: place.center));
+
+      feed.moveNext();
+      await tester.pumpAndSettle();
+      expect(find.text('相关视频 (3/20)'), findsOneWidget);
+      feed
+        ..movePrevious()
+        ..movePrevious();
+      await tester.pumpAndSettle();
+      expect(find.text('相关视频 (1/20)'), findsOneWidget);
+    });
+
+    testWidgets('清屏 takes it with ‹ and ⋮ and leaves 180\'s dimmed N人正在看; back out, it returns', (tester) async {
+      final rig = relatedRig();
+      await rig.mount(tester);
+      await tester.pumpAndSettle();
+
+      rig.clean!.value = true;
+      await tester.pumpAndSettle();
+      expect(drawnOpacity(tester, 'vertical-counter'), 0);
+      expect(
+        tester.widget<IgnorePointer>(find.ancestor(of: counter(), matching: find.byType(IgnorePointer)).first).ignoring,
+        isTrue,
+      );
+      expect(drawnOpacity(tester, 'vertical-online'), VerticalCleanTheme.onlineOpacity);
+      expect(find.text('479人正在看'), findsOneWidget);
+
+      rig.clean!.value = false;
+      await tester.pumpAndSettle();
+      expect(drawnOpacity(tester, 'vertical-counter'), 1);
+      expect(drawnOpacity(tester, 'vertical-online'), 0);
+    });
+
+    testWidgets('a plain feed keeps N人正在看 and no capsule, everything where it was', (tester) async {
+      Future<Map<String, Rect>> places(Rig rig) async {
+        await rig.mount(tester);
+        await tester.pumpAndSettle();
+        return {
+          for (final key in ['vertical-back', 'vertical-more', 'vertical-title', 'vertical-bar', 'vertical-like'])
+            key: tester.getRect(find.byKey(ValueKey(key))),
+        };
+      }
+
+      final related = await places(relatedRig());
+      final rig = storyRig();
+      rig.details!.online.value = '479';
+      expect(await places(rig), related);
+      expect(counter(), findsNothing);
+      expect(find.textContaining('相关视频'), findsNothing);
+      expect(drawnOpacity(tester, 'vertical-online'), 1);
+      expect(find.text('479人正在看'), findsOneWidget);
     });
   });
 }

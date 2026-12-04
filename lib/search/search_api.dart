@@ -5,7 +5,7 @@ import 'search_filters.dart';
 
 /// 搜索's calls. Following and 稍后再看 go through `PageApi`, as on the video page.
 abstract interface class SearchApi {
-  Future<String?> defaultWord();
+  Future<SearchDefaultWord?> defaultWord();
 
   Future<List<HotWord>> hotWords();
 
@@ -61,7 +61,7 @@ final class SearchCalls {
   /// The website's fingerprint cookies. The web search answers -412 without them, in its JSON, which the client's
   /// retry on HTTP 412 never sees.
   final Future<void> Function() riskCookies;
-  final Future<String?> Function() defaultWord;
+  final Future<SearchDefaultWord?> Function() defaultWord;
   final Future<List<HotWord>> Function() hotWords;
   final Future<List<DiscoveryWord>> Function() discovery;
   final Future<List<SearchSuggestion>> Function(String term) suggestions;
@@ -81,7 +81,7 @@ class ClientSearchApi implements SearchApi {
   // Every call is async, so one that throws before its request still fails as a future.
 
   @override
-  Future<String?> defaultWord() async {
+  Future<SearchDefaultWord?> defaultWord() async {
     await _calls.riskCookies();
     return _calls.defaultWord();
   }

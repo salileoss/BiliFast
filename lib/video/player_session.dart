@@ -1,10 +1,11 @@
 import 'package:bili_core/api.dart'
-    show Chapter, Dash, QualityOption, VideoCard, VideoCodec, VideoDetail, VideoPage, VideoShot, VideoView;
+    show Chapter, DanmakuMaskInfo, Dash, QualityOption, VideoCard, VideoCodec, VideoDetail, VideoPage, VideoShot, VideoView;
 import 'package:flutter/foundation.dart';
 
 import '../playback/overlay_stats.dart';
 import '../player/bili_player.dart';
 import '../player/playback_clock.dart';
+import '../player_ui/player_notes.dart';
 import '../player_ui/player_readout.dart';
 
 enum LoopMode {
@@ -116,6 +117,10 @@ abstract interface class PlayerSession implements Listenable {
   /// 看点, empty without them.
   List<Chapter> get chapters;
 
+  /// 人像防挡's mask for the part playing, from the same player info as [chapters]; null until it is known, and for a
+  /// part without one or an offline page.
+  ValueListenable<DanmakuMaskInfo?> get danmakuMask;
+
   /// For the end screens; empty until loaded.
   List<VideoCard> get related;
 
@@ -158,8 +163,9 @@ abstract interface class PlayerSession implements Listenable {
   /// Fetches [seekFrames] for the part playing, once per part.
   void wantSeekFrames();
 
-  /// Seeks at the keyframe nearest [seconds] (not precise) and holds [scrubbing] there until the seek lands.
-  Future<void> commitSeek(double seconds);
+  /// Seeks at the keyframe nearest [seconds], or exactly with [precise], and holds [scrubbing] there until the seek
+  /// lands. A chapter row seeks precisely: the keyframe before its start belongs to the chapter before.
+  Future<void> commitSeek(double seconds, {bool precise = false});
 
   /// The chosen speed; it stays for the next part.
   double get rate;
@@ -180,6 +186,12 @@ abstract interface class PlayerSession implements Listenable {
 
   Future<String?> setMirrored(bool on);
 
+  /// 后台听视频, the same setting as 设置's (PlayerPrefs.backgroundListen).
+  bool get backgroundListen;
+
+  /// Saves 后台听视频 and applies it to this page's player at once.
+  void setBackgroundListen(bool on);
+
   LoopMode get loop;
 
   void setLoop(LoopMode mode);
@@ -196,6 +208,8 @@ abstract interface class PlayerSession implements Listenable {
 
   void setSleepTimer(Duration? after);
 
+  /// The page's own danmaku switch: on as it starts, or the saved one under 记忆弹幕开关状态, which also saves each
+  /// toggle for the pages to come.
   bool get danmakuOn;
 
   void setDanmakuOn(bool on);
@@ -231,9 +245,35 @@ abstract interface class PlayerSession implements Listenable {
 
   Future<String?> setQuality(int qn);
 
+  /// 清晰度's 自动: each open takes the best its video offers that the account may play, under 优先播放HDR清晰度.
+  Future<String?> setAutoQuality();
+
   VideoCodec get codec;
 
   Future<String?> setCodec(VideoCodec codec);
+
+  /// The part's answer carries a Hi-Res 无损 track ([Dash.flac]); false until it arrives and for an offline page.
+  bool get hiResOffered;
+
+  /// Hi-Res 无损 is chosen (PlayerPrefs.hiRes), whether or not this part offers it. The part playing follows it
+  /// without a note when it changes elsewhere or the account turns out to have 大会员: once the page shows again, or
+  /// has slid in over 推荐's card it took over.
+  bool get hiResOn;
+
+  /// Saves the choice and, when the part offers it, reopens at the same second on the FLAC track or back on AAC,
+  /// saying so in [notes]: on, Hi-Res无损音质开启中，请稍候 then 已开启 once it plays (274); off, one 关闭 note. A FLAC
+  /// track the phone refuses, here or on any open, plays on with AAC, the choice kept, and says 开启失败 once AAC plays;
+  /// an AAC load failing the same way first shows it was never the FLAC track's, and says nothing.
+  /// Completes with a failure's toast text, or null.
+  Future<String?> setHiRes(bool on);
+
+  /// The notes at full screen's bottom left (274).
+  PlayerNotes get notes;
+
+  /// 章节进度条 (273, PlayerPrefs.chapterBar): the chapters' dots on the bar and their strip under the 章节 panel.
+  bool get chapterBar;
+
+  void setChapterBar(bool on);
 
   /// The video played to its end and nothing plays next: the end screen's moment.
   bool get ended;
@@ -266,4 +306,11 @@ abstract interface class PlayerSession implements Listenable {
   /// on the player (end rules, 定时关闭, background pause, fetches) and ignores its events. A playback the small window
   /// keeps after its page left stays active.
   set active(bool value);
+
+  /// The page showing it is at rest: slid in (or back, once the page above has slid off) and turned into the full
+  /// screen it opens with. What waited for that ([hiResOn]'s reopen) goes now, else at a bound after it became active.
+  void settled();
+
+  /// 推荐's card plays it inline until a page takes it over: on AAC, whatever [hiResOn] says, till then.
+  void holdForCard();
 }

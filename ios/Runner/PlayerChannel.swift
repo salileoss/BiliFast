@@ -47,7 +47,7 @@ final class PlayerHostApiImpl: PlayerHostApi {
 
   func unload(playerId: Int64) throws {
     let registry = self.registry
-    try MainActor.assumeIsolated { try registry.player(playerId).unload() }
+    try MainActor.assumeIsolated { try registry.unload(playerId) }
   }
 
   func play(playerId: Int64) throws {
@@ -89,6 +89,11 @@ final class PlayerHostApiImpl: PlayerHostApi {
     try MainActor.assumeIsolated { try registry.player(playerId).setMirrored(mirrored) }
   }
 
+  func setForwardBuffer(playerId: Int64, seconds: Double) throws {
+    let registry = self.registry
+    try MainActor.assumeIsolated { try registry.player(playerId).setForwardBuffer(seconds) }
+  }
+
   func startPiP(playerId: Int64) throws {
     let registry = self.registry
     try MainActor.assumeIsolated { try registry.player(playerId).startPiP() }
@@ -107,6 +112,16 @@ final class PlayerHostApiImpl: PlayerHostApi {
   func setRestorable(playerId: Int64, restorable: Bool) throws {
     let registry = self.registry
     try MainActor.assumeIsolated { try registry.player(playerId).restorable = restorable }
+  }
+
+  func setBackgroundPlayback(playerId: Int64, enabled: Bool) throws {
+    let registry = self.registry
+    try MainActor.assumeIsolated { NowPlaying.setBackgroundPlayback(try registry.player(playerId), enabled: enabled) }
+  }
+
+  func setNowPlaying(playerId: Int64, info: NativeNowPlaying?) throws {
+    let registry = self.registry
+    try MainActor.assumeIsolated { NowPlaying.set(try registry.player(playerId), info: info) }
   }
 
   func captureFrame(playerId: Int64, completion: @escaping (Result<Bool, Error>) -> Void) {

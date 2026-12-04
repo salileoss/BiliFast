@@ -5,13 +5,16 @@ import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../home/feed_model.dart' show requestFailureMessage;
+import '../../offline/auto/fav_auto_cache.dart';
+import '../../offline/offline_models.dart' show OfflineFavFolder;
 import '../page_api.dart';
 import 'actions_model.dart';
 import 'video_actions.dart';
 
 /// The account's folders for one video (BiliNative `FavouriteSheet.swift`'s model): which hold it now, which the user
 /// has ticked, and folders made here. It starts loading when made. Without an account, or with one Bilibili no longer
-/// takes, it asks the page for the login.
+/// takes, it asks the page for the login. A 完成 that adds the video to a folder tells 收藏后自动缓存 ([autoCache], else
+/// [FavAutoCache.shared]).
 class FavouritesModel extends ChangeNotifier implements FavouriteFolders {
   FavouritesModel({
     required this._api,
@@ -19,6 +22,7 @@ class FavouritesModel extends ChangeNotifier implements FavouriteFolders {
     required this._mid,
     required this._actions,
     required this._requestLogin,
+    this._autoCache,
     Logger? logger,
   }) : _logger = logger ?? Logger.shared {
     unawaited(reload());
@@ -29,6 +33,7 @@ class FavouritesModel extends ChangeNotifier implements FavouriteFolders {
   final int? Function() _mid;
   final VideoActions _actions;
   final VoidCallback _requestLogin;
+  final FavAutoCache? _autoCache;
   final Logger _logger;
 
   bool _loading = true;
@@ -153,11 +158,24 @@ class FavouritesModel extends ChangeNotifier implements FavouriteFolders {
   }
 
   @override
-  Future<void> commit() {
+  Future<void> commit() async {
     final change = this.change;
-    if (change.add.isEmpty && change.remove.isEmpty) return Future.value();
+    if (change.add.isEmpty && change.remove.isEmpty) return;
     final inAny = _folders.any((folder) => _ticked.contains(folder.id));
-    return _actions.applyFavourites(add: change.add, remove: change.remove, inAnyFolder: inAny);
+    final added = _folders.where((folder) => change.add.contains(folder.id)).firstOrNull;
+    final heldBefore = _original.isNotEmpty || _actions.favorited;
+    final mid = _mid();
+    await _actions.applyFavourites(add: change.add, remove: change.remove, inAnyFolder: inAny);
+    if (added == null || mid == null) return;
+    // A refused change is taken back rather than thrown, so favourited afterwards says whether the add went through;
+    // for a video favourited already it says nothing, and 收藏后自动缓存 asks the folders itself.
+    if (!heldBefore && !_actions.favorited) return;
+    (_autoCache ?? FavAutoCache.shared)?.favourited(
+      mid: mid,
+      aid: _aid,
+      folder: OfflineFavFolder(id: added.id, title: added.title),
+      confirmed: !heldBefore,
+    );
   }
 
   void _login() {

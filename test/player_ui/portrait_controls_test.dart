@@ -20,7 +20,9 @@ final class Rig {
   final session = FakePlayerSession();
   final chrome = ChromeState();
   final panels = PanelController();
-  final orientation = OrientationController();
+  /// 竖屏模式设置's 竖屏视频全屏用竖屏模式播放, as the orientation reads it.
+  bool verticalFullScreen = true;
+  late final orientation = OrientationController(verticalFullScreen: () => verticalFullScreen);
   int backs = 0;
 
   late final ui = PlayerUi(
@@ -225,6 +227,82 @@ void main() {
     expect(pill(), isNot(upright));
   });
 
+  group('竖屏模式设置 off', () {
+    testWidgets("an upright video's row ends at 全屏 alone, which turns it sideways", (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = Rig()
+        ..verticalFullScreen = false
+        ..session.isVertical = true;
+      await rig.mount(tester);
+
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsNothing);
+      expect(find.bySemanticsLabel('竖屏'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('portrait-fullscreen')));
+      expect(rig.orientation.presentation, Presentation.landscape);
+      semantics.dispose();
+    });
+
+    testWidgets('a wide video keeps 竖屏 and 全屏, and an offline upright one has 全屏 alone too', (tester) async {
+      final wide = Rig()..verticalFullScreen = false;
+      await wide.mount(tester);
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portrait-fullscreen')), findsOneWidget);
+
+      final offline = Rig()
+        ..verticalFullScreen = false
+        ..session.offline = true
+        ..session.isVertical = true;
+      await offline.mount(tester);
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsNothing);
+      expect(find.byKey(const ValueKey('portrait-fullscreen')), findsOneWidget);
+    });
+
+    testWidgets('the row goes by the choice the page began with, and by the new one once it begins again', (
+      tester,
+    ) async {
+      final rig = Rig()..session.isVertical = true;
+      await rig.mount(tester);
+      final page = Object();
+      rig.orientation.begin(page, videoIsVertical: true);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portrait-fullscreen')), findsNothing);
+
+      rig.verticalFullScreen = false;
+      rig.session.changed();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsOneWidget, reason: 'read when the page began');
+
+      rig.orientation.begin(page, videoIsVertical: true);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('portrait-vertical')), findsNothing);
+      expect(find.byKey(const ValueKey('portrait-fullscreen')), findsOneWidget);
+    });
+
+    testWidgets("an upright video's 全屏 sits at the row's end, where an offline wide video's does", (tester) async {
+      final offlineWide = Rig()
+        ..session.offline = true
+        ..session.videoShape = (width: 1920, height: 1080)
+        ..session.duration.value = 31;
+      await offlineWide.mountAsPhone(tester);
+      final wideButton = tester.getRect(find.byKey(const ValueKey('portrait-fullscreen')));
+      final wideBar = offlineWide.bar(tester);
+
+      final upright = Rig()
+        ..verticalFullScreen = false
+        ..session.isVertical = true
+        ..session.videoShape = (width: 1080, height: 1440)
+        ..session.duration.value = 31;
+      await upright.mountAsPhone(tester);
+      final button = tester.getRect(find.byKey(const ValueKey('portrait-fullscreen')));
+      expect(button.left, wideButton.left);
+      expect(button.right, wideButton.right);
+      expect(button.right, 439);
+      expect(upright.bar(tester).left, wideBar.left);
+      expect(upright.bar(tester).right, wideBar.right);
+    });
+  });
+
   testWidgets('竖屏 goes to 竖屏 whatever the video', (tester) async {
     final rig = Rig();
     await rig.mount(tester);
@@ -293,7 +371,7 @@ void main() {
       await rig.mountAsPhone(tester);
 
       final fullScreen = rectOf(tester, find.byKey(const ValueKey('portrait-fullscreen')));
-      expect(fullScreen, Rect.fromLTRB(395, 265.5, 439, 309.5));
+      expect(fullScreen, const Rect.fromLTRB(395, 265.5, 439, 309.5));
       expect(corners(tester).center, within(distance: 0.01, from: const Offset(371, 287.5)));
       expect(pill(tester).center.dx, closeTo(383, 0.01));
       expect(rectOf(tester, find.byKey(const ValueKey('portrait-time'))).right, 339);
@@ -368,7 +446,7 @@ void main() {
     expect(rig.session.calls.where((call) => call.startsWith('scrub') || call.startsWith('commitSeek')), isEmpty);
   });
 
-  testWidgets('the bar carries the video\'s chapters', (tester) async {
+  testWidgets('the bar carries the video\'s chapters, and names none while held (272)', (tester) async {
     final rig = Rig();
     rig.session
       ..duration.value = 100
@@ -380,10 +458,28 @@ void main() {
     final gesture = await tester.startGesture(bar.centerLeft + const Offset(20, 0));
     await gesture.moveBy(Offset(bar.width * 0.7, 0));
     await tester.pumpAndSettle();
-    expect(find.text('后半'), findsOneWidget);
+    expect(rig.session.calls.where((call) => call.startsWith('scrub')), isNotEmpty);
+    expect(find.text('后半'), findsNothing);
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(find.text('后半'), findsNothing);
+  });
+
+  testWidgets('章节进度条 off leaves the bar without chapters, and on brings them back', (tester) async {
+    final rig = Rig();
+    rig.session
+      ..duration.value = 100
+      ..chapters = const [Chapter(from: 0, to: 50, title: '开头'), Chapter(from: 50, to: 100, title: '后半')]
+      ..chapterBar = false;
+    await rig.mount(tester);
+    expect(tester.widget<SeekBar>(find.byType(SeekBar)).chapters, isEmpty);
+
+    rig.session.setChapterBar(true);
+    await tester.pump();
+    expect(tester.widget<SeekBar>(find.byType(SeekBar)).chapters, rig.session.chapters);
+
+    rig.session.setChapterBar(false);
+    await tester.pump();
+    expect(tester.widget<SeekBar>(find.byType(SeekBar)).chapters, isEmpty);
   });
 }
 

@@ -22,7 +22,7 @@ const resourcesAnswer = r'''
 "medias":[
  {"id":80433022,"type":2,"title":"第一个","cover":"https://i0.hdslb.com/bfs/archive/c1.jpg","duration":11,
   "upper":{"mid":201,"name":"UP甲"},"attr":0,"cnt_info":{"collect":3,"play":8040,"danmaku":0},"fav_time":1700000000,
-  "bvid":"BV1GJ411x7h7"},
+  "page":3,"bvid":"BV1GJ411x7h7"},
  {"id":170001,"type":2,"title":"失效的","cover":"","duration":53,"upper":{"mid":202,"name":"UP乙"},"attr":9,
   "cnt_info":{"play":21000,"danmaku":1},"bv_id":"BV17x411w7KC"},
  {"id":5000,"type":12,"title":"一首歌","upper":{"mid":203,"name":"UP丙"}},
@@ -110,6 +110,8 @@ void main() {
     expect(first.play, 8040);
     expect(first.danmaku, 0);
     expect(first.invalid, isFalse);
+    expect(first.parts, 3);
+    expect(page.videos[1].parts, 0, reason: 'no page field: the count is unknown');
     expect(page.videos[1].bvid, 'BV17x411w7KC', reason: 'bv_id is the other spelling');
     expect(page.videos[1].invalid, isTrue);
   });

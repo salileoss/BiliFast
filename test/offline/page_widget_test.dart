@@ -18,9 +18,11 @@ import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/player_ui/panels/panel_layer.dart';
 import 'package:bilifast/player_ui/player_ui.dart';
+import 'package:bilifast/settings/autoplay_policy.dart';
 import 'package:bilifast/video/fake_page_api.dart';
 import 'package:bilifast/video/page_playback.dart';
 import 'package:bilifast/video/player_prefs.dart';
+import 'package:bilifast/video/player_session.dart' show LoopMode;
 import 'package:bilifast/video/video_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +48,7 @@ void main() {
   late List<FakePlayer> players;
   late List<FakeEngine> engines;
   late FixedStatusBarFeed status;
+  late OrientationController orientation;
 
   /// The paths asked before the page opened: the account check.
   late int asked;
@@ -98,7 +101,11 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      device: PlayerDevice(orientation: OrientationController(), controls: NoDeviceControls(), status: status),
+      device: PlayerDevice(
+        orientation: orientation = OrientationController(),
+        controls: NoDeviceControls(),
+        status: status,
+      ),
       loginGate: _NoLogin(),
       pageApi: FakePageApi(),
       offline: library,
@@ -168,10 +175,10 @@ void main() {
     expect(player.loaded?.startSeconds, 23);
     expect(controller.isLocal, isTrue);
     expect(find.text('离线缓存'), findsOneWidget);
-    expect(find.text('（3个视频）'), findsOneWidget, reason: 'the downloading part is left out');
-    expect(find.byKey(const ValueKey('offline-row-7003')), findsOneWidget);
-    expect(find.byKey(const ValueKey('offline-row-7002')), findsOneWidget);
-    expect(find.byKey(const ValueKey('offline-row-7001')), findsOneWidget);
+    expect(find.text('（5个视频）'), findsOneWidget, reason: 'the downloading part is left out');
+    for (final cid in [7003, 7002, 7001, 7006, 7005]) {
+      expect(find.byKey(ValueKey('offline-row-$cid')), findsOneWidget);
+    }
     expect(find.byKey(const ValueKey('offline-row-7004')), findsNothing);
     expect(find.text('仅展示本App中可查看的稿件'), findsOneWidget);
     expect(find.text('大会员专享 · 75.0M'), findsOneWidget);
@@ -180,7 +187,11 @@ void main() {
     expect(find.byKey(const ValueKey('tab-intro')), findsNothing, reason: 'no 简介 or 评论');
     expect(ui(tester).details, isNull);
     expect(ui(tester).session.offline, isTrue);
-    expect(ui(tester).session.episodes.map((episode) => episode.cid), [7003, 7002, 7001]);
+    expect(
+      ui(tester).session.episodes.map((episode) => episode.cid),
+      [7003],
+      reason: '选集 holds only the part\'s line, and this one stands alone',
+    );
 
     await frames(tester, 40);
     expect(pageCalls(), isEmpty, reason: 'no view, playurl, related, 看点, comments or details');
@@ -189,6 +200,37 @@ void main() {
     expect(pageCalls(), isEmpty);
     expect(historyCalls().last, '/x/click-interface/web/heartbeat', reason: 'leaving reports where it stopped');
     expect(services.recents.items, isEmpty, reason: 'no 最近打开');
+  });
+
+  testWidgets('详情页直接播放 off opens the cached part paused; 流量网络下自动播放 doesn\'t hold it, as it uses no network', (
+    tester,
+  ) async {
+    final policy = AutoplayPolicy.shared;
+    addTearDown(() => AutoplayPolicy.shared = policy);
+    prefs.detailAutoplay = false;
+    await host(tester);
+    final paused = await open(tester, 7003);
+    expect(paused.loaded?.autoplay, isFalse);
+    expect(paused.loaded?.startSeconds, 23, reason: 'from where it stopped');
+    await back(tester);
+
+    prefs
+      ..detailAutoplay = true
+      ..cellularAutoplay = false;
+    AutoplayPolicy.shared = AutoplayPolicy.fixed(onCellular: true);
+    final playing = await open(tester, 7003);
+    expect(playing.loaded?.autoplay, isTrue);
+    await back(tester);
+  });
+
+  testWidgets('详情页直接全屏播放 takes the cached part to full screen', (tester) async {
+    prefs.detailFullScreen = true;
+    await host(tester);
+    await open(tester, 7003);
+    expect(orientation.presentation, Presentation.landscape);
+    orientation.exitToInline();
+    await frames(tester, 4);
+    await back(tester);
   });
 
   testWidgets('the small player\'s row has no 竖屏', (tester) async {
@@ -244,24 +286,57 @@ void main() {
     await back(tester);
   });
 
-  testWidgets('自动连播 plays the next cached part at the end; off, the page stops there', (tester) async {
+  testWidgets('自动连播 plays the next part of the 合集 at the end and stops at its last; off, the page stops there', (
+    tester,
+  ) async {
     prefs.autoplay = true;
     await host(tester);
-    final player = await open(tester, 7003);
+    final player = await open(tester, 7002);
     final controller = controllers.single;
+    expect(ui(tester).session.episodes.map((episode) => episode.cid), [7002, 7001], reason: '选集 is the 合集 alone');
     player.emit(const StatusChanged(PlayerStatus.ended));
     await frames(tester, 10);
-    expect(controller.page?.cid, 7002);
-    expect(ui(tester).session.next?.cid, 7001);
+    expect(controller.page?.cid, 7001, reason: 'the next episode, though it was cached first');
+    expect(ui(tester).session.next, isNull);
+    expect(ui(tester).session.episodes.map((episode) => episode.cid), [7002, 7001]);
 
-    prefs.autoplay = false;
     player
       ..emit(const StatusChanged(PlayerStatus.loading))
       ..emit(const StatusChanged(PlayerStatus.playing))
       ..emit(const StatusChanged(PlayerStatus.ended));
     await frames(tester, 10);
-    expect(controller.page?.cid, 7002);
+    expect(controller.page?.cid, 7001, reason: 'nothing from another line');
     expect(ui(tester).session.ended, isTrue);
+    await back(tester);
+
+    prefs.autoplay = false;
+    final again = await open(tester, 7002);
+    again.emit(const StatusChanged(PlayerStatus.ended));
+    await frames(tester, 10);
+    expect(controllers.last.page?.cid, 7002);
+    expect(ui(tester).session.ended, isTrue);
+    expect(pageCalls(), isEmpty);
+    await back(tester);
+  });
+
+  testWidgets('⏭ and 列表循环 stay within the line; a row of another line takes them to its line', (tester) async {
+    prefs.loop = LoopMode.list;
+    await host(tester);
+    final player = await open(tester, 7001);
+    final controller = controllers.single;
+    expect(ui(tester).session.next?.cid, 7002, reason: '列表循环 wraps to the 合集\'s first');
+    player.emit(const StatusChanged(PlayerStatus.ended));
+    await frames(tester, 10);
+    expect(controller.page?.cid, 7002);
+
+    await tap(tester, find.byKey(const ValueKey('offline-row-7005')));
+    expect(controller.page?.cid, 7005);
+    expect(ui(tester).session.episodes.map((episode) => episode.cid), [7005, 7006]);
+    ui(tester).session.playEpisode(ui(tester).session.next!);
+    await frames(tester, 10);
+    expect(controller.page?.cid, 7006);
+    expect(ui(tester).session.episodes.map((episode) => episode.cid), [7005, 7006], reason: 'the same line');
+    expect(ui(tester).session.next?.cid, 7005);
     expect(pageCalls(), isEmpty);
     await back(tester);
   });

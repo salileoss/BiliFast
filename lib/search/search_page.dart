@@ -24,7 +24,7 @@ import 'search_model.dart';
 import 'suggestion_list.dart';
 
 /// Opens 搜索 from 首页's field; [placeholder] is the default word home already shows.
-Future<void> openSearchPage(BuildContext context, {String? placeholder}) =>
+Future<void> openSearchPage(BuildContext context, {SearchDefaultWord? placeholder}) =>
     Navigator.of(context).push(SwipeBackPageRoute<void>(builder: (_) => SearchPage(placeholder: placeholder)));
 
 final _urlPattern = RegExp(r'https?://|b23\.tv|bilibili\.com', caseSensitive: false);
@@ -45,7 +45,7 @@ bool isSearchFieldLink(String text) {
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.placeholder, this.linkOpener, this.openVideo, this.openSpace});
 
-  final String? placeholder;
+  final SearchDefaultWord? placeholder;
 
   /// Tests hand in their own; the page makes one otherwise.
   final LinkOpener? linkOpener;
@@ -176,8 +176,8 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
   void _submit() {
     final text = _field.text;
     if (text.trim().isEmpty) {
-      final placeholder = _search.placeholder;
-      if (placeholder.isNotEmpty) _searchWord(placeholder);
+      final keyword = _search.placeholderKeyword;
+      if (keyword.isNotEmpty) _searchWord(keyword);
       return;
     }
     if (isSearchFieldLink(text)) {
@@ -268,7 +268,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
         if (!didPop) _closeOverlay();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: BiliTheme.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: SearchTheme.page,
           resizeToAvoidBottomInset: false,
@@ -279,16 +279,19 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                 builder: (context, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SafeArea(
-                      bottom: false,
-                      child: _SearchBar(
-                        field: _field,
-                        focus: _focus,
-                        placeholder: model.placeholder,
-                        enabled: !_opening,
-                        onChanged: _textChanged,
-                        onSubmit: _submit,
-                        onClear: _clear,
+                    ColoredBox(
+                      color: model.stage == SearchStage.results ? SearchResultTheme.headerFill : SearchTheme.page,
+                      child: SafeArea(
+                        bottom: false,
+                        child: _SearchBar(
+                          field: _field,
+                          focus: _focus,
+                          placeholder: model.placeholder,
+                          enabled: !_opening,
+                          onChanged: _textChanged,
+                          onSubmit: _submit,
+                          onClear: _clear,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -438,8 +441,8 @@ class _SearchBar extends StatelessWidget {
               child: Center(
                 child: Transform.flip(
                   flipX: true,
-                  child: const Chevron(
-                    size: Size(SearchTheme.backWidth, SearchTheme.backHeight),
+                  child: Chevron(
+                    size: const Size(SearchTheme.backWidth, SearchTheme.backHeight),
                     stroke: SearchTheme.backStroke,
                     color: SearchTheme.dim,
                   ),
@@ -455,7 +458,7 @@ class _SearchBar extends StatelessWidget {
                 child: Container(
                   height: SearchTheme.fieldHeight,
                   padding: const EdgeInsets.only(left: SearchTheme.magnifierInset),
-                  foregroundDecoration: const ShapeDecoration(
+                  foregroundDecoration: ShapeDecoration(
                     shape: StadiumBorder(
                       side: BorderSide(color: SearchTheme.fieldRimColor, width: SearchTheme.fieldRim),
                     ),
@@ -464,7 +467,7 @@ class _SearchBar extends StatelessWidget {
                     children: [
                       Transform.translate(
                         offset: const Offset(0, -SearchTheme.magnifierLift),
-                        child: const SearchGlyphIcon(
+                        child: SearchGlyphIcon(
                           SearchGlyph.magnifier,
                           size: SearchTheme.magnifier,
                           color: SearchTheme.dim,
@@ -511,7 +514,7 @@ class _SearchBar extends StatelessWidget {
                                   key: const ValueKey('search-clear'),
                                   label: '清空',
                                   onTap: onClear,
-                                  child: const Center(
+                                  child: Center(
                                     child: SearchGlyphIcon(
                                       SearchGlyph.clear,
                                       size: SearchTheme.clear,

@@ -206,7 +206,7 @@ void main() {
     void push(VideoRoute route) => unawaited(
       services.navigator.currentState!.push(
         SwipeBackPageRoute<void>(
-          builder: (_) => VideoPage(route: route, createSession: offlinePageSession),
+          builder: (_) => VideoPage(route: route, createSession: offlinePageSession(route.cid!)),
         ),
       ),
     );

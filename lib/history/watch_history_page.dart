@@ -18,6 +18,7 @@ import '../shared/release_refresh.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
+import '../space/uploader_tap.dart';
 import '../video/video_route.dart';
 import 'history_glyphs.dart';
 import 'history_model.dart';
@@ -144,7 +145,7 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
         child: page!,
       ),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: BiliTheme.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         // Pushed on a plain page route with no Material above it, the words would otherwise inherit the app's
         // fallback style, a synthetic w900.
         child: DefaultTextStyle(
@@ -158,7 +159,7 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
                   children: [
                     SizedBox(height: top),
                     const _TitleBar(),
-                    const SizedBox(
+                    SizedBox(
                       height: HistoryTheme.barHairline,
                       child: ColoredBox(color: HistoryTheme.divider),
                     ),
@@ -263,10 +264,7 @@ class _TitleBar extends StatelessWidget {
     child: Stack(
       alignment: Alignment.center,
       children: [
-        Transform.translate(
-          offset: Offset(0, HistoryTheme.titleDrop),
-          child: Text('历史记录', style: _style(HistoryTheme.titleText, BiliColors.text, weight: HistoryTheme.titleWeight)),
-        ),
+        Text('历史记录', style: _style(HistoryTheme.titleText, BiliColors.text, weight: HistoryTheme.titleWeight)),
         Positioned(
           left: HistoryTheme.backTipX + HistoryTheme.backWidth / 2 - HistoryTheme.backTarget / 2,
           top: 0,
@@ -305,7 +303,7 @@ class _SectionHeader extends SliverPersistentHeaderDelegate {
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => ColoredBox(
     color: BiliColors.card,
     child: Padding(
-      padding: EdgeInsets.only(left: HistoryTheme.headerInset, top: HistoryTheme.headerTextTop),
+      padding: const EdgeInsets.only(left: HistoryTheme.headerInset, top: HistoryTheme.headerTextTop),
       child: Align(
         alignment: Alignment.topLeft,
         child: Text(title, style: _style(HistoryTheme.headerText, BiliColors.text, height: 1)),
@@ -338,6 +336,7 @@ class _HistoryRow extends StatelessWidget {
     const textLeft = HistoryTheme.gutter + HistoryTheme.coverWidth + HistoryTheme.textGap;
     const coverBottom = HistoryTheme.rowPadTop + HistoryTheme.coverHeight;
     const metaRoom = HistoryTheme.moreCentreRight + HistoryTheme.moreTarget / 2;
+    const metaTop = coverBottom + HistoryTheme.metaBottom - HistoryTheme.metaLine * 2 - HistoryTheme.metaGap;
     final titleStyle = _style(
       HistoryTheme.rowTitleText,
       HistoryTheme.rowTitle,
@@ -368,30 +367,45 @@ class _HistoryRow extends StatelessWidget {
             right: HistoryTheme.titleRight,
             top: HistoryTheme.rowPadTop + HistoryTheme.rowTitleTop,
             child: IgnorePointer(
-              child: Text(
-                item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-                strutStyle: BiliFonts.strut(titleStyle),
+              child: ExcludeSemantics(
+                child: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                  strutStyle: BiliFonts.strut(titleStyle),
+                ),
               ),
             ),
           ),
           Positioned(
             left: textLeft,
             right: metaRoom,
-            top: coverBottom + HistoryTheme.metaBottom - HistoryTheme.metaLine * 2 - HistoryTheme.metaGap,
+            top: metaTop,
             child: IgnorePointer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _MetaLine(glyph: const HistoryUpGlyph(), text: item.ownerName),
-                  const SizedBox(height: HistoryTheme.metaGap),
-                  _MetaLine(glyph: HistoryDeviceGlyph(item.deviceKind), text: time, spacing: HistoryTheme.timeSpacing),
-                ],
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _MetaLine(glyph: const HistoryUpGlyph(), text: item.ownerName),
+                    const SizedBox(height: HistoryTheme.metaGap),
+                    _MetaLine(glyph: HistoryDeviceGlyph(item.deviceKind), text: time),
+                  ],
+                ),
               ),
             ),
           ),
+          if (item.ownerMid > 0 && item.ownerName.isNotEmpty)
+            Positioned(
+              left: textLeft,
+              right: metaRoom,
+              top: metaTop - _nameSlopAbove,
+              height: _nameSlopAbove + HistoryTheme.metaLine + _nameSlopBelow,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: _UploaderName(item: item),
+              ),
+            ),
           Positioned(
             right: HistoryTheme.moreCentreRight - HistoryTheme.moreTarget / 2,
             width: HistoryTheme.moreTarget,
@@ -411,7 +425,7 @@ class _HistoryRow extends StatelessWidget {
             ),
           ),
           if (!last)
-            const Positioned(
+            Positioned(
               left: HistoryTheme.gutter,
               right: 0,
               bottom: 0,
@@ -424,12 +438,68 @@ class _HistoryRow extends StatelessWidget {
   }
 }
 
+const _nameSlopAbove = 6.0;
+
+// Half the gap, so the time line under it stays the row's.
+const _nameSlopBelow = HistoryTheme.metaGap / 2;
+
+/// The uploader's UP glyph and name as one target over the drawn line, as wide as the name: the uploader's space.
+class _UploaderName extends StatelessWidget {
+  const _UploaderName({required this.item});
+
+  final HistoryItem item;
+
+  static const _lead = HistoryTheme.glyphBox + HistoryTheme.glyphGap;
+
+  /// The width [_MetaLine] gives the name, measured the way its Text lays it out.
+  double _nameWidth(BuildContext context, double room) {
+    final style = DefaultTextStyle.of(context).style
+        .merge(_style(HistoryTheme.metaText, HistoryTheme.meta, height: HistoryTheme.metaLine / HistoryTheme.metaText));
+    final painter = TextPainter(
+      text: TextSpan(text: item.ownerName, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      strutStyle: BiliFonts.strut(style),
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: room);
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => openUploader(
+      context,
+      UploaderRef(mid: item.ownerMid, name: item.ownerName, face: item.ownerFace.isEmpty ? null : item.ownerFace),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => Semantics(
+        button: true,
+        label: item.ownerName,
+        onTap: open,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('history-uploader-${item.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: SizedBox(
+            width: _lead + _nameWidth(context, math.max(0, constraints.maxWidth - _lead)),
+            height: _nameSlopAbove + HistoryTheme.metaLine + _nameSlopBelow,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MetaLine extends StatelessWidget {
-  const _MetaLine({required this.glyph, required this.text, this.spacing = 0});
+  const _MetaLine({required this.glyph, required this.text});
 
   final Widget glyph;
   final String text;
-  final double spacing;
 
   @override
   Widget build(BuildContext context) {
@@ -437,7 +507,7 @@ class _MetaLine extends StatelessWidget {
       HistoryTheme.metaText,
       HistoryTheme.meta,
       height: HistoryTheme.metaLine / HistoryTheme.metaText,
-    ).copyWith(letterSpacing: spacing);
+    );
     return SizedBox(
       height: HistoryTheme.metaLine,
       child: Row(
@@ -494,7 +564,7 @@ class _Cover extends StatelessWidget {
                   child: Text(
                     HistoryModel.progressLabel(item),
                     key: const ValueKey('history-progress'),
-                    style: _style(HistoryTheme.pillFont, HistoryTheme.pillInk, height: 1),
+                    style: _style(HistoryTheme.pillText, HistoryTheme.pillInk, height: 1),
                   ),
                 ),
               ),
@@ -506,7 +576,7 @@ class _Cover extends StatelessWidget {
               bottom: 0,
               height: HistoryTheme.progressHeight,
               width: math.max(fraction * HistoryTheme.coverWidth, HistoryTheme.progressMin),
-              child: const ColoredBox(key: ValueKey('history-progress-line'), color: HistoryTheme.progress),
+              child: ColoredBox(key: const ValueKey('history-progress-line'), color: HistoryTheme.progress),
             ),
         ],
       ),
@@ -552,7 +622,7 @@ class _PinkButton extends StatelessWidget {
       child: Container(
         height: height,
         padding: EdgeInsets.symmetric(horizontal: padX),
-        decoration: const ShapeDecoration(color: BiliColors.pink, shape: StadiumBorder()),
+        decoration: ShapeDecoration(color: BiliColors.pink, shape: const StadiumBorder()),
         child: Center(
           widthFactor: 1,
           child: Text(label, style: _style(text, BiliColors.onPink, weight: HistoryTheme.buttonWeight)),

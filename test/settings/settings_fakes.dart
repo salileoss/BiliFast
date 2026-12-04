@@ -4,12 +4,14 @@ import 'package:bili_core/devlog.dart';
 import 'package:bilifast/account/login_gate.dart';
 import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
+import 'package:bilifast/app/appearance.dart';
 import 'package:bilifast/devtools/log_files.dart';
 import 'package:bilifast/home/recent_store.dart';
+import 'package:bilifast/notify/notify_host.dart';
 import 'package:bilifast/playback/codec_memory.dart';
 import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/playback/shared_engine.dart';
-import 'package:bilifast/settings/font_store.dart';
+import 'package:bilifast/settings/app_icon.dart';
 import 'package:bilifast/shared/image_disk_cache.dart';
 import 'package:bilifast/video/fake_page_api.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -125,6 +127,41 @@ class FakeImageDiskCache extends ImageDiskCache {
   }
 }
 
+/// The home screen icon, without a home screen: [chosen] records every [choose]; a [currentGate] holds [current]'s
+/// answer and a [chooseGate] its change until the test completes them, and a [refusal] is thrown instead of changing.
+class FakeAppIconHost implements AppIconHost {
+  FakeAppIconHost([this.choice = AppIconChoice.standard]);
+
+  AppIconChoice choice;
+  final chosen = <AppIconChoice>[];
+  Completer<void>? currentGate;
+  Completer<void>? chooseGate;
+  Object? refusal;
+
+  /// What [iconSet] answers when set, as iOS would name a set no choice offers.
+  String? rawIconSet;
+
+  @override
+  Future<AppIconChoice> current() async {
+    await currentGate?.future;
+    return choice;
+  }
+
+  @override
+  Future<String?> iconSet() async {
+    await currentGate?.future;
+    return rawIconSet ?? choice.iconSet;
+  }
+
+  @override
+  Future<void> choose(AppIconChoice choice) async {
+    chosen.add(choice);
+    await chooseGate?.future;
+    if (refusal case final refusal?) throw refusal;
+    this.choice = choice;
+  }
+}
+
 /// 设置's world: the app's players, with no page open, on the [shared] engine (the fake [engine], running unless a
 /// [startGate] holds its start until the test completes it) and the codec [memory]; an empty 最近打开 and the fakes
 /// above.
@@ -135,6 +172,9 @@ class SettingsWorld {
     Account account = const LoggedOut(),
     Completer<void>? startGate,
     ImageDiskCache? imageCache,
+    AppIconHost? appIcons,
+    NotifyHost? notify,
+    AppearanceModel? appearance,
   }) async {
     final environment = FakeEnvironment(account);
     final gate = FakeLoginGate();
@@ -157,11 +197,13 @@ class SettingsWorld {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null),
-      fonts: FontStore.memory(logger: logger),
       pageApi: FakePageApi(),
       loginGate: gate,
       imageCache: imageCache,
       logFiles: logFiles,
+      appIcons: appIcons,
+      notify: notify,
+      appearance: appearance,
     );
     return SettingsWorld._(services, environment, gate, logFiles, engine, shared, memory);
   }
@@ -178,3 +220,72 @@ class SettingsWorld {
 }
 
 const sampleRecent = RecentVideo(bvid: 'BV1GJ411x7h7', cid: 1, title: '一个视频', part: '', page: 1, pageCount: 1);
+
+/// The phone's notifications without a phone: [kinds] answers [stored] (the first [kindsFailures] reads throw),
+/// [setKinds] records each save in [saved] (or throws [saveError], keeping [stored]), and [requestPermission] counts in
+/// [requests] and moves [allowed] to [answer]'s outcome. [available] as on the phone.
+class FakeNotifyHost implements NotifyHost {
+  FakeNotifyHost({this.stored = NotifyKinds.none, this.allowed = NotifyPermission.notDetermined, this.answer = true});
+
+  NotifyKinds stored;
+  NotifyPermission allowed;
+
+  /// What the user picks in iOS's prompt.
+  bool answer;
+  final saved = <NotifyKinds>[];
+  int requests = 0;
+  int permissionReads = 0;
+  int kindsReads = 0;
+  int kindsFailures = 0;
+  Object? saveError;
+
+  @override
+  bool available = true;
+
+  @override
+  Future<NotifyKinds> kinds() async {
+    kindsReads += 1;
+    if (kindsFailures > 0) {
+      kindsFailures -= 1;
+      throw StateError('kinds unreadable');
+    }
+    return stored;
+  }
+
+  @override
+  Future<void> setKinds(NotifyKinds kinds) async {
+    if (saveError case final error?) throw error;
+    saved.add(kinds);
+    stored = kinds;
+  }
+
+  @override
+  Future<NotifyPermission> permission() async {
+    permissionReads += 1;
+    return allowed;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    requests += 1;
+    if (allowed == NotifyPermission.notDetermined) {
+      allowed = answer ? NotifyPermission.allowed : NotifyPermission.denied;
+    }
+    return allowed == NotifyPermission.allowed;
+  }
+
+  /// iOS's Background App Refresh for the app.
+  bool backgroundRefresh = true;
+
+  @override
+  Future<bool> backgroundRefreshAllowed() async => backgroundRefresh;
+
+  @override
+  Future<NotifyRoute?> takeLaunchRoute() async => null;
+
+  @override
+  Future<List<NotifyTrip>> takeTrips() async => const [];
+
+  @override
+  set onTap(void Function(NotifyRoute route)? callback) {}
+}

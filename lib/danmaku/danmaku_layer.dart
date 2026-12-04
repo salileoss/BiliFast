@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bili_core/danmaku.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -5,16 +7,20 @@ import 'package:flutter/widgets.dart';
 
 import '../app/form_factor.dart';
 import '../device/orientation.dart';
+import '../player/bili_player.dart';
 import '../player/playback_clock.dart';
 import 'danmaku_pace.dart';
 import 'danmaku_scene.dart';
 import 'danmaku_settings.dart';
 import 'danmaku_sprites.dart';
+import 'mask/mask_feed.dart';
 
 /// Danmaku over the video. While the clock runs, a ticker reads it every frame and only the painter repaints;
-/// nothing rebuilds per frame. While it stands still the ticker sleeps, and [wake] (player events, a seek)
-/// brings it back for a frame or for good. A 弹幕设置 change shows at once, mid-flight; only 不透明度 rebuilds
-/// anything, and then just the Opacity above the painter.
+/// nothing rebuilds per frame. While it stands still, or nothing is on screen or due soon, the ticker sleeps, and
+/// [wake] (player events, a seek) brings it back for a frame or for good. A 弹幕设置 change shows at once, mid-flight;
+/// only 不透明度 rebuilds anything, and then just the Opacity above the painter.
+///
+/// Given 人像防挡's [mask] and the [picture], the danmaku pass behind the people in it.
 class DanmakuLayer extends StatefulWidget {
   const DanmakuLayer({
     super.key,
@@ -27,6 +33,9 @@ class DanmakuLayer extends StatefulWidget {
     this.presentation = Presentation.inline,
     this.sprites,
     this.formFactor,
+    this.mask,
+    this.picture,
+    this.mirrored = false,
   });
 
   final PlaybackClock clock;
@@ -45,6 +54,16 @@ class DanmakuLayer extends StatefulWidget {
   /// [FormFactor.device] unless given.
   final FormFactor? formFactor;
 
+  /// 人像防挡's feed for the part playing, followed as it changes.
+  final ValueListenable<MaskFeed?>? mask;
+
+  /// Where the player draws the picture, in the layer's own coordinates: the mask's frames are stretched onto it.
+  /// Without it nothing is masked.
+  final Rect? picture;
+
+  /// 镜像: the picture is drawn flipped, so the mask is too.
+  final bool mirrored;
+
   @override
   State<DanmakuLayer> createState() => DanmakuLayerState();
 }
@@ -53,6 +72,8 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
   late final DanmakuScene _scene = DanmakuScene(sprites: widget.sprites);
   late final Ticker _ticker = createTicker(_tick);
   final _pace = DanmakuPace();
+  final _clip = _MaskClip();
+  MaskFeed? _maskFeed;
 
   @visibleForTesting
   DanmakuScene get scene => _scene;
@@ -89,6 +110,9 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
     super.initState();
     widget.wake?.addListener(_wake);
     widget.settings?.addListener(_settingsChanged);
+    widget.mask?.addListener(_maskChanged);
+    _clip.place(widget.picture, mirrored: widget.mirrored);
+    _maskChanged();
     _wake();
   }
 
@@ -103,6 +127,12 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
       oldWidget.settings?.removeListener(_settingsChanged);
       widget.settings?.addListener(_settingsChanged);
     }
+    if (oldWidget.mask != widget.mask) {
+      oldWidget.mask?.removeListener(_maskChanged);
+      widget.mask?.addListener(_maskChanged);
+      _maskChanged();
+    }
+    _clip.place(widget.picture, mirrored: widget.mirrored);
     final options = _resolve();
     final changed = options != _options;
     _options = options;
@@ -120,8 +150,11 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
   void dispose() {
     widget.wake?.removeListener(_wake);
     widget.settings?.removeListener(_settingsChanged);
+    widget.mask?.removeListener(_maskChanged);
+    _maskFeed?.removeListener(_maskLanded);
     _ticker.dispose();
     _scene.dispose();
+    _clip.dispose();
     super.dispose();
   }
 
@@ -131,6 +164,19 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
       _ticker.start();
     }
   }
+
+  void _maskChanged() {
+    final feed = widget.mask?.value;
+    if (identical(feed, _maskFeed)) return;
+    _maskFeed?.removeListener(_maskLanded);
+    _maskFeed = feed;
+    feed?.addListener(_maskLanded);
+    if (feed != null && _active) feed.follow(widget.clock.seconds);
+    _maskLanded();
+  }
+
+  /// Frames landing for a paused picture show without the ticker.
+  void _maskLanded() => _clip.show(_maskFeed?.frameAt(widget.clock.seconds));
 
   /// The scene takes the rest on its next step; only the opacity is the widget's.
   void _settingsChanged() {
@@ -156,7 +202,26 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
       frameSeconds: elapsed.inMicroseconds / Duration.microsecondsPerSecond,
     );
     _scene.step(seconds, timeline: timeline, options: _options);
-    if (!clock.running && !_scene.catchingUp) _ticker.stop();
+    // The mask goes with the picture on screen: by the playhead itself, not danmaku's paced time.
+    if (_maskFeed case final feed?) {
+      final playhead = clock.seconds;
+      feed.follow(playhead);
+      if (!_scene.idle) _clip.show(feed.frameAt(playhead));
+    }
+    if (clock.running ? _canSleep(timeline, seconds, clock.rate) : !_scene.catchingUp) _ticker.stop();
+  }
+
+  /// Video seconds ahead the ticker must already be running for, at 1×; it scales with a faster rate.
+  static const lookAhead = 0.5;
+
+  /// While playing, an empty screen with nothing due soon needs no frames: [wake], fired by every player event (about
+  /// 10 a second), comes back well within [lookAhead] to look again. Without it nothing would.
+  bool _canSleep(DanmakuTimeline timeline, double seconds, double rate) {
+    if (widget.wake == null || !_scene.idle) return false;
+    if (!seconds.isFinite) return true;
+    final ms = (seconds * 1000).floor();
+    final next = timeline.nextAfter(ms);
+    return next == null || next - ms > lookAhead * 1000 * math.max(rate, 1);
   }
 
   /// Built once: a rebuild for 不透明度 hands Opacity the same child, so the builder doesn't run again.
@@ -167,7 +232,7 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
         _scene.size = size;
         _wake();
       }
-      return CustomPaint(size: size, painter: _DanmakuPainter(_scene), willChange: true);
+      return CustomPaint(size: size, painter: _DanmakuPainter(_scene, _clip), willChange: true);
     },
   );
 
@@ -180,13 +245,101 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
 }
 
 class _DanmakuPainter extends CustomPainter {
-  _DanmakuPainter(this.scene) : super(repaint: scene);
+  _DanmakuPainter(this.scene, this.mask) : super(repaint: Listenable.merge([scene, mask]));
 
   final DanmakuScene scene;
+  final _MaskClip mask;
 
   @override
-  void paint(Canvas canvas, Size size) => scene.paint(canvas);
+  void paint(Canvas canvas, Size size) {
+    final clip = mask.pathFor(size);
+    if (clip == null) return scene.paint(canvas);
+    canvas
+      ..save()
+      ..clipPath(clip);
+    scene.paint(canvas);
+    canvas.restore();
+  }
 
   @override
-  bool shouldRepaint(_DanmakuPainter oldDelegate) => oldDelegate.scene != scene;
+  bool shouldRepaint(_DanmakuPainter oldDelegate) => oldDelegate.scene != scene || oldDelegate.mask != mask;
+}
+
+/// 人像防挡's clip for the painter: the frame showing, stretched onto the picture, kept until the frame, the picture,
+/// 镜像 or the layer's size changes.
+final class _MaskClip extends ChangeNotifier {
+  MaskFrame? _frame;
+  Rect? _picture;
+  bool _mirrored = false;
+  Path? _path;
+  Size? _pathSize;
+
+  void show(MaskFrame? frame) {
+    if (frame == _frame) return;
+    _frame = frame;
+    _path = null;
+    notifyListeners();
+  }
+
+  void place(Rect? picture, {required bool mirrored}) {
+    if (picture == _picture && mirrored == _mirrored) return;
+    _picture = picture;
+    _mirrored = mirrored;
+    _path = null;
+    if (_frame != null) notifyListeners();
+  }
+
+  Path? pathFor(Size size) {
+    final frame = _frame;
+    final picture = _picture;
+    if (frame == null || picture == null || picture.isEmpty || frame.box.isEmpty) return null;
+    if (_path case final path? when _pathSize == size) return path;
+    _pathSize = size;
+    return _path = maskClipPath(frame, picture: picture, mirrored: _mirrored, size: size);
+  }
+}
+
+/// Where danmaku may draw for [frame] in a layer of [size]: the frame's filled area stretched onto [picture] (flipped
+/// when [mirrored]), and everything outside the picture, so those over the letterbox bars draw as ever. The picture's
+/// outline is wound against the outer one, which cancels it inside the picture under either fill rule and leaves the
+/// frame's own winding to count there, so no path operation runs for each of the mask's frames.
+@visibleForTesting
+Path maskClipPath(MaskFrame frame, {required Rect picture, required bool mirrored, required Size size}) {
+  final box = frame.box;
+  final scaleX = picture.width / box.width;
+  final matrix = Float64List(16)
+    ..[0] = mirrored ? -scaleX : scaleX
+    ..[5] = picture.height / box.height
+    ..[10] = 1
+    ..[12] = mirrored ? picture.right : picture.left
+    ..[13] = picture.top
+    ..[15] = 1;
+  // Danmaku run past the layer's sides as they enter and leave.
+  final reach = (Offset.zero & size).inflate(size.longestSide);
+  return Path()
+    ..fillType = frame.path.fillType
+    ..addPolygon([reach.topLeft, reach.topRight, reach.bottomRight, reach.bottomLeft], true)
+    ..addPolygon([picture.topLeft, picture.bottomLeft, picture.bottomRight, picture.topRight], true)
+    ..addPath(frame.path, Offset.zero, matrix4: matrix);
+}
+
+/// Where the player draws a [video] picture in its [box] for [fit], as `PlayerHostView.swift` and the Windows player
+/// place it: fitted (适应) or covering (填充), the box itself (拉伸), or stretched into a 16:9 or 4:3 frame fitted in
+/// the box, always centred. Null when the fit needs the video's shape and it isn't known yet.
+Rect? videoPicture(Size box, {required FitMode fit, Size? video}) {
+  Rect centred(Size shape, {bool cover = false}) {
+    final scaleX = box.width / shape.width;
+    final scaleY = box.height / shape.height;
+    final scale = cover ? math.max(scaleX, scaleY) : math.min(scaleX, scaleY);
+    return Rect.fromCenter(center: box.center(Offset.zero), width: shape.width * scale, height: shape.height * scale);
+  }
+
+  return switch (fit) {
+    FitMode.stretch => Offset.zero & box,
+    FitMode.ratio16x9 => centred(const Size(16, 9)),
+    FitMode.ratio4x3 => centred(const Size(4, 3)),
+    FitMode.fit || FitMode.fill when video == null || video.isEmpty => null,
+    FitMode.fit => centred(video!),
+    FitMode.fill => centred(video!, cover: true),
+  };
 }

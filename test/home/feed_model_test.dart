@@ -1231,6 +1231,192 @@ void main() {
     });
   });
 
+  group('the official feed as the iPhone app asks it', () {
+    late BiliClient client;
+    late DateTime now;
+
+    FeedModel iphone({bool pad = false}) {
+      now = DateTime(2026, 11, 12, 12);
+      final logger = Logger(session: 'test')..add(logs);
+      client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger)
+        ..appToken = fakeIphoneToken;
+      return FeedModel(
+        client: client,
+        logger: logger,
+        pad: () => pad,
+        now: () => now,
+        minimumRefresh: Duration.zero,
+      );
+    }
+
+    /// Each official request's `idx`, `pull`, `flush` and `open_event`.
+    List<(String?, String?, String?, String?)> asked() => [
+      for (final query in http.officialQueries) (query['idx'], query['pull'], query['flush'], query['open_event']),
+    ];
+
+    test("the launch's first page is cold and names no card; a refresh then names the first card shown, and more "
+        'below names it too', () async {
+      http.officialNext.addAll([
+        [officialItem('BV1', idx: 30), officialItem('BV2', idx: 29)],
+        [officialItem('BV3', idx: 40), officialItem('BV4', idx: 39)],
+        [officialItem('BV5', idx: 28)],
+      ]);
+      final feed = iphone();
+      await feed.refresh();
+      await feed.refresh();
+      await feed.loadMore();
+      expect(asked(), [('0', '1', '0', 'cold'), ('30', '1', '6', ''), ('40', '0', '8', '')]);
+      expect(bvids(feed), ['BV3', 'BV4', 'BV1', 'BV2', 'BV5']);
+      expect(feed.source, FeedSource.official);
+    });
+
+    test('the card named is the first shown that has an idx', () async {
+      http.pages[1] = [feedItem('BVweb')];
+      http.officialNext.addAll([
+        [officialItem('BV1'), officialItem('BV2', idx: 29)],
+        [officialItem('BV3', idx: 40)],
+        [officialItem('BV4', idx: 28)],
+      ]);
+      final feed = iphone();
+      client.appToken = null;
+      await feed.refresh();
+      client.appToken = fakeIphoneToken;
+      await feed.refresh();
+      await feed.refresh();
+      await feed.loadMore();
+      expect(asked(), [
+        ('0', '1', '0', 'cold'),
+        ('29', '1', '6', ''),
+        ('40', '0', '8', ''),
+      ], reason: "the website's card has no idx, nor has BV1");
+    });
+
+    test('a first page that fails is asked cold again; once one has come, none is', () async {
+      http.officialCode = -352;
+      final feed = iphone();
+      await feed.refresh();
+      http.officialCode = -101;
+      http.pages[1] = [feedItem('BVweb')];
+      await feed.refresh();
+      http.officialCode = 0;
+      http.officialNext.add([officialItem('BV1', idx: 30)]);
+      await feed.refresh();
+      await feed.refresh();
+      expect(asked(), [
+        ('0', '1', '0', 'cold'),
+        ('0', '1', '0', 'cold'),
+        ('0', '1', '0', 'cold'),
+        ('30', '1', '6', ''),
+      ]);
+    });
+
+    test('while the cold request is out, a second one is an ordinary refresh', () async {
+      final gate = http.officialGates[0] = Completer<void>();
+      http.officialNext.addAll([
+        [officialItem('BV1', idx: 30)],
+        [officialItem('BV2', idx: 31)],
+      ]);
+      final feed = iphone();
+      final first = feed.refresh();
+      await pumpEventQueue();
+      final second = feed.refresh(replace: true);
+      await pumpEventQueue();
+      expect(asked(), [('0', '1', '0', 'cold'), ('0', '1', '6', '')]);
+      gate.complete();
+      await Future.wait([first, second]);
+    });
+
+    test("a held pull's early page names the first card shown, as the refresh that takes it would", () async {
+      http.officialNext.addAll([
+        [officialItem('BV1', idx: 30)],
+        [officialItem('BV2', idx: 31)],
+      ]);
+      final feed = iphone();
+      await feed.refresh();
+      feed.pullArmed();
+      await pumpEventQueue();
+      expect(asked(), [('0', '1', '0', 'cold'), ('30', '1', '6', '')]);
+      await feed.refresh(pulled: true);
+      expect(asked(), hasLength(2), reason: 'the release joined the early page');
+      expect(bvids(feed), ['BV2', 'BV1']);
+    });
+
+    test("a pull held before any official page has come asks the cold page early", () async {
+      http.pages[1] = [feedItem('BVweb')];
+      http.officialNext.add([officialItem('BV1', idx: 30)]);
+      final feed = iphone();
+      client.appToken = null;
+      await feed.refresh();
+      client.appToken = fakeIphoneToken;
+      feed.pullArmed();
+      await pumpEventQueue();
+      expect(asked(), [('0', '1', '0', 'cold')]);
+      await feed.refresh(pulled: true);
+      await feed.refresh();
+      expect(asked(), [('0', '1', '0', 'cold'), ('30', '1', '6', '')]);
+    });
+
+    test('the iPad passes the same card and cold start', () async {
+      http.officialNext.addAll([
+        [officialItem('BV1', idx: 30)],
+        [officialItem('BV2', idx: 31)],
+      ]);
+      final feed = iphone(pad: true);
+      await feed.refresh();
+      await feed.refresh();
+      expect(asked(), [('0', '1', '0', 'cold'), ('30', '1', '6', '')]);
+      expect(http.officialQueries.first.containsKey('autoplay_card'), isFalse);
+    });
+
+    test('no log line names a track id, the flow data or the token, from a page, a failure or a 不感兴趣', () async {
+      http.officialNext.addAll([
+        [officialItem('BV1', idx: 30, trackId: 'track-0001', flowData: '{"flow_card_type":"rcmd"}')],
+        [officialItem('BV2', idx: 31, trackId: 'track-0002', flowData: '{"flow_card_type":"rcmd"}')],
+      ]);
+      final feed = iphone();
+      await feed.refresh();
+      expect(feed.cards.single.trackId, 'track-0001');
+      expect(feed.cards.single.flowData, '{"flow_card_type":"rcmd"}');
+      await feed.loadMore();
+      http.dislikeCode = -400;
+      await feed.dislike(feed.cards.first, feed.cards.first.dislike!.video!);
+      http.officialCode = -352;
+      await feed.refresh();
+      http.officialCode = -101;
+      http.pages[2] = [feedItem('BVweb')];
+      await feed.loadMore();
+      expect(
+        logs.events.map((event) => event.msg),
+        containsAll([
+          'feed page',
+          'feed card types',
+          'feed dislike failed',
+          'feed refresh failed',
+          'official feed refused, web feed instead',
+          'app token rejected',
+        ]),
+      );
+      for (final event in logs.events) {
+        final text = event.encode();
+        for (final secret in ['track-', 'flow_card_type', 'ACCESS', 'REFRESH']) {
+          expect(text, isNot(contains(secret)), reason: event.msg);
+        }
+      }
+    });
+
+    test('the Android identity still pages by index, with no card named and no cold start', () async {
+      http.officialPages[0] = [officialItem('BV1', idx: 30), officialItem('BV2', idx: 29)];
+      http.officialPages[1] = [officialItem('BV3', idx: 28)];
+      final feed = iphone();
+      client.appToken = fakeAppToken;
+      await feed.refresh();
+      await feed.loadMore();
+      await feed.refresh();
+      expect(asked(), [('0', 'true', '8', null), ('1', 'false', '8', null), ('0', 'true', '8', null)]);
+      expect(http.officialApps, everyElement('android'));
+    });
+  });
+
   group('batches (122)', () {
     test('a refresh puts its page on top and the cards before it under 刚刚看到这里, unchanged; load more still adds at '
         'the bottom', () async {
@@ -1343,6 +1529,488 @@ void main() {
       expect(feed.dividerAt, page);
       expect(bvids(feed)[page], 'BVa0');
       expect(bvids(feed).last, 'BVa${FeedModel.keptCards - page - 1}');
+    });
+  });
+
+  group('每次刷新数量', () {
+    late BiliClient client;
+    var pages = 3;
+
+    FeedModel feed() {
+      pages = 3;
+      client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
+        ..appToken = fakeAppToken;
+      return FeedModel(
+        client: client,
+        logger: Logger(session: 'test')..add(logs),
+        officialWanted: () => true,
+        refreshPages: () => pages,
+        minimumRefresh: Duration.zero,
+      );
+    }
+
+    List<Map<String, Object?>> items(String prefix, int count) => [
+      for (var i = 0; i < count; i++) officialItem('BV$prefix$i'),
+    ];
+
+    /// Lets the extra pages come in, as many event-queue turns as they need.
+    Future<void> settled(FeedModel feed) async {
+      for (var turn = 0; turn < 50 && feed.loading; turn++) {
+        await pumpEventQueue();
+      }
+      expect(feed.loading, isFalse);
+    }
+
+    List<String> newest(FeedModel feed) => [for (final card in feed.newest) card.bvid];
+
+    test('every page keeps its big cards where the server puts them, as the official app shows them when scrolling, '
+        'whether the extra page comes before the swap or after', () async {
+      // The extra pages land within the hold a refresh over cards on screen keeps, as on the phone.
+      final model = FeedModel(
+        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
+          ..appToken = fakeAppToken,
+        logger: Logger(session: 'test')..add(logs),
+        officialWanted: () => true,
+        refreshPages: () => pages,
+        minimumRefresh: const Duration(milliseconds: 200),
+      );
+      pages = 1;
+      http.officialPages[0] = items('old', 1);
+      await model.refresh();
+      pages = 3;
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = [officialItem('BVbig1', goto: 'inline_av_v2'), ...items('b', 2)];
+      http.officialPages[2] = [officialItem('BVbig2', goto: 'inline_av_v2'), ...items('c', 1)];
+      await model.refresh();
+      await settled(model);
+      final cards = model.cards;
+      expect([for (final card in cards) card.bvid].take(3), ['BVa0', 'BVa1', 'BVbig1']);
+      expect([for (final card in cards) if (card.big != null) card.bvid], ['BVbig1', 'BVbig2']);
+    });
+
+    test('page 1\'s big card stays on top and the extra pages\' are drawn as ordinary ones', () async {
+      final model = feed();
+      http.officialPages[0] = [officialItem('BVbig0', goto: 'inline_av_v2'), ...items('a', 1)];
+      http.officialPages[1] = [officialItem('BVbig1', goto: 'inline_av_v2'), ...items('b', 1)];
+      http.officialPages[2] = items('c', 1);
+      await model.refresh();
+      await settled(model);
+      expect(model.cards.first.bvid, 'BVbig0');
+      expect([for (final card in model.cards) if (card.big != null) card.bvid], ['BVbig0', 'BVbig1']);
+    });
+
+    test('a big card on an extra page that comes after the swap stays big, under page 1', () async {
+      final model = FeedModel(
+        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
+          ..appToken = fakeAppToken,
+        logger: Logger(session: 'test')..add(logs),
+        officialWanted: () => true,
+        refreshPages: () => 2,
+        minimumRefresh: Duration.zero,
+      );
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = [officialItem('BVbig1', goto: 'inline_av_v2'), ...items('b', 1)];
+      http.officialGates[1] = Completer<void>();
+      await model.refresh();
+      expect(model.cards.first.bvid, 'BVa0', reason: 'page 1 shows before the extra page comes');
+      http.officialGates[1]!.complete();
+      await settled(model);
+      expect(model.cards.first.bvid, 'BVa0');
+      expect([for (final card in model.cards) if (card.big != null) card.bvid], ['BVbig1']);
+    });
+
+    test('one page shows as before: one call, and the refresh is done when it comes back', () async {
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = items('b', 2);
+      final model = feed();
+      pages = 1;
+      await model.refresh();
+      expect(model.loading, isFalse);
+      await pumpEventQueue();
+      expect(http.officialAsked, [0]);
+      expect(bvids(model), ['BVa0', 'BVa1']);
+    });
+
+    test('three pages: page 1 shows as the refresh comes back, then two more calls one after another, their cards '
+        'under it in order and above 刚刚看到这里', () async {
+      http.officialPages[0] = items('old', 2);
+      final model = feed();
+      pages = 1;
+      await model.refresh();
+      pages = 3;
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = [officialItem('BVa1'), ...items('b', 2), officialItem('BVold0')];
+      http.officialPages[2] = items('c', 2);
+      http.officialGates[1] = Completer<void>();
+      http.officialAsked.clear();
+
+      await model.refresh();
+      expect(bvids(model), ['BVa0', 'BVa1', 'BVold0', 'BVold1'], reason: 'page 1 alone at first');
+      expect(model.dividerAt, 2);
+      expect(model.loading, isTrue, reason: 'the extra pages are still coming');
+      await pumpEventQueue();
+      expect(http.officialAsked, [0, 1], reason: 'one call out at a time');
+
+      http.officialGates[1]!.complete();
+      await settled(model);
+      expect(http.officialAsked, [0, 1, 2]);
+      expect(
+        bvids(model),
+        ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVc0', 'BVc1', 'BVold0', 'BVold1'],
+        reason: 'a card already shown is not shown twice',
+      );
+      expect(model.dividerAt, 6);
+      expect(newest(model), ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVc0', 'BVc1']);
+      expect(model.error, isNull);
+
+      http.officialPages[3] = items('d', 1);
+      await model.loadMore();
+      expect(http.officialAsked, [0, 1, 2, 3], reason: 'load more goes on from the last extra page');
+      expect(bvids(model).last, 'BVd0');
+      expect(model.dividerAt, 6);
+
+      final logged = [
+        for (final event in logs.events.where((event) => event.msg == 'feed page'))
+          (event.f['index']?.toJson(), event.f['new']?.toJson()),
+      ];
+      expect(logged.sublist(1), [(0, 2), (1, 2), (2, 2), (3, 1)]);
+    });
+
+    test('a page that adds nothing still counts: no more than pages - 1 extra calls', () async {
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = items('a', 2);
+      http.officialPages[2] = [];
+      final model = feed();
+      await model.refresh();
+      await settled(model);
+      expect(http.officialAsked, [0, 1, 2]);
+      expect(bvids(model), ['BVa0', 'BVa1']);
+      expect(model.dividerAt, isNull);
+      expect(model.exhausted, isFalse);
+    });
+
+    test('an extra page that fails keeps page 1, says nothing and asks no more', () async {
+      http.officialPages[0] = items('a', 2);
+      http.officialGates[1] = Completer<void>();
+      final model = feed();
+      expect(await model.refresh(), isNull);
+      http.officialCode = -352;
+      http.officialGates[1]!.complete();
+      await settled(model);
+      expect(http.officialAsked, [0, 1]);
+      expect(bvids(model), ['BVa0', 'BVa1']);
+      expect(model.error, isNull);
+      expect(model.canLoadMore, isTrue);
+      final line = logs.events.singleWhere((event) => event.msg == 'feed extra page failed');
+      expect(line.f['code']?.toJson(), -352);
+      expect(line.f['page']?.toJson(), 2);
+    });
+
+    test("a refresh while extra pages are coming stops the first's: its late page never shows", () async {
+      http.officialPages[0] = items('a', 2);
+      http.officialPages[1] = items('b', 2);
+      http.officialGates[1] = Completer<void>();
+      final model = feed();
+      await model.refresh();
+      await pumpEventQueue();
+      pages = 1;
+      http.officialPages[0] = items('n', 1);
+      await model.refresh();
+      http.officialGates[1]!.complete();
+      await settled(model);
+      await pumpEventQueue();
+      expect(http.officialAsked, [0, 1, 0], reason: 'the first refresh asks nothing after the second starts');
+      expect(bvids(model), ['BVn0', 'BVa0', 'BVa1']);
+      expect(model.dividerAt, 1);
+      expect(newest(model), ['BVn0']);
+      final stopped = logs.events.singleWhere((event) => event.msg == 'feed extra pages stopped');
+      expect(stopped.f['why']?.toJson(), 'refresh');
+    });
+
+    test('disposed while extra pages are coming, nothing more is asked or shown', () async {
+      http.officialPages[0] = items('a', 1);
+      http.officialPages[1] = items('b', 1);
+      http.officialGates[1] = Completer<void>();
+      final model = feed();
+      await model.refresh();
+      await pumpEventQueue();
+      model.dispose();
+      http.officialGates[1]!.complete();
+      await pumpEventQueue();
+      expect(http.officialAsked, [0, 1]);
+      expect(bvids(model), ['BVa0']);
+      final stopped = logs.events.singleWhere((event) => event.msg == 'feed extra pages stopped');
+      expect(stopped.f['why']?.toJson(), 'disposed');
+    });
+
+    test('a refresh read from the website asks no extra pages', () async {
+      http.pages[1] = [feedItem('BVweb1')];
+      http.pages[2] = [feedItem('BVweb2')];
+      final model = feed();
+      client.appToken = null;
+      await model.refresh();
+      await pumpEventQueue();
+      expect(model.source, FeedSource.web);
+      expect(model.loading, isFalse);
+      expect(http.asked, [1]);
+
+      http.officialCode = -101;
+      client.appToken = fakeAppToken;
+      await model.refresh();
+      await pumpEventQueue();
+      expect(model.source, FeedSource.web, reason: 'the token refused: the same load from the website');
+      expect(model.loading, isFalse);
+      expect(http.officialAsked, [0]);
+      expect(http.asked, [1, 1]);
+    });
+
+    test('load more while extra pages are coming asks nothing; once they are in it asks the next', () async {
+      http.officialPages[0] = items('a', 1);
+      http.officialPages[1] = items('b', 1);
+      http.officialPages[2] = items('c', 1);
+      http.officialGates[1] = Completer<void>();
+      final model = feed();
+      await model.refresh();
+      expect(model.canLoadMore, isFalse);
+      await model.loadMore();
+      await pumpEventQueue();
+      expect(http.officialAsked, [0, 1]);
+
+      http.officialGates[1]!.complete();
+      await settled(model);
+      expect(model.canLoadMore, isTrue);
+      expect(http.officialAsked, [0, 1, 2]);
+      http.officialPages[3] = items('d', 1);
+      await model.loadMore();
+      expect(http.officialAsked, [0, 1, 2, 3]);
+      expect(bvids(model), ['BVa0', 'BVb0', 'BVc0', 'BVd0']);
+    });
+
+    test("a held pull's early page is followed by the extra pages too", () async {
+      http.officialPages[0] = items('old', 1);
+      final model = feed();
+      pages = 1;
+      await model.refresh();
+      pages = 2;
+      http.officialPages[0] = items('a', 1);
+      http.officialPages[1] = items('b', 1);
+      model.pullArmed();
+      await pumpEventQueue();
+      await model.refresh(pulled: true);
+      await settled(model);
+      expect(http.officialAsked, [0, 0, 1]);
+      expect(bvids(model), ['BVa0', 'BVb0', 'BVold0']);
+      expect(model.dividerAt, 2);
+    });
+
+    test('at most keptCards stay, the oldest going from the bottom as the extra pages come', () async {
+      const first = FeedModel.keptCards - 10;
+      http.officialPages[0] = items('old', first);
+      final model = feed();
+      pages = 1;
+      await model.refresh();
+      pages = 3;
+      http.officialPages[0] = items('a', 5);
+      http.officialPages[1] = items('b', 10);
+      http.officialPages[2] = items('c', 10);
+      await model.refresh();
+      await settled(model);
+      expect(model.cards, hasLength(FeedModel.keptCards));
+      expect(model.dividerAt, 25);
+      expect(bvids(model)[25], 'BVold0');
+      expect(bvids(model).last, 'BVold${FeedModel.keptCards - 25 - 1}');
+    });
+
+    test("extra pages are logged as extra; page 1's and load more's lines are not", () async {
+      http.officialPages[0] = items('a', 1);
+      http.officialPages[1] = items('b', 1);
+      http.officialPages[2] = items('c', 1);
+      final model = feed();
+      await model.refresh();
+      await settled(model);
+      http.officialPages[3] = items('d', 1);
+      await model.loadMore();
+      final logged = [
+        for (final event in logs.events.where((event) => event.msg == 'feed page'))
+          (event.f['index']?.toJson(), event.f['extra']?.toJson()),
+      ];
+      expect(logged, [(0, null), (1, true), (2, true), (3, null)]);
+    });
+
+    group('with the minimum refresh held', () {
+      final start = DateTime(2026, 11, 16, 12);
+
+      /// Showing BVold0 after a one-page first load, with three pages a refresh from then on: `changes` lists the cards
+      /// at each notify that changed [FeedModel.cards], `inserts` each [FeedModel.beforeInsert] call.
+      ({FeedModel model, List<List<String>> changes, List<String> inserts}) showing(
+        FakeAsync async,
+      ) {
+        pages = 1;
+        client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
+          ..appToken = fakeAppToken;
+        final model = FeedModel(
+          client: client,
+          logger: Logger(session: 'test')..add(logs),
+          officialWanted: () => true,
+          refreshPages: () => pages,
+          now: () => start.add(async.elapsed),
+          pictures: () => null,
+        );
+        http.officialPages[0] = items('old', 1);
+        unawaited(model.refresh());
+        async.flushMicrotasks();
+        expect(bvids(model), ['BVold0']);
+        pages = 3;
+        http.officialAsked.clear();
+        final changes = <List<String>>[];
+        var last = model.cards;
+        model.addListener(() {
+          if (identical(model.cards, last)) return;
+          last = model.cards;
+          changes.add(bvids(model));
+        });
+        final inserts = <String>[];
+        model.beforeInsert = (above, added) {
+          String names(List<FeedCard> cards) => [for (final card in cards) card.bvid].join(' ');
+          final shown = added.any((card) => model.cards.any((other) => identical(other, card)));
+          inserts.add('${names(above)} + ${names(added)}${shown ? ' already shown' : ''}');
+          return CoverPrefetch([for (final _ in added) Future.value(true)]);
+        };
+        return (model: model, changes: changes, inserts: inserts);
+      }
+
+      test('extra pages in during the hold show with page 1 in the one swap, their covers asked as they come', () {
+        fakeAsync((async) {
+          final (:model, :changes, :inserts) = showing(async);
+          http.officialPages[0] = items('a', 2);
+          http.officialPages[1] = items('b', 2);
+          http.officialPages[2] = [officialItem('BVa0'), officialItem('BVold0'), officialItem('BVc0')];
+          unawaited(model.refresh());
+          async.elapse(const Duration(milliseconds: 300));
+          expect(http.officialAsked, [0, 1, 2], reason: 'asked while the TV is held');
+          expect(bvids(model), ['BVold0'], reason: 'nothing shows before the minimum');
+          expect(inserts, [
+            'BVa0 BVa1 + BVb0 BVb1',
+            'BVa0 BVa1 BVb0 BVb1 + BVold0 BVc0',
+          ]);
+          expect(model.loading, isTrue);
+
+          async.elapse(const Duration(milliseconds: 1200));
+          expect(changes, [
+            ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVold0', 'BVc0'],
+          ], reason: 'one swap; an old card an extra page brings moves up into the batch, as page 1 does');
+          expect(model.dividerAt, isNull, reason: 'no card from before is left under it');
+          expect([for (final card in model.refreshed) card.bvid], ['BVa0', 'BVa1']);
+          expect(model.newest, model.cards);
+          expect(model.loading, isFalse, reason: 'the extra pages are all in');
+
+          http.officialPages[3] = items('d', 1);
+          unawaited(model.loadMore());
+          async.flushMicrotasks();
+          expect(http.officialAsked, [0, 1, 2, 3], reason: 'load more goes on from the last extra page');
+        });
+      });
+
+      test('an extra page in after the swap goes in under page 1, its covers asked before it shows', () {
+        fakeAsync((async) {
+          final (:model, :changes, :inserts) = showing(async);
+          http.officialPages[0] = items('a', 2);
+          http.officialPages[1] = items('b', 2);
+          http.officialPages[2] = items('c', 1);
+          final late = http.officialGates[1] = Completer<void>();
+          unawaited(model.refresh());
+          async.elapse(const Duration(milliseconds: 1500));
+          expect(changes, [
+            ['BVa0', 'BVa1', 'BVold0'],
+          ], reason: 'page 1 never waits for them');
+          expect(model.dividerAt, 2);
+          expect(model.loading, isTrue);
+          expect(model.canLoadMore, isFalse);
+
+          late.complete();
+          async.flushMicrotasks();
+          expect(changes.sublist(1), [
+            ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVold0'],
+            ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVc0', 'BVold0'],
+          ]);
+          expect(inserts, [
+            'BVa0 BVa1 + BVb0 BVb1',
+            'BVa0 BVa1 BVb0 BVb1 + BVc0',
+          ], reason: 'asked before the cards went in');
+          expect(model.dividerAt, 5);
+          expect(model.loading, isFalse);
+          expect(http.officialAsked, [0, 1, 2]);
+        });
+      });
+
+      test("a held pull's extra pages start at the release: a pull let go under its trigger costs one call", () {
+        fakeAsync((async) {
+          final (:model, :changes, inserts: _) = showing(async);
+          http.officialPages[0] = items('a', 1);
+          http.officialPages[1] = items('b', 1);
+          model.pullArmed();
+          async.elapse(const Duration(milliseconds: 600));
+          expect(http.officialAsked, [0], reason: 'page 1 alone while held');
+          model.pullDisarmed();
+          async.elapse(const Duration(seconds: 2));
+          expect(http.officialAsked, [0]);
+
+          model.pullArmed();
+          async.elapse(const Duration(milliseconds: 600));
+          expect(http.officialAsked, [0], reason: 'the unseen answer is taken again');
+          unawaited(model.refresh(pulled: true));
+          async.flushMicrotasks();
+          expect(http.officialAsked, [0, 1, 2], reason: 'the extra pages once let go');
+          expect(changes, [
+            ['BVa0', 'BVold0'],
+            ['BVa0', 'BVb0', 'BVold0'],
+          ], reason: 'held past the minimum already, page 1 shows at the release and the extra pages after');
+        });
+      });
+
+      test('a refresh during the hold stops the extra pages of the one it replaced', () {
+        fakeAsync((async) {
+          final (:model, :changes, inserts: _) = showing(async);
+          http.officialPages[0] = items('a', 1);
+          http.officialPages[1] = items('b', 1);
+          final gate = http.officialGates[1] = Completer<void>();
+          unawaited(model.refresh());
+          async.elapse(const Duration(milliseconds: 300));
+          pages = 1;
+          http.officialPages[0] = items('n', 1);
+          unawaited(model.refresh());
+          gate.complete();
+          async.elapse(const Duration(seconds: 2));
+          expect(changes, [
+            ['BVn0', 'BVold0'],
+          ]);
+          expect(http.officialAsked, [0, 1, 0]);
+          expect(model.loading, isFalse);
+          final stopped = logs.events.singleWhere((event) => event.msg == 'feed extra pages stopped');
+          expect(stopped.f['why']?.toJson(), 'refresh');
+        });
+      });
+
+      test('an extra page that fails during the hold leaves page 1 to show on time', () {
+        fakeAsync((async) {
+          final (:model, :changes, inserts: _) = showing(async);
+          http.officialPages[0] = items('a', 1);
+          final gate = http.officialGates[1] = Completer<void>();
+          String? result = 'unfinished';
+          unawaited(model.refresh().then((value) => result = value));
+          async.elapse(const Duration(milliseconds: 300));
+          http.officialCode = -352;
+          gate.complete();
+          async.elapse(const Duration(milliseconds: 1200));
+          expect(result, isNull);
+          expect(changes, [
+            ['BVa0', 'BVold0'],
+          ]);
+          expect(model.loading, isFalse);
+          expect(model.error, isNull);
+          expect(http.officialAsked, [0, 1]);
+        });
+      });
     });
   });
 }

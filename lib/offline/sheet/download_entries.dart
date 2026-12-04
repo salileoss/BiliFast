@@ -1,4 +1,4 @@
-import 'package:bili_core/api.dart' show QualityOption, SeasonSection, VideoDetail, VideoOwner, VideoPage;
+import 'package:bili_core/api.dart' show QualityOption, SeasonSection, UgcSeason, VideoDetail, VideoOwner, VideoPage;
 import 'package:bili_core/logic.dart' show QualityRules;
 import 'package:flutter/foundation.dart';
 
@@ -41,23 +41,22 @@ List<DownloadEntry> downloadEntries(PlayerSession session) {
   if (video == null) return const [];
   final owner = detail?.owner ?? VideoOwner(mid: 0, name: video.owner ?? '', face: '');
   final season = detail?.season;
-  final collection = season == null ? null : OfflineCollection(id: season.id, title: season.title);
+  final sections = season?.sections ?? const <SeasonSection>[];
+  OfflineCollection? collectionAt(int index) =>
+      season == null ? null : OfflineCollection(id: season.id, title: season.title, index: index < 0 ? null : index);
+  final place = season == null ? -1 : seasonPlace(season, video.bvid);
   final pages = video.pages.isNotEmpty ? video.pages : detail?.pages ?? const <VideoPage>[];
   final playing = session.part?.cid;
 
-  OfflineRequest part(VideoPage page, {required bool inParts}) => OfflineRequest(
+  OfflineRequest part(VideoPage page, {required bool inParts}) => partRequest(
     bvid: video.bvid,
     aid: video.aid != 0 ? video.aid : detail?.aid ?? 0,
-    cid: page.cid,
     title: video.title.isNotEmpty ? video.title : detail?.title ?? '',
-    duration: page.duration,
     cover: detail?.cover ?? '',
-    ownerMid: owner.mid,
-    ownerName: owner.name,
-    ownerFace: owner.face,
-    page: page.page,
-    partTitle: inParts ? page.part : null,
-    collection: collection,
+    owner: owner,
+    page: page,
+    inParts: inParts,
+    collection: collectionAt(place),
   );
 
   if (session.episodesAreParts && pages.length > 1) {
@@ -71,9 +70,14 @@ List<DownloadEntry> downloadEntries(PlayerSession session) {
     ];
   }
   final section = _section(detail, video.bvid);
-  if (collection != null && section != null && section.episodes.isNotEmpty) {
+  if (season != null && section != null && section.episodes.isNotEmpty) {
+    var start = 0;
+    for (final other in sections) {
+      if (identical(other, section)) break;
+      start += other.episodes.length;
+    }
     return [
-      for (final episode in section.episodes)
+      for (final (index, episode) in section.episodes.indexed)
         DownloadEntry(
           request: OfflineRequest(
             bvid: episode.bvid,
@@ -85,7 +89,7 @@ List<DownloadEntry> downloadEntries(PlayerSession session) {
             ownerMid: owner.mid,
             ownerName: owner.name,
             ownerFace: owner.face,
-            collection: collection,
+            collection: collectionAt(start + index),
           ),
           title: episode.title,
           current: episode.bvid == video.bvid,
@@ -98,6 +102,39 @@ List<DownloadEntry> downloadEntries(PlayerSession session) {
   if (page.cid == 0) return const [];
   return [DownloadEntry(request: part(page, inParts: false), title: session.title, current: true)];
 }
+
+/// [bvid]'s place across [season]'s sections, which 离线缓存 lists and plays the 合集's parts by; -1 when not listed.
+int seasonPlace(UgcSeason season, String bvid) =>
+    [for (final section in season.sections) ...section.episodes].indexWhere((episode) => episode.bvid == bvid);
+
+/// A part of a video as 缓存 queues it; [inParts] keeps the part's own title, for a video of two or more.
+OfflineRequest partRequest({
+  required String bvid,
+  required int aid,
+  required String title,
+  required String cover,
+  required VideoOwner owner,
+  required VideoPage page,
+  required bool inParts,
+  OfflineCollection? collection,
+  OfflineFavFolder? favFolder,
+  bool autoCached = false,
+}) => OfflineRequest(
+  bvid: bvid,
+  aid: aid,
+  cid: page.cid,
+  title: title,
+  duration: page.duration,
+  cover: cover,
+  ownerMid: owner.mid,
+  ownerName: owner.name,
+  ownerFace: owner.face,
+  page: page.page,
+  partTitle: inParts ? page.part : null,
+  collection: collection,
+  favFolder: favFolder,
+  autoCached: autoCached,
+);
 
 /// The 合集 section holding [bvid], else the first, as 选集 picks it.
 SeasonSection? _section(VideoDetail? detail, String bvid) {

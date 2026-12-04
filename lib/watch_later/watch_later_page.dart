@@ -195,7 +195,7 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
         child: page!,
       ),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: BiliTheme.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         // Pushed on a plain page route with no Material above it, the words would otherwise inherit the app's
         // fallback style, a synthetic w900.
         child: DefaultTextStyle(
@@ -212,7 +212,7 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
                       SizedBox(height: top),
                       _Bar(editing: model.editing, active: model.editing || model.hasRows, onManage: _manage),
                       _Strip(model: model, onPlayAll: _playAll),
-                      const SizedBox(
+                      SizedBox(
                         height: WatchLaterTheme.listGap,
                         child: Align(
                           alignment: Alignment.topCenter,

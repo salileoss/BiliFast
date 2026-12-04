@@ -4,6 +4,7 @@ import 'package:bili_core/api.dart' show FavFolder;
 import 'package:bilifast/app/app_scope.dart';
 import 'package:bilifast/favourites/fake_favourites_api.dart';
 import 'package:bilifast/favourites/favourites_page.dart';
+import 'package:bilifast/favourites/folder_more_sheet.dart';
 import 'package:bilifast/favourites/folder_page.dart';
 import 'package:bilifast/favourites/new_folder_page.dart';
 import 'package:bilifast/shared/theme.dart';
@@ -43,7 +44,6 @@ void main() {
   Future<void> show(WidgetTester tester, Widget page, FakeFavouritesApi api) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
-    // The services' font store puts MiSans back, so the system font comes after them.
     final AppServices services = await favouritesServices(loggedIn: true, api: api);
     BiliFonts.family = BiliFonts.system;
     await tester.runAsync(loadSystemFontStandIns);
@@ -150,6 +150,37 @@ void main() {
 
     // 82's band starts 862 down, 取消收藏's section 103 above it.
     expect(tester.getRect(find.byKey(const ValueKey('fav-sheet'))).top, closeTo(759, 0.34));
+  });
+
+  testWidgets('275: the folder’s ⋮ sheet, with 缓存全部 a row more than 275', (tester) async {
+    final api = _api();
+    await show(tester, FolderPage(folder: favFolder(2, '二次', count: 8, private: true), api: api), api);
+    await tester.tap(find.byKey(const ValueKey('fav-folder-more')));
+    await settle(tester);
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(FolderPage));
+      for (final asset in [
+        FolderMoreArt.top,
+        FolderMoreArt.clear,
+        FolderMoreArt.cache,
+        FolderMoreArt.edit,
+        FolderMoreArt.delete,
+      ]) {
+        await precacheImage(AssetImage(asset), context);
+      }
+    });
+    await tester.pump();
+    await shoot(tester, '275-favourites-folder-more-sheet-ours');
+
+    // 275's sheet starts 679 down with four rows; ours has a fifth, 53 more.
+    expect(tester.getRect(find.byKey(const ValueKey('fav-more-sheet'))), const Rect.fromLTRB(0, 679 - 53, 440, 956));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('fav-more-top'))),
+      const Rect.fromLTRB(16, 698 - 53, 424, 751 - 53),
+    );
+    expect(tester.getRect(find.byKey(const ValueKey('fav-more-delete'))).bottom, 910);
+    expect(tester.getCenter(find.text('清除所有失效视频')).dy, closeTo(751 - 53 + 79 / 3, 0.01));
+    expect(tester.getTopLeft(find.text('编辑信息')).dx, 60);
   });
 
   testWidgets('83 and 84: 视频, then its end', (tester) async {

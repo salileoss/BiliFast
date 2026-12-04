@@ -102,7 +102,7 @@ class _Chip extends StatelessWidget {
       height: IntroListTheme.chipHeight,
       padding: const EdgeInsets.only(left: IntroListTheme.chipLead, right: IntroListTheme.chipTrailing),
       decoration: BoxDecoration(
-        color: BiliColors.softGrey,
+        color: PageTheme.chipFill,
         borderRadius: BorderRadius.circular(IntroListTheme.chipHeight / 2),
       ),
       child: Row(
@@ -121,8 +121,8 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: IntroListTheme.chipIconGap),
           ChipName(tag.name, room: room, scrolls: scrolls),
           const SizedBox(width: IntroListTheme.chipChevronGap),
-          const Chevron(
-            size: Size(IntroListTheme.chipChevronWidth, IntroListTheme.chipChevronHeight),
+          Chevron(
+            size: const Size(IntroListTheme.chipChevronWidth, IntroListTheme.chipChevronHeight),
             stroke: IntroListTheme.chipChevronStroke,
             color: IntroListTheme.chipGlyphColor,
           ),

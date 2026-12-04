@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bili_core/api.dart' show OfficialIdentity;
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/account/app_auth.dart';
 import 'package:bilifast/account/keychain_store.dart';
@@ -12,7 +13,6 @@ import 'package:bilifast/home/feed_more_sheet.dart';
 import 'package:bilifast/home/home_page.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/cover_preset.dart';
 import 'package:bilifast/shared/remote_image.dart';
 import 'package:bilifast/shared/theme.dart';
@@ -43,6 +43,9 @@ class _AskingAuth extends ChangeNotifier implements AppAuth {
   DateTime? get expiresAt => null;
 
   @override
+  OfficialIdentity? get identity => null;
+
+  @override
   Future<void> start() async {}
 
   @override
@@ -71,6 +74,9 @@ class _HeldAuth extends ChangeNotifier implements AppAuth {
 
   @override
   DateTime? get expiresAt => null;
+
+  @override
+  OfficialIdentity? get identity => environment.client.appToken?.identity;
 
   @override
   Future<void> start() async {}
@@ -138,7 +144,7 @@ void main() {
     showAsPhone(tester);
     final logger = Logger(session: 'test');
     environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
@@ -150,7 +156,6 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: systemFont ? (FontStore.memory()..select(FontChoice.system)) : null,
       loginGate: FakeLoginGate(),
       searchApi: FakeSearchApi(defaultWord: '菲欧妮'),
       appAuth: auth ?? authFor?.call(environment) ?? FakeAppAuth(),

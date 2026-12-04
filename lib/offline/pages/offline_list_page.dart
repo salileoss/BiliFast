@@ -24,9 +24,9 @@ Future<void> openOfflineList(BuildContext context) =>
 
 typedef _T = OfflineListTheme;
 
-/// 离线缓存: 正在缓存's one stacked row (it opens 正在缓存), then 已缓存视频: 合集s and multi-part videos as one row each
-/// (they open their page, 156), every other part on its own (it plays, 158). 🔍 searches the finished parts (151); ☰
-/// is edit mode over the rows (no screenshot; 149's). Opening it clears 查看缓存's dot.
+/// 离线缓存: 正在缓存's one stacked row (it opens 正在缓存), then 已缓存视频: 收藏夹s, 合集s and multi-part videos as one
+/// row each (they open their page, 156), every other part on its own (it plays, 158). 🔍 searches the finished parts
+/// (151); ☰ is edit mode over the rows (no screenshot; 149's). Opening it clears 查看缓存's dot.
 class OfflineListPage extends StatefulWidget {
   const OfflineListPage({super.key, this.library, this.skin, this.openItem});
 

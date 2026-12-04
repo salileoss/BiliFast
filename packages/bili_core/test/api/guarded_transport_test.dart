@@ -231,6 +231,22 @@ void main() {
       await expectLater(transport.send(_get('/x/feed/dislike/cancel')), throwsA(_readOnly));
       expect(inner.sent, isEmpty);
     });
+
+    test("消息's read marks are writes whichever host and method: update_ack and 系统通知's update_cursor", () async {
+      final transport = guard();
+      for (final url in [
+        'https://api.vc.bilibili.com/session_svr/v1/session_svr/update_ack?talker_id=1&ack_seqno=2&csrf=secret-jct',
+        'https://message.bilibili.com/x/sys-msg/update_cursor?cursor=3&csrf=secret-jct',
+      ]) {
+        await expectLater(transport.send(HTTPRequest(url: Uri.parse(url))), throwsA(_readOnly));
+      }
+      await expectLater(
+        transport.send(_post('/session_svr/v1/session_svr/update_ack', host: 'https://api.vc.bilibili.com')),
+        throwsA(_readOnly),
+      );
+      expect(inner.sent, isEmpty);
+      expect(log(), isNot(contains('secret')));
+    });
   });
 
   group("Bilibili's risk control", () {
@@ -248,6 +264,37 @@ void main() {
       final halted = memory.events.where((event) => event.msg == 'pc guard halted').single;
       expect(halted.level, LogLevel.error);
       expect(halted.f['status'], const LogInt(412));
+    });
+
+    test("a 412 from the video CDN logs its host alone, since a mask range's path names the signed file", () async {
+      final transport = guard();
+      inner.status = 412;
+      final mask = Uri.parse('https://upos-sz-mirrorcos.bilivideo.com/bfs/dm_mask/secret-file.webmask?upsig=signed');
+      await transport.send(HTTPRequest(url: mask, headers: {'Range': 'bytes=0-15'}));
+      inner.status = 200;
+      await expectLater(transport.send(_get('/x/web-interface/nav')), throwsA(_halted));
+      expect(inner.sent, hasLength(1), reason: 'the stop is the same');
+      expect(transport.sent, 1);
+      final halted = memory.events.where((event) => event.msg == 'pc guard halted').single;
+      expect(halted.f, {
+        'host': const LogString('upos-sz-mirrorcos.bilivideo.com'),
+        'status': const LogInt(412),
+        'code': const LogInt(412),
+      });
+      expect(log(), isNot(contains('dm_mask')));
+      expect(log(), isNot(contains('secret-file')));
+    });
+
+    test("an API host's stop still logs its path", () async {
+      final transport = guard();
+      inner.body = '{"code":-352,"message":"风控校验失败","ttl":1}';
+      await transport.send(_get('/x/web-interface/wbi/search/type'));
+      final halted = memory.events.where((event) => event.msg == 'pc guard halted').single;
+      expect(halted.f, {
+        'path': const LogString('/x/web-interface/wbi/search/type'),
+        'status': const LogInt(200),
+        'code': const LogInt(-352),
+      });
     });
 
     for (final code in [-352, -412]) {

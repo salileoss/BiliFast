@@ -90,7 +90,7 @@ void main() {
   /// [watchSpaces] hands the page a hook that records the spaces it opens instead of pushing them.
   Future<void> show(
     WidgetTester tester, {
-    String? placeholder = '默认词',
+    SearchDefaultWord? placeholder = const SearchDefaultWord.plain('默认词'),
     FakeSearchApi? searchApi,
     bool watchSpaces = true,
   }) async {
@@ -178,6 +178,35 @@ void main() {
     expect(api.calls, contains('videos 默认词 1'));
     expect(keyboardUp(tester), isFalse);
   });
+
+  testWidgets('搜索 with the field empty searches the keyword, not the grey word\'s update note', (tester) async {
+    await show(
+      tester,
+      placeholder: const SearchDefaultWord(keyword: '某个默认词', showName: '某个默认词 ·2小时前更新'),
+    );
+    expect(find.text('某个默认词 ·2小时前更新'), findsOneWidget);
+    await tester.tap(key('search-submit'));
+    await settle(tester);
+    expect(fieldText(tester), '某个默认词');
+    expect(history.words, ['某个默认词']);
+    expect(api.calls, contains('videos 某个默认词 1'));
+  });
+
+  for (final (keyword, searched) in [
+    ('某个默认词 ·2小时前更新', '某个默认词'),
+    ('列夫·托尔斯泰', '列夫·托尔斯泰'),
+    ('某个默认词\u30FB昨天更新', '某个默认词'),
+    ('·2小时前更新', '·2小时前更新'),
+  ]) {
+    testWidgets('搜索 with the field empty and the keyword $keyword searches $searched', (tester) async {
+      await show(tester, placeholder: SearchDefaultWord.plain(keyword));
+      await tester.tap(key('search-submit'));
+      await settle(tester);
+      expect(fieldText(tester), searched);
+      expect(history.words, [searched]);
+      expect(api.calls, contains('videos $searched 1'));
+    });
+  }
 
   testWidgets('the keyboard\'s search key with the field empty and no grey word does nothing', (tester) async {
     await show(tester, placeholder: null, searchApi: FakeSearchApi());

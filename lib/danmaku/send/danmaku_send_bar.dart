@@ -135,8 +135,8 @@ class _DanmakuSendBarState extends State<DanmakuSendBar> {
     }
     final sheet = Stack(
       children: [
-        const Positioned.fill(child: ColoredBox(color: DanmakuSendTheme.lightBar)),
-        const Positioned(
+        Positioned.fill(child: ColoredBox(color: DanmakuSendTheme.lightBar)),
+        Positioned(
           left: 0,
           right: 0,
           top: 0,
@@ -183,7 +183,7 @@ class _DanmakuSendBarState extends State<DanmakuSendBar> {
                     top: (DanmakuSendTheme.aHeight - DanmakuSendTheme.hintDotSize) / 2 - DanmakuSendTheme.hintDotOffset,
                     width: DanmakuSendTheme.hintDotSize,
                     height: DanmakuSendTheme.hintDotSize,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(color: DanmakuSendTheme.hintDot, shape: BoxShape.circle),
                     ),
                   ),
@@ -201,18 +201,14 @@ class _DanmakuSendBarState extends State<DanmakuSendBar> {
     final textStyle = TextStyle(
       fontFamily: BiliFonts.family,
       fontSize: DanmakuSendTheme.fieldFont,
-      color: DanmakuSendTheme.fieldText,
+      color: _dark ? DanmakuSendTheme.darkFieldText : DanmakuSendTheme.fieldText,
     );
     final hintStyle = _vertical
         ? textStyle.copyWith(
             fontSize: DanmakuSendTheme.verticalPlaceholderFont,
             color: DanmakuSendTheme.verticalPlaceholder,
-            letterSpacing: DanmakuSendTheme.placeholderSpacing,
           )
-        : textStyle.copyWith(
-            color: DanmakuSendTheme.placeholder,
-            letterSpacing: DanmakuSendTheme.placeholderSpacing,
-          );
+        : textStyle.copyWith(color: _dark ? DanmakuSendTheme.darkPlaceholder : DanmakuSendTheme.placeholder);
     // What the field and its hint draw in (the theme's bodyLarge under ours); the hint is a Text so it takes a strut.
     final field = Theme.of(context).textTheme.bodyLarge!.merge(textStyle);
     final hint = field.merge(hintStyle);
@@ -223,7 +219,7 @@ class _DanmakuSendBarState extends State<DanmakuSendBar> {
         color: _dark ? DanmakuSendTheme.darkField : DanmakuSendTheme.lightField,
         shape: StadiumBorder(
           side: _vertical
-              ? const BorderSide(color: DanmakuSendTheme.hairline, width: DanmakuSendTheme.hairlineWidth)
+              ? BorderSide(color: DanmakuSendTheme.hairline, width: DanmakuSendTheme.hairlineWidth)
               : BorderSide.none,
         ),
       ),
@@ -238,7 +234,7 @@ class _DanmakuSendBarState extends State<DanmakuSendBar> {
                 readOnly: widget.closed,
                 maxLines: 1,
                 textInputAction: TextInputAction.send,
-                keyboardAppearance: _dark ? Brightness.dark : Brightness.light,
+                keyboardAppearance: _dark || BiliTheme.dark ? Brightness.dark : Brightness.light,
                 inputFormatters: [
                   LengthLimitingTextInputFormatter(
                     DanmakuSendModel.maxLength,

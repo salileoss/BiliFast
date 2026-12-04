@@ -109,6 +109,12 @@ enum NativeNetwork: Int, CaseIterable {
   case none = 2
 }
 
+enum NativeInterfaceStyle: Int, CaseIterable {
+  case system = 0
+  case light = 1
+  case dark = 2
+}
+
 private class DeviceApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -136,6 +142,12 @@ private class DeviceApiPigeonCodecReader: FlutterStandardReader {
         return NativeNetwork(rawValue: enumResultAsInt)
       }
       return nil
+    case 133:
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeInterfaceStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     default:
       return super.readValue(ofType: type)
     }
@@ -156,6 +168,9 @@ private class DeviceApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativeNetwork {
       super.writeByte(132)
       super.writeValue(value.rawValue)
+    } else if let value = value as? NativeInterfaceStyle {
+      super.writeByte(133)
+      super.writeValue(value.rawValue)
     } else {
       super.writeValue(value)
     }
@@ -175,6 +190,7 @@ private class DeviceApiPigeonCodecReaderWriter: FlutterStandardReaderWriter {
 class DeviceApiPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
   static let shared = DeviceApiPigeonCodec(readerWriter: DeviceApiPigeonCodecReaderWriter())
 }
+
 
 /// Rotation, brightness and volume for full screen (DeviceChannel.swift, DeviceControls.swift). The rules about
 /// when to rotate live in Dart (lib/device/orientation.dart); the host only applies masks and reports.
@@ -208,6 +224,29 @@ protocol DeviceHostApi {
   /// Starts or stops battery and network reports to [DeviceEventApi.onStatus] for the status bar landscape full screen
   /// draws (04); one report comes at once on start. iOS's battery monitoring is on only while they are.
   func setStatusEvents(enabled: Bool) throws
+  /// The network the phone is on now (NetworkMonitor.swift's path), for 自动播放设置's Wi-Fi rules.
+  func network() throws -> NativeNetwork
+  /// UIDevice's identifierForVendor, which the official app's watch reports carry; null while iOS has none yet
+  /// (before the first unlock after a restart).
+  func idfv() throws -> String?
+  /// A sideloaded install's 到期提醒: asks iOS for alert and sound permission (UNUserNotificationCenter); true when
+  /// granted. Asked only after the user said 好 in the app's own alert.
+  func requestReminderPermission() async throws -> Bool
+  /// Replaces the one pending signature reminder with one delivered at [epochMs] (milliseconds since the epoch).
+  func scheduleReminder(epochMs: Int64, title: String, body: String) async throws
+  func cancelReminder() throws
+  /// The alternate icon the home screen shows (an icon set named in ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES),
+  /// or null for the primary one.
+  func alternateIconName() throws -> String?
+  /// Sets the home screen's icon; null goes back to the primary one. iOS shows its own alert after a change. Throws
+  /// when iOS refuses (no alternate icons on this device, or an unknown name).
+  func setAlternateIconName(name: String?) async throws
+  /// Asks iOS for the whole photo library (PHPhotoLibrary's read-write), as the official app holds for its own
+  /// picture grid (220). iOS's picker needs no access, so the answer changes nothing; iOS asks only once.
+  func requestPhotoAccess() async throws
+  /// The app's windows drawn light or dark (深色模式), or as iOS is set: iOS's own sheets, alerts, pickers and the
+  /// keyboard follow it.
+  func setInterfaceStyle(style: NativeInterfaceStyle) throws
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -426,6 +465,153 @@ class DeviceHostApiSetup {
     } else {
       setStatusEventsChannel.setMessageHandler(nil)
     }
+    /// The network the phone is on now (NetworkMonitor.swift's path), for 自动播放设置's Wi-Fi rules.
+    let networkChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.network\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      networkChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.network()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      networkChannel.setMessageHandler(nil)
+    }
+    /// UIDevice's identifierForVendor, which the official app's watch reports carry; null while iOS has none yet
+    /// (before the first unlock after a restart).
+    let idfvChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.idfv\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      idfvChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.idfv()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      idfvChannel.setMessageHandler(nil)
+    }
+    /// A sideloaded install's 到期提醒: asks iOS for alert and sound permission (UNUserNotificationCenter); true when
+    /// granted. Asked only after the user said 好 in the app's own alert.
+    let requestReminderPermissionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.requestReminderPermission\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      requestReminderPermissionChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.requestReminderPermission()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      requestReminderPermissionChannel.setMessageHandler(nil)
+    }
+    /// Replaces the one pending signature reminder with one delivered at [epochMs] (milliseconds since the epoch).
+    let scheduleReminderChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.scheduleReminder\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      scheduleReminderChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let epochMsArg = args[0] as! Int64
+        let titleArg = args[1] as! String
+        let bodyArg = args[2] as! String
+        Task { @MainActor in
+          do {
+            try await api.scheduleReminder(epochMs: epochMsArg, title: titleArg, body: bodyArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      scheduleReminderChannel.setMessageHandler(nil)
+    }
+    let cancelReminderChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.cancelReminder\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      cancelReminderChannel.setMessageHandler { _, reply in
+        do {
+          try api.cancelReminder()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      cancelReminderChannel.setMessageHandler(nil)
+    }
+    /// The alternate icon the home screen shows (an icon set named in ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES),
+    /// or null for the primary one.
+    let alternateIconNameChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.alternateIconName\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      alternateIconNameChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.alternateIconName()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      alternateIconNameChannel.setMessageHandler(nil)
+    }
+    /// Sets the home screen's icon; null goes back to the primary one. iOS shows its own alert after a change. Throws
+    /// when iOS refuses (no alternate icons on this device, or an unknown name).
+    let setAlternateIconNameChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.setAlternateIconName\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setAlternateIconNameChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let nameArg: String? = nilOrValue(args[0])
+        Task { @MainActor in
+          do {
+            try await api.setAlternateIconName(name: nameArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      setAlternateIconNameChannel.setMessageHandler(nil)
+    }
+    /// Asks iOS for the whole photo library (PHPhotoLibrary's read-write), as the official app holds for its own
+    /// picture grid (220). iOS's picker needs no access, so the answer changes nothing; iOS asks only once.
+    let requestPhotoAccessChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.requestPhotoAccess\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      requestPhotoAccessChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            try await api.requestPhotoAccess()
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      requestPhotoAccessChannel.setMessageHandler(nil)
+    }
+    /// The app's windows drawn light or dark (深色模式), or as iOS is set: iOS's own sheets, alerts, pickers and the
+    /// keyboard follow it.
+    let setInterfaceStyleChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.DeviceHostApi.setInterfaceStyle\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setInterfaceStyleChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let styleArg = args[0] as! NativeInterfaceStyle
+        do {
+          try api.setInterfaceStyle(style: styleArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setInterfaceStyleChannel.setMessageHandler(nil)
+    }
   }
 }
 
@@ -441,12 +627,16 @@ protocol DeviceEventApiProtocol {
   /// A line for the phone's log from the native side of a turn (docs/reference/turn-log.md); [fields] hold strings,
   /// ints, doubles and bools only.
   @MainActor func onTurnLog(kind kindArg: String, fields fieldsArg: [String: Any?]) async throws
-  /// The phone's network path changed and is up (NWPathMonitor). [interfaceChanged] when its interfaces or gateways
-  /// differ from the last path that was up, so the engine's speed measurements no longer hold.
+  /// The phone's network path changed and is up (NWPathMonitor), or its kind alone changed (the first path among
+  /// them). [interfaceChanged] when its interfaces or gateways differ from the last path that was up, so the engine's
+  /// speed measurements no longer hold.
   @MainActor func onNetworkChanged(interfaceChanged interfaceChangedArg: Bool) async throws
   /// The battery's level (0 to 1, or -1 when iOS can't tell), whether it is charging or full on power, and the network
   /// the phone is on, after [DeviceHostApi.setStatusEvents] and whenever one of them changes.
   @MainActor func onStatus(battery batteryArg: Double, charging chargingArg: Bool, network networkArg: NativeNetwork) async throws
+  /// iOS's own memory warning (UIApplication.didReceiveMemoryWarningNotification), unlike Flutter's low-memory notice,
+  /// which also comes on every trip to the background. [footprintMB] is the process's phys_footprint, or -1.
+  @MainActor func onMemoryWarning(footprintMB footprintMBArg: Int64) async throws
 }
 class DeviceEventApi: DeviceEventApiProtocol {
   private let binaryMessenger: FlutterBinaryMessenger
@@ -563,8 +753,9 @@ class DeviceEventApi: DeviceEventApiProtocol {
       }
     }
   }
-  /// The phone's network path changed and is up (NWPathMonitor). [interfaceChanged] when its interfaces or gateways
-  /// differ from the last path that was up, so the engine's speed measurements no longer hold.
+  /// The phone's network path changed and is up (NWPathMonitor), or its kind alone changed (the first path among
+  /// them). [interfaceChanged] when its interfaces or gateways differ from the last path that was up, so the engine's
+  /// speed measurements no longer hold.
   @MainActor func onNetworkChanged(interfaceChanged interfaceChangedArg: Bool) async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.bilifast.DeviceEventApi.onNetworkChanged\(messageChannelSuffix)"
@@ -592,6 +783,28 @@ class DeviceEventApi: DeviceEventApiProtocol {
       let channelName: String = "dev.flutter.pigeon.bilifast.DeviceEventApi.onStatus\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage([batteryArg, chargingArg, networkArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: DeviceApiError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  /// iOS's own memory warning (UIApplication.didReceiveMemoryWarningNotification), unlike Flutter's low-memory notice,
+  /// which also comes on every trip to the background. [footprintMB] is the process's phys_footprint, or -1.
+  @MainActor func onMemoryWarning(footprintMB footprintMBArg: Int64) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.bilifast.DeviceEventApi.onMemoryWarning\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([footprintMBArg] as [Any?]) { response in
         guard let listResponse = response as? [Any?] else {
           continuation.resume(throwing: createConnectionError(withChannelName: channelName))
           return

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bili_core/api.dart';
 import 'package:bili_core/logic.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +10,7 @@ import '../../shared/cover_preset.dart';
 import '../../shared/menu.dart' show PressHighlight;
 import '../../shared/remote_image.dart';
 import '../../shared/theme.dart';
+import '../../space/uploader_tap.dart';
 import '../search_glyphs.dart';
 
 /// How 搜索's rows word counts, dates and lengths (56, 60, 61).
@@ -131,21 +134,23 @@ class SearchVideoRow extends StatelessWidget {
             right: SearchResultTheme.titleRight,
             top: SearchResultTheme.rowPadTop + SearchResultTheme.titleTop,
             child: IgnorePointer(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    for (final run in title.runs)
-                      TextSpan(
-                        text: run.text,
-                        style: run.highlighted ? const TextStyle(color: SearchResultTheme.highlight) : null,
-                      ),
-                  ],
+              child: ExcludeSemantics(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      for (final run in title.runs)
+                        TextSpan(
+                          text: run.text,
+                          style: run.highlighted ? TextStyle(color: SearchResultTheme.highlight) : null,
+                        ),
+                    ],
+                  ),
+                  key: ValueKey('search-title-${video.bvid}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                  strutStyle: BiliFonts.strut(titleStyle),
                 ),
-                key: ValueKey('search-title-${video.bvid}'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-                strutStyle: BiliFonts.strut(titleStyle),
               ),
             ),
           ),
@@ -154,30 +159,43 @@ class SearchVideoRow extends StatelessWidget {
             right: metaRight,
             top: metaTop,
             child: IgnorePointer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SearchMetaLine(
-                    glyph: const SizedBox(
-                      width: HistoryTheme.upWidth,
-                      height: SearchResultTheme.metaLine,
-                      child: HistoryUpGlyph(),
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SearchMetaLine(
+                      glyph: const SizedBox(
+                        width: HistoryTheme.upWidth,
+                        height: SearchResultTheme.metaLine,
+                        child: HistoryUpGlyph(),
+                      ),
+                      text: video.author,
                     ),
-                    text: video.author,
-                  ),
-                  const SizedBox(height: SearchResultTheme.metaGap),
-                  SearchMetaLine(
-                    glyph: const SearchGlyphIcon(
-                      SearchGlyph.play,
-                      size: SearchResultTheme.metaGlyph,
-                      color: SearchResultTheme.metaInk,
+                    const SizedBox(height: SearchResultTheme.metaGap),
+                    SearchMetaLine(
+                      glyph: SearchGlyphIcon(
+                        SearchGlyph.play,
+                        size: SearchResultTheme.metaGlyph,
+                        color: SearchResultTheme.metaInk,
+                      ),
+                      text: plays,
                     ),
-                    text: plays,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+          if (video.mid > 0 && video.author.isNotEmpty)
+            Positioned(
+              left: textLeft,
+              right: metaRight,
+              top: metaTop - _nameSlopAbove,
+              height: _nameSlopAbove + SearchResultTheme.metaLine + _nameSlopBelow,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: _UploaderName(video: video),
+              ),
+            ),
           Positioned(
             right: SearchResultTheme.moreCentreRight - SearchResultTheme.moreTarget / 2,
             width: SearchResultTheme.moreTarget,
@@ -200,7 +218,7 @@ class SearchVideoRow extends StatelessWidget {
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: SearchResultTheme.gutter,
             right: 0,
             bottom: 0,
@@ -208,6 +226,63 @@ class SearchVideoRow extends StatelessWidget {
             child: ColoredBox(color: SearchResultTheme.rowHairlineInk),
           ),
         ],
+      ),
+    );
+  }
+}
+
+const _nameSlopAbove = 6.0;
+
+// Half the gap, so the plays line under it stays the row's.
+const _nameSlopBelow = SearchResultTheme.metaGap / 2;
+
+/// The uploader's UP glyph and name as one target over the drawn line, as wide as the name: the uploader's space.
+class _UploaderName extends StatelessWidget {
+  const _UploaderName({required this.video});
+
+  final SearchVideo video;
+
+  static const _lead = SearchResultTheme.metaGlyphSlot + SearchResultTheme.metaGlyphGap;
+
+  /// The width [SearchMetaLine] gives the name, measured the way its Text lays it out.
+  double _nameWidth(BuildContext context, double room) {
+    final style = DefaultTextStyle.of(context).style
+        .merge(searchStyle(SearchResultTheme.metaText, SearchResultTheme.metaInk, line: SearchResultTheme.metaLine));
+    final painter = TextPainter(
+      text: TextSpan(style: style, children: [dotted(video.author)]),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      strutStyle: BiliFonts.strut(style),
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: room);
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => openUploader(
+      context,
+      UploaderRef(mid: video.mid, name: video.author, face: video.face.isEmpty ? null : video.face),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => Semantics(
+        button: true,
+        label: video.author,
+        onTap: open,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('search-uploader-${video.bvid}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: SizedBox(
+            width: _lead + _nameWidth(context, math.max(0, constraints.maxWidth - _lead)),
+            height: _nameSlopAbove + SearchResultTheme.metaLine + _nameSlopBelow,
+          ),
+        ),
       ),
     );
   }
@@ -276,7 +351,7 @@ class _Cover extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (video.cover.isEmpty)
-            const ColoredBox(key: ValueKey('search-cover-placeholder'), color: SearchResultTheme.coverPlaceholder)
+            ColoredBox(key: const ValueKey('search-cover-placeholder'), color: SearchResultTheme.coverPlaceholder)
           else
             RemoteImage(
               video.cover,

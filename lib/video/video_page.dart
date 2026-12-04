@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:math' show pi;
+import 'dart:math' show max, min, pi;
 
 import 'package:bili_core/api.dart' as bili
-    show AidLink, BvidLink, LinkParser, VideoCard, VideoView;
+    show AidLink, BiliClientDanmaku, BvidLink, LinkParser, PlaySource, VideoCard, VideoView;
 import 'package:bili_core/devlog.dart';
+import 'package:flutter/gestures.dart' show HorizontalDragGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ import '../app/form_factor.dart';
 import '../app/route_observer.dart';
 import '../comments/comment_callbacks.dart';
 import '../comments/comment_overlays.dart';
+import '../danmaku/danmaku_layer.dart' show videoPicture;
 import '../danmaku/danmaku_overlays.dart';
 import '../danmaku/danmaku_session.dart';
 import '../comments/comments_model.dart';
@@ -27,12 +29,16 @@ import '../offline/page/offline_page_body.dart';
 import '../offline/page/offline_row_sheet.dart';
 import '../offline/pages/offline_selector.dart';
 import '../playback/playback_controller.dart';
-import '../player/bili_player.dart' show PlayerStatus;
+import '../player/bili_player.dart' show FitMode, PlayerStatus;
 import '../player_ui/chrome_state.dart';
 import '../player_ui/panels/panel_controller.dart';
 import '../player_ui/panels/panel_layer.dart';
+import '../player_ui/player_gestures.dart' show PlayerGestureLayer;
 import '../player_ui/player_loading.dart';
 import '../player_ui/player_ui.dart';
+import '../player_ui/speed_lock.dart';
+import '../player_ui/vertical_chrome.dart' show VerticalChrome;
+import '../settings/autoplay_policy.dart';
 import '../shared/cover_preset.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
@@ -52,6 +58,13 @@ import 'page_session.dart';
 import 'page_tabs.dart';
 import 'player_prefs.dart';
 import 'player_session.dart';
+import 'story/page_story_feed.dart';
+import 'story/story_drag.dart';
+import 'story/story_feed.dart';
+import 'story/story_intro.dart';
+import 'story/story_pager.dart';
+import 'story/story_sheet.dart';
+import 'story/story_sheet_view.dart';
 import 'turn_recorder.dart';
 import 'video_player_area.dart';
 import 'video_route.dart';
@@ -95,6 +108,9 @@ PageDetails pageDetails({
 
 typedef VideoPageOpener = Future<void> Function(BuildContext context, VideoRoute route);
 
+/// The feed of a page opened from the 竖屏 sheet's 相关视频: [story]'s list from the card tapped.
+typedef RelatedStoryFeedFactory = StoryFeed Function(PagePlayback playback, RelatedStory story);
+
 /// The video page: the player at 16:9 under a black status bar with the tab row and 简介 | 评论 below it, or the
 /// player alone over the whole screen in full screen, which is this page laid out again rather than a route of its
 /// own. Paused, the small player shrinks to the 继续播放 bar as the shown tab scrolls, the tab row riding under it.
@@ -103,7 +119,9 @@ typedef VideoPageOpener = Future<void> Function(BuildContext context, VideoRoute
 /// video opened from the page replaces it ([replaceVideoPage]). Covered by another page (a video from a space opened on
 /// it) it pauses, and shown again it resumes where it was, without a reload. An offline route's page (158) plays a
 /// 离线缓存 part from the phone with the cached videos under the player in place of the tabs, and has no details or
-/// comments.
+/// comments. In 竖屏, 评论 and the title raise the 简介/评论 sheet (264-271) with the picture in the room above it; a
+/// related video there is pushed over the page in 竖屏 of its own ([VideoRoute.relatedStory]), the one exception to
+/// replacing it, and this page is back in 竖屏 under it when that one pops (270).
 class VideoPage extends StatefulWidget {
   const VideoPage({
     super.key,
@@ -111,15 +129,28 @@ class VideoPage extends StatefulWidget {
     this.createSession = pageSession,
     this.createDetails = pageDetails,
     this.openPage = replaceVideoPage,
+    this.createStory = pageStoryFeed,
+    this.pushRelated = openVideoPage,
+    this.createRelatedStory = relatedStoryFeed,
   });
 
   final VideoRoute route;
   final PageSessionFactory createSession;
   final PageDetailsFactory createDetails;
 
+  /// 竖屏's feed, made as 竖屏 begins.
+  final StoryFeedFactory createStory;
+
   /// A related video, a video id in the description or a comment, or the uploader sheet's video, opens through this:
   /// in this page's place.
   final VideoPageOpener openPage;
+
+  /// A related video tapped in the 竖屏 sheet's 简介 opens through this, pushed over the page (KaiC: stacked, as the
+  /// official app does).
+  final VideoPageOpener pushRelated;
+
+  /// 竖屏's feed on a page whose route carries [VideoRoute.relatedStory], in place of [createStory].
+  final RelatedStoryFeedFactory createRelatedStory;
 
   /// Asks for [cover] as the page's own does (the player box's size, [CoverPreset.player]) the moment a page is
   /// opened: the card's smaller (for 推荐, 4:3) picture flies in under it and would otherwise sit stretched in the box
@@ -152,8 +183,19 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   /// Replaced by a video opened on it: the body's Heroes stay up for the cover's flight into the new page.
   bool _replaced = false;
 
-  /// This page's video has played, so a fallback, reload or replay shows the player rather than the cover again.
+  /// This page's video has played, so a fallback, reload or replay shows the player rather than the cover again. One
+  /// opened paused hasn't until the user plays it.
   bool _played = false;
+
+  /// 详情页直接全屏播放: full screen once the video's shape is known, once, for a page opened rather than brought back
+  /// by the small window, and not under a reply notification's thread, which full screen would hide.
+  bool _fullScreenOnOpen = false;
+
+  /// That full screen was asked for, and the page isn't at rest until its turn has run ([_settle]).
+  bool _openTurn = false;
+
+  /// The route's slide in is over.
+  bool _arrivedIn = false;
 
   /// The playback's session, once the page has built its player around it.
   PlayerSession? _session;
@@ -248,6 +290,14 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   /// How far a turn between 竖屏 and landscape full screen has got, for the player's video band; null otherwise.
   final _verticalTurn = ValueNotifier<double?>(null);
 
+  /// The way into 竖屏 from the small player and back out (187), toward [_slideTo]: no turn, the picture slides between
+  /// the two places.
+  late final _slide = AnimationController(vsync: this);
+  Presentation? _slideTo;
+
+  /// Mid-slide, where the video is on the screen, for the player area.
+  final _slid = ValueNotifier<Rect?>(null);
+
   /// The page's size and top inset when last laid out upright: the body keeps them while the player grows over it.
   ({Size size, double top})? _uprightFrame;
 
@@ -268,12 +318,69 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   final _commentOverlays = CommentOverlayController();
   bool _threadOpen = false;
 
-  /// The uploader sheet the uploader row and staff open (62).
+  /// The route's thread (a reply notification's), opened over 评论 once the page's first comments model is made.
+  CommentFocus? _commentFocus;
+
+  /// The uploader sheet the uploader row and staff open (62), and 竖屏's uploader (181).
   final _uploaderSheet = UploaderSheetController();
+
+  /// Where the sheet was opened: a change of presentation closes it.
+  Presentation? _sheetIn;
+
+  /// Opened over 竖屏, the picture shrinks into the room above the sheet as it rises (181), and back as it falls.
+  late final _sheetShrink = AnimationController(
+    vsync: this,
+    duration: UploaderSheetTheme.rise,
+    reverseDuration: UploaderSheetTheme.fall,
+  );
+  late final _sheetCurve = CurvedAnimation(
+    parent: _sheetShrink,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
 
   /// 评论详情 and the uploader sheet hold the left edge, over the small player too, so the player's drag leaves it
   /// alone.
   final _threadEdge = ValueNotifier<bool>(false);
+
+  /// 竖屏's feed, its page under the finger, 清屏 and the speed lock (PlayerUi's).
+  final _story = ValueNotifier<StoryFeed?>(null);
+  final _storyDrag = StoryDrag();
+  final _clean = ValueNotifier<bool>(false);
+  final _speedLock = SpeedLock();
+  late final _storyPager = StoryPager(drag: _storyDrag, clean: _clean, vsync: this);
+
+  /// 竖屏's 简介/评论 sheet (264-271), and whether it was up (open, moving or under the finger) when last followed.
+  late final _storySheet = StorySheetController(vsync: this);
+  bool _storyOpen = false;
+
+  /// With the sheet up, the video's box in the room above it, followed every frame the sheet moves, and the screen it
+  /// was worked out for.
+  final _room = ValueNotifier<Rect?>(null);
+  Size? _roomScreen;
+
+  /// 评论's count beside the sheet's tab, as [PlayerUi.replies] reads it.
+  final _sheetReplies = ValueNotifier<int?>(null);
+
+  /// The left-edge swipe over the sheet and the picture above it, which keep the player's own edge swipe from the
+  /// finger while the sheet is up.
+  late final _sheetEdge = HorizontalDragGestureRecognizer(debugOwner: this)
+    ..onStart = ((_) => _sheetEdgeTravel = 0)
+    ..onUpdate = ((details) => _sheetEdgeTravel += details.primaryDelta ?? 0)
+    ..onEnd = _sheetEdgeEnded;
+  double _sheetEdgeTravel = 0;
+
+  /// Drawn in 竖屏 while the page doesn't own the orientation: a page pushed from the sheet's 相关视频 opens in it, and
+  /// the page under it stays in it, back in 竖屏 when shown again (270). So does a page under one pushed while the
+  /// sheet is up (a commenter's space), with its sheet as it was.
+  bool _holdVertical = false;
+
+  /// Held in 竖屏 under a page that isn't (a space): the screen's bars are that page's meanwhile.
+  bool _heldUnder = false;
+
+  /// Left from 竖屏 (‹ on a page from the sheet's 相关视频, or replaced by a video opened from the sheet): laid out there
+  /// through its slide out, not as a small player page.
+  bool _leftVertical = false;
 
   /// The list's count once its first page is in, for 评论 N to follow a post or a delete; null before.
   final _listCount = ValueNotifier<int?>(null);
@@ -323,7 +430,11 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   OrientationController get _orientation => _services!.device.orientation;
 
-  Presentation get _presentation => _owning && !_left ? _orientation.presentation : Presentation.inline;
+  Presentation get _presentation {
+    if (_left) return Presentation.inline;
+    if (_owning) return _orientation.presentation;
+    return _holdVertical ? Presentation.vertical : Presentation.inline;
+  }
 
   /// Landscape full screen is laid out once the screen is landscape, and stays until it is upright again; 竖屏 stays
   /// until the screen is landscape.
@@ -333,7 +444,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (_pad) return _presentation == Presentation.landscape ? Presentation.landscape : Presentation.inline;
     final wide = size.width > size.height;
     final was = _laidOut.value;
-    return switch (_presentation) {
+    return switch (_left && _leftVertical ? Presentation.vertical : _presentation) {
       Presentation.vertical => wide && was == Presentation.landscape ? Presentation.landscape : Presentation.vertical,
       Presentation.landscape => wide
           ? Presentation.landscape
@@ -402,6 +513,75 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     } else {
       unawaited(_padFull.reverse());
     }
+  }
+
+  /// Between the small player and 竖屏 the screen doesn't turn: the picture slides. Any other change of layout, or one
+  /// under Reduce Motion, ends a slide where it goes.
+  void _followSlide(Presentation was, Presentation layout) {
+    if (was == layout) return;
+    final slides = (was == Presentation.inline && layout == Presentation.vertical) ||
+        (was == Presentation.vertical && layout == Presentation.inline);
+    if (!slides || _left || _drawnWide == null || MediaQuery.disableAnimationsOf(context)) {
+      _slideTo = null;
+      _slide.stop();
+      return;
+    }
+    final into = layout == Presentation.vertical;
+    _slideTo = layout;
+    _slide
+      ..duration = into ? VerticalEnterTheme.enter : VerticalEnterTheme.exit
+      ..forward(from: 0);
+  }
+
+  /// Mid-slide, the video's rect on the [screen], from the small player's box below [top] to the picture in 竖屏's
+  /// band or back; null at rest. The band's end is the picture itself, not the band, so going out the black reaches
+  /// only the picture's bottom, and the body shows below it as on 187.
+  Rect? _sliding(Size screen, double top) {
+    final to = _slideTo;
+    if (to == null || !_slide.isAnimating) return null;
+    final box = Rect.fromLTWH(0, top, screen.width, _collapse.height);
+    final session = _session;
+    final upright = session != null && VerticalChrome.uprightShape(session);
+    final band = Offset.zero & Size(screen.width, screen.height * verticalBand(upright: upright));
+    final shape = session?.videoShape;
+    final picture =
+        videoPicture(
+          band.size,
+          fit: session?.fit ?? FitMode.fit,
+          video: shape == null ? null : Size(shape.width.toDouble(), shape.height.toDouble()),
+        ) ??
+        (upright ? band : videoPicture(band.size, fit: FitMode.ratio16x9)!);
+    final place = Rect.fromLTRB(0, max(picture.top, band.top), screen.width, min(picture.bottom, band.bottom));
+    return to == Presentation.vertical
+        ? Rect.lerp(box, place, VerticalEnterTheme.enterCurve.transform(_slide.value))
+        : Rect.lerp(place, box, VerticalEnterTheme.exitCurve.transform(_slide.value));
+  }
+
+  /// With the uploader sheet over 竖屏, the video's box on the [screen], from 竖屏's band to the room above the sheet
+  /// (181), where the player fits the picture as it does in the band; null with no sheet.
+  Rect? _sheetRoom(Size screen) {
+    if (_sheetShrink.isDismissed) return null;
+    final session = _session;
+    final upright = session != null && VerticalChrome.uprightShape(session);
+    final band = Offset.zero & Size(screen.width, screen.height * verticalBand(upright: upright));
+    final room = Rect.fromLTRB(0, VerticalSheetTheme.pictureTop, screen.width, VerticalSheetTheme.pictureBottom);
+    return Rect.lerp(band, room, _sheetCurve.value);
+  }
+
+  /// With 竖屏's 简介/评论 sheet up, the video's box on the [screen] in the room above it ([storySheetRoom]); null with
+  /// the sheet closed and out of 竖屏.
+  Rect? _storyRoom(Size screen) {
+    final position = _storySheet.position.value;
+    if (position <= 0 || _pad || _laidOut.value != Presentation.vertical) return null;
+    final session = _session;
+    final shape = session?.videoShape;
+    return storySheetRoom(
+      screen: screen,
+      position: position,
+      upright: session != null && VerticalChrome.uprightShape(session),
+      fit: session?.fit ?? FitMode.fit,
+      video: shape == null ? null : Size(shape.width.toDouble(), shape.height.toDouble()),
+    );
   }
 
   /// The turned size is already in (or about to be). The turn being waited for is drawn from the first build at its
@@ -499,6 +679,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     }
     _flushDrawn();
     setState(() {});
+    _motionDone();
   }
 
   /// Rebuilds the PopScope, which holds the page while it turns.
@@ -506,6 +687,26 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (!status.isCompleted || !mounted) return;
     _settleDrawing();
     setState(() {});
+    _motionDone();
+  }
+
+  void _motionStatus(AnimationStatus status) {
+    if (!status.isAnimating) _motionDone();
+  }
+
+  /// A turn or grow ended. Reached from a build too (a turn under Reduce Motion jumps), where the session must not
+  /// reopen anything.
+  void _motionDone() {
+    _openTurn = false;
+    scheduleMicrotask(_settle);
+  }
+
+  /// Tells the session the page is at rest ([PlayerSession.settled]): slid in or back, and turned into the full screen
+  /// it opens with, so a reopen for Hi-Res doesn't stop the picture mid-way.
+  void _settle() {
+    if (!mounted || _left || _covered || !_arrivedIn || _fullScreenOnOpen || _openTurn) return;
+    if (_spinning || _grow.isAnimating || _padFull.isAnimating || _turnFrom != null || _pendingTurn != null) return;
+    _session?.settled();
   }
 
   double get _rotation => _spinFrom * (1 - RotationTheme.curve.transform(_spin.value));
@@ -580,6 +781,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   @override
   void initState() {
     super.initState();
+    if (widget.route.comment case final focus? when !_offline) {
+      _commentFocus = focus;
+      _tabs.select(PageTab.comments, animate: false);
+    }
     _panels.addListener(_panelChanged);
     _overlays
       ..addListener(_panelChanged)
@@ -589,6 +794,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     _uploaderSheet.addListener(_sheetChanged);
     _collapse.addListener(_collapseChanged);
     _spin.addStatusListener(_spinStatus);
+    _grow.addStatusListener(_motionStatus);
+    _padFull.addStatusListener(_motionStatus);
+    _holdVertical = widget.route.relatedStory != null && !_offline;
+    _storySheet.addListener(_storySheetChanged);
+    _storySheet.position.addListener(_storySheetMoved);
+    _listCount.addListener(_syncReplies);
   }
 
   @override
@@ -603,23 +814,69 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
         _services!.device.status.watch(true);
       }
       _takePlayback();
+      // Pushed from the sheet's 相关视频, the page takes the orientation into 竖屏 at once rather than once its video is
+      // known: the page under it gave it up, and the screen would be left out of full screen meanwhile.
+      if (_holdVertical) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_owning) _claimOrientation();
+        });
+      }
     }
     // Only another page covers this one. A popup on top (the ⋮ menu, a dialog) makes the route not current as well,
     // so ModalRoute.isCurrentOf would stop the end rules and the background pause under a menu.
     if (ModalRoute.of(context) case final PageRoute<dynamic> route when route != _route) {
       pageRoutes.unsubscribe(this);
+      _route?.animation?.removeStatusListener(_routeArrived);
       _route = route;
       pageRoutes.subscribe(this, route);
       unawaited(route.popped.then((_) => _routeDone(route)));
+      final arriving = route.animation;
+      // Offstage for its first frame (the Hero controller measures it), a pushed route reads as arrived.
+      if (arriving != null && (route.offstage || !arriving.isCompleted)) {
+        arriving.addStatusListener(_routeArrived);
+      } else {
+        _arrivedIn = true;
+        // After the frame's own callbacks, which may ask for the full screen on open first.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
+      }
     }
+  }
+
+  void _routeArrived(AnimationStatus status) {
+    final route = _route;
+    if (!status.isCompleted || route == null || route.offstage) return;
+    route.animation?.removeStatusListener(_routeArrived);
+    _arrivedIn = true;
+    _settle();
+  }
+
+  void _uncovered(AnimationStatus status) {
+    if (!status.isDismissed) return;
+    _route?.secondaryAnimation?.removeStatusListener(_uncovered);
+    _settle();
   }
 
   @override
   void didPushNext() {
     if (_covered) return;
     _covered = true;
+    // A page pushed over the open sheet (a commenter's space) finds 竖屏 and the sheet as they were on its return, and
+    // has the screen's bars as its own meanwhile. A related video's page was held for already, and is in 竖屏 itself;
+    // so is one the small window brings back on its related list, held for here (270).
+    final related = PagePlayback.pushing?.relatedStory != null;
+    if (!_holdVertical &&
+        !_pad &&
+        (related || _storySheet.stop != SheetStop.closed) &&
+        _presentation == Presentation.vertical) {
+      _holdVertical = true;
+      _heldUnder = !related;
+      _applySystemUi();
+    }
     _dataWait?.active = false;
     _owning = false;
+    // Owed since the open, it would turn the page long after, whenever it shows again.
+    _fullScreenOnOpen = false;
+    _openTurn = false;
     // The page above claims the orientation only once its video is known; until then a turn must not be taken over
     // with no page to draw it. A newer begin first makes this a no-op.
     final orientation = _orientation;
@@ -647,6 +904,14 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       if (playback == null) return;
       playback.show(resuming: _services!.pipKeeper.pageShown(playback, opened: false));
       _details?.active = true;
+      final leaving = _route?.secondaryAnimation;
+      if (leaving == null || leaving.isDismissed) {
+        _settle();
+      } else {
+        leaving
+          ..removeStatusListener(_uncovered)
+          ..addStatusListener(_uncovered);
+      }
     });
   }
 
@@ -658,7 +923,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     final createSession = widget.createSession;
     final createDetails = widget.createDetails;
     final openPage = widget.openPage;
+    final createStory = widget.createStory;
+    final pushRelated = widget.pushRelated;
+    final createRelatedStory = widget.createRelatedStory;
     final brought = route.playback;
+    // 推荐's big card hands its inline playback over to a page it opens; anything else brought is a restore.
+    final restored = brought != null && !brought.inline;
     final playback = brought != null && !brought.closed
         ? brought
         : PagePlayback(
@@ -670,11 +940,23 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
               createSession: createSession,
               createDetails: createDetails,
               openPage: openPage,
+              createStory: createStory,
+              pushRelated: pushRelated,
+              createRelatedStory: createRelatedStory,
             ),
+            autoplay: brought != null || _opensPlaying(route),
+            storyFeed: switch (route.relatedStory) {
+              final story? => (playback) => createRelatedStory(playback, story),
+              null => createStory,
+            },
           );
+    _fullScreenOnOpen =
+        !restored && route.comment == null && route.relatedStory == null && PlayerPrefs.shared.detailFullScreen;
     _playback = playback;
+    // A card that was playing when tapped plays on; one its rule had paused opens as a page opened afresh would.
+    final resumeHeld = !playback.heldOnCard || _opensPlaying(route);
     playback
-      ..attach(this, requestLogin: _askLogin)
+      ..attach(this, requestLogin: _askLogin, resumeHeld: resumeHeld, source: route.source)
       ..addListener(_playbackChanged);
     final starting = playback.session == null;
     // Not in this build: the release reports the kept video's progress, and 最近打开 notifies its listeners. The
@@ -691,6 +973,21 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
         if (mounted && !_left) _sessionChanged();
       });
     }
+  }
+
+  /// 详情页直接播放, with 流量网络下自动播放 for a video from Bilibili; a cached one uses no network.
+  static bool _opensPlaying(VideoRoute route) {
+    final prefs = PlayerPrefs.shared;
+    final plays = route.offline ? prefs.detailAutoplay : AutoplayPolicy.shared.detail;
+    if (!plays) {
+      Logger.shared.info(LogCategory.ui, 'video open paused', {
+        'bvid': route.bvid,
+        'reason': !prefs.detailAutoplay
+            ? 'detail'
+            : (AutoplayPolicy.shared.onCellular == null ? 'unknown' : 'cellular'),
+      });
+    }
+    return plays;
   }
 
   void _playbackChanged() {
@@ -743,6 +1040,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       accountMid: () => environment.mid ?? 0,
       accountChanges: environment,
       requestLogin: _askLogin,
+      maskInfo: _offline ? null : session.danmakuMask,
+      maskFetch: _offline
+          ? null
+          : (url, {required start, end}) => bili.BiliClientDanmaku(environment.client).maskRange(url, start: start, end: end),
     );
     _danmaku = danmaku;
     danmaku.sendOpen.addListener(_panelChanged);
@@ -755,12 +1056,18 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       onBack: _back,
       details: details,
       onComments: _offline ? null : _showComments,
+      storySheet: _offline ? null : _storySheet,
+      onIntroSheet: _offline ? null : () => _openStorySheet(PageTab.intro),
       overlay: _overlays,
       edgeTaken: _threadEdge,
       danmaku: danmaku,
       layout: _laidOut,
       statusBar: services.device.status,
       replyCount: _listCount,
+      story: _story,
+      storyDrag: _storyDrag,
+      clean: _clean,
+      speedLock: _speedLock,
     );
     _videoView = session.player.buildView();
     session.addListener(_sessionChanged);
@@ -776,6 +1083,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     ])..addListener(_syncAutoHide);
     _syncAutoHide();
     if (follow) _sessionChanged();
+    _syncStory();
   }
 
   bool get _attached => !_left && _session != null;
@@ -786,9 +1094,11 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     setState(() {
       if (!_attached) return;
       if (_session case final session?) _intro = IntroContent.of(session);
-      if (controller.phase == PlaybackPhase.playing) _played = true;
+      if (controller.phase == PlaybackPhase.playing && controller.hasPlayed) _played = true;
     });
+    _storyPager.framed(controller.hasPlayed ? controller.video?.bvid : null);
     _syncComments();
+    _syncReplies();
     _syncAutoHide();
     _syncCollapse();
   }
@@ -800,6 +1110,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     final intro = IntroContent.of(session);
     if (intro != _intro && mounted) setState(() => _intro = intro);
     _syncComments();
+    _syncReplies();
     if (session.video == null) return;
     final vertical = session.layoutVertical;
     final changed = vertical != _vertical;
@@ -809,6 +1120,33 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     } else if (changed) {
       _orientation.setVideoIsVertical(vertical, owner: this);
     }
+    _enterFullScreenOnOpen();
+  }
+
+  /// Waits for the shape, so an upright video takes its own full screen.
+  void _enterFullScreenOnOpen() {
+    if (!_fullScreenOnOpen || !_owning || _left || _covered || _session?.videoShape == null) return;
+    // Turned while it still slides in, the page would turn half off the screen.
+    if (_route?.animation case final arriving? when !arriving.isCompleted) {
+      arriving
+        ..removeStatusListener(_arrived)
+        ..addStatusListener(_arrived);
+      return;
+    }
+    _fullScreenOnOpen = false;
+    if (_presentation.fullScreen) {
+      _settle();
+      return;
+    }
+    Logger.shared.info(LogCategory.ui, 'video open full screen', {'bvid': _playback?.bvid ?? widget.route.bvid});
+    _openTurn = true;
+    _orientation.enterFullScreen();
+  }
+
+  void _arrived(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _route?.animation?.removeStatusListener(_arrived);
+    if (mounted) _enterFullScreenOnOpen();
   }
 
   /// A new model for each video the page shows, once its aid is known: from the detail, or from the view for a video
@@ -853,10 +1191,16 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       _setThreadOpen(false);
     });
     _listCount.value = null;
-    if (_pad) unawaited(comments.ensureLoaded());
+    final focus = _commentFocus;
+    _commentFocus = null;
+    // Opened on 评论, the list is asked for now rather than by the tab as it builds: with the thread up by then, that
+    // ask's notice would rebuild the overlays mid-build.
+    if (_pad || focus != null) unawaited(comments.ensureLoaded());
     old
       ?..removeListener(_commentsChanged)
       ..dispose();
+    // A root gone or a failed call leaves 评论 as it is, with the model's toast.
+    if (focus != null) unawaited(comments.openThreadByRoot(focus.root, reply: focus.reply));
   }
 
   void _postLanded() {
@@ -887,6 +1231,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     }
   }
 
+  void _syncReplies() => _sheetReplies.value = _listCount.value ?? _session?.detail?.stat.reply;
+
   void _setThreadOpen(bool open) {
     _threadOpen = open;
     _threadEdge.value = open || _uploaderSheet.isOpen;
@@ -895,17 +1241,39 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   /// Rebuilds the PopScope, which back then closes first.
   void _sheetChanged() {
     _threadEdge.value = _threadOpen || _uploaderSheet.isOpen;
+    _syncSheetShrink();
     _panelChanged();
   }
 
-  /// The uploader row's and staff's tap: the sheet on the small player; full screen has no room for it.
+  /// The picture follows the sheet over 竖屏; out of 竖屏 it is back in its place at once.
+  void _syncSheetShrink() {
+    final over = _uploaderSheet.isOpen && _sheetIn == Presentation.vertical;
+    final still = !mounted || MediaQuery.disableAnimationsOf(context);
+    if (_presentation != Presentation.vertical) {
+      _sheetShrink.value = 0;
+    } else if (still) {
+      _sheetShrink.value = over ? 1 : 0;
+    } else if (over) {
+      unawaited(_sheetShrink.forward());
+    } else {
+      unawaited(_sheetShrink.reverse());
+    }
+  }
+
+  /// The uploader row's and staff's tap, and 竖屏's uploader: the sheet on the small player and over 竖屏 (181);
+  /// landscape full screen has no room for it.
   void _openUploader(UploaderRef uploader) {
     if (_left || !mounted) return;
-    if (_presentation.fullScreen || _laidOut.value.fullScreen) {
+    final presentation = _presentation;
+    // A tap on the uploader of the video the page is moving away from (竖屏's settle) would open the wrong one's sheet.
+    if (presentation == Presentation.vertical && _storyDrag.moving) return;
+    final vertical = !_pad && presentation == Presentation.vertical && _laidOut.value == Presentation.vertical;
+    if (!vertical && (presentation.fullScreen || _laidOut.value.fullScreen)) {
       unawaited(openSpace(context, uploader));
-    } else {
-      _uploaderSheet.open(uploader);
+      return;
     }
+    _sheetIn = presentation;
+    _uploaderSheet.open(uploader);
   }
 
   /// The page's own 关注 for its uploader once known. Null for anyone else, and for the page's own before the relation
@@ -930,12 +1298,29 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     return false;
   }
 
-  /// Once the video is known, and again each time the page is shown after one above it: the latest begin wins.
+  /// Once the video is known, and again each time the page is shown after one above it: the latest begin wins. A page
+  /// held in 竖屏 takes it back into 竖屏, still drawn there through the begin's exit to the small player.
   void _claimOrientation() {
     final vertical = _vertical;
-    if (_left || vertical == null || _covered) return;
-    _owning = true;
-    _orientation.begin(this, videoIsVertical: vertical);
+    final held = _holdVertical && !_pad;
+    if (_left || _covered || (vertical == null && !held)) return;
+    if (held) {
+      // Held through both, whose notices would otherwise find the page out of 竖屏 and end its feed and its loop.
+      _orientation
+        ..begin(this, videoIsVertical: vertical ?? false)
+        ..enterVertical();
+      _holdVertical = false;
+      _heldUnder = false;
+      _owning = true;
+      // The page above left full screen on its way out, which the cache didn't see.
+      _immersive = null;
+      _applySystemUi();
+    } else {
+      _holdVertical = false;
+      _owning = true;
+      _orientation.begin(this, videoIsVertical: vertical!);
+    }
+    _enterFullScreenOnOpen();
   }
 
   void _presentationChanged() {
@@ -945,14 +1330,45 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (_presentation.fullScreen && _commentOverlays.value is ComposeOverlay && !_drafts.anyPosting) {
       _commentOverlays.close();
     }
-    if (_presentation.fullScreen) {
-      _uploaderSheet.close();
-      _offlineSheet.value = null;
-    }
+    if (_uploaderSheet.isOpen && _presentation != _sheetIn) _uploaderSheet.close();
+    if (_presentation != Presentation.vertical && !_left) _closeStorySheet();
+    if (_presentation.fullScreen) _offlineSheet.value = null;
+    // A finger on 竖屏's page as it turns to landscape moves nothing: the page is back where it was.
+    if (_presentation != Presentation.vertical && _storyDrag.moving) _storyDrag.land();
     _session?.loopsAtEnd = _presentation == Presentation.vertical;
     setState(() {});
     _applySystemUi();
     _standAside();
+    _syncStory();
+  }
+
+  /// 竖屏's feed is up from 竖屏 until the page leaves it for the small player, kept through a wide video's turn to
+  /// landscape and back; the video swiped to stays on the page. The iPad has no 竖屏.
+  void _syncStory() {
+    final playback = _playback;
+    final presentation = _presentation;
+    final on = !_pad &&
+        _attached &&
+        playback != null &&
+        (presentation == Presentation.vertical ||
+            (presentation == Presentation.landscape && _upright == Presentation.vertical));
+    if (on == (_story.value != null)) return;
+    if (on) {
+      final feed = playback.beginStory();
+      _story.value = feed;
+      _storyPager.feed = feed;
+    } else {
+      _closeSheetOverlays();
+      _endStory();
+    }
+  }
+
+  void _endStory() {
+    _storyDrag.land();
+    _clean.value = false;
+    _storyPager.feed = null;
+    _story.value = null;
+    _playback?.endStory();
   }
 
   /// In full screen an action overlay puts the chrome away, as an open panel does, and gives it back as it was once
@@ -971,7 +1387,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   /// Full screen keeps the status bar, light on black as in 04 and 09, and hides the home indicator.
   void _applySystemUi() {
-    final immersive = _presentation.fullScreen;
+    final immersive = _presentation.fullScreen && !_heldUnder;
     if (immersive == (_immersive ?? false)) return;
     _immersive = immersive;
     unawaited(
@@ -1031,7 +1447,9 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   /// 继续播放: the shown tab back to its top, where the player has its full height again, and play.
   void _resume() {
-    _tabs.scrollToTop(animate: !MediaQuery.disableAnimationsOf(context), tab: _collapse.only);
+    // Under 评论详情 or the uploader sheet the list's ticker is muted, so an animated scroll would wait for the close.
+    final covered = _threadOpen || _uploaderSheet.isOpen;
+    _tabs.scrollToTop(animate: !covered && !MediaQuery.disableAnimationsOf(context), tab: _collapse.only);
     final session = _session;
     if (session == null || session.readout.status.value != PlayerStatus.paused) return;
     _playback?.willPlay();
@@ -1048,18 +1466,22 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (mounted) setState(() {});
   }
 
-  /// Back closes the comments' overlays and thread first on the small player, then an action overlay, then a panel,
-  /// then the uploader sheet's confirm and the sheet.
+  /// Back closes the comments' overlays and thread first on the small player and in 竖屏's sheet, then an action
+  /// overlay, then a panel, then the uploader sheet's confirm and the sheet, then 竖屏's sheet.
   void _back() {
     if (_closeOfflineSheet()) return;
     if (_closeDanmakuSend()) return;
-    if (!_presentation.fullScreen && _closeComments()) return;
+    if ((!_presentation.fullScreen || _storyOpen) && _closeComments()) return;
     if (_overlays.value != null) {
       _overlays.close();
     } else if (_panels.value != null) {
       _panels.close();
     } else if (_uploaderSheet.back()) {
       return;
+    } else if (_closeStorySheet()) {
+      return;
+    } else if (_popsFromStory) {
+      Navigator.of(context).pop();
     } else if (_presentation.fullScreen) {
       _orientation.exitToInline();
     } else if (!_laidOut.value.fullScreen) {
@@ -1106,6 +1528,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       _overlays.close();
       await _inlineFirst();
       if (!mounted || _left || _covered) return;
+      _holdVertical = false;
       _owning = false;
       _orientation.end(this);
       final before = environment.account;
@@ -1242,7 +1665,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
         listenable: Listenable.merge([session ?? _tabs, ?danmaku, ?danmaku?.sendOpen]),
         builder: (context, _) => OfflinePageHeader(
           count: count,
-          danmakuOn: session?.danmakuOn ?? PlayerPrefs.shared.danmakuOn,
+          danmakuOn: session?.danmakuOn ?? PagePlayerSession.danmakuAtStart(PlayerPrefs.shared),
           onToggleDanmaku: session == null ? null : () => session.setDanmakuOn(!session.danmakuOn),
           onSendDanmaku: () => danmaku?.openSend(),
           danmakuInputOpen: danmaku?.sendOpen.value ?? false,
@@ -1269,10 +1692,114 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     return true;
   }
 
-  /// 评论 in full screen: back to the small player on the 评论 tab.
+  /// 评论 in full screen: in 竖屏 the sheet on 评论 (264), from landscape back to the small player on the 评论 tab.
   void _showComments() {
+    if (_inStory) {
+      _openStorySheet(PageTab.comments);
+      return;
+    }
     _tabs.select(PageTab.comments, animate: false);
     _orientation.exitToInline();
+  }
+
+  bool get _inStory => !_pad && _presentation == Presentation.vertical && _laidOut.value == Presentation.vertical;
+
+  /// 竖屏's 评论 and title: the sheet up on [tab]. Not while the page moves between videos, where the tap may have been
+  /// on the one it is leaving.
+  void _openStorySheet(PageTab tab) {
+    if (_left || !mounted || !_inStory || _storyDrag.moving) return;
+    _storySheet.open(tab);
+  }
+
+  /// False when the sheet is closed or already closing.
+  bool _closeStorySheet() {
+    if (_storySheet.stop == SheetStop.closed) return false;
+    _storySheet.close();
+    return true;
+  }
+
+  /// A page pushed from the sheet's 相关视频 goes back to the one under it from 竖屏, sliding off it (270).
+  bool get _popsFromStory => widget.route.relatedStory != null && _presentation == Presentation.vertical;
+
+  /// The sheet's stop or tab changed, or it moved: the page builds again when it goes up or comes down, and 评论详情
+  /// and the comments' overlays inside it go with it once it closes.
+  void _storySheetChanged() {
+    if (_storySheet.stop == SheetStop.closed && _storyOpen) {
+      _closeSheetOverlays();
+      if (_threadOpen) _comments?.closeThread();
+    }
+    final open = _storySheet.isOpen;
+    if (open == _storyOpen || !mounted) return;
+    setState(() => _storyOpen = open);
+  }
+
+  /// The picture viewer, the composer or the delete confirm opened in 竖屏's sheet, as it closes or 竖屏 ends: left up,
+  /// out of sight, they would be back over 详情页. A composer that is posting stays, so a failure still shows.
+  void _closeSheetOverlays() {
+    if (_commentOverlays.value case final overlay? when overlay is! ComposeOverlay || !_drafts.anyPosting) {
+      _commentOverlays.close();
+    }
+  }
+
+  /// Each frame the sheet moves, only the player's picture follows it into the room.
+  void _storySheetMoved() {
+    if (_roomScreen case final screen?) _room.value = _storyRoom(screen);
+    _storySheetChanged();
+  }
+
+  /// A tap on the picture above the sheet plays or pauses, as 竖屏's own tap does (KaiC).
+  void _sheetTap() {
+    final session = _session;
+    if (session == null || _left) return;
+    session.togglePlay();
+    _chrome.show();
+  }
+
+  void _sheetEdgeDown(PointerDownEvent event) {
+    if (!_storyOpen || event.position.dx >= PlayerGestureLayer.backEdge(MediaQuery.paddingOf(context))) return;
+    _sheetEdge.addPointer(event);
+  }
+
+  /// Judged as 竖屏's own edge swipe is: let go past half the screen's width, or flung rightward.
+  void _sheetEdgeEnded(DragEndDetails details) {
+    if (!mounted) return;
+    final width = MediaQuery.sizeOf(context).width;
+    if (!(width > 0)) return;
+    final speed = (details.primaryVelocity ?? 0) / width;
+    final back = speed.abs() >= PlayerGestureLayer.edgeFlingWidths
+        ? speed > 0
+        : _sheetEdgeTravel / width > PlayerGestureLayer.edgeBackShare;
+    if (back) _back();
+  }
+
+  /// A card in the sheet's 相关视频 (270): the sheet drops away and the card's video is pushed over the page in 竖屏 of
+  /// its own, its feed the list from that card; this page stays in 竖屏 under it.
+  void _openRelatedStory(int index) {
+    // Once a tap's push is under way (held, then covered), a quick second tap would stack another page.
+    if (_left || !mounted || !_inStory || _holdVertical || _covered) return;
+    final cards = _intro.related.take(StoryIntroTheme.relatedLimit).toList();
+    if (index < 0 || index >= cards.length) return;
+    final card = cards[index];
+    _closeStorySheet();
+    // Held before the push, which turns off the Heroes of this page's related rows in 简介 ([_pager]): out of sight
+    // under 竖屏, they hold the card's cover tag, and the new page's cover would fly in from there.
+    setState(() => _holdVertical = true);
+    // Its reports name where this page's 竖屏 was entered from, as the related list's own swipes do; the track data
+    // was the entered video's alone.
+    final entry = _playback?.storySource ?? bili.PlaySource.unknown;
+    unawaited(
+      widget.pushRelated(
+        context,
+        VideoRoute(
+          bvid: card.bvid,
+          cidHint: card.cid > 0 ? card.cid : null,
+          title: card.title,
+          cover: card.cover,
+          source: bili.PlaySource(fromSpmid: entry.fromSpmid, from: entry.from),
+          relatedStory: RelatedStory(cards: cards, index: index),
+        ),
+      ),
+    );
   }
 
   /// 查看N条评论 sideways: the column scrolled so 热门评论 sits under the bar and the strip, or under the player while it
@@ -1292,8 +1819,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     }
   }
 
-  void _openRelated(bili.VideoCard card) =>
-      unawaited(widget.openPage(context, VideoRoute(bvid: card.bvid, title: card.title, cover: card.cover)));
+  void _openRelated(bili.VideoCard card) => unawaited(
+    widget.openPage(
+      context,
+      VideoRoute(bvid: card.bvid, cidHint: card.cid > 0 ? card.cid : null, title: card.title, cover: card.cover),
+    ),
+  );
 
   Future<void> _watchLater(bili.VideoCard card) async {
     final details = _details;
@@ -1349,7 +1880,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   /// finds the small window kept.
   void _leave({bool fromDispose = false}) {
     if (_left) return;
+    _leftVertical = !_pad && _presentation == Presentation.vertical;
     _left = true;
+    // Disposal runs while the tree is locked, where nothing may notify; the pager and the sheet go with the page.
+    if (!fromDispose && _story.value != null) _endStory();
+    // Replaced from the sheet (a link in 简介 or a comment), the page slides out with it as it was.
+    if (!fromDispose && !_replaced) _closeStorySheet();
     _owning = false;
     _details?.active = false;
     _controller?.removeListener(_follow);
@@ -1363,7 +1899,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (playback != null) {
       playback
         ..removeListener(_playbackChanged)
-        ..detach(this);
+        ..detach(this, inStory: _leftVertical);
       _services!.pipKeeper.pageRemoved(playback);
     }
     if (_watchingNetwork) {
@@ -1388,6 +1924,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     _leave(fromDispose: true);
     _playback?.letGo(this);
     _stopFollowingSignIn();
+    _route?.animation
+      ?..removeStatusListener(_arrived)
+      ..removeStatusListener(_routeArrived);
+    _route?.secondaryAnimation?.removeStatusListener(_uncovered);
     pageRoutes.unsubscribe(this);
     _services?.device.orientation.removeListener(_presentationChanged);
     _panels.removeListener(_panelChanged);
@@ -1403,8 +1943,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     _uploaderSheet
       ..removeListener(_sheetChanged)
       ..dispose();
+    _sheetCurve.dispose();
+    _sheetShrink.dispose();
     _threadEdge.dispose();
-    _listCount.dispose();
+    _listCount
+      ..removeListener(_syncReplies)
+      ..dispose();
     _comments
       ?..removeListener(_commentsChanged)
       ..dispose();
@@ -1422,6 +1966,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     _spin.dispose();
     _turningPlayer.dispose();
     _verticalTurn.dispose();
+    _slide.dispose();
+    _slid.dispose();
     _pin.dispose();
     _laidOut.dispose();
     _details?.dispose();
@@ -1431,6 +1977,24 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       ?..sendOpen.removeListener(_panelChanged)
       ..dispose();
     _chrome.dispose();
+    _storyPager.dispose();
+    _storySheet.position.removeListener(_storySheetMoved);
+    _storySheet
+      ..removeListener(_storySheetChanged)
+      ..dispose();
+    _sheetEdge.dispose();
+    _room.dispose();
+    _sheetReplies.dispose();
+    // Disposed without leaving, a playback the small window keeps would hold the feed on.
+    if (_story.value != null) _playback?.endStory();
+    _story.dispose();
+    // A gesture layer gone with the page under a finger lets its drag go after the frame; at rest, there is nothing
+    // left for it to let go.
+    _storyDrag
+      ..land()
+      ..dispose();
+    _clean.dispose();
+    _speedLock.dispose();
     _panels.dispose();
     _overlays.dispose();
     _tabs.dispose();
@@ -1453,6 +2017,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       _followTurn(presentation, _drawnWide ?? wide);
       if (_pendingTurn case final turn? when turn.wide == wide) _beginTurn(turn);
       if (_drawnWide != null && _drawnWide != wide) _recorder.sized(size, layout: layout);
+      _followSlide(_laidOut.value, layout);
     }
     _drawnWide = wide;
     // The iPad's two columns: the player's column scrolls 简介's controller. The offline page keeps one column.
@@ -1486,7 +2051,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
           return;
         } else if (_closeDanmakuSend()) {
           return;
-        } else if (!presentation.fullScreen && _closeComments()) {
+        } else if ((!presentation.fullScreen || _storyOpen) && _closeComments()) {
           return;
         } else if (_overlays.value != null) {
           _overlays.close();
@@ -1494,6 +2059,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
           _panels.close();
         } else if (_uploaderSheet.back()) {
           return;
+        } else if (_closeStorySheet()) {
+          return;
+        } else if (_popsFromStory) {
+          Navigator.of(context).pop();
         } else if (_presentation.fullScreen) {
           _orientation.exitToInline();
         }
@@ -1519,8 +2088,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
             body: PrimaryScrollController.none(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final media = MediaQuery.of(context);
-                  final top = pad ? padPageTop(media.padding.top) : media.padding.top;
+                  final safeTop = MediaQuery.paddingOf(context).top;
+                  final top = pad ? padPageTop(safeTop) : safeTop;
                   final columnWidth = sideways ? padPlayerColumnWidth(constraints.maxWidth) : constraints.maxWidth;
                   if (pad) {
                     // Each layout builds its own lists: their places go with the turn, read before the old ones go.
@@ -1544,11 +2113,15 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                   final upright = pad
                       ? (size: constraints.biggest, top: top)
                       : _uprightFrame ?? (size: constraints.biggest, top: top);
-                  // 评论详情 and the uploader sheet cover the tab row and the list, for VoiceOver too.
-                  Widget belowPlayer(Widget child) => ExcludeSemantics(
-                    excluding: _threadOpen || _uploaderSheet.isOpen,
-                    child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
-                  );
+                  // 评论详情 and the uploader sheet cover the tab row and the list, for VoiceOver too, and stop what
+                  // ticks there: each frame of 简介's playing mark is a frame of the whole page.
+                  Widget belowPlayer(Widget child) {
+                    final covered = _threadOpen || _uploaderSheet.isOpen;
+                    return ExcludeSemantics(
+                      excluding: covered,
+                      child: TickerMode(enabled: !covered, child: _WithoutPadding(top: true, child: child)),
+                    );
+                  }
                   // Out of sight in full screen, except while the player grows over it or shrinks back.
                   Widget hideable(bool hidden, Widget child) =>
                       Offstage(offstage: hidden, child: TickerMode(enabled: !hidden, child: child));
@@ -1558,35 +2131,49 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                     _offline ? _offlineList() : CollapseReserve(collapse: _collapse, child: _pager(context)),
                   );
                   final tabRow = belowPlayer(_offline ? _offlineHeader() : _tabRow(context));
+                  final sheetOver = layout == Presentation.vertical && _uploaderSheet.isOpen;
+                  final storyUp = layout == Presentation.vertical && _storyOpen;
                   // Full screen runs under the notch and the home indicator, so its chrome keeps clear of them itself;
                   // the small player sits below the status bar with no insets of its own.
-                  final area = MediaQuery(
-                    data: media.removePadding(removeTop: !fullScreen, removeBottom: !fullScreen),
-                    // An open panel covers the player for VoiceOver too, as landscape's panel does.
+                  final area = _WithoutPadding(
+                    top: !fullScreen,
+                    bottom: !fullScreen,
+                    // An open panel covers the player for VoiceOver too, as landscape's panel does, and so do the
+                    // uploader sheet and the 简介/评论 sheet over 竖屏, whose controls are gone; the picture above the
+                    // latter answers for it.
                     child: ExcludeSemantics(
-                      excluding: _panels.value != null,
-                      // The danmaku's height follows where an upright video's box is heading, once per reshape.
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _collapse.shape,
-                        builder: (context, shape, _) => VideoPlayerArea(
-                          key: _areaKey,
-                          presentation: layout,
-                          onBack: _back,
-                          ui: ui,
-                          video: mine ? _videoView : null,
-                          danmaku: mine ? controller.danmaku : null,
-                          cover: _cover(context),
-                          loading: _loading(controller, mine),
-                          waiting: mine ? _dataWait : null,
-                          failure: _failure(controller, mine),
-                          onRetry: _retry,
-                          endScreenAside: _overlayAside,
-                          shrunk: _shrunk && !fullScreen,
-                          barred: _barred && !fullScreen,
-                          danmakuHeight: fullScreen ? null : shape,
-                          pin: _pin,
-                          turning: _turningPlayer,
-                          verticalTurn: _verticalTurn,
+                      excluding: _panels.value != null || sheetOver || storyUp,
+                      // Rising, or springing back from an edge swipe, the sheet is still below its top, and the
+                      // strip above it would reach the player's gestures (a drag would swipe the feed under it).
+                      child: IgnorePointer(
+                        ignoring: sheetOver || storyUp,
+                        // The danmaku's height follows where an upright video's box is heading, once per reshape.
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: _collapse.shape,
+                          builder: (context, shape, _) => VideoPlayerArea(
+                            key: _areaKey,
+                            presentation: layout,
+                            onBack: _back,
+                            ui: ui,
+                            video: mine ? _videoView : null,
+                            danmaku: mine ? controller.danmaku : null,
+                            cover: _cover(context, vertical: layout == Presentation.vertical),
+                            played: _played || (controller?.hasPlayed ?? false),
+                            loading: _loading(controller, mine),
+                            waiting: mine ? _dataWait : null,
+                            failure: _failure(controller, mine),
+                            onRetry: _retry,
+                            endScreenAside: _overlayAside,
+                            shrunk: _shrunk && !fullScreen,
+                            barred: _barred && !fullScreen,
+                            danmakuHeight: fullScreen ? null : shape,
+                            pin: _pin,
+                            turning: _turningPlayer,
+                            verticalTurn: _verticalTurn,
+                            slide: _slid,
+                            storyPager: _storyPager,
+                            room: _room,
+                          ),
                         ),
                       ),
                     ),
@@ -1605,6 +2192,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                     _ => null,
                   };
                   final actionOverlays = pad ? null : actionOverlaysFor(null);
+                  final sheetUi = ui ?? (_left && _storyOpen ? _ui : null);
+                  final storySheet = layout == Presentation.vertical && sheetUi != null && !pad && !_offline
+                      ? _storySheetLayer(sheetUi)
+                      : null;
                   // Built once per page build, so scrolling and the shrink rebuild none of it.
                   final padBody = pad
                       ? _padBody(
@@ -1620,7 +2211,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                   // Only the player's box follows the scrolling, the grow and the turn; everything else is built once
                   // per page build.
                   return ListenableBuilder(
-                    listenable: Listenable.merge([_collapse, _grow, _spin, _padFull]),
+                    listenable: Listenable.merge([_collapse, _grow, _spin, _padFull, _slide, _sheetShrink]),
                     builder: (context, _) {
                       if (padBody != null) {
                         return _turned(
@@ -1646,11 +2237,26 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                       final spinning = _spinning;
                       final waiting = _turnFrom != null || _pendingTurn != null;
                       final hidden = fullScreen && turn?.body == null;
-                      final player = turn?.box ?? Rect.fromLTWH(0, 0, constraints.maxWidth, box);
+                      // 竖屏 shows 评论详情 and the composer only from its sheet.
+                      final commentsHidden = hidden && !storyUp;
+                      // The uploader sheet over 竖屏 moves the picture as the slide does, and puts the controls away.
+                      final slid = turn == null && !spinning
+                          ? _sliding(constraints.biggest, upright.top) ??
+                                (layout == Presentation.vertical ? _sheetRoom(constraints.biggest) : null)
+                          : null;
+                      // Sliding out, the player's black runs from the screen's top to the picture's bottom, over the
+                      // body's top.
+                      final player =
+                          turn?.box ??
+                          Rect.fromLTWH(0, 0, constraints.maxWidth, slid == null ? box : max(box, slid.bottom));
                       _pin.value = turn == null ? null : Size(constraints.maxWidth, height);
                       _verticalTurn.value = turn != null && _upright == Presentation.vertical ? turn.t : null;
-                      // The chrome goes from the change of presentation, so the host's still picture has none either.
-                      _turningPlayer.value = turn != null || spinning || waiting;
+                      _slid.value = slid;
+                      _roomScreen = constraints.biggest;
+                      _room.value = _storyRoom(constraints.biggest);
+                      // The chrome goes from the change of presentation, so the host's still picture has none either;
+                      // in a slide it comes with the landing.
+                      _turningPlayer.value = turn != null || spinning || waiting || slid != null;
                       // The tab row and the list ride on the player's bottom edge, at their upright size.
                       final body = turn?.body ?? Offset.zero;
                       final window = turn?.window;
@@ -1706,11 +2312,15 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                             child: ColoredBox(
                               color: BiliColors.videoBackground,
                               child: Padding(
-                                padding: EdgeInsets.only(top: turn?.inset ?? (fullScreen ? 0 : top)),
+                                padding: EdgeInsets.only(
+                                  top: turn?.inset ?? (fullScreen || slid != null ? 0 : top),
+                                ),
                                 child: area,
                               ),
                             ),
                           ),
+                          if (storySheet != null)
+                            Positioned.fill(key: const ValueKey('story-sheet-layer'), child: storySheet),
                           if (progress > 0 && turn == null)
                             Positioned(
                               key: const ValueKey('collapse-bar'),
@@ -1737,22 +2347,49 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                             child: windowed(
                               body,
                               Offstage(
-                                offstage: hidden,
+                                offstage: commentsHidden,
                                 child: TickerMode(
-                                  enabled: !hidden,
+                                  enabled: !commentsHidden,
                                   child: ExcludeFocus(
-                                    excluding: hidden,
-                                    child: CommentOverlays(
-                                      model: _comments,
-                                      controller: _commentOverlays,
-                                      callbacks: _commentCallbacks,
-                                      threadTop: uprightBox,
+                                    excluding: commentsHidden,
+                                    // In 竖屏's sheet 评论详情 opens under the tab row, following it as it moves (267).
+                                    child: ValueListenableBuilder<double>(
+                                      valueListenable: _storySheet.position,
+                                      builder: (context, position, _) => CommentOverlays(
+                                        model: _comments,
+                                        controller: _commentOverlays,
+                                        callbacks: _commentCallbacks,
+                                        threadTop: storyUp
+                                            ? StorySheetController.topFor(position, constraints.maxHeight) +
+                                                  StorySheetTheme.headerHeight
+                                            : uprightBox,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
+                          // Over 竖屏 a tap above the sheet closes it, and the picture there takes no touch.
+                          if (sheetOver)
+                            Positioned(
+                              key: const ValueKey('uploader-sheet-above'),
+                              left: 0,
+                              top: 0,
+                              right: 0,
+                              height: VerticalSheetTheme.sheetTop,
+                              child: Semantics(
+                                container: true,
+                                button: true,
+                                label: '关闭',
+                                onTap: _uploaderSheet.close,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  excludeFromSemantics: true,
+                                  onTap: _uploaderSheet.close,
+                                ),
+                              ),
+                            ),
                           Positioned(
                             key: const ValueKey('uploader-sheet-layer'),
                             left: body.dx,
@@ -1762,10 +2399,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                             child: windowed(
                               body,
                               hideable(
-                                hidden,
+                                hidden && layout != Presentation.vertical,
                                 UploaderSheetLayer(
                                   controller: _uploaderSheet,
-                                  top: uprightBox,
+                                  top: layout == Presentation.vertical ? VerticalSheetTheme.sheetTop : uprightBox,
                                   playingBvid: (_attached ? controller?.video?.bvid : null) ?? _playback?.bvid,
                                   followingOf: _followingOf,
                                   requestLogin: _askLogin,
@@ -1815,7 +2452,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     );
   }
 
-  /// The tab row under the small player. Before the session exists it shows the saved danmaku switch.
+  /// The tab row under the small player. Before the session exists it shows the danmaku switch the page starts with.
   Widget _tabRow(BuildContext context) {
     final session = _session;
     final danmaku = _danmaku;
@@ -1825,7 +2462,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
           ? PadPageTabRow(
               controller: _tabs,
               replyCount: _listCount.value ?? _intro.detail?.stat.reply,
-              danmakuOn: session?.danmakuOn ?? PlayerPrefs.shared.danmakuOn,
+              danmakuOn: session?.danmakuOn ?? PagePlayerSession.danmakuAtStart(PlayerPrefs.shared),
               onToggleDanmaku: session == null ? null : () => session.setDanmakuOn(!session.danmakuOn),
               onSendDanmaku: () => danmaku?.openSend(),
               danmakuInputOpen: danmaku?.sendOpen.value ?? false,
@@ -1834,7 +2471,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
           : PageTabRow(
               controller: _tabs,
               replyCount: _listCount.value ?? _intro.detail?.stat.reply,
-              danmakuOn: session?.danmakuOn ?? PlayerPrefs.shared.danmakuOn,
+              danmakuOn: session?.danmakuOn ?? PagePlayerSession.danmakuAtStart(PlayerPrefs.shared),
               onToggleDanmaku: session == null ? null : () => session.setDanmakuOn(!session.danmakuOn),
               onSendDanmaku: () => danmaku?.openSend(),
               danmakuInputOpen: danmaku?.sendOpen.value ?? false,
@@ -1852,7 +2489,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       builder: (context, _) {
         final closed = danmaku?.closed ?? false;
         return PadDanmakuCapsule(
-          on: session?.danmakuOn ?? PlayerPrefs.shared.danmakuOn,
+          on: session?.danmakuOn ?? PagePlayerSession.danmakuAtStart(PlayerPrefs.shared),
           onToggle: session == null ? null : () => session.setDanmakuOn(!session.danmakuOn),
           onSend: closed ? null : () => danmaku?.openSend(),
           text: closed ? 'UP主已关闭弹幕' : ((danmaku?.sendOpen.value ?? false) ? '弹幕输入中' : '点我发弹幕'),
@@ -1934,7 +2571,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       bottom: PadCommentWriteBar.height,
     );
     final related = DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: BiliColors.card,
         border: Border(
           left: BorderSide(color: PadPageTheme.ruleColour, width: PadPageTheme.rule),
@@ -1946,9 +2583,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
         // Leaving, a related row's cover would otherwise fly back to a feed card showing the same video.
         child: HeroMode(
           enabled: !_left || _replaced,
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
+          child: _WithoutPadding(
+            top: true,
             child: PadRelatedColumn(
               cards: _intro.related,
               onOpen: _openRelated,
@@ -2202,7 +2838,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     final details = _details;
     // Leaving, a related row's cover would otherwise fly back to a feed card showing the same video.
     return HeroMode(
-      enabled: !_left || _replaced,
+      enabled: (!_left || _replaced) && !_holdVertical,
       child: PageTabs(
         controller: _tabs,
         intro: session == null || details == null
@@ -2217,14 +2853,46 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
                 onOpenRelated: _openRelated,
                 onWatchLater: (card) => unawaited(_watchLater(card)),
               ),
-        comments: switch (_comments) {
-          final comments? => CommentsTab(
-            key: ObjectKey(comments),
-            model: comments,
-            callbacks: _commentCallbacks,
-          ),
-          null => const CommentsSlot(),
-        },
+        comments: _commentsTab(),
+      ),
+    );
+  }
+
+  Widget _commentsTab() => switch (_comments) {
+    final comments? => CommentsTab(key: ObjectKey(comments), model: comments, callbacks: _commentCallbacks),
+    // A video that failed to load never brings the aid 评论 waits for.
+    null => switch ((_failure(_controller, _controller != null && _attached), _retry)) {
+      (final error?, final retry?) => CommentsSlot.failed(error: error, onRetry: retry),
+      _ => const CommentsSlot(),
+    },
+  };
+
+  /// 竖屏's 简介/评论 sheet over the player, and the picture above it, which plays or pauses on a tap (KaiC) and moves
+  /// nothing on a drag: the player under both takes no touches while the sheet is up. The left edge of both is the back
+  /// swipe. A page sliding out still draws it, untouchable: a second link there would push another page.
+  Widget _storySheetLayer(PlayerUi ui) {
+    final session = ui.session;
+    return IgnorePointer(
+      ignoring: _left,
+      child: Listener(
+        onPointerDown: _sheetEdgeDown,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _AboveSheet(sheet: _storySheet, onTap: _sheetTap),
+            StorySheetView(
+              controller: _storySheet,
+              intro: StoryIntro(
+                content: _intro,
+                onOpenRelated: _openRelatedStory,
+                onSeek: (seconds) => unawaited(session.seekAndPlay(seconds)),
+                onOpenVideo: (id) => unawaited(_openVideoId(id)),
+              ),
+              comments: _commentsTab(),
+              replies: _sheetReplies,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2244,27 +2912,32 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   /// The card's cover flies in and stays until this page's video first plays, then goes for good, as the official
   /// app's page opens.
-  Widget? _cover(BuildContext context) {
+  /// A page pushed from 竖屏's sheet opens in 竖屏, where the card's cover sits where a wide picture will, not over the
+  /// whole screen.
+  Widget? _cover(BuildContext context, {required bool vertical}) {
     final route = widget.route;
     final cover = route.cover;
     if (cover == null) return null;
     // Two Heroes with one tag in a page throw at the next push or pop, and after another video opened on the page its
     // related videos can hold this one. HeroMode rather than no Hero, so the cover keeps its element.
     final flies = !_played && !_intro.related.any((card) => card.bvid == route.bvid);
-    return IgnorePointer(
-      key: const ValueKey('video-cover'),
-      child: AnimatedOpacity(
-        opacity: _played ? 0 : 1,
-        duration: const Duration(milliseconds: 200),
-        child: HeroMode(
-          enabled: flies,
-          child: Hero(
-            tag: route.heroTag,
-            flightShuttleBuilder: _coverInFlight,
-            child: RemoteImage(cover, size: _coverSize(context), cover: true, preset: CoverPreset.player),
-          ),
+    final image = AnimatedOpacity(
+      opacity: _played ? 0 : 1,
+      duration: const Duration(milliseconds: 200),
+      child: HeroMode(
+        enabled: flies,
+        child: Hero(
+          tag: route.heroTag,
+          flightShuttleBuilder: _coverInFlight,
+          child: RemoteImage(cover, size: _coverSize(context), cover: true, preset: CoverPreset.player),
         ),
       ),
+    );
+    return IgnorePointer(
+      key: const ValueKey('video-cover'),
+      child: route.relatedStory == null
+          ? image
+          : CustomSingleChildLayout(delegate: _StoryCoverLayout(vertical: vertical), child: image),
     );
   }
 
@@ -2311,6 +2984,80 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 /// The iPad page's pieces below and beside the player, built once per page build: [tabs] under the player (the
 /// sideways column, or the upright pager), [tabRow] upright, [related] and the pinned [strip] sideways.
 typedef _PadBody = ({Widget tabs, Widget? tabRow, Widget? related, Widget? strip});
+
+/// [MediaQuery.removePadding] read in its own build, so a keyboard's slide rebuilds this and what depends on the insets,
+/// not the whole page around it.
+class _WithoutPadding extends StatelessWidget {
+  const _WithoutPadding({this.top = false, this.bottom = false, required this.child});
+
+  final bool top;
+  final bool bottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      MediaQuery.removePadding(context: context, removeTop: top, removeBottom: bottom, child: child);
+}
+
+/// The picture above 竖屏's sheet, from the screen's top down to the sheet as it moves: a tap there plays or pauses,
+/// and nothing else is taken. Nothing while the sheet is closed.
+class _AboveSheet extends StatelessWidget {
+  const _AboveSheet({required this.sheet, required this.onTap});
+
+  final StorySheetController sheet;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => ValueListenableBuilder<double>(
+      valueListenable: sheet.position,
+      builder: (context, position, child) => position > 0
+          ? Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: constraints.maxWidth,
+                height: StorySheetController.topFor(position, constraints.maxHeight),
+                child: child,
+              ),
+            )
+          : const SizedBox.shrink(),
+      child: Semantics(
+        key: const ValueKey('story-sheet-above'),
+        container: true,
+        button: true,
+        label: '视频画面',
+        onTap: onTap,
+        child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: onTap),
+      ),
+    ),
+  );
+}
+
+/// The cover of a page pushed from 竖屏's sheet: in 竖屏 a 16:9 box across the screen on the band's centre line, where
+/// a wide picture lands; otherwise the whole player.
+class _StoryCoverLayout extends SingleChildLayoutDelegate {
+  const _StoryCoverLayout({required this.vertical});
+
+  final bool vertical;
+
+  Rect _place(Size size) => vertical
+      ? Rect.fromCenter(
+          center: Offset(size.width / 2, size.height * BiliMetrics.verticalVideoCentre),
+          width: size.width,
+          height: size.width / BiliMetrics.videoAspect,
+        )
+      : Offset.zero & size;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tight(_place(constraints.biggest).size);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => _place(size).topLeft;
+
+  @override
+  bool shouldRelayout(_StoryCoverLayout oldDelegate) => oldDelegate.vertical != vertical;
+}
 
 /// The turning window, in the clipped child's coordinates.
 class _WindowClip extends CustomClipper<Rect> {

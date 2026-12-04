@@ -306,7 +306,7 @@ void main() {
 
         await openPanel(tester, rig, PlayerPanel.quality);
         await tapText(tester, '自动');
-        expect(rig.session.calls.last, startsWith('setQuality'));
+        expect(rig.session.calls.last, 'setAutoQuality');
         expect(rig.panels.value, isNull);
       },
     );

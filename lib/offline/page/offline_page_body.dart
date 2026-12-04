@@ -16,7 +16,7 @@ import '../offline_library.dart';
 import '../offline_models.dart';
 import '../pages/offline_selector.dart';
 
-/// The finished parts the page lists, newest first as 离线缓存 does.
+/// Every finished part, newest first: the page's 离线缓存 (N个视频) list.
 List<OfflineItem> offlinePageItems(OfflineLibrary library) => [
   for (final item in library.items)
     if (item.isDone) item,
@@ -158,8 +158,8 @@ class OfflinePageList extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (index > 0)
-                  const Padding(
-                    padding: EdgeInsets.only(left: OfflinePageTheme.gutter),
+                  Padding(
+                    padding: const EdgeInsets.only(left: OfflinePageTheme.gutter),
                     child: SizedBox(
                       height: OfflinePageTheme.hairline,
                       width: double.infinity,

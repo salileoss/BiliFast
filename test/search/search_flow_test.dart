@@ -64,7 +64,7 @@ void main() {
       navigator.currentState!.push(
         SwipeBackPageRoute<void>(
           builder: (_) => SearchPage(
-            placeholder: '默认词',
+            placeholder: const SearchDefaultWord.plain('默认词'),
             openVideo: (context, route) {
               routes.add(route);
               unawaited(

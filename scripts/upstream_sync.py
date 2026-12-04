@@ -181,6 +181,9 @@ def dispatch_ci(number, candidate):
     title = f"Sync IPA PR #{number}"
     if any(run["display_title"] == title and run["head_branch"] == SYNC_BRANCH for run in runs):
         return
+    gh(f"statuses/{candidate}", method="POST", data={
+        "context": IPA_CHECK, "state": "pending", "description": "Waiting for the unsigned IPA build.",
+    })
     run = gh(f"{workflow}/dispatches", method="POST", data={
         "ref": SYNC_BRANCH, "inputs": {"pr_number": str(number), "head_sha": candidate},
     })

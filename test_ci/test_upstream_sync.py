@@ -120,12 +120,13 @@ class GitSyncTest(unittest.TestCase):
         with (patch.object(sync, "latest_release", return_value=release),
               patch.object(sync, "fetch", return_value=(self.root, revision, revision)),
               patch.object(sync, "gh", side_effect=[fork, [], [IPA_RULE], pr, [], review,
-                                                    pr, {"workflow_runs": []}, None]) as gh,
+                                                    pr, {"workflow_runs": []}, None, None]) as gh,
               patch.object(sync.subprocess, "run", side_effect=run_except_github_merge) as runner,
               patch.object(sync, "report")):
             self.assertEqual(0, sync.sync_release(self.repo, False, "https://example.com/run"))
         writes = [call for call in gh.call_args_list if "method" in call.kwargs]
         self.assertEqual(["pulls", "pulls/3/requested_reviewers", "pulls/3",
+                          f"statuses/{revision}",
                           f"actions/workflows/{sync.CI_WORKFLOW}/dispatches"],
                          [call.args[0] for call in writes])
         self.assertEqual({"reviewers": [sync.MAINTAINER]}, writes[1].kwargs["data"])
@@ -180,12 +181,15 @@ class GitHubSyncTest(unittest.TestCase):
         automation = workflow("upstream-sync.yml")
         check = workflow("upstream-sync-ci.yml")
         self.assertTrue(automation[True]["workflow_dispatch"]["inputs"]["dry_run"]["default"])
-        self.assertEqual({"paths": [".github/workflows/upstream-sync-ci.yml"]}, check[True]["pull_request"])
+        self.assertNotIn("pull_request", check[True])
         self.assertEqual({"pr_number", "head_sha"}, set(check[True]["workflow_dispatch"]["inputs"]))
         self.assertEqual({"contents": "read"}, check["permissions"])
-        self.assertEqual(sync.IPA_CHECK, check["jobs"]["sideload"]["name"])
+        reporter = check["jobs"]["report_ipa"]
+        self.assertEqual("sideload", reporter["needs"])
+        self.assertEqual({"statuses": "write"}, reporter["permissions"])
+        self.assertIn(sync.IPA_CHECK, reporter["steps"][0]["run"])
         self.assertEqual({"actions": "write", "contents": "write", "issues": "write",
-                          "pull-requests": "write"}, automation["jobs"]["sync"]["permissions"])
+                          "pull-requests": "write", "statuses": "write"}, automation["jobs"]["sync"]["permissions"])
         self.assertNotIn("checkout", json.dumps(check["jobs"]["other_pr"]))
         for job in (automation["jobs"]["preview"], check["jobs"]["sideload"]):
             self.assertNotIn("environment", job)

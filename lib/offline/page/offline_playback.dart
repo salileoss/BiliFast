@@ -8,13 +8,17 @@ import 'package:flutter/foundation.dart';
 import '../../app/app_scope.dart';
 import '../../playback/playback_controller.dart';
 import '../../player/bili_player.dart';
+import '../../video/page_playback.dart' show PageSessionFactory;
 import '../../video/page_session.dart' show SessionOpen, SessionPlaylist, createPageSession;
-import '../../video/player_session.dart' show Episode, PlayerSession;
+import '../../video/player_session.dart' show Episode;
 import '../offline_library.dart';
 import '../offline_models.dart';
+import '../pages/offline_rows.dart' show savedFile;
+import '../pages/offline_shelf.dart';
 
-/// The session of an offline page: the page's own, over the library's finished parts.
-PlayerSession offlinePageSession({
+/// The session of an offline page opened on part [cid]: the page's own, over the finished parts of that part's line
+/// in 离线缓存 ([OfflinePlaylist]).
+PageSessionFactory offlinePageSession(int cid) => ({
   required PlaybackController controller,
   required AppServices services,
   required SessionOpen open,
@@ -28,7 +32,7 @@ PlayerSession offlinePageSession({
   onSeeked: onSeeked,
   requestLogin: requestLogin,
   willPlay: willPlay,
-  playlist: OfflinePlaylist(services.offline),
+  playlist: OfflinePlaylist(services.offline, cid: cid, playing: controller),
 );
 
 /// What the controller plays of a finished part: the page shows the title, uploader and part it was cached with.
@@ -118,41 +122,67 @@ Future<double> offlineResume(
   return used;
 }
 
-/// The finished parts, newest first as 离线缓存 lists them: an offline page's 选集, ⏭ and 自动连播. It notifies only
-/// when the list itself changes, not for every download's progress.
+/// An offline page's 选集, ⏭ and 自动连播: the finished parts of the line its part shows under in 离线缓存 (its 收藏夹,
+/// 合集 or video, [shelfGroupOf]) in that line's order, or that part alone, so a lone video ends there (KaiC). The line
+/// is part [cid]'s, the page's first; it moves only when [playing] plays a cached part outside it (a row of the page's
+/// list), and keeps through a delete of the part it was taken from. It notifies only when the list itself changes,
+/// not for every download's progress.
 class OfflinePlaylist extends ChangeNotifier implements SessionPlaylist {
-  OfflinePlaylist(this._library) : _episodes = _of(_library) {
+  OfflinePlaylist(this._library, {required int cid, this._playing}) : _cid = cid, _line = shelfGroupOf(_library, cid) {
+    _episodes = _of();
     _library.addListener(_changed);
+    _playing?.addListener(_followPlaying);
   }
 
   final OfflineLibrary _library;
-  List<Episode> _episodes;
+  final PlaybackController? _playing;
+
+  int _cid;
+  ShelfGroup? _line;
+  late List<Episode> _episodes;
 
   @override
   List<Episode> get episodes => _episodes;
 
-  static List<Episode> _of(OfflineLibrary library) => [
-    for (final item in library.items)
-      if (item.isDone)
+  @override
+  String? coverFileOf(int cid) => savedFile(_library, _library.item(cid)?.coverFile);
+
+  List<Episode> _of() {
+    final line = _line;
+    final alone = _library.item(_cid);
+    final parts = line != null ? groupParts(_library.items, line) : [if (alone != null && alone.isDone) alone];
+    return [
+      for (final item in parts)
         Episode(
           bvid: item.request.bvid,
           cid: item.cid,
-          title: item.request.title,
+          title: partName(item.request, line),
           current: false,
           duration: item.request.duration > 0 ? item.request.duration : null,
         ),
-  ];
+    ];
+  }
 
   void _changed() {
-    final next = _of(_library);
+    if (_library.item(_cid)?.isDone ?? false) _line = shelfGroupOf(_library, _cid);
+    final next = _of();
     if (listEquals(next, _episodes)) return;
     _episodes = next;
     notifyListeners();
   }
 
+  void _followPlaying() {
+    final playing = _playing;
+    final cid = playing != null && playing.isLocal ? playing.page?.cid : null;
+    if (cid == null || cid == _cid || !(_library.item(cid)?.isDone ?? false)) return;
+    _cid = cid;
+    _changed();
+  }
+
   @override
   void dispose() {
     _library.removeListener(_changed);
+    _playing?.removeListener(_followPlaying);
     super.dispose();
   }
 }

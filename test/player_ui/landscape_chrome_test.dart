@@ -1,6 +1,7 @@
 import 'package:bili_core/api.dart'
     show
         BiliClient,
+        Chapter,
         CookieJar,
         HTTPRequest,
         HTTPResponse,
@@ -28,6 +29,7 @@ import 'package:bilifast/shared/action_glyphs.dart';
 import 'package:bilifast/shared/remote_image.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/video/fake_page_api.dart';
+import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/player_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -50,7 +52,8 @@ class CountingChrome extends ChromeState {
 /// The landscape chrome on an iPhone 17 Pro Max turned sideways (956 × 440 pt, the island's 62 pt each side, the
 /// home indicator's 21 below), the size 04 was taken at.
 final class Rig {
-  Rig({this.details, this.danmaku, this.statusBar, this.replyCount});
+  Rig({this.details, this.danmaku, this.statusBar, this.replyCount, PlayerPrefs? prefs})
+    : prefs = prefs ?? PlayerPrefs.memory();
 
   final session = FakePlayerSession();
   final chrome = CountingChrome();
@@ -60,6 +63,7 @@ final class Rig {
   final DanmakuRig? danmaku;
   final StatusBarFeed? statusBar;
   final ValueNotifier<int?>? replyCount;
+  final PlayerPrefs prefs;
   int backs = 0;
   int comments = 0;
 
@@ -96,7 +100,7 @@ final class Rig {
       MaterialApp(
         home: ColoredBox(
           color: Colors.black,
-          child: LandscapeChrome(ui: ui),
+          child: LandscapeChrome(ui: ui, prefs: prefs),
         ),
       ),
     );
@@ -242,8 +246,8 @@ void main() {
       }
     });
 
-    testWidgets('MiSans names no fallback', (tester) async {
-      BiliFonts.family = BiliFonts.miSans;
+    testWidgets('an imported font names no fallback', (tester) async {
+      BiliFonts.family = 'imported-test';
       final rig = Rig(statusBar: FixedStatusBarFeed())..session.title = '⚠别眨眼！前方高燃！！';
       await rig.mount(tester);
       for (final key in ['landscape-title', 'landscape-time', 'status-time', 'status-battery-level']) {
@@ -438,7 +442,6 @@ void main() {
 
     TextStyle styleOf(Finder text) => tester.widget<Text>(text).style!;
     expect(styleOf(find.byKey(const ValueKey('landscape-title'))).fontSize, 16);
-    // MiSans ships one weight, and only w600 and up get the synthetic bold 04's semibold title needs.
     expect(styleOf(find.byKey(const ValueKey('landscape-title'))).fontWeight, FontWeight.w600);
     final speed = find.descendant(of: find.byKey(const ValueKey('landscape-speed')), matching: find.byType(Text));
     expect(styleOf(speed).fontSize, 14);
@@ -861,9 +864,13 @@ void main() {
     expect(find.byKey(const ValueKey('landscape-online')), findsNothing);
   });
 
-  testWidgets('while the controls are hidden a faint N人正在看 stays at the bottom left, as on 25', (tester) async {
+  testWidgets("while the controls are hidden a faint N人正在看 stays at the bottom left, as on 25, and over 章节's "
+      'strip, lifted clear of it, as on 273', (tester) async {
     final details = FakePageDetails(online: '1');
     final rig = Rig(details: details);
+    rig.session
+      ..duration.value = 241
+      ..chapters = const [Chapter(from: 0, to: 108, title: '1'), Chapter(from: 108, to: 241, title: '2.3')];
     await rig.mount(tester);
     final corner = find.byKey(const ValueKey('landscape-corner-online'));
     expect(corner, findsNothing, reason: 'not while the controls show');
@@ -897,6 +904,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(corner, findsOneWidget);
 
+    // As the 章节 part opens it: the controls show, then the panel.
+    rig.chrome.show();
+    rig.panels.open(PlayerPanel.chapters);
+    await tester.pumpAndSettle();
+    expect(corner, findsOneWidget, reason: '273 keeps it over the strip');
+    expect(tester.getTopLeft(corner).dx, closeTo(95.3, 0.5));
+    expect(tester.getCenter(corner).dy, closeTo(408.3, 0.5));
+    expect(
+      tester.getRect(corner).bottom,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('chapter-strip'))).dy),
+    );
+    rig.session
+      ..chapterBar = false
+      ..changed();
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing, reason: 'with no strip, 章节 is a panel like the rest');
+    rig.session
+      ..chapterBar = true
+      ..changed();
+    await tester.pumpAndSettle();
+    expect(corner, findsOneWidget);
+    rig.panels.open(PlayerPanel.speed);
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing);
+    rig.panels.open(PlayerPanel.chapters);
+    rig.chrome.hide();
+    rig.panels.close();
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(corner).dy, closeTo(430.3, 0.5), reason: 'back down with the strip gone');
+
     details.online.value = null;
     await tester.pumpAndSettle();
     expect(corner, findsNothing, reason: 'nothing while the count is unknown');
@@ -908,6 +945,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(corner, findsNothing);
     expect(find.text('3人正在看'), findsOneWidget, reason: 'the controls show it under the title instead');
+  });
+
+  testWidgets("其它设置's 全屏播放面板展示同时在看人数 off hides the corner count (285); the title's stays either way", (tester) async {
+    final details = FakePageDetails(online: '1');
+    final rig = Rig(details: details, prefs: PlayerPrefs.memory()..showViewers = false);
+    await rig.mount(tester);
+    final corner = find.byKey(const ValueKey('landscape-corner-online'));
+    expect(find.text('1人正在看'), findsOneWidget);
+    expect(find.byKey(const ValueKey('landscape-online')), findsOneWidget);
+
+    rig.chrome.hide();
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing);
+    expect(find.textContaining('人正在看'), findsOneWidget, reason: "only the title's, faded out with the controls");
+    rig.chrome.show();
+    rig.panels.open(PlayerPanel.chapters);
+    rig.session
+      ..duration.value = 241
+      ..chapters = const [Chapter(from: 0, to: 108, title: '1'), Chapter(from: 108, to: 241, title: '2.3')]
+      ..changed();
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing, reason: "not over 章节's strip either");
+    rig.panels.close();
+    await tester.pumpAndSettle();
+
+    rig.prefs.showViewers = true;
+    rig.chrome.hide();
+    await tester.pumpAndSettle();
+    expect(corner, findsOneWidget);
+    expect(find.descendant(of: corner, matching: find.text('1人正在看')), findsOneWidget);
+    rig.chrome.show();
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing);
+    expect(find.byKey(const ValueKey('landscape-online')), findsOneWidget);
+  });
+
+  testWidgets('without prefs of its own the corner (the end screen\'s too) reads PlayerPrefs.shared', (tester) async {
+    final saved = PlayerPrefs.shared;
+    addTearDown(() => PlayerPrefs.shared = saved);
+    final rig = Rig(details: FakePageDetails(online: '1'));
+    await rig.mount(tester);
+    Future<void> show() => tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: LandscapeCornerOnline(ui: rig.ui, shown: true),
+      ),
+    );
+    final corner = find.byKey(const ValueKey('landscape-corner-online'));
+    PlayerPrefs.shared = PlayerPrefs.memory()..showViewers = false;
+    await show();
+    await tester.pumpAndSettle();
+    expect(corner, findsNothing);
+    PlayerPrefs.shared = PlayerPrefs.memory();
+    await show();
+    await tester.pumpAndSettle();
+    expect(corner, findsOneWidget);
   });
 
   testWidgets('without page details there is no corner count', (tester) async {
@@ -1064,7 +1157,7 @@ void main() {
     expect(
       tester.getRect(glyph),
       rectMoreOrLessEquals(
-        Rect.fromLTWH(
+        const Rect.fromLTWH(
           78 + LandscapeActionTheme.musicLead,
           127 - LandscapeActionTheme.musicGlyphHeight / 2,
           LandscapeActionTheme.musicGlyphWidth,

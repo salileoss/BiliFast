@@ -140,7 +140,7 @@ class VerifiedBadge extends StatelessWidget {
     width: IntroTheme.badge + IntroTheme.badgeRing * 2,
     height: IntroTheme.badge + IntroTheme.badgeRing * 2,
     padding: const EdgeInsets.all(IntroTheme.badgeRing),
-    decoration: const BoxDecoration(color: BiliColors.card, shape: BoxShape.circle),
+    decoration: BoxDecoration(color: BiliColors.card, shape: BoxShape.circle),
     child: CustomPaint(painter: _BoltPainter(color)),
   );
 }
@@ -183,7 +183,6 @@ class _NameAndCounts extends StatelessWidget {
       fontSize: IntroTheme.nameText,
       height: IntroTheme.nameLine / IntroTheme.nameText,
       leadingDistribution: TextLeadingDistribution.even,
-      letterSpacing: IntroTheme.nameSpacing,
       color: card?.isVip == true ? BiliColors.pink : IntroTheme.name,
     );
     final countsStyle = TextStyle(
@@ -191,7 +190,6 @@ class _NameAndCounts extends StatelessWidget {
       fontSize: IntroTheme.fansText,
       height: IntroTheme.fansLine / IntroTheme.fansText,
       leadingDistribution: TextLeadingDistribution.even,
-      letterSpacing: IntroTheme.fansSpacing,
       color: BiliColors.secondaryText,
     );
     return Stack(
@@ -212,14 +210,14 @@ class _NameAndCounts extends StatelessWidget {
         Positioned(
           left: 0,
           right: 0,
-          top: IntroTheme.fansCentre + IntroTheme.fansDrop - IntroTheme.fansLine / 2,
+          top: IntroTheme.fansCentre - IntroTheme.fansLine / 2,
           height: IntroTheme.fansLine,
           child: AnimatedOpacity(
             opacity: card == null ? 0 : 1,
             duration: animate ? const Duration(milliseconds: 220) : Duration.zero,
             curve: Curves.easeOut,
             child: Text.rich(
-              apartFromHan(counts, BiliFonts.nudged ? 0 : IntroTheme.fansHanGap),
+              apartFromHan(counts, IntroTheme.fansHanGap),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: countsStyle,

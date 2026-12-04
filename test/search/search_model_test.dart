@@ -48,7 +48,7 @@ void main() {
   // No gap unless a test asks for one, so pages answer within pumpEventQueue.
   SearchModel make(
     FakeSearchApi api, {
-    String? placeholder,
+    SearchDefaultWord? placeholder,
     Duration gap = Duration.zero,
     DateTime Function()? now,
   }) => SearchModel(
@@ -731,7 +731,7 @@ void main() {
       final hot = [const HotWord(keyword: '热', showName: '热词')];
       final found = [const DiscoveryWord(keyword: '发现', showName: '发现')];
       final given = FakeSearchApi(defaultWord: '默认', hotWords: hot, discovery: found);
-      final withPlaceholder = make(given, placeholder: '首页的词');
+      final withPlaceholder = make(given, placeholder: const SearchDefaultWord.plain('首页的词'));
       await withPlaceholder.loadHome();
       expect(given.calls, unorderedEquals(['hotWords', 'discovery']));
       expect(withPlaceholder.placeholder, '首页的词');
@@ -745,6 +745,35 @@ void main() {
       expect(model.hotWords, hot);
       expect(model.discovery, found);
       expect(notified, 3, reason: 'each part shows as it comes');
+    });
+
+    test('the field shows the shown text, and 搜索 with it empty searches the keyword', () async {
+      final given = make(
+        FakeSearchApi(),
+        placeholder: const SearchDefaultWord(keyword: '某某', showName: '某某 ·2小时前更新'),
+      );
+      expect(given.placeholder, '某某 ·2小时前更新');
+      expect(given.placeholderKeyword, '某某');
+
+      const word = SearchDefaultWord(keyword: '列夫', showName: '列夫展示');
+      final asked = make(FakeSearchApi(searchDefaultWord: word));
+      expect(asked.placeholderKeyword, '');
+      await asked.loadHome();
+      expect(asked.placeholder, '列夫展示');
+      expect(asked.placeholderKeyword, '列夫');
+    });
+
+    test('the keyword loses an update note after its last separator, and only that', () {
+      String keyword(String word) =>
+          make(FakeSearchApi(), placeholder: SearchDefaultWord.plain(word)).placeholderKeyword;
+      expect(keyword('某某 ·2小时前更新'), '某某');
+      expect(keyword('列夫·托尔斯泰'), '列夫·托尔斯泰');
+      expect(keyword('列夫·托尔斯泰 · 昨天更新'), '列夫·托尔斯泰');
+      expect(keyword('某某\u30FB3小时前更新'), '某某');
+      expect(keyword('某某 \uFF65 3小时前更新'), '某某');
+      expect(keyword('某某\u2022昨天更新'), '某某');
+      expect(keyword('某某·新番'), '某某·新番');
+      expect(keyword('·2小时前更新'), '·2小时前更新', reason: 'never empty');
     });
 
     test('a part that fails stays empty and is logged, and the others still come', () async {

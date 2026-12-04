@@ -4,6 +4,7 @@ import 'package:bilifast/search/search_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _empty = SearchPage<SearchVideo>(items: [], page: 1, pages: 1);
+const _word = SearchDefaultWord(keyword: '默认', showName: '默认 ·1小时前更新');
 
 /// Answers like [BiliClient]'s search calls, recording what each was asked.
 class RecordingCalls {
@@ -18,7 +19,7 @@ class RecordingCalls {
     },
     defaultWord: () async {
       asked.add('defaultWord');
-      return '默认';
+      return _word;
     },
     hotWords: () async {
       asked.add('hotWords');
@@ -119,7 +120,7 @@ void main() {
   });
 
   test('the other calls go straight through, the web search ones after the fingerprint cookies', () async {
-    expect(await api.defaultWord(), '默认');
+    expect(await api.defaultWord(), _word);
     expect(await api.hotWords(), hasLength(1));
     expect(await api.discovery(), hasLength(1));
     await api.suggestions('猫');

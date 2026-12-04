@@ -5,11 +5,12 @@ import 'package:bilifast/account/login_gate.dart';
 import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
 import 'package:bilifast/dynamic/fake_dynamic_api.dart';
+import 'package:bilifast/dynamic/follow_tab/follow_badge.dart';
 import 'package:bilifast/home/main_shell.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/me/fake_me_api.dart';
+import 'package:bilifast/message/message_api.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/skin/skin.dart';
 import 'package:flutter/material.dart';
@@ -64,32 +65,90 @@ final class PagedUpsApi extends FakeDynamicApi {
   }
 }
 
+/// 关注's count as the test sets it ([show]), counting what the shell and the page ask of it; it asks Bilibili nothing.
+final class RecordingFollowBadge extends FollowBadge {
+  RecordingFollowBadge(AppEnvironment environment) : super(api: FakeDynamicApi(), environment: environment);
+
+  int starts = 0;
+  int clears = 0;
+  final baselines = <String>[];
+  int _count = 0;
+
+  void show(int count) {
+    _count = count;
+    notifyListeners();
+  }
+
+  @override
+  int get count => _count;
+
+  @override
+  void start() => starts++;
+
+  @override
+  Future<void> refresh({bool force = false}) async {}
+
+  @override
+  void seen(String baseline) => baselines.add(baseline);
+
+  @override
+  void clear() {
+    clears++;
+    show(0);
+  }
+}
+
+/// The app's services with [badge] as 关注's count.
+final class BadgeServices extends AppServices {
+  BadgeServices({
+    required this.badge,
+    required super.environment,
+    required super.playback,
+    required super.recents,
+    super.searchApi,
+    super.meApi,
+    super.dynamicApi,
+    super.messageApi,
+    super.messages,
+    super.loginGate,
+  });
+
+  final FollowBadge badge;
+
+  @override
+  FollowBadge get followBadge => badge;
+}
+
 /// What the test's shell runs on.
 final class ShellRig {
-  ShellRig({required this.api, required this.http, required this.gate, required this.services});
+  ShellRig({required this.api, required this.http, required this.gate, required this.services, required this.badge});
 
   final FakeDynamicApi api;
   final FeedHttp http;
   final FakeLoginGate gate;
   final AppServices services;
+  final RecordingFollowBadge badge;
 }
 
 /// The bottom bar's shell at 440×956 (over a 34 pt home indicator and a 62 pt status bar), or as KaiC's iPhone at 3×
-/// under the system font when [phone]. [loginGate] stands in for the rig's [FakeLoginGate].
+/// under the system font when [phone], in 深色模式 when [dark] too. [loginGate] stands in for the rig's
+/// [FakeLoginGate].
 Future<ShellRig> showShell(
   WidgetTester tester, {
   FakeDynamicApi? api,
   bool loggedIn = true,
   bool phone = false,
+  bool dark = false,
   Map<String, WidgetBuilder> routes = const {},
   Skin? skin,
   LoginGate? loginGate,
+  MessageApi? messageApi,
 }) async {
   if (phone) {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);
-    showAsPhone(tester);
+    showAsPhone(tester, dark: dark);
   } else {
     tester.view
       ..physicalSize = const Size(440, 956)
@@ -101,7 +160,7 @@ Future<ShellRig> showShell(
   final http = FeedHttp(loggedIn: loggedIn)..pages[1] = [for (var i = 0; i < 6; i++) feedItem('BV1f$i')];
   final logger = Logger(session: 'test');
   final environment = await AppEnvironment.load(
-    keychain: FakeKeychain(loggedIn ? StoredCookies(Canned.cookies) : const NoStoredCookies()),
+    keychain: FakeKeychain(loggedIn ? const StoredCookies(Canned.cookies) : const NoStoredCookies()),
     http: http,
     logger: logger,
   );
@@ -110,14 +169,17 @@ Future<ShellRig> showShell(
   addTearDown(playback.dispose);
   final gate = FakeLoginGate();
   final dynamicApi = api ?? FakeDynamicApi(posts: posts(30), upList: faces);
-  final services = AppServices(
+  final badge = RecordingFollowBadge(environment);
+  addTearDown(badge.dispose);
+  final services = BadgeServices(
+    badge: badge,
     environment: environment,
     playback: playback,
     recents: await RecentStore.load(null, logger: logger),
-    fonts: FontStore.memory()..select(FontChoice.system),
     searchApi: FakeSearchApi(defaultWord: '星海新版本即将上线'),
     meApi: FakeMeApi.demo(),
     dynamicApi: dynamicApi,
+    messageApi: messageApi,
     loginGate: loginGate ?? gate,
   );
   if (skin != null) await SkinPictures.load(tester, skin);
@@ -135,7 +197,7 @@ Future<ShellRig> showShell(
       home: MainShell(skin: skins),
     ),
   );
-  return ShellRig(api: dynamicApi, http: http, gate: gate, services: services);
+  return ShellRig(api: dynamicApi, http: http, gate: gate, services: services, badge: badge);
 }
 
 /// Lets answers land and frames run, without waiting on endless animations.

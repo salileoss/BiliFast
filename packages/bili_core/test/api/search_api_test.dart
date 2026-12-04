@@ -32,9 +32,9 @@ void main() {
   }
 
   group('default word', () {
-    test('is signed and prefers show_name', () async {
+    test('is signed, shows show_name and searches name', () async {
       fakeHTTP.routes[defaultPath] = (200, SearchFixtures.defaultWord);
-      expect(await client.searchDefaultWord(), '测试默认词');
+      expect(await client.searchDefaultWord(), const SearchDefaultWord(keyword: '测试默认词全名', showName: '测试默认词'));
       final request = only(defaultPath);
       expect(request.url.host, 'api.bilibili.com');
       final query = fakeHTTP.query(request);
@@ -43,9 +43,11 @@ void main() {
       expect(query['wts'], isNotNull);
     });
 
-    test('falls back to name, and is null when both are empty or there is no data', () async {
+    test('takes either for the other when it is empty, and is null when both are or there is no data', () async {
       fakeHTTP.routes[defaultPath] = (200, SearchFixtures.defaultWordNameOnly);
-      expect(await client.searchDefaultWord(), '只有名字');
+      expect(await client.searchDefaultWord(), const SearchDefaultWord.plain('只有名字'));
+      fakeHTTP.routes[defaultPath] = (200, SearchFixtures.defaultWordShowNameOnly);
+      expect(await client.searchDefaultWord(), const SearchDefaultWord.plain('只有展示 ·2小时前更新'));
       fakeHTTP.routes[defaultPath] = (200, SearchFixtures.defaultWordEmpty);
       expect(await client.searchDefaultWord(), isNull);
       fakeHTTP.routes[defaultPath] = (200, '{"code":0,"message":"0","ttl":1,"data":null}');
@@ -123,6 +125,53 @@ void main() {
         's_locale': 'zh_CN',
         'from': '2',
       });
+    });
+
+    test('as the iPhone app they carry its labels, still unsigned', () async {
+      fakeHTTP.routes[recommendPath] = (200, SearchFixtures.recommend);
+      client.loginIdentity = OfficialIdentity.iphone;
+      await client.discoveryWords();
+      final request = only(recommendPath);
+      expect(request.url.host, 'app.bilibili.com');
+      expect(fakeHTTP.query(request), {
+        'build': '91800100',
+        'channel': 'pink_overseas',
+        'c_locale': 'zh-Hans_CN',
+        'mobi_app': 'iphone',
+        'platform': 'ios',
+        's_locale': 'zh-Hans_CN',
+        'from': '2',
+      });
+    });
+
+    test("a held token's identity labels them, not the login's, and the token is not sent", () async {
+      fakeHTTP.routes[recommendPath] = (200, SearchFixtures.recommend);
+      AppToken token(OfficialIdentity identity) => AppToken(
+        accessToken: 'MADE-UP-ACCESS',
+        refreshToken: 'MADE-UP-REFRESH',
+        mid: 7,
+        expiresAt: DateTime.utc(2027, 4, 1),
+        identity: identity,
+      );
+      client
+        ..loginIdentity = OfficialIdentity.iphone
+        ..appToken = token(OfficialIdentity.android);
+      await client.discoveryWords();
+      client
+        ..loginIdentity = OfficialIdentity.android
+        ..appToken = token(OfficialIdentity.iphone);
+      await client.discoveryWords();
+      final [android, iphone] = fakeHTTP.requestsTo(recommendPath);
+      expect(fakeHTTP.query(android)['mobi_app'], 'android');
+      expect(fakeHTTP.query(android)['build'], '8430300');
+      expect(fakeHTTP.query(iphone)['mobi_app'], 'iphone');
+      expect(fakeHTTP.query(iphone)['build'], '91800100');
+      for (final request in [android, iphone]) {
+        expect(request.url.toString(), isNot(contains('MADE-UP')));
+        for (final name in ['access_key', 'appkey', 'sign', 'ts']) {
+          expect(fakeHTTP.query(request), isNot(contains(name)));
+        }
+      }
     });
 
     test('go without the web session cookies, as every app-host call does', () async {
@@ -253,6 +302,7 @@ void main() {
           ]),
           author: '测试UP甲',
           mid: 7000001,
+          face: 'https://i1.hdslb.com/bfs/face/made-up-face-0101.jpg',
           cover: 'https://i1.hdslb.com/bfs/archive/made-up-cover-0101.jpg',
           play: 12345,
           danmaku: 67,

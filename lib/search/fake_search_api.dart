@@ -7,17 +7,20 @@ import 'search_api.dart';
 import 'search_filters.dart';
 
 /// Made-up answers for tests and `--fake-account` on the PC: no search leaves the machine. Rows are paged
-/// [pageSize] at a time; [calls] lists what was asked, in order.
+/// [pageSize] at a time; [calls] lists what was asked, in order. The default word is [searchDefaultWord], or
+/// `defaultWord` shown as it is searched.
 class FakeSearchApi implements SearchApi {
   FakeSearchApi({
-    this._defaultWord,
+    String? defaultWord,
+    SearchDefaultWord? searchDefaultWord,
     this._hotWords = const [],
     this._discovery = const [],
     this._suggest,
     this._videos = const [],
     this._users = const [],
     this.pageSize = 20,
-  });
+  }) : assert(defaultWord == null || searchDefaultWord == null),
+       _defaultWord = searchDefaultWord ?? (defaultWord == null ? null : SearchDefaultWord.plain(defaultWord));
 
   /// The demo the PC's `--fake-account` run searches against: rows made up around whatever is searched, 筛选 applied
   /// as the search would, and 搜索发现 turning over on every ↻. [now] is the moment its rows' dates count back from.
@@ -25,7 +28,7 @@ class FakeSearchApi implements SearchApi {
       FakeSearchApi(defaultWord: _Demo.defaultWord, hotWords: _Demo.hotWords, suggest: _Demo.suggestions)
         .._demo = _Demo(now ?? DateTime.now());
 
-  final String? _defaultWord;
+  final SearchDefaultWord? _defaultWord;
   final List<HotWord> _hotWords;
   final List<DiscoveryWord> _discovery;
   final List<SearchSuggestion> Function(String term)? _suggest;
@@ -74,7 +77,7 @@ class FakeSearchApi implements SearchApi {
       _failures.putIfAbsent(method, () => []).add(error);
 
   @override
-  Future<String?> defaultWord() => _answer('defaultWord', 'defaultWord', () => _defaultWord);
+  Future<SearchDefaultWord?> defaultWord() => _answer('defaultWord', 'defaultWord', () => _defaultWord);
 
   @override
   Future<List<HotWord>> hotWords() => _answer('hotWords', 'hotWords', () => _hotWords);

@@ -9,8 +9,9 @@ import '../shared/theme.dart';
 import 'me_glyphs.dart';
 import 'me_model.dart';
 
-/// How a [MeTap] answers a finger: glyphs and short labels fade as iOS buttons do, rows and the 会员 card darken.
-enum MeTapFeedback { fade, highlight }
+/// How a [MeTap] answers a finger: glyphs and short labels fade as iOS buttons do, rows and the 会员 card darken, and
+/// the header's profile band shows nothing, as the official band has no press state.
+enum MeTapFeedback { fade, highlight, none }
 
 /// A control with its own accessibility press, so VoiceOver and ghosthand reach it.
 class MeTap extends StatelessWidget {
@@ -38,6 +39,7 @@ class MeTap extends StatelessWidget {
       onTap: onTap,
       child: switch (feedback) {
         MeTapFeedback.highlight => PressHighlight(onTap: onTap, child: child),
+        MeTapFeedback.none => GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: child),
         // CupertinoButton's own text style brings -0.41 pt tracking and drops the page's fallback to PingFang.
         MeTapFeedback.fade => CupertinoButton(
           onPressed: onTap,
@@ -156,7 +158,7 @@ class MeHeader extends StatelessWidget {
                 _ => '头像',
               },
               onTap: opens(actions.openSpace),
-              feedback: MeTapFeedback.highlight,
+              feedback: MeTapFeedback.none,
               child: const SizedBox.expand(),
             ),
           ),
@@ -336,7 +338,7 @@ class _Avatar extends StatelessWidget {
             child: Container(
               key: const ValueKey('me-vip-badge'),
               padding: const EdgeInsets.all(MeTheme.vipRing),
-              decoration: const BoxDecoration(color: MeTheme.vipRingInk, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: MeTheme.vipRingInk, shape: BoxShape.circle),
               child: const MeVipDisc(),
             ),
           ),
@@ -400,7 +402,7 @@ class _VipLabel extends StatelessWidget {
     key: const ValueKey('me-vip-label'),
     padding: const EdgeInsets.symmetric(horizontal: MeTheme.vipLabelPad),
     alignment: Alignment.center,
-    decoration: const ShapeDecoration(color: MeTheme.vipLabelFill, shape: StadiumBorder()),
+    decoration: ShapeDecoration(color: MeTheme.vipLabelFill, shape: const StadiumBorder()),
     child: Text(
       label,
       maxLines: 1,
@@ -469,7 +471,7 @@ class _Counts extends StatelessWidget {
             child: Stack(
               children: [
                 if (index > 0 && ink == null)
-                  const Positioned(
+                  Positioned(
                     left: 0,
                     top: lift,
                     width: MeTheme.countRuleWidth,
@@ -648,8 +650,8 @@ class _VipCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: MeTheme.cardMoreChevronGap),
-                        const CustomPaint(
-                          size: Size(MeTheme.cardMoreChevronWidth, MeTheme.cardMoreChevronHeight),
+                        CustomPaint(
+                          size: const Size(MeTheme.cardMoreChevronWidth, MeTheme.cardMoreChevronHeight),
                           painter: MeChevronPainter(color: MeTheme.cardMore, stroke: MeTheme.cardMoreChevronStroke),
                         ),
                       ],
@@ -671,7 +673,7 @@ class _VipCard extends StatelessWidget {
           label: '会员中心',
           onTap: onOpen,
           child: DecoratedBox(
-            decoration: const ShapeDecoration(color: MeTheme.cardButtonFill, shape: StadiumBorder()),
+            decoration: ShapeDecoration(color: MeTheme.cardButtonFill, shape: const StadiumBorder()),
             child: Center(
               child: Text(
                 '会员中心',

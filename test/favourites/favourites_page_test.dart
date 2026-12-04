@@ -503,16 +503,10 @@ void main() {
       expect(find.byType(LoadingTv), findsNothing);
     });
 
-    testWidgets('🔍, multi-select, ⋮, 点赞 and 收藏 say 暂未开放; 分享 shares the folder’s link', (tester) async {
+    testWidgets('🔍, multi-select, 点赞 and 收藏 say 暂未开放; 分享 shares the folder’s link', (tester) async {
       final api = demo();
       await show(tester, folderPage(api, favFolder(3, '公开的', count: 2)), api);
-      for (final key in [
-        'fav-folder-search',
-        'fav-folder-select',
-        'fav-folder-more',
-        'fav-folder-like',
-        'fav-folder-favourite',
-      ]) {
+      for (final key in ['fav-folder-search', 'fav-folder-select', 'fav-folder-like', 'fav-folder-favourite']) {
         await expectSoon(tester, find.byKey(ValueKey(key)));
       }
       await tester.tap(find.byKey(const ValueKey('fav-folder-share')));

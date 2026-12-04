@@ -13,18 +13,21 @@ class FakeDynamicApi implements DynamicApi {
     this.posts = const [],
     List<DynamicItem>? videoPosts,
     this.upList = const [],
+    this.liveUps = const [],
     this.following = const [],
     this.bangumiList = const [],
     this.spacePages = const {},
     this.pageSize = 10,
+    this.newPosts = 0,
   }) : videoPosts = videoPosts ?? [for (final post in posts) if (post.major is DynamicVideo) post];
 
   /// The `--fake-account` demo: one post of every kind the screenshots show, pictures and faces empty so nothing is
   /// fetched. Its videos are the public one the other demos open, so an inline play never asks the guard for a made-up
   /// BV (whose 412 halts every call after it).
   factory FakeDynamicApi.demo() => FakeDynamicApi(
-    posts: demoPosts,
+    posts: [...demoLongPictures, ...demoPosts],
     upList: _demoUps,
+    liveUps: demoLiveUps,
     following: [
       for (final up in _demoUps) FollowingUser(mid: up.mid, name: up.name, face: '', vipPink: up.mid.isOdd),
       for (var i = 0; i < 25; i++) FollowingUser(mid: 900 + i, name: '演示关注$i', face: ''),
@@ -32,11 +35,15 @@ class FakeDynamicApi implements DynamicApi {
     bangumiList: [
       for (var i = 0; i < 6; i++) FollowedBangumi(seasonId: 70 + i, title: '演示番剧 第${i + 1}季', cover: '', progress: '全${12 + i}话'),
     ],
+    newPosts: 3,
   );
 
   final List<DynamicItem> posts;
   final List<DynamicItem> videoPosts;
   final List<DynamicUp> upList;
+
+  /// The portal's live faces, answered with the faces' first page.
+  final List<DynamicLiveUp> liveUps;
   final List<FollowingUser> following;
   final List<FollowedBangumi> bangumiList;
 
@@ -44,6 +51,9 @@ class FakeDynamicApi implements DynamicApi {
   /// empty last page: for answers [posts] can't make, as a page with nothing new that says there is more.
   final Map<int, List<DynamicPage>> spacePages;
   final int pageSize;
+
+  /// What [updateCount] answers.
+  int newPosts;
 
   final calls = <String>[];
   final failures = <String, Object>{};
@@ -67,7 +77,12 @@ class FakeDynamicApi implements DynamicApi {
     final end = (start + pageSize).clamp(0, all.length);
     final page = start >= all.length ? const <DynamicItem>[] : all.sublist(start, end);
     final hasMore = end < all.length;
-    return DynamicPage(items: page, offset: hasMore ? 'p${end ~/ pageSize}' : '', hasMore: hasMore);
+    return DynamicPage(
+      items: page,
+      offset: hasMore ? 'p${end ~/ pageSize}' : '',
+      hasMore: hasMore,
+      updateBaseline: start == 0 && page.isNotEmpty ? page.first.id : '',
+    );
   }
 
   @override
@@ -78,8 +93,14 @@ class FakeDynamicApi implements DynamicApi {
   );
 
   @override
-  Future<DynamicUpList> ups({String? offset}) =>
-      _answer('ups', 'ups offset=${offset ?? ''}', () => DynamicUpList(ups: offset == null ? upList : const []));
+  Future<int> updateCount(String baseline) => _answer('updateCount', 'updateCount $baseline', () => newPosts);
+
+  @override
+  Future<DynamicUpList> ups({String? offset}) => _answer(
+    'ups',
+    'ups offset=${offset ?? ''}',
+    () => offset == null ? DynamicUpList(ups: upList, liveUps: liveUps) : const DynamicUpList(ups: []),
+  );
 
   @override
   Future<DynamicPage> spacePosts(int mid, {String? offset}) => _answer(
@@ -145,6 +166,13 @@ class FakeDynamicApi implements DynamicApi {
     DynamicUp(mid: 104, name: '演示山海', face: ''),
   ];
 
+  /// 263's two live faces, leading the demo's row; `FakeLiveApi.demo` answers any room. The second is among the faces
+  /// too, so the row shows it only once.
+  static const demoLiveUps = [
+    DynamicLiveUp(mid: 106, name: '演示月月', face: '', roomId: 1000101),
+    DynamicLiveUp(mid: 102, name: '演示阿木', face: '', roomId: 1000102),
+  ];
+
   static const _upA = DynamicAuthor(
     mid: 103,
     name: '演示星河列车',
@@ -175,6 +203,53 @@ class FakeDynamicApi implements DynamicApi {
     danmaku: '1233',
     badge: '动态视频',
   );
+
+  /// 29's long pictures, a repost of one and a post of one, ahead of [demoPosts] in the demo so a Windows check sees
+  /// them without scrolling.
+  static const demoLongPictures = <DynamicItem>[
+    DynamicItem(
+      id: '9007',
+      kind: DynamicKind.forward,
+      typeName: 'DYNAMIC_TYPE_FORWARD',
+      author: _upA,
+      nodes: [
+        DynamicTextNode('恭喜'),
+        DynamicMentionNode('@演示小雨', mid: 101),
+        DynamicTextNode(' '),
+        DynamicMentionNode('@演示阿木', mid: 102),
+        DynamicTextNode(' 等10位同学中奖，已私信通知，详情请点击抽奖查看。'),
+      ],
+      original: DynamicItem(
+        id: '9017',
+        kind: DynamicKind.draw,
+        typeName: 'DYNAMIC_TYPE_DRAW',
+        author: _upA,
+        nodes: [
+          DynamicBadgeNode('互动抽奖', kind: 'lottery'),
+          DynamicTextNode(' '),
+          DynamicTopicNode('#演示话题#'),
+          DynamicTextNode(' '),
+          DynamicTopicNode('#演示活动的第二个话题#'),
+          DynamicTextNode('\n\n亲爱的旅行者：\n这是一张很长的演示长图，往下还有很多内容。'),
+        ],
+        foldedLines: true,
+        major: DynamicPictures(pictures: [DynamicPicture(url: '', width: 1080, height: 7000)]),
+        comments: CommentArea(oid: 9017, type: 11),
+      ),
+      stat: DynamicStat(forward: 10, comment: 97, like: 1430),
+      comments: CommentArea(oid: 9007, type: 17),
+    ),
+    DynamicItem(
+      id: '9008',
+      kind: DynamicKind.draw,
+      typeName: 'DYNAMIC_TYPE_DRAW',
+      author: _upB,
+      nodes: [DynamicTextNode('一张长图，从顶上开始看')],
+      major: DynamicPictures(pictures: [DynamicPicture(url: '', width: 1080, height: 7000)]),
+      stat: DynamicStat(forward: 3, comment: 21, like: 256),
+      comments: CommentArea(oid: 9008, type: 11),
+    ),
+  ];
 
   /// One of each kind 127-140 show, in the feed's order.
   static final demoPosts = <DynamicItem>[

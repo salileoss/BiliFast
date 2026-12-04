@@ -24,6 +24,7 @@ import '../intro/tag_chips.dart';
 import '../intro/title_block.dart' show OnlinePainter;
 import '../intro/uploader_row.dart';
 import '../page_details.dart';
+import '../page_session.dart' show PagePlayerSession;
 import '../page_tabs.dart' show DanmakuMark;
 import '../player_prefs.dart';
 import '../player_session.dart';
@@ -295,7 +296,7 @@ class _NameAndCounts extends StatelessWidget {
             duration: animate ? const Duration(milliseconds: 220) : Duration.zero,
             curve: Curves.easeOut,
             child: Text.rich(
-              apartFromHan(card == null ? '' : _counts(card), BiliFonts.nudged ? 0 : IntroTheme.fansHanGap),
+              apartFromHan(card == null ? '' : _counts(card), IntroTheme.fansHanGap),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: countsStyle,
@@ -344,7 +345,7 @@ class _DanmakuEntry extends StatelessWidget {
       builder: (context, _) {
         final closed = danmaku?.closed ?? false;
         return PadDanmakuCapsule(
-          on: player?.danmakuOn ?? PlayerPrefs.shared.danmakuOn,
+          on: player?.danmakuOn ?? PagePlayerSession.danmakuAtStart(PlayerPrefs.shared),
           onToggle: player == null ? null : () => player.setDanmakuOn(!player.danmakuOn),
           onSend: closed ? null : () => danmaku?.openSend(),
           text: closed ? 'UP主已关闭弹幕' : ((danmaku?.sendOpen.value ?? false) ? '弹幕输入中' : '点我发弹幕'),
@@ -394,8 +395,8 @@ class PadDanmakuCapsule extends StatelessWidget {
       width: on ? PadBodyTheme.capsuleWidth : PadBodyTheme.capsuleToggleOff,
       height: PadBodyTheme.capsuleHeight,
       clipBehavior: Clip.antiAlias,
-      decoration: const ShapeDecoration(color: BiliColors.softGrey, shape: StadiumBorder()),
-      foregroundDecoration: const ShapeDecoration(
+      decoration: ShapeDecoration(color: PageTheme.chipFill, shape: const StadiumBorder()),
+      foregroundDecoration: ShapeDecoration(
         shape: StadiumBorder(
           side: BorderSide(color: BiliColors.divider, width: PadBodyTheme.capsuleBorder),
         ),
@@ -453,7 +454,7 @@ class PadDanmakuCapsule extends StatelessWidget {
             duration: duration,
             curve: _curve,
             width: on ? PadBodyTheme.capsuleToggle : PadBodyTheme.capsuleToggleOff,
-            color: on ? BiliColors.card : BiliColors.softGrey,
+            color: on ? BiliColors.card : PageTheme.chipFill,
             child: Semantics(
               key: const ValueKey('danmaku-toggle'),
               button: true,
@@ -688,7 +689,7 @@ class _HonorTag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: PadBodyTheme.honorPadding),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: BiliColors.softGrey,
+          color: PageTheme.chipFill,
           borderRadius: BorderRadius.circular(PadBodyTheme.honorHeight / 2),
         ),
         child: Text('活动', style: _style(PadBodyTheme.honorText, BiliColors.pink, line: PadBodyTheme.honorHeight)),
@@ -723,14 +724,14 @@ class _MetaLine extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: PadBodyTheme.metaLead),
-            const CustomPaint(
+            CustomPaint(
               size: icon,
               painter: CountPainter(CountGlyph.views, color: BiliColors.secondaryText),
             ),
             iconGap,
             Text(CountFormat.short(detail.stat.view), style: text, strutStyle: strut),
             group,
-            const CustomPaint(
+            CustomPaint(
               size: icon,
               painter: CountPainter(CountGlyph.danmaku, color: BiliColors.secondaryText),
             ),
@@ -865,7 +866,7 @@ class _Details extends StatelessWidget {
                   height: PadBodyTheme.tagHeight,
                   padding: const EdgeInsets.symmetric(horizontal: PadBodyTheme.tagPadding),
                   decoration: BoxDecoration(
-                    color: BiliColors.pageGrey,
+                    color: PadBodyTheme.tagFill,
                     borderRadius: BorderRadius.circular(PadBodyTheme.tagHeight / 2),
                   ),
                   child: Center(

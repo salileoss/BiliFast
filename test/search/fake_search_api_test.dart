@@ -26,6 +26,13 @@ void main() {
       expect(api.videoMoments, [_asOf]);
     });
 
+    test('answers a default word given as text as shown and searched alike, or one given whole', () async {
+      expect(await FakeSearchApi(defaultWord: '默认').defaultWord(), const SearchDefaultWord.plain('默认'));
+      const word = SearchDefaultWord(keyword: '默认', showName: '默认 ·1小时前更新');
+      expect(await FakeSearchApi(searchDefaultWord: word).defaultWord(), word);
+      expect(await FakeSearchApi().defaultWord(), isNull);
+    });
+
     test('holds the calls named until released, and counts the search calls out at once', () async {
       final api = FakeSearchApi(users: [user(1)])..held.addAll({'users', 'videos'});
       var answered = 0;
@@ -82,7 +89,7 @@ void main() {
       'has a default word, ten hot words with a few without a badge, and 12 discovery words that turn over',
       () async {
         final api = FakeSearchApi.demo(now: now);
-        expect(await api.defaultWord(), isNotEmpty);
+        expect((await api.defaultWord())?.showName, isNotEmpty);
         final hot = await api.hotWords();
         expect(hot, hasLength(10));
         expect(hot.where((word) => word.icon == null), hasLength(inInclusiveRange(2, 4)));

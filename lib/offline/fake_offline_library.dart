@@ -6,7 +6,8 @@ import 'offline_library.dart';
 import 'offline_models.dart';
 
 /// A library held in memory, for tests and `--fake-account`: [enqueue] adds parts as 等待缓存 and nothing downloads
-/// until a test moves them with [put]. [demo] is a finished 合集, one single video and one part downloading.
+/// until a test moves them with [put]. [demo] is a finished 合集 whose episodes were cached out of order, one single
+/// video, a 收藏夹's two auto-cached parts (the later one also in the 合集) and one part downloading.
 class FakeOfflineLibrary extends OfflineLibrary {
   FakeOfflineLibrary({List<OfflineItem> items = const [], this.free = 74400000000, DateTime Function()? now})
     : _now = now ?? DateTime.now {
@@ -17,8 +18,15 @@ class FakeOfflineLibrary extends OfflineLibrary {
 
   factory FakeOfflineLibrary.demo() {
     final added = DateTime(2026, 10, 30, 17, 10);
-    const collection = OfflineCollection(id: 4001, title: '星铁');
-    OfflineRequest request(int index, String title, int duration, {OfflineCollection? collection}) => OfflineRequest(
+    OfflineCollection episode(int index) => OfflineCollection(id: 4001, title: '星铁', index: index);
+    const folder = OfflineFavFolder(id: 5001, title: '默认收藏夹');
+    OfflineRequest request(
+      int index,
+      String title,
+      int duration, {
+      OfflineCollection? collection,
+      OfflineFavFolder? favFolder,
+    }) => OfflineRequest(
       bvid: 'BV1fake0000$index',
       aid: 9000 + index,
       cid: 7000 + index,
@@ -28,11 +36,36 @@ class FakeOfflineLibrary extends OfflineLibrary {
       ownerMid: 100 + index,
       ownerName: collection == null ? '火播君' : '问寒不留白',
       collection: collection,
+      favFolder: favFolder,
     );
     return FakeOfflineLibrary(
       items: [
         OfflineItem(
-          request: request(1, '终末命途前置解读！各体系大补强时代，老东西终于要站起来了？', 411, collection: collection),
+          request: request(5, '星穹铁道新角色实战测试，配队思路一次讲清', 296, favFolder: folder),
+          state: OfflineState.done,
+          addedAt: added.subtract(const Duration(minutes: 2)),
+          quality: 80,
+          qualityName: '1080P 高清',
+          bytes: 41943040,
+          totalBytes: 41943040,
+        ),
+        OfflineItem(
+          request: request(
+            6,
+            '绯英队伍怎么抽？虚照、真珠、爻光怎么选？对号入座直接解决！',
+            179,
+            collection: episode(2),
+            favFolder: folder,
+          ),
+          state: OfflineState.done,
+          addedAt: added.subtract(const Duration(minutes: 1)),
+          quality: 80,
+          qualityName: '1080P 高清',
+          bytes: 26214400,
+          totalBytes: 26214400,
+        ),
+        OfflineItem(
+          request: request(1, '终末命途前置解读！各体系大补强时代，老东西终于要站起来了？', 411, collection: episode(1)),
           state: OfflineState.done,
           addedAt: added,
           quality: 116,
@@ -42,7 +75,7 @@ class FakeOfflineLibrary extends OfflineLibrary {
           totalBytes: 78643200,
         ),
         OfflineItem(
-          request: request(2, '真珠虚照怎么抽？直接读评论区问题，放心对号入座', 219, collection: collection),
+          request: request(2, '真珠虚照怎么抽？直接读评论区问题，放心对号入座', 219, collection: episode(0)),
           state: OfflineState.done,
           addedAt: added.add(const Duration(minutes: 1)),
           quality: 116,
@@ -83,8 +116,12 @@ class FakeOfflineLibrary extends OfflineLibrary {
   int _concurrency = 1;
   bool _unseen = false;
   bool started = false;
-  final enqueued = <({List<OfflineRequest> parts, int? quality})>[];
+  final enqueued = <({List<OfflineRequest> parts, int? quality, bool resume})>[];
   final deleted = <int>[];
+
+  /// Set by a test; an enqueue that resumes lifts it, as the app's does.
+  @override
+  bool heldForRiskControl = false;
 
   /// Adds or replaces an item, as a download's progress would.
   void put(OfflineItem item) {
@@ -127,8 +164,9 @@ class FakeOfflineLibrary extends OfflineLibrary {
   Future<void> start() async => started = true;
 
   @override
-  Future<void> enqueue(List<OfflineRequest> parts, {int? quality}) async {
-    enqueued.add((parts: parts, quality: quality));
+  Future<void> enqueue(List<OfflineRequest> parts, {int? quality, bool resume = true}) async {
+    enqueued.add((parts: parts, quality: quality, resume: resume));
+    if (resume) heldForRiskControl = false;
     for (final part in parts) {
       _items.putIfAbsent(part.cid, () => OfflineItem(request: part, state: OfflineState.waiting, addedAt: _now()));
     }

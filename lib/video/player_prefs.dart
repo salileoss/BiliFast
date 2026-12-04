@@ -20,6 +20,23 @@ enum NodeChoice {
   NodeMode get mode => this == overseas ? NodeMode.overseas : NodeMode.mainland;
 }
 
+/// 首页自动播放 (179) and 动态视频是否自动播放 (178): when a list's video plays by itself. 免流 can't be told from
+/// mobile data, so [wifiOnly] plays on Wi-Fi alone.
+enum AutoplayChoice { always, wifiOnly, off }
+
+/// 首页推荐设置's 每次刷新数量: how many of the official feed's pages one refresh shows. The feed has no size field and
+/// each page brings about 7 videos once its ads and live rooms are dropped.
+enum FeedRefreshSize {
+  one(1, '约7条'),
+  two(2, '约14条'),
+  three(3, '约20条');
+
+  const FeedRefreshSize(this.pages, this.label);
+
+  final int pages;
+  final String label;
+}
+
 /// The player settings Swift's AppSettings kept in UserDefaults (自动连播, 循环播放, 画面尺寸, BTR 加速, CDN 节点,
 /// 显示统计, the quality and codec asked for, and danmaku on or off), as a small JSON file in the support folder.
 class PlayerPrefs {
@@ -72,6 +89,22 @@ class PlayerPrefs {
   bool _turnTakeover = true;
   int? _quality;
   VideoCodec? _codec;
+  bool _cellularAutoplay = true;
+  bool _detailAutoplay = true;
+  bool _detailFullScreen = false;
+  AutoplayChoice _homeAutoplay = AutoplayChoice.always;
+  AutoplayChoice _listAutoplay = AutoplayChoice.always;
+  bool _bigCardSound = false;
+  FeedRefreshSize _feedRefreshSize = FeedRefreshSize.one;
+  bool _verticalFullScreen = true;
+  bool _autoPip = true;
+  bool _backgroundListen = true;
+  bool _backgroundNext = true;
+  bool _hiRes = false;
+  bool _chapterBar = true;
+  bool _showViewers = true;
+  bool _rememberDanmaku = false;
+  bool _preferHdr = true;
 
   bool get autoplay => _autoplay;
   set autoplay(bool value) => _set(() => _autoplay = value);
@@ -113,6 +146,75 @@ class PlayerPrefs {
   VideoCodec? get codec => _codec;
   set codec(VideoCodec? value) => _set(() => _codec = value);
 
+  /// 自动播放设置 (172)'s 流量网络下自动播放: off, nothing from the network plays by itself on mobile data, the video
+  /// page included; a cached video still follows 详情页直接播放.
+  bool get cellularAutoplay => _cellularAutoplay;
+  set cellularAutoplay(bool value) => _set(() => _cellularAutoplay = value);
+
+  /// 详情页直接播放: a video page opened plays at once; off, it opens paused.
+  bool get detailAutoplay => _detailAutoplay;
+  set detailAutoplay(bool value) => _set(() => _detailAutoplay = value);
+
+  /// 详情页直接全屏播放: a video page opened goes straight to full screen.
+  bool get detailFullScreen => _detailFullScreen;
+  set detailFullScreen(bool value) => _set(() => _detailFullScreen = value);
+
+  /// 推荐's big card.
+  AutoplayChoice get homeAutoplay => _homeAutoplay;
+  set homeAutoplay(AutoplayChoice value) => _set(() => _homeAutoplay = value);
+
+  /// 动态's video cards and every other list's.
+  AutoplayChoice get listAutoplay => _listAutoplay;
+  set listAutoplay(AutoplayChoice value) => _set(() => _listAutoplay = value);
+
+  /// 首页推荐设置's 大卡默认声音 (170): the big cards start with sound; read at launch (重启后生效).
+  bool get bigCardSound => _bigCardSound;
+  set bigCardSound(bool value) => _set(() => _bigCardSound = value);
+
+  /// 首页推荐设置's 每次刷新数量 (170): how many official pages a 推荐 refresh asks for.
+  FeedRefreshSize get feedRefreshSize => _feedRefreshSize;
+  set feedRefreshSize(FeedRefreshSize value) => _set(() => _feedRefreshSize = value);
+
+  /// 竖屏模式设置 (173)'s 竖屏视频全屏用竖屏模式播放: off, an upright video's full screen is the ordinary landscape one,
+  /// pillarboxed, as on the iPad.
+  bool get verticalFullScreen => _verticalFullScreen;
+  set verticalFullScreen(bool value) => _set(() => _verticalFullScreen = value);
+
+  /// 应用外自动小窗播放 (174): leaving the app while a video plays starts the small window.
+  bool get autoPip => _autoPip;
+  set autoPip(bool value) => _set(() => _autoPip = value);
+
+  /// 后台听视频 (174, and ⋮'s row): a video keeps playing with the screen locked or the app in the background.
+  bool get backgroundListen => _backgroundListen;
+  set backgroundListen(bool value) => _set(() => _backgroundListen = value);
+
+  /// With 后台听视频 on, a video that ends in the background opens the next one and plays it (174's
+  /// 后台听视频时，自动连播相关视频).
+  bool get backgroundNext => _backgroundNext;
+  set backgroundNext(bool value) => _set(() => _backgroundNext = value);
+
+  /// Hi-Res 无损 (274): a video offering it plays its FLAC track; kept across videos.
+  bool get hiRes => _hiRes;
+  set hiRes(bool value) => _set(() => _hiRes = value);
+
+  /// 章节's 章节进度条 (273): the chapters' dots on the bar and their strip along the bottom under the 章节 panel.
+  bool get chapterBar => _chapterBar;
+  set chapterBar(bool value) => _set(() => _chapterBar = value);
+
+  /// 其它设置 (279)'s 全屏播放面板展示同时在看人数: the faint N人正在看 in full screen's bottom-left corner (284, 285);
+  /// the count under the title stays either way.
+  bool get showViewers => _showViewers;
+  set showViewers(bool value) => _set(() => _showViewers = value);
+
+  /// 弹幕/字幕设置 (282)'s 记忆弹幕开关状态: each video page keeps its own danmaku switch; while this is on, a toggle is
+  /// saved to [danmakuOn] and later pages start from it, otherwise they start on.
+  bool get rememberDanmaku => _rememberDanmaku;
+  set rememberDanmaku(bool value) => _set(() => _rememberDanmaku = value);
+
+  /// 清晰度设置 (283)'s 优先播放HDR清晰度: off, the automatic quality passes over 真彩 HDR (125) and 杜比视界 (126).
+  bool get preferHdr => _preferHdr;
+  set preferHdr(bool value) => _set(() => _preferHdr = value);
+
   void _read(Map<String, Object?> values) {
     void ignored(String key) => _logger.warn(LogCategory.app, 'player prefs value ignored', {'key': key});
     T? pick<T>(String key) {
@@ -142,8 +244,29 @@ class PlayerPrefs {
     // A 1.0.0 (13) or (14) file holds a turnMethod instead, where every method but 系统 draws the turn; the next
     // write drops it and its turnPicture and turnSpinStart.
     _turnTakeover = pick<bool>('turnTakeover') ?? values['turnMethod'] != 'system';
-    _quality = pick<int>('quality');
+    // Before 自动 saved a ceiling it saved the qn it landed on, and a saved 125/126 would now count as a hand pick that
+    // 优先播放HDR清晰度 can't pass over; read as the ceiling, they still play HDR while that is on.
+    _quality = switch (pick<int>('quality')) {
+      125 || 126 => 127,
+      final quality => quality,
+    };
     _codec = named('codec', VideoCodec.values);
+    _cellularAutoplay = pick<bool>('cellularAutoplay') ?? _cellularAutoplay;
+    _detailAutoplay = pick<bool>('detailAutoplay') ?? _detailAutoplay;
+    _detailFullScreen = pick<bool>('detailFullScreen') ?? _detailFullScreen;
+    _homeAutoplay = named('homeAutoplay', AutoplayChoice.values) ?? _homeAutoplay;
+    _listAutoplay = named('listAutoplay', AutoplayChoice.values) ?? _listAutoplay;
+    _bigCardSound = pick<bool>('bigCardSound') ?? _bigCardSound;
+    _feedRefreshSize = named('feedRefreshSize', FeedRefreshSize.values) ?? _feedRefreshSize;
+    _verticalFullScreen = pick<bool>('verticalFullScreen') ?? _verticalFullScreen;
+    _autoPip = pick<bool>('autoPip') ?? _autoPip;
+    _backgroundListen = pick<bool>('backgroundListen') ?? _backgroundListen;
+    _backgroundNext = pick<bool>('backgroundNext') ?? _backgroundNext;
+    _hiRes = pick<bool>('hiRes') ?? _hiRes;
+    _chapterBar = pick<bool>('chapterBar') ?? _chapterBar;
+    _showViewers = pick<bool>('showViewers') ?? _showViewers;
+    _rememberDanmaku = pick<bool>('rememberDanmaku') ?? _rememberDanmaku;
+    _preferHdr = pick<bool>('preferHdr') ?? _preferHdr;
   }
 
   Map<String, Object?> toJson() => {
@@ -159,6 +282,22 @@ class PlayerPrefs {
     if (!_turnTakeover) 'turnTakeover': false,
     'quality': ?_quality,
     'codec': ?_codec?.name,
+    if (!_cellularAutoplay) 'cellularAutoplay': false,
+    if (!_detailAutoplay) 'detailAutoplay': false,
+    if (_detailFullScreen) 'detailFullScreen': true,
+    if (_homeAutoplay != AutoplayChoice.always) 'homeAutoplay': _homeAutoplay.name,
+    if (_listAutoplay != AutoplayChoice.always) 'listAutoplay': _listAutoplay.name,
+    if (_bigCardSound) 'bigCardSound': true,
+    if (_feedRefreshSize != FeedRefreshSize.one) 'feedRefreshSize': _feedRefreshSize.name,
+    if (!_verticalFullScreen) 'verticalFullScreen': false,
+    if (!_autoPip) 'autoPip': false,
+    if (!_backgroundListen) 'backgroundListen': false,
+    if (!_backgroundNext) 'backgroundNext': false,
+    if (_hiRes) 'hiRes': true,
+    if (!_chapterBar) 'chapterBar': false,
+    if (!_showViewers) 'showViewers': false,
+    if (_rememberDanmaku) 'rememberDanmaku': true,
+    if (!_preferHdr) 'preferHdr': false,
   };
 
   void _set(void Function() change) {

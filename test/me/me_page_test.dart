@@ -11,7 +11,6 @@ import 'package:bilifast/me/me_header.dart';
 import 'package:bilifast/me/me_model.dart';
 import 'package:bilifast/me/me_page.dart';
 import 'package:bilifast/offline/pages/offline_list_page.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/settings/settings_page.dart';
 import 'package:bilifast/shared/loading_tv.dart';
 import 'package:bilifast/shared/theme.dart';
@@ -181,7 +180,7 @@ void main() {
     expect(find.text('即将推出'), findsNothing);
   });
 
-  for (final key in ['me-cast', 'me-scan', 'me-outfit', 'me-night', 'me-edit', 'me-support', 'me-listen']) {
+  for (final key in ['me-cast', 'me-scan', 'me-outfit', 'me-edit', 'me-support', 'me-listen']) {
     testWidgets('$key says 即将推出', (tester) async {
       await showMe(tester);
       await tester.tap(_key(key));
@@ -400,11 +399,9 @@ void main() {
     expect(_cardOpacity(tester), 1);
   });
 
-  testWidgets('rows, the header\'s band and the 会员 card darken under a finger; glyphs, counts and shortcuts fade', (
-    tester,
-  ) async {
+  testWidgets('rows and the 会员 card darken under a finger; glyphs, counts and shortcuts fade', (tester) async {
     await showMe(tester);
-    for (final key in ['me-settings', 'me-profile', 'me-vip-card']) {
+    for (final key in ['me-settings', 'me-vip-card']) {
       final finger = await tester.startGesture(tester.getTopLeft(_key(key)) + const Offset(30, 20));
       // In the list a tap down waits out the scroll's 100 ms.
       await tester.pump(const Duration(milliseconds: 150));
@@ -429,6 +426,20 @@ void main() {
       await finger.cancel();
       await _settle(tester, 6);
     }
+  });
+
+  testWidgets('the header\'s band draws nothing under a finger, and still opens the space', (tester) async {
+    await showMe(tester);
+    final band = _key('me-profile');
+    final finger = await tester.startGesture(tester.getTopLeft(band) + const Offset(300, 20));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 200));
+    for (final drawn in [DecoratedBox, ColoredBox, CupertinoButton, FadeTransition, Opacity]) {
+      expect(find.descendant(of: band, matching: find.byType(drawn)), findsNothing, reason: '$drawn');
+    }
+    await finger.up();
+    await _settle(tester);
+    expect(find.byType(SpacePage), findsOneWidget);
   });
 
   testWidgets('labels in fading buttons keep the page\'s text style: untracked, with its fallback', (tester) async {
@@ -611,11 +622,11 @@ void main() {
     expect(region.value, SystemUiOverlayStyle.dark);
   });
 
-  testWidgets('text follows the 字体 chosen', (tester) async {
+  testWidgets('text draws in the system font', (tester) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     BiliFonts.family = BiliFonts.system;
-    await showMe(tester, fonts: FontStore.memory()..select(FontChoice.system));
+    await showMe(tester);
     for (final text in ['KaiC5504', '更多服务', '离线缓存', '续订会员', '动态']) {
       expect(tester.widget<Text>(find.text(text)).style?.fontFamily, BiliFonts.system, reason: text);
     }

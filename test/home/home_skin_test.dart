@@ -16,8 +16,9 @@ import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/home/tab_bar_icons.dart';
 import 'package:bilifast/me/fake_me_api.dart';
 import 'package:bilifast/me/me_page.dart';
+import 'package:bilifast/message/fake_message_api.dart';
+import 'package:bilifast/message/message_page.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/skin/skin.dart';
 import 'package:bilifast/skin/skin_video.dart';
@@ -76,7 +77,7 @@ void main() {
     if (skin != null && load) await SkinPictures.load(tester, skin);
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
@@ -87,10 +88,10 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: FontStore.memory()..select(FontChoice.system),
       searchApi: FakeSearchApi(defaultWord: _word),
       meApi: FakeMeApi.demo(),
       loginGate: FakeLoginGate(),
+      messageApi: FakeMessageApi(),
     );
     final skins = FixedSkinModel(skin, environment: environment);
     addTearDown(skins.dispose);
@@ -212,6 +213,39 @@ void main() {
     });
   });
 
+  group('消息 dressed by head_bg (196)', () {
+    Finder messageArt() => find.byKey(const ValueKey('message-head-art'));
+
+    Future<void> openMessages(WidgetTester tester, Skin? skin) async {
+      await show(tester, skin);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('home-tab-messages')));
+      await settle(tester);
+    }
+
+    testWidgets('behind the status bar and the 44 pt row, centre-cropped; 消息 and its buttons in the skin\'s colour; '
+        'the status bar as 首页\'s', (tester) async {
+      await openMessages(tester, _pictures.skin());
+      expect(tester.getRect(messageArt()), const Rect.fromLTRB(0, 0, 440, 62 + MessageTabTheme.barRow));
+      final image = tester.widget<Image>(messageArt());
+      expect((image.image as FileImage).file.path, _pictures['head_bg.png'].path);
+      expect(image.fit, BoxFit.cover);
+      expect(image.alignment, Alignment.center);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('message-title'))).style?.color, const Color(0xFFFFFFFF));
+      for (final key in ['message-read-all-button', 'message-more-button']) {
+        expect(imageIn(tester, find.byKey(ValueKey(key))).color, const Color(0xFFFFFFFF), reason: key);
+      }
+      expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
+    });
+
+    testWidgets('without head_bg the header stays white, its ink the page\'s, the status bar dark', (tester) async {
+      await openMessages(tester, _pictures.skin(head: false));
+      expect(messageArt(), findsNothing);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('message-title'))).style?.color, MessageTabTheme.titleInk);
+      expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    });
+  });
+
   testWidgets('under a dressed bar the pages run to the bottom inset by the stock bar: the feed ends where the stock '
       "bar's feed does, 我的 gets the same inset", (tester) async {
     /// The lowest card's bottom with 推荐 scrolled to its end.
@@ -309,12 +343,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-tab-follow')));
     await settle(tester);
     expect(find.byType(FollowTabPage), findsOneWidget);
-    for (final tab in [HomeTab.post, HomeTab.messages]) {
-      await tester.tap(find.byKey(ValueKey('home-tab-${tab.name}')));
-      await tester.pump();
-      expect(find.text('暂未开放'), findsOneWidget, reason: tab.label);
-      await settle(tester, 60);
-    }
+    await tester.tap(find.byKey(const ValueKey('home-tab-post')));
+    await tester.pump();
+    expect(find.text('暂未开放'), findsOneWidget);
+    await settle(tester, 60);
+    await tester.tap(find.byKey(const ValueKey('home-tab-messages')));
+    await settle(tester);
+    expect(tester.widget<MessagePage>(find.byType(MessagePage)).active, isTrue);
     final asked = List.of(http.asked);
     await tester.tap(find.byKey(const ValueKey('home-tab-home')));
     await settle(tester);

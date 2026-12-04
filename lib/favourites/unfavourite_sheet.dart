@@ -124,10 +124,7 @@ class _UnfavouriteSheetState extends State<UnfavouriteSheet> with SingleTickerPr
   }
 }
 
-Widget _text(String text, double size, Color color) => Transform.translate(
-  offset: Offset(0, FavouritesTheme.sheetTextDrop),
-  child: Text(text, style: favStyle(size, color, line: 1)),
-);
+Widget _text(String text, double size, Color color) => Text(text, style: favStyle(size, color, line: 1));
 
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.onRemove, required this.onCancel});
@@ -158,7 +155,7 @@ class _Sheet extends StatelessWidget {
                   onTap: onRemove,
                   child: Stack(
                     children: [
-                      const Positioned(
+                      Positioned(
                         top: FavouritesTheme.sheetStarTop,
                         left: 0,
                         right: 0,
@@ -187,7 +184,7 @@ class _Sheet extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(
+        SizedBox(
           height: FavouritesTheme.sheetBand,
           child: ColoredBox(color: FavouritesTheme.sheetBandFill),
         ),

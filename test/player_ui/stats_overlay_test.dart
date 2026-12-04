@@ -95,15 +95,16 @@ void main() {
     expect(find.ancestor(of: find.text('卡顿 2 次'), matching: ignoring), findsOneWidget);
   });
 
-  testWidgets('past the monospace fonts it falls back to the app font, or to PingFang SC', (tester) async {
+  testWidgets('past the monospace fonts it falls back to the app font, and after the system font to PingFang SC', (
+    tester,
+  ) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
-    BiliFonts.family = BiliFonts.system;
     await _show(tester, _sample);
     expect(fallbackOf(tester, find.text('卡顿 2 次')), ['Consolas', 'Courier New', BiliFonts.system, ...systemFallback]);
     await tester.pumpWidget(const SizedBox.shrink());
-    BiliFonts.family = BiliFonts.miSans;
+    BiliFonts.family = 'imported-test';
     await _show(tester, _sample);
-    expect(fallbackOf(tester, find.text('卡顿 2 次')), ['Consolas', 'Courier New', BiliFonts.miSans]);
+    expect(fallbackOf(tester, find.text('卡顿 2 次')), ['Consolas', 'Courier New', 'imported-test']);
   });
 }

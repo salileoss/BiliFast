@@ -1,5 +1,7 @@
+import 'appearance.dart';
 import 'dart:async';
 
+import 'package:bili_core/api.dart' show BiliClientVideo;
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/engine.dart' show NodeMode;
 import 'package:flutter/widgets.dart';
@@ -8,6 +10,7 @@ import '../account/app_auth.dart';
 import '../account/login_gate.dart';
 import '../danmaku/block_rule_store.dart';
 import '../danmaku/danmaku_settings_store.dart';
+import '../device/memory_warnings.dart';
 import '../device/network_monitor.dart';
 import '../device/player_device.dart';
 import '../devtools/crash_log.dart';
@@ -15,18 +18,33 @@ import '../devtools/log_files.dart';
 import '../devtools/log_forwarder.dart';
 import '../dynamic/dynamic_api.dart';
 import '../dynamic/dynamic_like_book.dart';
+import '../dynamic/follow_tab/follow_badge.dart';
 import '../favourites/favourites_api.dart';
 import '../home/recent_store.dart';
+import '../live/fake_live_api.dart';
+import '../live/live_api.dart';
 import '../me/me_api.dart';
 import '../me/me_profile_store.dart';
+import '../message/fake_message_api.dart';
+import '../message/message_api.dart';
+import '../message/message_model.dart';
+import '../message/message_prefs.dart';
+import '../notify/notify_host.dart';
+import '../offline/auto/fav_auto_cache.dart';
+import '../offline/auto/fav_auto_cache_api.dart';
+import '../offline/auto/fav_auto_cache_store.dart';
+import '../offline/auto/folder_cache.dart';
 import '../offline/fake_offline_library.dart';
 import '../offline/offline_library.dart';
+import '../offline/offline_prefs.dart';
 import '../playback/codec_memory.dart';
 import '../playback/playback_controller.dart';
 import '../playback/shared_engine.dart';
 import '../search/search_api.dart';
 import '../search/search_history_store.dart';
-import '../settings/font_store.dart';
+import '../settings/app_icon.dart';
+import '../settings/icon_notice.dart';
+import '../sideload/sideload_model.dart';
 import '../shared/image_disk_cache.dart';
 import '../skin/skin_api.dart';
 import '../skin/skin_model.dart';
@@ -47,6 +65,7 @@ class AppPlayback with WidgetsBindingObserver {
     this.engine,
     this.codecMemory,
     NetworkMonitor? network,
+    MemoryWarnings? memoryWarnings,
     this.muted = false,
     Logger? logger,
   }) : _logger = logger ?? Logger.shared {
@@ -57,6 +76,7 @@ class AppPlayback with WidgetsBindingObserver {
       CrashLog.report(error, stack, source: 'engine start', logger: _logger);
     }));
     _network = (network ?? NetworkMonitor.platform()).changes.listen(_networkChanged);
+    _memoryWarnings = (memoryWarnings ?? MemoryWarnings.platform()).warnings.listen(_memoryWarning);
   }
 
   final Future<PlaybackController> Function() _start;
@@ -72,6 +92,7 @@ class AppPlayback with WidgetsBindingObserver {
   final bool muted;
   final Logger _logger;
   late final StreamSubscription<bool> _network;
+  late final StreamSubscription<int> _memoryWarnings;
 
   final Set<PlaybackController> _pages = {};
 
@@ -112,15 +133,16 @@ class AppPlayback with WidgetsBindingObserver {
     }
   }
 
-  /// 设置's CDN 节点: the engine running now and any that replaces it. Playbacks already prepared keep their nodes.
+  /// 设置 → BTR's CDN 节点: the engine running now and any that replaces it. Playbacks already prepared keep their nodes.
   void setNodeMode(NodeMode mode) => engine?.setNodeMode(mode);
 
-  /// 设置's 重置编码记忆: codecs the player refused are tried again, whether a page is open or not.
+  /// 开发者's 重置编码记忆: codecs the player refused are tried again, whether a page is open or not.
   void resetCodecMemory() => codecMemory?.reset();
 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_network.cancel());
+    unawaited(_memoryWarnings.cancel());
   }
 
   /// The controllers' probes of the server go to the shared engine as one ([SharedEngine]): when it had to restart,
@@ -134,9 +156,38 @@ class AppPlayback with WidgetsBindingObserver {
     }
   }
 
-  /// The shared engine trims its prefetch once; each controller logs and marks the warning.
+  /// Flutter's notice comes on every trip to the background (FlutterEngine.mm's flutterDidEnterBackground) as well as
+  /// on iOS's real warnings, which [MemoryWarnings] brings on its own. Away, the video the app comes back to (or plays
+  /// on: 后台听视频, the small window) keeps its prefetch and the rest drop theirs; in the foreground it is ignored,
+  /// since a real warning also comes through [MemoryWarnings].
   @override
   void didHaveMemoryPressure() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == AppLifecycleState.resumed) return;
+    var kept = 0;
+    for (final controller in List.of(_pages)) {
+      if (_inPlay(controller)) {
+        kept++;
+      } else {
+        controller.dropPrefetch();
+      }
+    }
+    _logger.info(LogCategory.player, 'low-memory notice while away', {
+      'state': state?.name ?? 'unknown',
+      'kept': kept,
+      'live': live,
+    });
+  }
+
+  /// Loaded (playing, or paused on the page shown) or about to play. A covered page and a card its rule paused are
+  /// held, so they count as stopped whatever they had loaded; going by the player's status instead would drop a
+  /// video caught buffering, or one AVPlayer pauses as the app leaves.
+  static bool _inPlay(PlaybackController controller) =>
+      !controller.autoplayHeld && (controller.phase == PlaybackPhase.playing || controller.loadWillPlay);
+
+  /// iOS's own warning: the shared engine trims its prefetch once; each controller logs and marks the warning.
+  void _memoryWarning(int footprintMB) {
+    _logger.warn(LogCategory.player, 'memory warning', {'footprintMB': footprintMB, 'live': live});
     engine?.dropCache();
     for (final controller in List.of(_pages)) {
       controller.memoryPressure();
@@ -150,7 +201,7 @@ class AppPlayback with WidgetsBindingObserver {
 }
 
 /// What every page reaches: the account and API client, the official API's token, the players, 最近打开, the phone's
-/// rotation and levels, the font, the page body's, 搜索's, UP主空间's, 我的收藏's, 稍后再看's and 我的's calls, 我的's last
+/// rotation and levels, the page body's, 搜索's, UP主空间's, 我的收藏's, 稍后再看's and 我的's calls, 我的's last
 /// account, 关注 changes, 搜索历史, the login page, the watch reports waiting for the network, the log kept on the phone,
 /// and the log forwarder in dev builds (null otherwise).
 class AppServices {
@@ -159,7 +210,6 @@ class AppServices {
     required this.playback,
     required this.recents,
     PlayerDevice? device,
-    FontStore? fonts,
     PageApi? pageApi,
     this._searchApi,
     this._spaceApi,
@@ -167,6 +217,12 @@ class AppServices {
     this._watchLaterApi,
     this._meApi,
     this._dynamicApi,
+    this._messageApi,
+    this._messages,
+    this._liveApi,
+    MessagePrefs? messagePrefs,
+    AppearanceModel? appearance,
+    FollowBaselines? followBaselines,
     MeProfileStore? meProfile,
     this._skinApi,
     this.skinFolder,
@@ -180,6 +236,14 @@ class AppServices {
     LoginGate? loginGate,
     PipKeeper? pipKeeper,
     OfflineLibrary? offline,
+    OfflinePrefs? offlinePrefs,
+    FavAutoCacheStore? favAutoCacheStore,
+    this._favAutoCache,
+    this._folderCache,
+    SideloadModel? sideload,
+    AppIconHost? appIcons,
+    IconNotice? iconNotice,
+    NotifyHost? notify,
     HistoryOutbox? historyOutbox,
     NetworkMonitor? network,
     this.logFiles = const NoLogFiles(),
@@ -190,11 +254,19 @@ class AppServices {
        device = device ?? PlayerDevice.inWindow(),
        pipKeeper = pipKeeper ?? PipKeeper(),
        offline = offline ?? FakeOfflineLibrary(),
+       offlinePrefs = offlinePrefs ?? OfflinePrefs.memory(),
+       favAutoCacheStore = favAutoCacheStore ?? FavAutoCacheStore.memory(),
+       sideload = sideload ?? SideloadModel.none(),
+       appIcons = appIcons ?? MemoryAppIconHost(),
+       iconNotice = iconNotice ?? IconNotice.memory(),
+       notify = notify ?? NoNotifyHost(),
        loginGate = loginGate ?? LoginPageGate(environment),
-       fonts = fonts ?? FontStore.memory(),
        pageApi = pageApi ?? ClientPageApi(environment.client),
        searchHistory = searchHistory ?? SearchHistoryStore.memory(),
        meProfile = meProfile ?? MeProfileStore.memory(),
+       messagePrefs = messagePrefs ?? MessagePrefs.memory(),
+       appearance = appearance ?? AppearanceModel.memory(),
+       followBaselines = followBaselines ?? FollowBaselines.memory(),
        danmakuSettings = danmakuSettings ?? DanmakuSettingsStore.memory() {
     this.blockRules =
         blockRules ?? BlockRuleStore(api: this.pageApi, isLoggedIn: () => environment.account is LoggedIn);
@@ -248,13 +320,15 @@ class AppServices {
     environment.removeListener(_accountChanged);
     environment.logins.removeListener(_loggedIn);
     _historyFlusher.dispose();
+    _madeMessages?.dispose();
+    _madeFollowBadge?.dispose();
+    _madeFavAutoCache?.dispose();
   }
 
   final AppEnvironment environment;
   final AppPlayback playback;
   final RecentStore recents;
   final PlayerDevice device;
-  final FontStore fonts;
   final PageApi pageApi;
   final SearchApi? _searchApi;
 
@@ -290,6 +364,45 @@ class AppServices {
 
   /// 我的's calls, made on first use like [searchApi].
   late final MeApi meApi = _meApi ?? ClientMeApi(environment.client);
+
+  final MessageApi? _messageApi;
+
+  /// 消息's calls, made on first use like [searchApi]; the demo's under `--fake-account`.
+  late final MessageApi messageApi =
+      _messageApi ??
+      (environment.fake ? FakeMessageApi.demo() : ClientMessageApi(environment.client, mid: () => environment.mid ?? 0));
+
+  final LiveApi? _liveApi;
+
+  /// 直播's calls, made on first use like [searchApi]; the demo's under `--fake-account`.
+  late final LiveApi liveApi =
+      _liveApi ??
+      (environment.fake ? FakeLiveApi.demo() : ClientLiveApi(environment.client, mid: () => environment.mid ?? 0));
+
+  final MessageModel? _messages;
+  MessageModel? _madeMessages;
+
+  /// 消息's counts, badge and sessions, made on first use.
+  late final MessageModel messages =
+      _messages ?? (_madeMessages = MessageModel(api: messageApi, environment: environment, prefs: messagePrefs));
+
+  /// 消息设置's 消息提醒, kept on the phone (`message_prefs.json`).
+  final MessagePrefs messagePrefs;
+
+  /// 深色模式: light or dark, and whether it follows iOS.
+  final AppearanceModel appearance;
+
+  FollowBadge? _madeFollowBadge;
+
+  /// 关注's count on the bottom bar, made on first use.
+  late final FollowBadge followBadge = _madeFollowBadge = FollowBadge(
+    api: dynamicApi,
+    environment: environment,
+    baselines: followBaselines,
+  );
+
+  /// What [followBadge] counts from, kept on the phone (`follow_badge.json`).
+  final FollowBaselines followBaselines;
 
   /// The account 我的 last showed, kept on the phone (`me.json`) so a launch draws it at once.
   final MeProfileStore meProfile;
@@ -336,6 +449,54 @@ class AppServices {
 
   /// 离线缓存: the parts cached on the phone and their downloads.
   final OfflineLibrary offline;
+
+  /// 离线缓存设置 (`offline_prefs.json`).
+  final OfflinePrefs offlinePrefs;
+
+  /// What [favAutoCache] has seen and what waits to be queued (`fav_auto_cache.json`).
+  final FavAutoCacheStore favAutoCacheStore;
+
+  final FavAutoCache? _favAutoCache;
+  FavAutoCache? _madeFavAutoCache;
+
+  /// 收藏后自动缓存, made on first use over the page's and 我的收藏's calls; `main` starts it.
+  late final FavAutoCache favAutoCache =
+      _favAutoCache ??
+      (_madeFavAutoCache = FavAutoCache(
+        api: AppFavAutoCacheApi(
+          favourites: favouritesApi,
+          page: pageApi,
+          detail: (aid) => environment.client.videoDetail(aid: aid),
+        ),
+        library: offline,
+        prefs: offlinePrefs,
+        environment: environment,
+        store: favAutoCacheStore,
+      ));
+
+  final FolderCache? _folderCache;
+
+  /// 缓存全部 on a 收藏夹's ⋮, made on first use.
+  late final FolderCache folderCache =
+      _folderCache ??
+      FolderCache(
+        api: AppFolderCacheApi(favourites: favouritesApi, detail: (aid) => environment.client.videoDetail(aid: aid)),
+        library: offline,
+        environment: environment,
+        holds: favAutoCacheStore,
+      );
+
+  /// A sideloaded install's signature, updates and reminder; empty otherwise.
+  final SideloadModel sideload;
+
+  /// 设置 → 应用图标: the home screen icon (iOS's alternate icons; held in memory elsewhere).
+  final AppIconHost appIcons;
+
+  /// Whether this launch tells an update that the default icon became the cat.
+  final IconNotice iconNotice;
+
+  /// 推送设置's notifications (NotifyHost.swift on the phone).
+  final NotifyHost notify;
 
   /// Watch reports that got no answer, sent again when the network may be back (`history_outbox.json`).
   final HistoryOutbox historyOutbox;

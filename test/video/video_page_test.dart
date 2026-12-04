@@ -9,8 +9,10 @@ import 'package:bili_core/api.dart'
         CommentSort,
         CommentPicture,
         FeedCard,
+        OfficialIdentity,
         OfficialKind,
         RichRun,
+        SpaceProfile,
         SpaceVideo,
         TextRun,
         UploaderCard,
@@ -55,9 +57,11 @@ import 'package:bilifast/player_ui/end_screen_portrait.dart';
 import 'package:bilifast/player_ui/landscape_chrome.dart';
 import 'package:bilifast/player_ui/panels/panel_controller.dart';
 import 'package:bilifast/player_ui/panels/panel_layer.dart';
+import 'package:bilifast/player_ui/player_gestures.dart';
 import 'package:bilifast/player_ui/player_loading.dart';
 import 'package:bilifast/player_ui/player_ui.dart';
 import 'package:bilifast/player_ui/portrait_controls.dart';
+import 'package:bilifast/player_ui/speed_lock.dart';
 import 'package:bilifast/player_ui/vertical_chrome.dart';
 import 'package:bilifast/shared/cover_preset.dart';
 import 'package:bilifast/shared/image_disk_cache.dart';
@@ -80,10 +84,14 @@ import 'package:bilifast/video/intro/uploader_row.dart';
 import 'package:bilifast/video/page_api.dart';
 import 'package:bilifast/video/page_details.dart';
 import 'package:bilifast/video/page_details_model.dart';
+import 'package:bilifast/video/page_playback.dart';
 import 'package:bilifast/video/page_session.dart';
 import 'package:bilifast/video/page_tabs.dart';
 import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/player_session.dart';
+import 'package:bilifast/video/story/page_story_feed.dart';
+import 'package:bilifast/video/story/story_feed.dart';
+import 'package:bilifast/video/story/story_pager.dart';
 import 'package:bilifast/video/video_page.dart';
 import 'package:bilifast/video/video_player_area.dart';
 import 'package:bilifast/video/video_route.dart';
@@ -98,6 +106,10 @@ import '../playback/fakes.dart';
 import '../support/fake_player.dart';
 import '../support/fake_player_session.dart';
 import '../support/fake_video_actions.dart';
+import '../support/look_alike.dart';
+import '../support/stand_in_fonts.dart';
+import 'mixed_lines.dart' show appTheme;
+import 'story/fake_story_feed.dart';
 
 const heartbeatPath = '/x/click-interface/web/heartbeat';
 const bv = 'BV1GJ411x7h7';
@@ -174,6 +186,9 @@ class _RecordingAppAuth extends ChangeNotifier implements AppAuth {
 
   @override
   DateTime? get expiresAt => null;
+
+  @override
+  OfficialIdentity? get identity => null;
 
   @override
   Future<void> start() async {}
@@ -265,6 +280,8 @@ void main() {
     PageApi? pageApi,
     SpaceApi? spaceApi,
     AppAuth? appAuth,
+    ThemeData? theme,
+    Widget Function(Widget app)? wrap,
   }) async {
     screen(tester, portrait, portraitInsets);
     addTearDown(tester.view.reset);
@@ -308,9 +325,10 @@ void main() {
     nav = services.navigator;
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         navigatorKey: nav,
         navigatorObservers: [pageRoutes],
-        builder: (context, child) => AppScope(services: services, child: child!),
+        builder: (context, child) => AppScope(services: services, child: wrap?.call(child!) ?? child!),
         home: home,
       ),
     );
@@ -336,9 +354,15 @@ void main() {
   }
 
   late VideoPageOpener openPage;
+  StoryFeedFactory createStory = pageStoryFeed;
 
-  Widget page(VideoRoute route) =>
-      VideoPage(route: route, createSession: fakeSession, createDetails: fakeDetails, openPage: openPage);
+  Widget page(VideoRoute route) => VideoPage(
+    route: route,
+    createSession: fakeSession,
+    createDetails: fakeDetails,
+    openPage: openPage,
+    createStory: createStory,
+  );
 
   /// openVideoPage's push, with the test's session and details: a page stacked over another, as a space's video is.
   Future<void> pushing(BuildContext context, VideoRoute route) =>
@@ -793,7 +817,7 @@ void main() {
       expect(MediaQuery.paddingOf(tester.element(find.byType(VerticalChrome))), const EdgeInsets.only(top: 62, bottom: 34));
       // The surface runs to 83% of the screen, so a fitted 16:9 picture centres at 41.5% as on 09.
       final surface = tester.getRect(find.byKey(const ValueKey('fake-video')));
-      expect(surface, Rect.fromLTWH(0, 0, 440, 956 * BiliMetrics.verticalVideoCentre * 2));
+      expect(surface, const Rect.fromLTWH(0, 0, 440, 956 * BiliMetrics.verticalVideoCentre * 2));
       expect(surface.center.dy, closeTo(397, 1));
 
       sessions.single
@@ -1922,14 +1946,17 @@ void main() {
       expect(find.byType(VideoPage, skipOffstage: false), findsOneWidget);
       final top = tester.widget<VideoPage>(find.byType(VideoPage)).route;
       expect((top.bvid, top.title, top.cover), ('BV1xx411c7mD', '相关视频', cover));
+      expect((top.cid, top.cidHint), (null, 3), reason: "the row's part is a hint, which chooses nothing");
       expect(ModalRoute.of(tester.element(find.byType(VideoPage))), isA<SwipeBackPageRoute<void>>());
 
-      for (final next in ['BV1aa411c7mD', 'BV1bb411c7mD']) {
+      for (final (next, cid) in [('BV1aa411c7mD', 3), ('BV1bb411c7mD', 0)]) {
         await opened(tester, page: sessions.length - 1);
-        intro(tester).onOpenRelated(card(next));
+        intro(tester).onOpenRelated(card(next, cid: cid));
         await frames(tester, 20);
         expect(find.byType(VideoPage, skipOffstage: false), findsOneWidget);
-        expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.bvid, next);
+        final route = tester.widget<VideoPage>(find.byType(VideoPage)).route;
+        expect(route.bvid, next);
+        expect(route.cidHint, cid > 0 ? cid : null, reason: 'a row naming no part gives no hint');
       }
       expect(tester.takeException(), isNull);
 
@@ -2503,6 +2530,29 @@ void main() {
       expect(find.byType(VideoPage, skipOffstage: false), findsNWidgets(2));
       await back(tester);
       await back(tester);
+    });
+
+    testWidgets('评论详情 stops what ticks in the tabs under it, never the player, its danmaku or the thread itself', (
+      tester,
+    ) async {
+      bool ticking(Finder finder) => TickerMode.valuesOf(tester.element(finder)).enabled;
+      final list = find.byType(CommentsTab, skipOffstage: false);
+      await onComments(tester);
+      expect(ticking(list), isTrue);
+
+      await tester.tap(inRow(100, 'comment-replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(ThreadView), findsOneWidget);
+      expect(ticking(list), isFalse);
+      expect(ticking(find.byType(ThreadView)), isTrue, reason: 'its rise and its list run');
+      expect(ticking(find.byType(VideoPlayerArea).last), isTrue);
+      expect(ticking(find.byType(DanmakuLayer, skipOffstage: false).last), isTrue);
+      await frames(tester, 20);
+
+      await back(tester);
+      expect(model(tester).thread, isNull);
+      expect(ticking(list), isTrue);
     });
 
     testWidgets('the model goes with the page when it is popped', (tester) async {
@@ -3576,6 +3626,41 @@ void main() {
       await back(tester);
     });
 
+    testWidgets('it stops what ticks in the tabs under it (简介\'s playing mark), never the player, its box and '
+        'danmaku, or the sheet itself; closed, the tabs tick again', (tester) async {
+      bool ticking(Finder finder) => TickerMode.valuesOf(tester.element(finder)).enabled;
+      final intro = find.byType(IntroTab, skipOffstage: false);
+      final tabRow = find.byKey(const ValueKey('tab-comments'), skipOffstage: false);
+      await host(tester, pageApi: api, spaceApi: spaceApi);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      sessions.single
+        ..detail = detail(bv, ownerMid: owner)
+        ..changed();
+      await tester.pump();
+      expect(ticking(intro), isTrue);
+      expect(ticking(tabRow), isTrue);
+
+      openUploader(tester.element(find.byType(PageTabs).last), const UploaderRef(mid: owner, name: 'UP主'));
+      await tester.pump();
+      await tester.pump(UploaderSheetTheme.rise ~/ 2);
+      final rising = tester.getRect(find.byType(UploaderSheet)).top;
+      expect(rising, greaterThan(area(tester).bottom + 50), reason: 'the sheet\'s own rise runs');
+      expect(ticking(intro), isFalse);
+      expect(ticking(tabRow), isFalse);
+      expect(ticking(find.byType(VideoPlayerArea).last), isTrue);
+      expect(ticking(find.byType(DanmakuLayer, skipOffstage: false).last), isTrue);
+      expect(ticking(find.byType(UploaderSheet)), isTrue);
+      await frames(tester);
+      expect(tester.getRect(find.byType(UploaderSheet)).top, area(tester).bottom);
+
+      await back(tester);
+      expect(sheet(tester).isOpen, isFalse);
+      expect(ticking(intro), isTrue);
+      expect(ticking(tabRow), isTrue);
+      await back(tester);
+    });
+
     testWidgets('going to full screen closes it', (tester) async {
       await openSheet(tester);
       await rotate(tester, Presentation.landscape);
@@ -3724,6 +3809,53 @@ void main() {
       await back(tester);
     });
 
+    testWidgets("a related row's uploader name opens that uploader's sheet, not the video; the row still takes the "
+        "page's place", (tester) async {
+      replaceOnOpen();
+      await host(tester, pageApi: api, spaceApi: spaceApi);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      const related = VideoCard(
+        aid: 2,
+        bvid: 'BV1relatedup',
+        cid: 3,
+        title: '相关视频',
+        cover: '',
+        duration: 60,
+        ownerMid: 42,
+        ownerName: '相关UP主',
+        views: 1,
+        danmaku: 1,
+        likes: 1,
+      );
+      sessions.single
+        ..detail = detail(bv, ownerMid: owner)
+        ..related = [related]
+        ..changed();
+      await frames(tester);
+      final name = find.byKey(const ValueKey('related-uploader'));
+      // Mid-screen: 简介's room lets it scroll the row to the top, under the box.
+      unawaited(Scrollable.ensureVisible(tester.element(name), alignment: 0.5));
+      await frames(tester);
+
+      await tester.tap(name);
+      await frames(tester);
+      expect((sheet(tester).uploader?.mid, sheet(tester).uploader?.name), (42, '相关UP主'));
+      expect(spaceApi.calls.first, 'profile mid=42');
+      expect(api.calls, contains('uploaderCard mid=42'), reason: 'not the page\'s uploader, so its 关注 is asked');
+      expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.bvid, bv);
+
+      unawaited(nav.currentState!.maybePop());
+      await frames(tester, 20);
+      expect(sheet(tester).isOpen, isFalse);
+      await tester.tap(find.text('相关视频'));
+      await frames(tester, 20);
+      expect(find.byType(VideoPage, skipOffstage: false), findsOneWidget);
+      expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.bvid, 'BV1relatedup');
+      await back(tester);
+      expect(find.byType(VideoPage), findsNothing);
+    });
+
     testWidgets('a card opens its video in the page\'s place; back goes to what the page was opened from',
         (tester) async {
       replaceOnOpen();
@@ -3737,8 +3869,734 @@ void main() {
       expect(find.byType(VideoPage), findsNothing);
       expect(nav.currentState!.canPop(), isFalse);
     });
+
+    group('over 竖屏 (181)', () {
+      final video = find.byKey(const ValueKey('fake-video'));
+      const room = Rect.fromLTRB(0, VerticalSheetTheme.pictureTop, 440, VerticalSheetTheme.pictureBottom);
+
+      bool chromeShown(WidgetTester tester) => tester
+          .widget<Visibility>(find.ancestor(of: find.byType(VerticalChrome), matching: find.byType(Visibility)).first)
+          .visible;
+
+      /// 181's 9:16 video in 竖屏, its uploader [owner]; the uploader's tap as the 竖屏 chrome makes it.
+      Future<void Function(UploaderRef)> vertical(WidgetTester tester, {(int, int) shape = (1080, 1920)}) async {
+        pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+        await opened(tester, vertical: shape.$2 > shape.$1);
+        sessions.single
+          ..videoShape = (width: shape.$1, height: shape.$2)
+          ..detail = detail(bv, ownerMid: owner)
+          ..changed();
+        await tester.pump();
+        await rotate(tester, Presentation.vertical);
+        final open = UploaderTap.maybeOf(tester.element(find.byType(VerticalChrome)));
+        expect(open, isNotNull, reason: "竖屏's controls sit under the page's UploaderTap");
+        return open!;
+      }
+
+      testWidgets('the uploader opens the sheet at 947 px, the picture shrinking into the room above it with the '
+          'controls gone; a tap above it closes it and the picture comes back', (tester) async {
+        await host(tester, pageApi: api, spaceApi: spaceApi);
+        final open = await vertical(tester);
+        final band = tester.getRect(video);
+        expect(band, const Rect.fromLTWH(0, 0, 440, 926));
+        expect(chromeShown(tester), isTrue);
+
+        open(const UploaderRef(mid: owner, name: 'UP主'));
+        await tester.pump();
+        await tester.pump(UploaderSheetTheme.rise ~/ 2);
+        final midway = tester.getRect(video);
+        expect(midway.top, inExclusiveRange(0, room.top), reason: 'on its way with the sheet');
+        expect(midway.bottom, inExclusiveRange(room.bottom, band.bottom));
+        expect(chromeShown(tester), isFalse);
+        await frames(tester);
+        expect(sheet(tester).isOpen, isTrue);
+        expect(orientation.presentation, Presentation.vertical, reason: 'no trip to the space');
+        expect(tester.getRect(find.byKey(const ValueKey('uploader-sheet'))).top, closeTo(947 / 3, 0.001));
+        expect(tester.getRect(video), room, reason: 'the player fits the picture into it: 181 at 449-871 px');
+        expect(chromeShown(tester), isFalse);
+        expect(find.byType(UploaderVideoCard), findsWidgets);
+        expect(canPop(tester), isFalse);
+
+        await tester.tapAt(const Offset(300, 200));
+        await tester.pump();
+        expect(sheet(tester).isOpen, isFalse);
+        expect(sessions.single.calls, isNot(contains('togglePlay')), reason: 'the sheet took the tap, not the video');
+        await frames(tester);
+        expect(tester.getRect(video), band);
+        expect(chromeShown(tester), isTrue);
+        expect(find.byType(UploaderSheet), findsNothing);
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      });
+
+      testWidgets('back closes it and stays in 竖屏; turning to landscape closes it with the picture back at once', (
+        tester,
+      ) async {
+        await host(tester, pageApi: api, spaceApi: spaceApi);
+        final open = await vertical(tester, shape: (1920, 1080));
+        final band = tester.getRect(video);
+        expect(band.height, closeTo(956 * BiliMetrics.verticalVideoCentre * 2, 0.01));
+        open(const UploaderRef(mid: owner));
+        await frames(tester);
+        expect(tester.getRect(video), room, reason: 'a wide video fits the same room, by its width');
+
+        unawaited(nav.currentState!.maybePop());
+        await frames(tester, 20);
+        expect(sheet(tester).isOpen, isFalse);
+        expect(orientation.presentation, Presentation.vertical);
+        expect(tester.getRect(video), band);
+
+        open(const UploaderRef(mid: owner));
+        await frames(tester);
+        await rotate(tester, Presentation.landscape);
+        expect(sheet(tester).isOpen, isFalse);
+        expect(tester.getRect(video), const Rect.fromLTWH(0, 0, 956, 440));
+        expect(tester.widget<VideoPlayerArea>(find.byType(VideoPlayerArea)).slide!.value, isNull);
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      });
+
+      testWidgets("rising, the sheet leaves none of the player's touches in the strip above its moving top", (
+        tester,
+      ) async {
+        await host(tester, pageApi: api, spaceApi: spaceApi);
+        final open = await vertical(tester);
+        final drag = ui(tester).storyDrag!;
+        expect(ui(tester).story!.value, isNotNull, reason: "竖屏's feed is up, so a vertical drag would move it");
+        open(const UploaderRef(mid: owner, name: 'UP主'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        // Below where the sheet comes to rest, above where it has got to.
+        const strip = Offset(220, VerticalSheetTheme.sheetTop + 20);
+        expect(tester.getRect(find.byType(UploaderSheet)).top, greaterThan(strip.dy + 200));
+
+        final gesture = await tester.startGesture(strip);
+        for (var i = 0; i < 5; i++) {
+          await gesture.moveBy(const Offset(0, -20));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(drag.moving, isFalse, reason: 'the feed stays put under the sheet');
+        await gesture.up();
+        await tester.tapAt(strip);
+        await tester.pump();
+        expect(sessions.single.calls, isNot(contains('togglePlay')));
+        await frames(tester);
+        expect(drag.moving, isFalse);
+        expect(sheet(tester).isOpen, isTrue);
+
+        sheet(tester).close();
+        await frames(tester);
+        await tester.tapAt(strip);
+        await tester.pump();
+        expect(sessions.single.calls, contains('togglePlay'), reason: 'the player has its touches back');
+        await frames(tester);
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      });
+
+      testWidgets("the uploader's tap while the page moves between videos opens nothing", (tester) async {
+        await host(tester, pageApi: api, spaceApi: spaceApi);
+        final open = await vertical(tester);
+        final drag = ui(tester).storyDrag!;
+        drag
+          ..start()
+          ..update(-100);
+        await tester.pump();
+        open(const UploaderRef(mid: owner, name: 'UP主'));
+        await tester.pump();
+        expect(sheet(tester).isOpen, isFalse, reason: 'under the finger');
+        drag.end(0);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(drag.settling, isTrue);
+        open(const UploaderRef(mid: owner, name: 'UP主'));
+        await tester.pump();
+        expect(sheet(tester).isOpen, isFalse, reason: "settling, the row tapped may be the old video's");
+
+        await frames(tester);
+        expect(drag.moving, isFalse);
+        open(const UploaderRef(mid: owner, name: 'UP主'));
+        await frames(tester);
+        expect(sheet(tester).isOpen, isTrue, reason: 'at rest it opens');
+        sheet(tester).close();
+        await frames(tester);
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      });
+
+      testWidgets('181 look-alike: the page as the phone draws it, saved for tools/screen_diff.py', (tester) async {
+        final saved = BiliFonts.family;
+        addTearDown(() => BiliFonts.family = saved);
+        await tester.runAsync(loadSystemFontStandIns);
+        final picture = ValueNotifier<Rect?>(null);
+        addTearDown(picture.dispose);
+        spaceApi = FakeSpaceApi(
+          profileFor: (mid) => SpaceProfile(
+            mid: mid,
+            name: '枫泽雨畔',
+            face: '',
+            fans: 428000,
+            videoCount: 210,
+            likes: 11295000,
+          ),
+          videoList: [
+            for (final (i, title) in _sheet181.indexed)
+              SpaceVideo(
+                aid: i + 1,
+                bvid: i == 0 ? bv : 'BV181video$i',
+                title: title.$1,
+                cover: '',
+                duration: title.$2,
+                play: title.$3,
+                publishedText: title.$4,
+              ),
+          ],
+        );
+        await host(
+          tester,
+          pageApi: api,
+          spaceApi: spaceApi,
+          theme: appTheme(),
+          // The native view's picture as AVPlayer fits it: 181's 9:16 frame, black but for its picture in the middle.
+          wrap: (app) => RepaintBoundary(
+            key: const ValueKey('screen'),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                app,
+                ValueListenableBuilder(
+                  valueListenable: picture,
+                  builder: (context, rect, _) => rect == null
+                      ? const SizedBox.shrink()
+                      : Positioned.fromRect(
+                          rect: rect,
+                          child: const IgnorePointer(
+                            child: Center(
+                              child: AspectRatio(
+                                aspectRatio: 9 / 16,
+                                child: Center(
+                                  child: AspectRatio(
+                                    aspectRatio: 1320 / 1272,
+                                    child: ColoredBox(color: Color(0xFF8E8460)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        );
+        BiliFonts.family = BiliFonts.system;
+        final open = await vertical(tester);
+        showAsPhone(tester);
+        await tester.pump();
+        open(const UploaderRef(mid: owner, name: '枫泽雨畔'));
+        await frames(tester, 20);
+        picture.value = tester.getRect(video);
+        await tester.pump();
+
+        final shots = Platform.environment['BILIFAST_SHOTS'];
+        if (shots != null) await saveShot(tester, find.byKey(const ValueKey('screen')), '$shots/vertical-181-page.png');
+        expect(tester.getRect(find.byKey(const ValueKey('uploader-sheet'))).top, closeTo(947 / 3, 0.001));
+        expect(find.text('枫泽雨畔'), findsWidgets);
+        sheet(tester).close();
+        await frames(tester);
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      });
+    });
+  });
+
+  group("竖屏's swipe feed", () {
+    /// Each feed the page made, with the playback it was made for; a move opens the entry on it as the app's feed does.
+    late List<({FakeStoryFeed feed, PagePlayback playback})> made;
+    late List<StoryEntry> entries;
+
+    setUp(() {
+      made = [];
+      entries = [storyEntry(bv), storyEntry('BV1next000001', cover: cover), storyEntry('BV1third00001')];
+      createStory = (playback) {
+        final feed = FakeStoryFeed(
+          List.of(entries),
+          onMove: (entry) => playback.openOnPage(entry.bvid, cid: entry.cid, source: entry.source),
+        );
+        made.add((feed: feed, playback: playback));
+        return feed;
+      };
+      addTearDown(() => createStory = pageStoryFeed);
+    });
+
+    Future<void> enter(WidgetTester tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester, vertical: true);
+      await rotate(tester, Presentation.vertical);
+    }
+
+    /// A swipe as the gesture layer hands it over: about 100 pt in 0.1 s, let go at speed.
+    Future<void> swipeUp(WidgetTester tester) async {
+      final drag = ui(tester).storyDrag!;
+      drag.start();
+      for (var i = 0; i < 6; i++) {
+        drag.update(-100 / 6);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      drag.end(-1500);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    testWidgets('entering 竖屏 begins the feed from the playing video; leaving it ends the feed, on the video swiped to',
+        (tester) async {
+      await enter(tester);
+      expect(made, hasLength(1));
+      final (:feed, playback: storyPlayback) = made.single;
+      expect(ui(tester).story!.value, same(feed));
+      expect(storyPlayback.story, same(feed));
+
+      await swipeUp(tester);
+      expect(feed.moves, [1]);
+      ui(tester).clean!.value = true;
+      await rotate(tester, Presentation.inline);
+      expect(ui(tester).story!.value, isNull);
+      expect(storyPlayback.story, isNull);
+      expect(feed.disposed, isTrue);
+      expect(ui(tester).clean!.value, isFalse);
+      expect(ui(tester).storyDrag!.moving, isFalse);
+      expect(storyPlayback.bvid, 'BV1next000001', reason: 'the video swiped to stays on the page');
+
+      await rotate(tester, Presentation.vertical);
+      expect(made, hasLength(2), reason: 'a new feed from the video playing now');
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets("a wide video's turn to landscape and back keeps its feed", (tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      await rotate(tester, Presentation.vertical);
+      final feed = made.single.feed;
+      await rotate(tester, Presentation.landscape);
+      expect(ui(tester).story!.value, same(feed));
+      await rotate(tester, Presentation.vertical);
+      expect(made, hasLength(1));
+      expect(feed.disposed, isFalse);
+      await rotate(tester, Presentation.inline);
+      expect(feed.disposed, isTrue);
+      await back(tester);
+    });
+
+    testWidgets('the small player and landscape full screen opened from it have no feed', (tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      expect(ui(tester).story!.value, isNull);
+      await rotate(tester, Presentation.landscape);
+      expect(ui(tester).story!.value, isNull);
+      expect(made, isEmpty);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('a swipe up opens the next video on the page, turns 清屏 off and holds its still until it plays',
+        (tester) async {
+      // The canned view answers every video as this one, so the next entry is the same video again.
+      entries = [storyEntry(bv), storyEntry(bv, cover: cover), storyEntry('BV1third00001')];
+      await enter(tester);
+      final (:feed, playback: storyPlayback) = made.single;
+      ui(tester).clean!.value = true;
+      final opens = controllers.length;
+
+      final drag = ui(tester).storyDrag!;
+      drag
+        ..start()
+        ..update(-300);
+      await tester.pump();
+      final still = find.descendant(
+        of: find.byType(StoryNeighbours),
+        matching: find.byWidgetPredicate((widget) => widget is RemoteImage && widget.url == cover),
+      );
+      expect(tester.getRect(still).top, greaterThan(956 - 300), reason: "the next video's still, under the screen");
+      expect(tester.getRect(find.byKey(const ValueKey('fake-video'))).top, -300, reason: 'the picture follows');
+      drag.end(-1500);
+      await frames(tester, 5);
+      expect(feed.moves, [1]);
+      expect(drag.moving, isFalse);
+      expect(ui(tester).clean!.value, isFalse);
+      expect(controllers, hasLength(opens), reason: 'on the same controller');
+      expect(storyPlayback.story, same(feed));
+      expect(tester.getRect(still).top, greaterThanOrEqualTo(0), reason: 'held in its band');
+      expect(tester.getRect(still).bottom, lessThanOrEqualTo(956));
+
+      await frames(tester, 20);
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      await frames(tester, 2);
+      expect(controller.hasPlayed, isTrue);
+      expect(still, findsNothing, reason: 'the video shows once its first frame is in');
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('下一个视频 and 上一个视频 move the page for VoiceOver and the test tool', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await enter(tester);
+      final feed = made.single.feed;
+      final node = find.semantics.byPredicate(
+        (node) => node.getSemanticsData().customSemanticsActionIds?.isNotEmpty ?? false,
+      );
+      void perform(String label) => tester.semantics.customAction(node, CustomSemanticsAction(label: label));
+      perform('下一个视频');
+      await frames(tester, 6);
+      expect(feed.moves, [1]);
+      perform('上一个视频');
+      await frames(tester, 6);
+      expect(feed.moves, [1, 0]);
+      await rotate(tester, Presentation.inline);
+      expect(node, findsNothing);
+      semantics.dispose();
+      await back(tester);
+    });
+
+    testWidgets('back from 竖屏 ends its feed, and the page leaves with none', (tester) async {
+      await enter(tester);
+      final (:feed, playback: storyPlayback) = made.single;
+      await back(tester);
+      expect(feed.disposed, isTrue, reason: 'back turns to the small player first');
+      expect(storyPlayback.story, isNull);
+      await back(tester);
+      expect(find.byType(VideoPage), findsNothing);
+      expect(made, hasLength(1));
+    });
+
+    /// A finger on the real gesture layer, put down at [from] and moved [by] over [steps] frames, still down.
+    Future<TestGesture> fingerDrag(
+      WidgetTester tester, {
+      required Offset from,
+      required Offset by,
+      int steps = 12,
+    }) async {
+      final gesture = await tester.startGesture(from);
+      for (var i = 0; i < steps; i++) {
+        await gesture.moveBy(by / steps.toDouble());
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return gesture;
+    }
+
+    testWidgets('a real finger on the gesture layer moves to the next video and back', (tester) async {
+      await enter(tester);
+      final feed = made.single.feed;
+      expect(find.byType(PlayerGestureLayer), findsOneWidget);
+      await tester.timedDragFrom(const Offset(250, 650), const Offset(0, -300), const Duration(milliseconds: 150));
+      await frames(tester, 6);
+      expect(feed.moves, [1]);
+      expect(ui(tester).storyDrag!.moving, isFalse);
+      await tester.timedDragFrom(const Offset(250, 300), const Offset(0, 300), const Duration(milliseconds: 150));
+      await frames(tester, 6);
+      expect(feed.moves, [1, 0]);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('a touch cancelled past half the screen goes back and opens nothing', (tester) async {
+      await enter(tester);
+      final feed = made.single.feed;
+      final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -600));
+      final drag = ui(tester).storyDrag!;
+      expect(drag.offset, lessThan(-956 / 2));
+      await gesture.cancel();
+      await frames(tester, 6);
+      expect(feed.moves, isEmpty);
+      expect(drag.moving, isFalse);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets("a wide video turned to landscape mid-drag past half moves nothing, and the finger's lift neither",
+        (tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      await rotate(tester, Presentation.vertical);
+      final feed = made.single.feed;
+      final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -600));
+      expect(ui(tester).storyDrag!.offset, lessThan(-956 / 2));
+      screen(tester, landscape, landscapeInsets);
+      orientation.enterLandscape();
+      await frames(tester, 2);
+      await tester.pump(RotationTheme.grow);
+      expect(ui(tester).storyDrag!.moving, isFalse, reason: 'the page is back where it was');
+      await gesture.up();
+      await frames(tester, 6);
+      expect(feed.moves, isEmpty);
+      expect(ui(tester).story!.value, same(feed), reason: 'the feed is kept through the turn');
+      expect(ui(tester).storyDrag!.moving, isFalse);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('a page torn down under a finger goes quietly: the gesture layer finds its drag already at rest',
+        (tester) async {
+      await enter(tester);
+      final drag = ui(tester).storyDrag!;
+      final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -200));
+      expect(drag.dragging, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      expect(find.byType(VideoPage), findsNothing);
+      await gesture.up();
+    });
+
+    testWidgets('leaving 竖屏 for the small player mid-drag past half opens nothing', (tester) async {
+      await enter(tester);
+      final feed = made.single.feed;
+      final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -600));
+      orientation.exitToInline();
+      await frames(tester, 2);
+      await gesture.up();
+      await frames(tester, 6);
+      expect(feed.moves, isEmpty);
+      expect(feed.disposed, isTrue);
+      expect(ui(tester).storyDrag!.moving, isFalse);
+      await back(tester);
+    });
+
+    testWidgets('a swipe straight after the slide into 竖屏 begins', (tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester, vertical: true);
+      orientation.enterVertical();
+      await tester.pump();
+      await tester.pump(VerticalEnterTheme.enter + const Duration(microseconds: 1));
+      final feed = made.single.feed;
+      final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -120), steps: 4);
+      expect(ui(tester).storyDrag!.offset, lessThan(-100), reason: 'the page follows from the first drag');
+      await gesture.moveBy(const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.up();
+      await frames(tester, 6);
+      expect(feed.moves, [1]);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets("the video swiped to draws its entry's title until its own details are in", (tester) async {
+      await enter(tester);
+      sessions.single
+        ..detail = detail(bv)
+        ..title = '测试视频'
+        ..changed();
+      await tester.pump();
+      Finder title(String text) => find.descendant(
+        of: find.byKey(const ValueKey('vertical-title')),
+        matching: find.textContaining(text, findRichText: true),
+      );
+      expect(title('测试视频'), findsWidgets);
+      await swipeUp(tester);
+      expect(made.single.feed.moves, [1]);
+      expect(title('视频 BV1next000001'), findsWidgets);
+      expect(title('测试视频'), findsNothing);
+      sessions.single
+        ..detail = detail('BV1next000001')
+        ..title = '测试视频'
+        ..changed();
+      await tester.pump();
+      expect(title('测试视频'), findsWidgets);
+      expect(title('视频 BV1next000001'), findsNothing);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('a locked 2× ends once a swipe has opened the next video', (tester) async {
+      await enter(tester);
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      await tester.pump();
+      final lock = ui(tester).speedLock!;
+      final hold = await tester.startGesture(const Offset(250, 600));
+      await tester.pump(PlayerGestureLayer.holdDelay + const Duration(milliseconds: 50));
+      expect(lock.value, SpeedLockPhase.holding);
+      await hold.moveTo(const Offset(250, 945));
+      await tester.pump();
+      expect(lock.value, SpeedLockPhase.armed);
+      await hold.up();
+      await tester.pump();
+      expect(lock.value, SpeedLockPhase.locked);
+      expect(sessions.single.calls.where((call) => call == 'speedUp false'), isEmpty);
+
+      await tester.timedDragFrom(const Offset(250, 650), const Offset(0, -300), const Duration(milliseconds: 150));
+      await frames(tester, 6);
+      expect(made.single.feed.moves, [1]);
+      // The page's session says so once the next video is in, as the real one does.
+      sessions.single
+        ..part = const core.VideoPage(cid: p2, page: 1, part: '', duration: 60)
+        ..changed();
+      await tester.pump();
+      expect(lock.value, SpeedLockPhase.off);
+      expect(sessions.single.calls, contains('speedUp false'));
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+  });
+
+  group('the way into 竖屏 and out (187)', () {
+    late List<FakeStoryFeed> made;
+
+    setUp(() {
+      made = [];
+      createStory = (playback) {
+        final feed = FakeStoryFeed([storyEntry(bv), storyEntry('BV1next000001')]);
+        made.add(feed);
+        return feed;
+      };
+      addTearDown(() => createStory = pageStoryFeed);
+    });
+
+    final video = find.byKey(const ValueKey('fake-video'));
+    const box = Rect.fromLTWH(0, 62, 440, 440 / BiliMetrics.videoAspect);
+    const band = Rect.fromLTWH(0, 0, 440, 956 * BiliMetrics.verticalVideoCentre * 2);
+    // 187's video is 4:3: its picture in the band is 330 tall, centred.
+    final place = Rect.fromCenter(center: band.center, width: 440, height: 330);
+
+    /// A wide 4:3 video, loaded on the small player.
+    Future<Element> opened43(WidgetTester tester) async {
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await opened(tester);
+      sessions.single
+        ..videoShape = (width: 1440, height: 1080)
+        ..changed();
+      await tester.pump();
+      expect(tester.getRect(video), box);
+      return tester.element(video);
+    }
+
+    bool shown(WidgetTester tester, Type chrome) => tester
+        .widget<Visibility>(find.ancestor(of: find.byType(chrome), matching: find.byType(Visibility)).first)
+        .visible;
+
+    Rect between(Rect from, Rect to, Curve curve, double t) => Rect.lerp(from, to, curve.transform(t))!;
+
+    void near(Rect actual, Rect expected) {
+      expect(actual.top, closeTo(expected.top, 0.01));
+      expect(actual.bottom, closeTo(expected.bottom, 0.01));
+      expect(actual.width, 440);
+    }
+
+    testWidgets('going in, the body goes black at once and the picture slides down to its place; the controls come '
+        'when it lands', (tester) async {
+      final element = await opened43(tester);
+      orientation.enterVertical();
+      await tester.pump();
+      expect(find.byType(PageTabRow), findsNothing, reason: 'the body is black from the first frame');
+      expect(area(tester), const Rect.fromLTWH(0, 0, 440, 956));
+      expect(tester.getRect(video), box);
+      expect(shown(tester, VerticalChrome), isFalse);
+      expect(made, hasLength(1), reason: 'the feed begins with 竖屏, as before');
+
+      const enter = VerticalEnterTheme.enter;
+      var elapsed = Duration.zero;
+      for (final t in [0.25, 0.5, 0.75]) {
+        final at = enter * t;
+        await tester.pump(at - elapsed);
+        elapsed = at;
+        near(tester.getRect(video), between(box, place, VerticalEnterTheme.enterCurve, t));
+        expect(shown(tester, VerticalChrome), isFalse, reason: 'no controls until it lands');
+        expect(find.byType(PageTabRow), findsNothing);
+      }
+      // The controller lands on the frame after its last one.
+      await tester.pump(enter - elapsed + const Duration(microseconds: 1));
+      expect(tester.getRect(video), band, reason: 'landed: the video takes its band, the picture where it slid to');
+      expect(shown(tester, VerticalChrome), isTrue);
+      expect(identical(tester.element(video), element), isTrue, reason: 'the native view is the same throughout');
+
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('coming out, the body is there at once and the picture slides back up into the box', (tester) async {
+      final element = await opened43(tester);
+      await rotate(tester, Presentation.vertical);
+      final feed = made.single;
+      orientation.exitToInline();
+      await tester.pump();
+      expect(find.byType(PageTabRow), findsOneWidget, reason: 'the body is there from the first frame');
+      expect(feed.disposed, isTrue, reason: 'the feed ends with 竖屏, as before');
+      near(tester.getRect(video), place);
+      expect(area(tester), Rect.fromLTRB(0, 0, 440, place.bottom), reason: 'black only down to the picture');
+      expect(shown(tester, PortraitControls), isFalse);
+
+      const exit = VerticalEnterTheme.exit;
+      var elapsed = Duration.zero;
+      for (final t in [0.1, 0.5, 0.9]) {
+        final at = exit * t;
+        await tester.pump(at - elapsed);
+        elapsed = at;
+        final expected = between(place, box, VerticalEnterTheme.exitCurve, t);
+        near(tester.getRect(video), expected);
+        expect(area(tester).bottom, closeTo(expected.bottom > box.bottom ? expected.bottom : box.bottom, 0.01));
+        expect(find.byType(PageTabRow), findsOneWidget);
+      }
+      await tester.pump(exit - elapsed + const Duration(microseconds: 1));
+      expect(tester.getRect(video), box);
+      expect(area(tester), box);
+      expect(shown(tester, PortraitControls), isTrue);
+      expect(identical(tester.element(video), element), isTrue);
+      await back(tester);
+    });
+
+    testWidgets('under Reduce Motion it jumps both ways', (tester) async {
+      await opened43(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pump();
+      orientation.enterVertical();
+      await tester.pump();
+      expect(tester.getRect(video), band);
+      expect(shown(tester, VerticalChrome), isTrue);
+      orientation.exitToInline();
+      await tester.pump();
+      expect(tester.getRect(video), box);
+      expect(area(tester), box);
+      expect(shown(tester, PortraitControls), isTrue);
+      await back(tester);
+    });
+
+    testWidgets("a wide video's 横屏全屏 from 竖屏 and back turns as before, with no slide", (tester) async {
+      await opened43(tester);
+      await rotate(tester, Presentation.vertical);
+      screen(tester, landscape, landscapeInsets);
+      orientation.enterLandscape();
+      await tester.pump();
+      await tester.pump(VerticalEnterTheme.exit ~/ 2);
+      expect(tester.widget<VideoPlayerArea>(find.byType(VideoPlayerArea)).slide!.value, isNull);
+      await tester.pump(RotationTheme.grow);
+      expect(area(tester), const Rect.fromLTWH(0, 0, 956, 440));
+      screen(tester, portrait, portraitInsets);
+      orientation.enterVertical();
+      await tester.pump();
+      await tester.pump(VerticalEnterTheme.enter ~/ 2);
+      expect(tester.widget<VideoPlayerArea>(find.byType(VideoPlayerArea)).slide!.value, isNull);
+      await tester.pump(RotationTheme.grow);
+      expect(tester.getRect(video), band);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
   });
 }
+
+/// 181's sheet: each video's title, length, plays and date.
+const _sheet181 = [
+  ('这就是我要抓的因缘精灵吗', 78, 453000, '11月8日'),
+  ('对的对的，全部梭哈', 78, 200000, '11月1日'),
+  ('这汤烧心', 168, 28000, '10月17日'),
+  ('诶！总有一个宇宙....', 72, 1516000, '10月2日'),
+  ('此事亦有记载', 155, 59000, '10月1日'),
+  ('嘉豪汤姆', 141, 45000, '5月3日'),
+];
 
 /// A related video without a cover to download.
 VideoCard quietCard(String bvid) => VideoCard(
@@ -3776,10 +4634,10 @@ VideoDetail detail(String bvid, {int aid = 1, int reply = 0, int ownerMid = 0}) 
   redirectURL: null,
 );
 
-VideoCard card(String bvid) => VideoCard(
+VideoCard card(String bvid, {int cid = 3}) => VideoCard(
   aid: 2,
   bvid: bvid,
-  cid: 3,
+  cid: cid,
   title: '相关视频',
   cover: cover,
   duration: 60,

@@ -1,18 +1,21 @@
 import 'dart:io';
 
-import 'package:bili_core/api.dart';
+import 'package:bili_core/api.dart' hide RichText;
 import 'package:bilifast/dynamic/card/dynamic_card.dart';
 import 'package:bilifast/dynamic/card/dynamic_open.dart';
 import 'package:bilifast/dynamic/card/dynamic_repost.dart';
+import 'package:bilifast/shared/theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/look_alike.dart';
 import 'card_host.dart';
 
-/// The cards as KaiC's iPhone draws them (127, 128, 135, 136, 139, and 132's repost block on the post page), under the
-/// system font, 440 wide at 3×. With BILIFAST_SHOTS naming a folder outside the repo, each card's shot is saved there
-/// for tools/screen_diff.py. Names and words are made up, of the screenshots' lengths and scripts.
+/// The cards as KaiC's iPhone draws them (127, 128, 135, 136, 139, 29's long picture in a repost, and 132's repost
+/// block on the post page), under the system font, 440 wide at 3×. With BILIFAST_SHOTS naming a folder outside the
+/// repo, each card's shot is saved there for tools/screen_diff.py. Names and words are made up, of the screenshots'
+/// lengths and scripts.
 void main() {
   const author127 = DynamicAuthor(
     mid: 11,
@@ -29,6 +32,14 @@ void main() {
     face: '',
     pubTime: '4小时前',
     pubAction: '发布了动态视频',
+    vipPink: true,
+    verify: DynamicVerify.organisation,
+  );
+  const author29 = DynamicAuthor(
+    mid: 17,
+    name: '演示星河列车',
+    face: '',
+    pubTime: '50分钟前',
     vipPink: true,
     verify: DynamicVerify.organisation,
   );
@@ -152,6 +163,36 @@ void main() {
       ),
       stat: const DynamicStat(forward: 12, comment: 1370, like: 17000),
     ),
+    '29': post(
+      'a29',
+      kind: DynamicKind.forward,
+      author: author29,
+      nodes: const [
+        DynamicTextNode('恭喜'),
+        DynamicMentionNode('@演示名', mid: 18),
+        DynamicMentionNode('@测试者', mid: 19),
+        DynamicMentionNode('@WYZQMXYY', mid: 20),
+        DynamicTextNode('等10位同学中奖，已私信通知，详情请点击抽奖查看。'),
+      ],
+      original: post(
+        'o29',
+        kind: DynamicKind.draw,
+        author: author29,
+        nodes: const [
+          DynamicBadgeNode('互动抽奖', kind: 'lottery'),
+          DynamicTextNode(' '),
+          DynamicTopicNode('#演示星河列车#'),
+          DynamicTextNode(' '),
+          DynamicTopicNode('#测试话题写到第二个#'),
+          DynamicTextNode(' '),
+          DynamicTopicNode('#演示：星河列车创作者激励计划#'),
+          DynamicTextNode('\n\n亲爱的旅行者：\n演示活动的说明文字，还有好几行没有写完'),
+        ],
+        folded: true,
+        major: const DynamicPictures(pictures: [DynamicPicture(url: '', width: 1080, height: 7000)]),
+      ),
+      stat: const DynamicStat(forward: 10, comment: 97, like: 1430),
+    ),
   };
 
   testWidgets('the cards under the system font, 440 wide at 3×', (tester) async {
@@ -211,6 +252,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('... 全文', findRichText: true), findsWidgets);
     expect(find.textContaining('... 展开', findRichText: true), findsOneWidget);
+    expect(find.text('长图'), findsOneWidget);
     final shots = Platform.environment['BILIFAST_SHOTS'];
     if (shots == null) return;
     for (final key in [...cards.keys, '132-block']) {
@@ -218,6 +260,60 @@ void main() {
       await tester.pump();
       await saveShot(tester, find.byKey(ValueKey('shot-$key')), '$shots/dynamic-$key-ours.png');
     }
+  });
+
+  testWidgets('243: a repost whose second line ends in an emote, in 深色模式', (tester) async {
+    const author = DynamicAuthor(
+      mid: 21,
+      name: '演示是我了_DemoGaming',
+      face: '',
+      pubTime: '1小时前',
+      vipPink: true,
+      verify: DynamicVerify.personal,
+    );
+    BiliTheme.dark = true;
+    await pumpCardHost(
+      tester,
+      RepaintBoundary(
+        key: const ValueKey('shot-243'),
+        child: DynamicCard(
+          item: post(
+            'a243',
+            kind: DynamicKind.forward,
+            author: author,
+            nodes: const [
+              DynamicTextNode('演示文字每周写一次还是简单的测试啊，选一个样例貌似也还不是很必要，可惜我这段文字为什么没进名单'),
+              DynamicEmojiNode('[笑]', url: 'https://i0.hdslb.com/bfs/emote/look-alike.png'),
+            ],
+            original: post(
+              'o243',
+              kind: DynamicKind.video,
+              author: author,
+              nodes: const [],
+              major: const DynamicVideo(
+                aid: 4,
+                bvid: 'BV1look00243',
+                title: '演示视频标题文字',
+                cover: '',
+                durationText: '12:34',
+                duration: 754,
+                plays: '1.2万',
+                danmaku: '56',
+              ),
+            ),
+          ),
+        ),
+      ),
+      systemFont: true,
+    );
+    showAsPhone(tester, dark: true);
+    await tester.pump();
+    final text = find.byKey(const ValueKey('dynamic-text-a243'));
+    final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)).first);
+    double top(int at) => paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
+    expect(top(24) - top(0), closeTo(29, 0.01), reason: "the emote's line, 29 under the first as on 243");
+    final shots = Platform.environment['BILIFAST_SHOTS'];
+    if (shots != null) await saveShot(tester, find.byKey(const ValueKey('shot-243')), '$shots/dynamic-243-dark-ours.png');
   });
 
   testWidgets("⋮'s sheet (137) under the system font", (tester) async {
@@ -235,5 +331,33 @@ void main() {
     expect(find.text('取消关注'), findsOneWidget);
     final shots = Platform.environment['BILIFAST_SHOTS'];
     if (shots != null) await saveShot(tester, find.byKey(screen), '$shots/dynamic-137-ours.png');
+  });
+
+  testWidgets("a video post's ⋮ sheet (263) and 取消关注's alert under the system font", (tester) async {
+    const screen = ValueKey('screen');
+    await pumpCardHost(tester, DynamicCard(item: cards['128']!), systemFont: true, screen: screen);
+    showAsPhone(tester);
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(DynamicCard));
+      for (final asset in [
+        DynamicArt.watchLater,
+        DynamicArt.autoplayOff,
+        DynamicArt.share,
+        DynamicArt.unfollow,
+        DynamicArt.report,
+      ]) {
+        await precacheImage(AssetImage(asset), context);
+      }
+    });
+    await tester.tap(find.byKey(const ValueKey('dynamic-more')));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const ValueKey('dynamic-more-watchLater'))).top, 617, reason: '263: 1851 px down');
+    final shots = Platform.environment['BILIFAST_SHOTS'];
+    if (shots != null) await saveShot(tester, find.byKey(screen), '$shots/dynamic-263-sheet-ours.png');
+
+    await tester.tap(find.byKey(const ValueKey('dynamic-more-unfollow')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dynamic-unfollow')), findsOneWidget);
+    if (shots != null) await saveShot(tester, find.byKey(screen), '$shots/dynamic-263-alert-ours.png');
   });
 }

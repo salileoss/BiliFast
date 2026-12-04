@@ -134,6 +134,12 @@ final class IosPlayer implements BiliPlayer {
   }
 
   @override
+  Future<void> setForwardBuffer(Duration ahead) async {
+    _check();
+    await _host.setForwardBuffer(nativeId, ahead.inMilliseconds / 1000);
+  }
+
+  @override
   Future<void> startPictureInPicture() async {
     _check();
     if (capabilities.pictureInPicture) await _host.startPiP(nativeId);
@@ -155,6 +161,29 @@ final class IosPlayer implements BiliPlayer {
   Future<void> setRestorable(bool restorable) async {
     _check();
     if (capabilities.pictureInPicture) await _host.setRestorable(nativeId, restorable);
+  }
+
+  @override
+  Future<void> setBackgroundPlayback(bool enabled) async {
+    _check();
+    await _host.setBackgroundPlayback(nativeId, enabled);
+  }
+
+  @override
+  Future<void> setNowPlaying(NowPlayingInfo? info) async {
+    _check();
+    await _host.setNowPlaying(
+      nativeId,
+      info == null
+          ? null
+          : NativeNowPlaying(
+              title: info.title,
+              artist: info.artist,
+              artworkPath: info.artworkPath,
+              hasPrevious: info.hasPrevious,
+              hasNext: info.hasNext,
+            ),
+    );
   }
 
   @override

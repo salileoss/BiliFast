@@ -1,108 +1,129 @@
 # Borrowed assets
 
-`images/paycoins/` (the coin dialog's crates, coins, arrows and 22娘), `images/noface.jpeg` (Bilibili's default
-avatar) and `fonts/custom_icon.ttf` (the 弹 toggles and a few other glyphs) come from PiliPlus (`D:\Repos\Apps\PiliPlus`, GPL-3.0) at `bb2d86ca`, taken as files for this
-personal-use app on KaiC's call (2026-10-17, widened 2026-10-19 to any asset PiliPlus has that the official look
-needs). No PiliPlus code is copied. `fonts/MiSans-Regular.ttf` is Xiaomi's MiSans.
+The art in this folder is not covered by the repository's GPL-3.0 license. The official app's art belongs to
+Bilibili; it is used here only so a personal, non-commercial client looks like the official app. Everything else the
+app shows is drawn in code, apart from `app_icons/`: BiliFast's own home screen icons, shown small in 设置 → 应用图标.
 
-`images/loading/tv_1.webp` to `tv_4.webp` (the 小电视 that refreshes lists and loads pages) and
-`lottie/player_loading_tv.json` (the player's pink 正在缓冲 TV) come from the official Bilibili Android app 8.43.0's
-APK, which KaiC downloaded for them (2026-10-21): `indicatorFrame1-4.webp` of its pull-to-refresh resources and
-`assets/player_loading_tv.json`, unchanged. The APK itself stays in `local/`.
+## From PiliPlus
 
-`lottie/player_seek_bar_tv_1.json` (the seek bar's TV, its eyes sliding from left to right across the animation) and
-`lottie/player_seek_bar_tv_2.json` (its blink when the finger lifts) are the same APK's
-`assets/player_seek_bar_tv_1.json` and `_2.json`, unchanged.
-`lottie/story_seek_bar_icon_1.json` and `_2.json` (竖屏's seek bar TV, its #333 body as on 118 and 19) are the same
-APK's `assets/story_seek_bar_icon_1.json` and `_2.json`, unchanged.
+From [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) (GPL-3.0) at `bb2d86ca`, as files. No PiliPlus code is
+used.
 
-`images/loading/cover_placeholder.png` (the faint 小电视 on a cover still loading) is the same APK's vector
-`bili_default_image_tv_2023` (the drawing the iPhone app shows; its `bili_default_image_tv` is an older one), and
-`images/card/stat_play.png` and `stat_danmaku.png` (the 推荐 card's play and danmaku counts) its
-`ic_vector_pegasus_play_count` and `ic_vector_pegasus_danmaku_count`: each drawn white at 3×, cut to its ink and
-sized as KaiC's iPhone recording shows it (39 × 36.33 pt and 13.33 × 11.33 pt), drawn tinted.
+- `images/paycoins/`: the coin dialog's art
+- `images/noface.jpeg`: Bilibili's default avatar
+- `fonts/custom_icon.ttf`: the danmaku toggles and a few other glyphs
 
-`images/player/paused_play.png` (竖屏's ▶ over the paused video, 118) is the same APK's `bili_player_play` (xxhdpi),
-unchanged: a white 小电视 with the ▶ cut out. KaiC's iPhone draws it at the file's own 3× size (80 × 77 pt; its body
-68 pt wide, as on 118) at a quarter of its white, so the video shows through.
+## From the official Bilibili Android app (8.43.0)
 
-`images/player/screen_mode_normal.png` (竖屏's last bottom button for an upright video, 16) is the same APK's vector
-`bili_story_ctrl_normal`, level 0 of its `bili_story_screen_mode_selector` (1 is `bili_story_ctrl_clean`, 2
-`bili_story_ctrl_full`, the corners a wide video shows): an upright phone with two lines beside half a landscape screen
-at 60% white. Drawn white at 3× of its own 24 dp (72 px; 24 pt as 16 measures it) with its stroke alpha and round line
-caps, which `apk_asset.py`'s drawings leave out.
+Taken unchanged:
 
-`images/home/batch_refresh.png` (the ⟳ after 推荐's 刚刚看到这里，点击刷新, 122) is the same APK's
-`ic_promo_index_refresh` (xxhdpi), unchanged: two white arcs with solid arrowheads, the drawing KaiC's iPhone shows (the
-APK's `ic_promo_index_refresh_vector` is a newer one, its arrows open and turning the other way). The iPhone draws it at
-the file's own 3× size, 14.67 pt, tinted pink.
+| File | Original |
+| --- | --- |
+| `images/loading/tv_1.webp` … `tv_4.webp` | `indicatorFrame1.webp` … `indicatorFrame4.webp` |
+| `lottie/player_loading_tv.json` | `assets/player_loading_tv.json` |
+| `lottie/player_seek_bar_tv_1.json`, `_2.json` | `assets/player_seek_bar_tv_1.json`, `_2.json` |
+| `lottie/story_seek_bar_icon_1.json`, `_2.json` | `assets/story_seek_bar_icon_1.json`, `_2.json` |
+| `lottie/feed_like.json` | `assets/inline_click_to_like.json` |
+| `lottie/detail_playing.json` | `assets/theseus_detail_playing.json` |
+| `images/player/paused_play.png` | `bili_player_play` |
+| `images/home/batch_refresh.png` | `ic_promo_index_refresh` |
+| `images/card/inline_muted.png`, `inline_sound.png` | `ic_volumn_inline_switch_off`, `_on` |
+| `images/card/inline_like.png` | `ic_list_inline_dislike` |
+| `images/dynamic/ic_upper_tv_play.png` | `ic_upper_tv_play` |
+| `images/friends/page_status_empty.png` | `ic_page_status_empty` |
+| `images/friends/attention_group.png` | `ic_attention_group` |
+| `images/friends/face_collectible.png` | `ic_tag_nft` |
+| `images/space/banner_sound.webp`, `banner_sound_off.webp` | the digital collection's sound disc |
+| `images/space/banner_collectible.png` | `ic_space_nft_header` |
+| `images/space/banner_region.png` | `ic_nft_icon_ex` |
+| `images/home/hot_share_wechat.png`, `hot_share_moments.png` | `bili_socialize_wx_chat`, `bili_socialize_wx_moment` |
+| `images/home/hot_share_qq.png`, `hot_share_download.png` | `bili_socialize_qq_chat`, `bili_socialize_download` |
+| `images/home/hot_share_watch_later.png` | `ic_hot_share_menu_watch_later` |
+| `images/message/tab_box_system.png`, `tab_box_creator.png` | `ic_im_system_notice`, `ic_im_up_assistant` |
 
-推荐's big card (122-126) takes the same APK's inline player art, each unchanged: `images/card/inline_muted.png` and
-`inline_sound.png` are `ic_volumn_inline_switch_off` and `_on` (xxhdpi, the speaker with its x or its waves, white
-with a faint shadow), drawn 22 pt square, as 126's speaker measures; `images/card/inline_like.png` is
-`ic_list_inline_dislike` (xxhdpi, a filled thumb, the selector `selector_inline_like_button` tints it), drawn so its
-ink is 16.72 pt, as 123's 👍, and tinted #61666D; `lottie/feed_like.json` is `assets/inline_click_to_like.json`, the
-thumb turning pink with its burst of small thumbs that 125 shows on a tap. The cover's ▶ is `images/player/paused_play.png`
-again, its body 46.67 pt wide at 77% of its white (122). 弹 is the player's own drawn glyph: the iPhone shows 弹 on the
-TV where the APK's `ic_danmaku_inline_switch_v2_on` draws lines.
+Bitmaps changed slightly: `images/dynamic/follow_pointer.png` is `dy_ic_indicator_triangle` cropped to its ink, and
+`images/player/pad_end_replay.png` is `ic_endpage_replay_small` at full opacity.
 
-动态 (127-140) takes the same APK's dynamic art (`images/dynamic/`), each a vector drawn white at 3× by
-`tools/apk_asset.py extract … --width 72` for tinting: `dy_ic_arrow_share_line_24` (转发), `dy_ic_bubble_comment_line_24`
-(评论), `dy_ic_hand_thumbsup_line_24` and `_fill_24` (赞, liked), `dy_ic_star_favorite_line_24` (the post page's ⭐). Their
-drawn sizes and greys come from 131, 135 and 140.
-关注 takes `dy_ic_write` (`images/dynamic/follow_write.png`, a vector drawn white at 56 px, ink 18.67 pt, sized from
-127) and `dy_ic_indicator_triangle` (`follow_pointer.png`, the xxhdpi bitmap cut to its 37 × 21 px ink, drawn
-15.67 × 8 pt as 139 shows it).
-The card's other glyphs come from the APK's compose icon font
-(`assets/composeResources/srcs.common.iconfont.generated.resources/font/iconfont.ttf`), named by the `ref_*_500`
-drawables, each drawn white, cut to its ink and scaled to the ink width measured on 127, 131, 135 and 137:
-`more_vertical_fill` (eb0f, 10 px), `gift_lottery_line` (ead2, 47 px), `video_circle_line` (eb7f, 49 px),
-`lock_locked_line` (eaf9, 30 px), `arrow_share_line` (ea3f, 55 px), `person_unfollow_line` (eb30, 52 px),
-`warning_report_triangle_line` (eb89, 56 px). `ic_upper_tv_play` is the APK bitmap unchanged (70% white), drawn 42 pt
-wide at 80% opacity, as 128's TV mark.
+Vector drawables, drawn white as PNGs (by `tools/apk_asset.py`) for tinting:
 
-The iPad page's player (ipad/03, 07, 17) takes the same APK's player art: `images/player/pad_cast_tv.png` (投屏) is
-the vector `biliplayer_ic_topbar_tv` and `pad_previous.png` (⏮) is `bili_mini_player_ctrl_play_prev`, each drawn
-white at 3× by `tools/apk_asset.py extract … --width` 72 and 35 (24 × 19.33 and 11.67 × 13.33 pt, as 03 measures);
-`pad_end_replay.png` (17's 重播, the thick ring with its solid head) is `ic_endpage_replay_small` (xxhdpi), its
-alpha raised from the file's 80% to full, as 17 draws it solid white at 19.5 × 21 pt. 小窗 is the APK's
-`biliplayer_ic_topbar_floatwindow` drawn in code (`FloatWindowPainter`): the extractor fills its stroked paths.
-17's 分享 is the action row's solid arrow (`ActionGlyph.share`), and 全屏 the small player's `FullScreenPainter`.
+| File | Original |
+| --- | --- |
+| `images/loading/cover_placeholder.png` | `bili_default_image_tv_2023` |
+| `images/card/stat_play.png`, `stat_danmaku.png` | `ic_vector_pegasus_play_count`, `ic_vector_pegasus_danmaku_count` |
+| `images/card/up_badge.png` | `ic_info_uploader_name` |
+| `images/player/screen_mode_normal.png`, `screen_mode_clean.png` | `bili_story_ctrl_normal`, `bili_story_ctrl_clean` |
+| `images/player/speed_lock.png` | `biligame_vector_lock_fill` |
+| `images/player/pad_cast_tv.png` | `biliplayer_ic_topbar_tv` |
+| `images/player/pad_previous.png` | `bili_mini_player_ctrl_play_prev` |
+| `images/dynamic/dy_ic_*.png` | the drawables of the same names |
+| `images/dynamic/follow_write.png` | `dy_ic_write` |
+| `images/home/pad_tab_*.png` | `ic_vector_tab_bar_{home,partition,moments,mine}_default` and `_selected` |
+| `images/home/hot_play_counts.png` | `ic_info_play_counts` |
+| `images/message/feed_reply.png` | `ic_bubble_comment_line_v2` |
+| `images/message/feed_like.png`, `feed_liked.png` | `ic_vector_like`, `ic_vector_liked` |
+| `images/message/feed_gear.png` | `vc_mine_login_settings` |
+| `images/message/feed_delete.png` | `biligame_vector_trash_delete_line` |
 
-The iPad's 首页 (ipad/01, 02) takes the same APK's tab bar art, each a vector drawn white at 3× by
-`tools/apk_asset.py extract … --width` for tinting, the width the ink measures on 01: `images/home/pad_tab_home.png`
-and `_selected` (`ic_vector_tab_bar_home_default` / `_selected`, 60 px), `pad_tab_partition.png`
-(`ic_vector_tab_bar_partition_default`, 63 px; its selected file is the same drawing), `pad_tab_moments.png`
-(`ic_vector_tab_bar_moments_default`, 63 px, likewise), `pad_tab_mine.png` and `_selected`
-(`ic_vector_tab_bar_mine_default` / `_selected`, 63 px). The top's scan, its clock with the turning arrow and its
-three-dot bubble are drawn in code (`home_header.dart`'s `_PadGlyphPainter`): the APK has no clock or bubble, and its
-scans don't match 01 (`ic_scan_cast` draws ~2 pt strokes at 01's size where 01's are 1.5, its bar stopping inside the
-brackets where 01's runs 0.7 pt past them; `ic_mine_scan` and `ic_scan` likewise), so the scan is traced on 01:
-corners 15.6 pt apart (stroke centres), 2 pt round, the bar 17.8 pt long and square-ended.
+Glyphs of the app's icon font (`composeResources/.../font/iconfont.ttf`), drawn white as PNGs:
 
-The iPad's full screen (ipad/08, 16) draws its art in code: ⏮ is the APK's vector `bili_player_ctrl_play_previous`
-(`_PreviousPainter`, its 3.5-20.5 ink stretched to 13.7 × 14.5 pt), 小窗 the page player's `FloatWindowPainter` at 24.4 ×
-19.6 pt, 退出全屏 two inward brackets traced on 08; 截图, the lock, 弹 and 弹幕设置 are the phone's landscape painters
-scaled, and 16's 重播 the phone's `ReplayPainter` (16's 分享 is WeChat's logo, the account's share target; ours keeps the
-arrow).
+| File | Glyph |
+| --- | --- |
+| `images/dynamic/*_line.png`, `more_vertical_fill.png` | the glyphs of the same names |
+| `images/friends/list_sort_line.png` | `list_sort_line` |
+| `images/offline/sheet_dislike.png` | `dislike_line` |
+| `images/offline/sheet_watch_later.png` | `arrow_play_next_line` |
+| `images/offline/sheet_download.png` | `folder_download_line` |
+| `images/offline/sheet_mini_player.png` | `miniplayer_line` |
+| `images/offline/sheet_cast.png` | `tv_airplay_line` |
+| `images/offline/sheet_share.png` | `arrow_share_line` |
+| `images/offline/sheet_done.png` | `checkmark_circle_fill` |
+| `images/message/tab_broom.png` | `brush_clear_line` |
+| `images/message/tab_entry_reply.png`, `tab_entry_like.png` | `bubble_comment_fill_500`, `hand_thumbsup_fill_500` |
+| `images/message/tab_sheet_settings.png`, `tab_sheet_contacts.png` | `nut_setting_line_500`, `person_address_book_line_500` |
+| `images/message/tab_sheet_fan_club.png`, `tab_sheet_system.png` | `person_hot_line_500`, `speaker_sound_on_line_500` |
+| `images/message/tab_sheet_creator.png` | `brandtv_normal_line_500` |
+| `images/message/chat_settings.png` | `nut-setting-line@500` |
+| `images/message/chat_push_off.png`, `chat_push_on.png` | `bell-reserve-off-line@500`, `bell-reserve-line@500` |
+| `images/message/chat_follow.png`, `chat_following.png` | `person-follow-line@500`, `person-following-line@500` |
+| `images/message/chat_picture.png`, `chat_emote.png` | `image-line@500`, `emoji-circle-line@500` |
+| `images/message/chat_keyboard.png`, `chat_link.png` | `keyboard-line@500`, `chain-link-line@500` |
+| `images/message/chat_emote_search.png`, `chat_emote_recent.png` | `magnifier-search-line@500`, `clock-history-line@500` |
+| `images/message/chat_emote_star.png` | `star-favorite-fill@500` |
+| `images/player/story_sheet_expand.png`, `story_sheet_collapse.png` | `arrow-expand-vertical-double-line@700`, `arrow-collapse-vertical-double-line@700` |
+| `images/player/more_play_settings.png` | `playsetting-line@500` |
+| `images/favourites/folder_more_top.png`, `folder_more_clear.png` | `arrow_to_top_up_line_500`, `brush_clear_line_500` |
+| `images/favourites/folder_more_edit.png`, `folder_more_delete.png` | `pen_write_square_line_500`, `trash_delete_line_500` |
 
-The 缓存 and portrait ⋮ sheets (42, 141-154) take glyphs from the APK's compose icon font (`iconfont.ttf`, by the
-`ref_*_500` names), each drawn white, cut to its ink and scaled to the ink width 42 measures:
-`images/offline/sheet_dislike.png` (`dislike_line`, 60 px), `sheet_watch_later.png` (`arrow_play_next_line`, 64 px),
-`sheet_download.png` (`folder_download_line`, 60 px), `sheet_mini_player.png` (`miniplayer_line`, 63 px),
-`sheet_cast.png` (`tv_airplay_line`, 60 px), `sheet_share.png` (`arrow_share_line`, 60 px) and `sheet_done.png`
-(`checkmark_circle_fill`, 39 px, tinted #2AC864 as 153). The rows' 倍速, 定时关闭, 后台听视频, 字幕, 清晰度 and 单双击手势
-icons are drawn in code (`PanelGlyphKind`), traced on 42 and 43: the APK's icons for them aren't the iPhone's.
-离线缓存's bar 🔍 and ☰ (a checklist), ❚❚ / ▶, ⌄ and the 合集 stack are drawn in code (`offline_glyphs.dart`): the APK's
-`ic_download_search` and `ic_download_edit` differ from 143 and 145, and it has no stack glyph.
+直播's art (`images/live/`), from the same APK: bitmaps taken unchanged, vectors and icon-font glyphs drawn white as
+PNGs by `tools/apk_asset.py` and cut to their ink:
 
-我的好友 (163-168) takes the same APK's art: `images/friends/page_status_empty.png` (165's empty picture) is
-`ic_page_status_empty`, the xxhdpi bitmap unchanged, drawn 140 pt square; `attention_group.png` (设置分组's head, 167)
-is `ic_attention_group` unchanged (66 px), drawn 20.53 pt so its ink is 167's 18.67; `list_sort_line.png` (the order's
-glyph, 163) is the compose icon font's `list_sort_line` (eaf1), drawn white, cut to its 38 × 28 px ink and tinted, drawn
-12.67 × 9.33 pt; `face_collectible.png` (the ◇ on a 数字藏品 face, 163) is `ic_tag_nft` unchanged (54 px), drawn 14 pt
-in the verify bolt's white ring, 16 pt left of it.
-
-The own space's 空间头图 sound disc (24, 169) is the same APK's, unchanged: `images/space/banner_sound.webp` (sound on)
-and `banner_sound_off.webp` (muted, as it opens), both 72 px, from its compose resources
-(`srcs.app.digital.collection.generated.resources/drawable-xxhdpi`), drawn 26 pt (`OwnSpaceTheme.soundSize`).
+| File | Original |
+| --- | --- |
+| `live_ing.gif` | `ic_live_card_live_ing` |
+| `tab_watching.png`, `tab_thumb.png` | `ic_info_watching`, `ic_hand_thumbsup_line` |
+| `tab_cover_switch.png`, `tab_areas.png` | `ic_live_home_tab_cover`, `live_home_tab_edit` |
+| `player_pause.png`, `player_play.png`, `player_refresh.png` | `live_ic_player_pause`, `live_ic_player_play`, `live_ic_player_refresh` |
+| `player_danmaku_on.png`, `player_danmaku_off.png` | `live_ic_danmu_open`, `live_ic_danmu_close` |
+| `player_danmaku_settings.png` | `icon_live_player_danmu_setting` |
+| `player_watch_movies.png`, `player_full_screen.png` | `live_ic_watch_movies_open`, `live_ic_player_toggle_zoom_v2` |
+| `player_share.png`, `player_gift.png` | `ic_live_menu_share`, `ic_gift_icon_static` |
+| `player_more_share.png`, `player_more_pip.png` | `ic_live_setting_share`, `ic_live_small_window` |
+| `player_more_settings.png` | `ic_live_setting_player` |
+| `player_more_danmaku.png` | `ic_live_setting_danmaku` |
+| `room_more_quality.png` | `ic_live_setting_clarity` |
+| `player_more_effects.png` | `ic_live_setting_magic` |
+| `player_more_cast.png` | `ic_live_setting_cast_screen` |
+| `player_more_report.png` | `ic_live_setting_report` |
+| `player_more_feedback.png` | `ic_live_setting_feedback` |
+| `player_more_audio.png` | `ic_live_setting_audio_only` |
+| `player_more_desktop.png` | `ic_live_setting_launcher` |
+| `player_more_colour.png` | `biliplayer_ic_setting_background_daltonism` |
+| `room_more_boost.png` | `comment_bihuo_icon` |
+| `room_share_qzone.png` | `bili_socialize_qq_zone` |
+| `room_guard_frame_1.png` … `_3.png` | `ic_live_guard_governor_border_v2`, `_commander_`, `_captain_` |
+| `room_guard_icon_1.png` … `_3.png` | `ic_comment_guard_governor`, `_commander`, `_captaion` |
+| `rank_tag_1.png` … `_3.png` | `ic_live_online_rank_label_1st`, `_2nd`, `_3rd` |
+| `rank_guard_1.png` … `_3.png` | `ic_live_guard_list_first`, `_second`, `_third` |
+| `rank_exchange.png`, `rank_anchor.png`, `rank_question.png` | `ic_live_contribution_exhange`, `ic_live_guard_onboard`, `ic_live_question_mark` |
+| `send_style.png` | the icon font's `ref_fontcolor_text_line_200` |
+| `send_translate.png` | redrawn from the icon font's `ref_mic_singer_setting_line_500` (its head) and `ref_arrow_closed_caption_language_line_500` (its 文) |

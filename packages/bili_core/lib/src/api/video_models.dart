@@ -363,35 +363,117 @@ final class VideoDetail {
 T? _optional<T>(Object? json, T Function(Object? json) decode) => json == null ? null : decode(json);
 
 final class Chapter {
-  const Chapter({required this.from, required this.to, required this.title});
+  const Chapter({required this.from, required this.to, required this.title, this.image});
 
   final double from;
   final double to;
   final String title;
 
-  @override
-  bool operator ==(Object other) => other is Chapter && other.from == from && other.to == to && other.title == title;
+  /// The frame 章节's panel shows for it (273), null when the answer has none.
+  final String? image;
 
   @override
-  int get hashCode => Object.hash(from, to, title);
+  bool operator ==(Object other) =>
+      other is Chapter && other.from == from && other.to == to && other.title == title && other.image == image;
+
+  @override
+  int get hashCode => Object.hash(from, to, title, image);
 
   @override
   String toString() => 'Chapter($from-$to, $title)';
 }
 
+/// Where a part's 人像防挡 mask lives (`dm_mask`): a `.webmask` file (WebMaskIndex) on Bilibili's CDN.
+final class DanmakuMaskInfo {
+  const DanmakuMaskInfo({required this.cid, required this.plat, required this.fps, required this.time, required this.url});
+
+  /// Null when [json] is no mask, a field has the wrong type, or its address isn't one [isMaskUrl] allows; a
+  /// protocol-relative address (`//host/...`) is read as https. Absent numbers read as 0.
+  static DanmakuMaskInfo? fromJson(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    final object = JsonObject(json);
+    final raw = object.text('mask_url');
+    if (raw == null) return null;
+    final url = Uri.tryParse(raw.startsWith('//') ? 'https:$raw' : raw);
+    if (url == null || !isMaskUrl(url)) return null;
+    return attempt(
+      () => DanmakuMaskInfo(
+        cid: object.integer('cid') ?? 0,
+        plat: object.integer('plat') ?? 0,
+        fps: object.integer('fps') ?? 0,
+        time: object.integer('time') ?? 0,
+        url: url,
+      ),
+    );
+  }
+
+  /// The host of [json]'s `mask_url` when it is there but not one [isMaskUrl] accepts ('?' when it doesn't parse).
+  static String? refusedHost(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    final raw = JsonObject(json).text('mask_url');
+    if (raw == null) return null;
+    final url = Uri.tryParse(raw.startsWith('//') ? 'https:$raw' : raw);
+    if (url != null && isMaskUrl(url)) return null;
+    return url == null || url.host.isEmpty ? '?' : url.host;
+  }
+
+  /// Any Akamai customer can name an edge `upos-*`, so the mirror part is required.
+  static final _uposOnAkamai = RegExp(r'^upos-[a-z0-9]+-mirror[a-z0-9]+\.akamaized\.net$');
+
+  /// https on the standard port to Bilibili's video CDN: bilivideo.com, bilivideo.cn and the upos mirrors on Akamai.
+  static bool isMaskUrl(Uri url) {
+    if (url.scheme != 'https' || url.userInfo.isNotEmpty || url.port != 443) return false;
+    final host = url.host.toLowerCase();
+    return host.endsWith('.bilivideo.com') || host.endsWith('.bilivideo.cn') || _uposOnAkamai.hasMatch(host);
+  }
+
+  final int cid;
+  final int plat;
+  final int fps;
+
+  /// The mask's version; a new one is a new file.
+  final int time;
+
+  /// A signed address: never logged, kept on disk or put in a fixture.
+  final Uri url;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DanmakuMaskInfo &&
+      other.cid == cid &&
+      other.plat == plat &&
+      other.fps == fps &&
+      other.time == time &&
+      other.url == url;
+
+  @override
+  int get hashCode => Object.hash(cid, plat, fps, time, url);
+
+  @override
+  String toString() => 'DanmakuMaskInfo(cid: $cid, plat: $plat, fps: $fps, time: $time)';
+}
+
 final class PlayerInfo {
-  const PlayerInfo({required this.lastPlayCid, this.lastPlayTimeMs = 0, required this.chapters});
+  const PlayerInfo({
+    required this.lastPlayCid,
+    this.lastPlayTimeMs = 0,
+    required this.chapters,
+    this.mask,
+    this.refusedMaskHost,
+  });
 
   factory PlayerInfo.fromJson(Object? json) {
     final object = JsonObject.from(json);
     final points = object.lossyList('view_points', (json) {
       final point = JsonObject.from(json);
+      final image = point.text('imgUrl');
       return (
         type: point.integer('type') ?? 0,
         chapter: Chapter(
           from: point.number('from') ?? 0,
           to: point.number('to') ?? 0,
           title: point.string('content') ?? '',
+          image: image == null || image.isEmpty ? null : image,
         ),
       );
     });
@@ -405,6 +487,8 @@ final class PlayerInfo {
                 if (point.type == 2) point.chapter,
             ]
           : [],
+      mask: DanmakuMaskInfo.fromJson(object.map['dm_mask']),
+      refusedMaskHost: DanmakuMaskInfo.refusedHost(object.map['dm_mask']),
     );
   }
 
@@ -414,15 +498,24 @@ final class PlayerInfo {
   final int lastPlayTimeMs;
   final List<Chapter> chapters;
 
+  /// 人像防挡's mask for this part, when Bilibili made one (`dm_mask`).
+  final DanmakuMaskInfo? mask;
+
+  /// The host of a `dm_mask` address [DanmakuMaskInfo.isMaskUrl] refused, so the phone log can tell a refused mask
+  /// from none; the host alone, never the address.
+  final String? refusedMaskHost;
+
   @override
   bool operator ==(Object other) =>
       other is PlayerInfo &&
       other.lastPlayCid == lastPlayCid &&
       other.lastPlayTimeMs == lastPlayTimeMs &&
-      listEquals(other.chapters, chapters);
+      listEquals(other.chapters, chapters) &&
+      other.mask == mask &&
+      other.refusedMaskHost == refusedMaskHost;
 
   @override
-  int get hashCode => Object.hash(lastPlayCid, lastPlayTimeMs, Object.hashAll(chapters));
+  int get hashCode => Object.hash(lastPlayCid, lastPlayTimeMs, Object.hashAll(chapters), mask, refusedMaskHost);
 }
 
 final class VideoCard {
@@ -438,6 +531,14 @@ final class VideoCard {
     required this.views,
     required this.danmaku,
     required this.likes,
+    this.width = 0,
+    this.height = 0,
+    this.firstFrame,
+    this.ownerFace = '',
+    this.replies = 0,
+    this.coins = 0,
+    this.favourites = 0,
+    this.shares = 0,
   });
 
   factory VideoCard.fromJson(Object? json) {
@@ -446,6 +547,11 @@ final class VideoCard {
     if (bvid == null || bvid.isEmpty) throw const DecodeError('missing bvid');
     final owner = object.nested('owner');
     final stat = object.nested('stat');
+    final dimension = object.nested('dimension');
+    final rawWidth = asInt(dimension?.map['width']) ?? 0;
+    final rawHeight = asInt(dimension?.map['height']) ?? 0;
+    final rotated = asInt(dimension?.map['rotate']) == 1;
+    final firstFrame = object.text('first_frame');
     return VideoCard(
       aid: object.integer('aid') ?? 0,
       bvid: bvid,
@@ -458,6 +564,14 @@ final class VideoCard {
       views: stat?.count('view') ?? 0,
       danmaku: stat?.count('danmaku') ?? 0,
       likes: stat?.count('like') ?? 0,
+      width: rotated ? rawHeight : rawWidth,
+      height: rotated ? rawWidth : rawHeight,
+      firstFrame: firstFrame == null || firstFrame.isEmpty ? null : firstFrame,
+      ownerFace: owner?.text('face') ?? '',
+      replies: stat?.count('reply') ?? 0,
+      coins: stat?.count('coin') ?? 0,
+      favourites: stat?.count('favorite', 'fav') ?? 0,
+      shares: stat?.count('share') ?? 0,
     );
   }
 
@@ -473,6 +587,18 @@ final class VideoCard {
   final int danmaku;
   final int likes;
 
+  /// As shown, `rotate` applied; 0 when the answer gave no `dimension`.
+  final int width;
+  final int height;
+
+  /// `first_frame`, where the answer has it.
+  final String? firstFrame;
+  final String ownerFace;
+  final int replies;
+  final int coins;
+  final int favourites;
+  final int shares;
+
   @override
   bool operator ==(Object other) =>
       other is VideoCard &&
@@ -486,10 +612,38 @@ final class VideoCard {
       other.ownerName == ownerName &&
       other.views == views &&
       other.danmaku == danmaku &&
-      other.likes == likes;
+      other.likes == likes &&
+      other.width == width &&
+      other.height == height &&
+      other.firstFrame == firstFrame &&
+      other.ownerFace == ownerFace &&
+      other.replies == replies &&
+      other.coins == coins &&
+      other.favourites == favourites &&
+      other.shares == shares;
 
   @override
-  int get hashCode => Object.hash(aid, bvid, cid, title, cover, duration, ownerMid, ownerName, views, danmaku, likes);
+  int get hashCode => Object.hash(
+    aid,
+    bvid,
+    cid,
+    title,
+    cover,
+    duration,
+    ownerMid,
+    ownerName,
+    views,
+    danmaku,
+    likes,
+    width,
+    height,
+    firstFrame,
+    ownerFace,
+    replies,
+    coins,
+    favourites,
+    shares,
+  );
 }
 
 /// The seek preview's frames (`/x/player/videoshot`): sheets of [columns] × [rows] small frames, each [cellWidth] ×

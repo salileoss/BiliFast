@@ -31,7 +31,8 @@ class DynamicCard extends StatefulWidget {
   final DynamicItem item;
   final FeedInlineHost? inline;
 
-  /// In a space's 动态 tab (136): its lighter band under the card, and a 图文 post's text at the plain pitch.
+  /// In a space's 动态 tab (136): its lighter band under the card, a 图文 post's or a repost's text at the plain pitch,
+  /// and the repost's block as 136's.
   final bool space;
 
   @override
@@ -52,10 +53,13 @@ class _DynamicCardState extends State<DynamicCard> {
     if (oldWidget.item.id != widget.item.id) _expanded = false;
   }
 
-  /// A 图文 post's text is set at the 关注 feed's wider pitch (127, 135).
+  /// A 图文 post's text, and a repost's own, is set at the 关注 feed's wider pitch (127, 135, 29).
   bool get _opus =>
       !widget.space &&
-      (_item.kind == DynamicKind.draw || _item.kind == DynamicKind.word || _item.kind == DynamicKind.article);
+      switch (_item.kind) {
+        DynamicKind.draw || DynamicKind.word || DynamicKind.article || DynamicKind.forward => true,
+        _ => false,
+      };
 
   void _open() {
     if (_item.major case final DynamicVideo video) {
@@ -159,6 +163,8 @@ class _DynamicCardState extends State<DynamicCard> {
                         onMore: video
                             ? () => setState(() => _expanded = true)
                             : () => unawaited(openDynamicItem(context, item)),
+                        wideTopicGaps: opus,
+                        emoteLinesGrow: opus,
                       ),
                     ),
                   if (body != null) ...[
@@ -191,6 +197,7 @@ class _DynamicCardState extends State<DynamicCard> {
         key: ValueKey('dynamic-repost-${original.id}'),
         original: original,
         inline: widget.inline,
+        space: widget.space,
       );
     }
     final Widget? inner = switch (item.major) {
@@ -301,10 +308,10 @@ class _AuthorRow extends StatelessWidget {
               children: [
                 TextSpan(text: author.pubTime),
                 if (author.pubAction.isNotEmpty) ...[
-                  const WidgetSpan(
+                  WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
                     child: Padding(
-                      padding: EdgeInsets.only(
+                      padding: const EdgeInsets.only(
                         left: DynamicCardTheme.timeDotBefore,
                         right: DynamicCardTheme.timeDotAfter,
                       ),
@@ -350,7 +357,7 @@ class _AuthorRow extends StatelessWidget {
               key: const ValueKey('dynamic-more'),
               behavior: HitTestBehavior.opaque,
               onTap: onMore,
-              child: const Center(
+              child: Center(
                 child: DynamicIcon(
                   DynamicArt.more,
                   width: DynamicCardTheme.moreWidth,
@@ -407,7 +414,7 @@ class _Face extends StatelessWidget {
               width: DynamicCardTheme.badge + ring * 2,
               height: DynamicCardTheme.badge + ring * 2,
               padding: const EdgeInsets.all(ring),
-              decoration: const BoxDecoration(color: DynamicCardTheme.fill, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: DynamicCardTheme.fill, shape: BoxShape.circle),
               child: CustomPaint(painter: VerifiedBoltPainter(badge)),
             ),
           ),
@@ -562,7 +569,7 @@ class _Footer extends StatelessWidget {
 }
 
 class _FooterButton extends StatelessWidget {
-  const _FooterButton({
+  _FooterButton({
     super.key,
     required this.icon,
     required this.iconWidth,
@@ -570,8 +577,8 @@ class _FooterButton extends StatelessWidget {
     required this.text,
     required this.label,
     required this.onTap,
-    this.ink = DynamicCardTheme.footerInk,
-  });
+    Color? ink,
+  }) : ink = ink ?? DynamicCardTheme.footerInk;
 
   final String icon;
   final double iconWidth;

@@ -101,7 +101,7 @@ void main() {
   testWidgets('three chips share the row, so three long ones would fill it (03)', (tester) async {
     await show(tester, const [longBgm, topic, long]);
 
-    final third = (row - IntroListTheme.chipGap * 2) / 3;
+    const third = (row - IntroListTheme.chipGap * 2) / 3;
     expect(pill(tester, 0).width, moreOrLessEquals(third));
     expect(pill(tester, 1).width, lessThan(third));
     expect(pill(tester, 2).width, moreOrLessEquals(third));
@@ -112,7 +112,7 @@ void main() {
     const fourth = VideoTag(id: 6, name: '第四个很长很长很长很长的话题', kind: VideoTagKind.topic);
     await show(tester, const [longBgm, long, long, fourth]);
 
-    final third = (row - IntroListTheme.chipGap * 2) / 3;
+    const third = (row - IntroListTheme.chipGap * 2) / 3;
     expect(pill(tester, 1).width, moreOrLessEquals(third));
     await tester.drag(find.byType(ListView), const Offset(-300, 0));
     await tester.pumpAndSettle();
@@ -172,13 +172,11 @@ void main() {
     expect(drawn.softWrap, isFalse);
   });
 
-  test('a name is measured with the system font\'s fallback, as it is drawn, and with none under MiSans', () {
+  test('a name is measured with the system font\'s fallback, as it is drawn, and with none under an imported font', () {
     final family = BiliFonts.family;
     addTearDown(() => BiliFonts.family = family);
-
-    BiliFonts.family = BiliFonts.system;
     expect(ChipName.style().fontFamilyFallback, ['PingFang SC']);
-    BiliFonts.family = BiliFonts.miSans;
+    BiliFonts.family = 'imported-test';
     expect(ChipName.style().fontFamilyFallback, isNull);
   });
 

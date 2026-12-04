@@ -10,7 +10,6 @@ import 'package:bilifast/home/main_shell.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/me/fake_me_api.dart';
 import 'package:bilifast/search/fake_search_api.dart';
-import 'package:bilifast/settings/font_store.dart';
 import 'package:bilifast/skin/skin.dart';
 import 'package:bilifast/skin/skin_status_bar.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +73,7 @@ void main() {
     final http = FeedHttp()..pages[1] = [for (var i = 0; i < 6; i++) feedItem('BV1s$i')];
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
       http: http,
       logger: logger,
     );
@@ -85,7 +84,6 @@ void main() {
       environment: environment,
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
-      fonts: FontStore.memory(),
       searchApi: FakeSearchApi(defaultWord: '搜索'),
       meApi: me ?? FakeMeApi.demo(),
       loginGate: FakeLoginGate(),

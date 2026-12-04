@@ -61,13 +61,13 @@ class _Palette {
   final Color field;
   final Color pressed;
 
-  static const light = _Palette(
+  static _Palette get light => _Palette(
     text: BiliColors.text,
     secondary: BiliColors.secondaryText,
     divider: BiliColors.divider,
     ring: FavouriteTheme.ringLight,
-    field: BiliColors.softGrey,
-    pressed: BiliColors.pressedFill,
+    field: FavouriteTheme.field,
+    pressed: FavouriteTheme.pressed,
   );
 
   static const dark = _Palette(
@@ -230,9 +230,9 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
                 Transform.translate(offset: Offset(0, (1 - widget.motion.value) * hidden + _drag.value), child: child),
             child: _frame(
               child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: BiliColors.card,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(BiliMetrics.sheetRadius)),
+                decoration: BoxDecoration(
+                  color: FavouriteTheme.sheetFill,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BiliMetrics.sheetRadius)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -402,7 +402,7 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
     } else {
       final label = Row(
         children: [
-          const Icon(Icons.add, size: FavouriteTheme.plusIcon, color: BiliColors.pink),
+          Icon(Icons.add, size: FavouriteTheme.plusIcon, color: BiliColors.pink),
           const SizedBox(width: FavouriteTheme.plusGap),
           Text(
             '新建收藏夹',
@@ -704,7 +704,7 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
     excludeSemantics: true,
     child: _Pressable(
       onTap: _done,
-      highlight: BiliColors.pressedFill,
+      highlight: FavouriteTheme.pressed,
       radius: FavouriteTheme.doneHeight / 2,
       scale: true,
       child: Container(

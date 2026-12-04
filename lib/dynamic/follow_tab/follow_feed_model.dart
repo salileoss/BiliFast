@@ -11,11 +11,15 @@ import '../dynamic_api.dart';
 /// for a refresh that drops a next page still out; it stops at `has_more` false, an empty offset, or a page that adds
 /// no post it doesn't already have.
 class FollowFeed extends ChangeNotifier {
-  FollowFeed({required this.name, required this.load, Logger? logger}) : _logger = logger ?? Logger.shared;
+  FollowFeed({required this.name, required this.load, this.onBaseline, Logger? logger})
+    : _logger = logger ?? Logger.shared;
 
   /// What the log calls it: `all`, `video` or `space`.
   final String name;
   final Future<DynamicPage> Function(String? offset) load;
+
+  /// Handed each first page's `update_baseline` that has one, never a later page's.
+  final void Function(String baseline)? onBaseline;
   final Logger _logger;
 
   List<DynamicItem> _items = const [];
@@ -34,7 +38,19 @@ class FollowFeed extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
+  /// Accounts unfollowed over this list, each with the count of unfollows when it went: a page asked before then can
+  /// still hold their posts.
+  final _unfollowed = <int, int>{};
+  int _unfollows = 0;
+
+  /// Posts of this list kept out or taken out by an unfollow: a page that repeats them still counts as adding nothing,
+  /// so a stuck offset ends the list instead of being asked again.
+  final _dropped = <String>{};
+
   List<DynamicItem> get items => _items;
+
+  /// Moves on each time the list starts over (a reload, a sign-out).
+  int get generation => _generation;
   bool get started => _started;
   bool get loading => _loading;
 
@@ -95,32 +111,50 @@ class FollowFeed extends ChangeNotifier {
     _needsLogin = false;
     _offset = null;
     _first.forget();
+    _unfollowed.clear();
+    _dropped.clear();
     _notify();
   }
 
   Future<String?> _load({required bool replacing}) async {
     final mine = _generation;
+    final asked = _unfollows;
     _loading = true;
     _notify();
     final watch = Stopwatch()..start();
     try {
       final page = await load(replacing ? null : _offset);
       if (mine != _generation || _disposed) return null;
+      // A first page starts the list over: Bilibili left out whoever was unfollowed before it was asked (and shows
+      // them again if followed since), so only those who went while it was out are still kept out.
+      if (replacing) {
+        _unfollowed.removeWhere((_, at) => at <= asked);
+        _dropped.clear();
+      }
       final kept = replacing ? <DynamicItem>[] : [..._items];
-      final seen = {for (final item in kept) item.id};
+      final seen = {for (final item in kept) item.id, ..._dropped};
       final fresh = [
         for (final item in page.items)
           if (seen.add(item.id)) item,
       ];
-      _items = [...kept, ...fresh];
+      final added = <DynamicItem>[];
+      for (final item in fresh) {
+        if (_unfollowed.containsKey(item.author.mid)) {
+          _dropped.add(item.id);
+        } else {
+          added.add(item);
+        }
+      }
+      _items = [...kept, ...added];
       _offset = page.offset;
       _isEnd = !page.hasMore || page.offset.isEmpty || fresh.isEmpty;
       _error = null;
       _needsLogin = false;
+      if (replacing && page.updateBaseline.isNotEmpty) onBaseline?.call(page.updateBaseline);
       _logger.info(LogCategory.api, 'dynamic feed', {
         'type': name,
         'count': page.items.length,
-        'added': fresh.length,
+        'added': added.length,
         'more': !_isEnd,
         'skipped': _skipped(page.skipped),
         'ms': watch.elapsedMilliseconds,
@@ -147,6 +181,23 @@ class FollowFeed extends ChangeNotifier {
     }
   }
 
+  /// An unfollowed account's posts leave at once, as a refresh would drop them (263), and a page already out when it
+  /// went doesn't bring them back.
+  void removeAuthor(int mid) {
+    _unfollowed[mid] = ++_unfollows;
+    final kept = <DynamicItem>[];
+    for (final item in _items) {
+      if (item.author.mid == mid) {
+        _dropped.add(item.id);
+      } else {
+        kept.add(item);
+      }
+    }
+    if (kept.length == _items.length) return;
+    _items = kept;
+    _notify();
+  }
+
   /// `DYNAMIC_TYPE_LIVE:2,…`: kinds only, never a post's words.
   static String _skipped(Map<String, int> skipped) =>
       [for (final MapEntry(:key, :value) in skipped.entries) '$key:$value'].join(',');
@@ -163,12 +214,15 @@ class FollowFeed extends ChangeNotifier {
 }
 
 /// The 关注 tab's lists: 全部 and 视频 (each kept while the other shows), 最常访问's faces and, on 视频, 我的追番 · 追剧.
-/// Faces opened in the face sheet lose their dot for the run.
+/// Faces opened in the face sheet lose their dot for the run. [onBaseline] is handed 全部's first page's baseline each
+/// time one lands, for 关注's count on the bar.
 class FollowTabModel extends ChangeNotifier {
-  FollowTabModel({required this.api, required this.mid, Logger? logger}) : _logger = logger ?? Logger.shared {
+  FollowTabModel({required this.api, required this.mid, void Function(String baseline)? onBaseline, Logger? logger})
+    : _logger = logger ?? Logger.shared {
     all = FollowFeed(
       name: DynamicFeedType.all.rawValue,
       load: (offset) => api.feed(DynamicFeedType.all, offset: offset),
+      onBaseline: onBaseline,
       logger: _logger,
     )..addListener(notifyListeners);
     video = FollowFeed(
@@ -189,6 +243,7 @@ class FollowTabModel extends ChangeNotifier {
 
   DynamicFeedType _type = DynamicFeedType.all;
   List<DynamicUp> _ups = const [];
+  List<DynamicLiveUp> _liveUps = const [];
   String _upsOffset = '';
   bool _upsMore = false;
   bool _upsLoading = false;
@@ -212,7 +267,16 @@ class FollowTabModel extends ChangeNotifier {
   DynamicFeedType get type => _type;
   FollowFeed get current => _type == DynamicFeedType.video ? video : all;
   List<DynamicUp> get ups => _ups;
+
+  /// The followed who are live now, from the faces' first page.
+  List<DynamicLiveUp> get liveUps => _liveUps;
   bool get started => _upsStarted;
+
+  /// Drops an unfollowed account's posts from both lists.
+  void removeAuthor(int mid) {
+    all.removeAuthor(mid);
+    video.removeAuthor(mid);
+  }
 
   /// Shown only on 视频, and only when the account follows any.
   List<FollowedBangumi> get bangumi => _type == DynamicFeedType.video ? _bangumi : const [];
@@ -265,6 +329,7 @@ class FollowTabModel extends ChangeNotifier {
     if (_upsLoading && !replacing) return;
     final mine = replacing ? ++_upsGeneration : _upsGeneration;
     _upsLoading = true;
+    final watch = Stopwatch()..start();
     try {
       final list = await api.ups(offset: replacing ? null : _upsOffset);
       if (mine != _upsGeneration || _disposed) return;
@@ -275,9 +340,11 @@ class FollowTabModel extends ChangeNotifier {
           if (seen.add(up.mid)) up,
       ];
       _ups = [...kept, ...fresh];
+      if (replacing) _liveUps = list.liveUps;
       _upsOffset = list.offset;
       _upsMore = list.hasMore && list.offset.isNotEmpty && fresh.isNotEmpty;
       if (replacing) _upsFailed = false;
+      _logUps(list, replacing: replacing, added: fresh.length, ms: watch.elapsedMilliseconds);
     } catch (error) {
       if (mine != _upsGeneration || _disposed) return;
       if (!replacing) _upsFailed = true;
@@ -286,6 +353,24 @@ class FollowTabModel extends ChangeNotifier {
       if (mine == _upsGeneration) _upsLoading = false;
       _notify();
     }
+  }
+
+  /// Counts only, never a name or a mid: enough to set a page beside the official app's row (which comes from its own
+  /// gRPC feed, so the two can differ) and see whether the website dotted fewer faces or kept a live one apart.
+  void _logUps(DynamicUpList list, {required bool replacing, required int added, required int ms}) {
+    final live = list.liveMids.toSet();
+    _logger.info(LogCategory.api, 'dynamic ups', {
+      'page': replacing ? 'first' : 'next',
+      'count': list.ups.length,
+      'added': added,
+      'dots': list.ups.where((up) => up.hasUpdate).length,
+      'dotsFirst': !list.ups.skipWhile((up) => up.hasUpdate).any((up) => up.hasUpdate),
+      'dropped': list.dropped,
+      'live': live.length,
+      'liveListed': list.ups.where((up) => live.contains(up.mid)).length,
+      'more': _upsMore,
+      'ms': ms,
+    });
   }
 
   Future<void> _askBangumi() => _bangumiCall.run(_loadBangumi);
@@ -315,6 +400,7 @@ class FollowTabModel extends ChangeNotifier {
     _generation++;
     _upsGeneration++;
     _ups = const [];
+    _liveUps = const [];
     _upsOffset = '';
     _upsMore = false;
     _upsLoading = false;
