@@ -20,7 +20,9 @@ FORK_URL = f"https://github.com/{FORK}"
 UPSTREAM_URL = f"https://github.com/{UPSTREAM}"
 ISSUE_MARKER = "<!-- bilifast-upstream-sync-conflict -->"
 IPA_CHECK = "Build unsigned iPhone IPA"
-GITHUB_ACTIONS_APP = 15368
+ACTIONS_CHECK_APP_ID = 15368
+CI_WORKFLOW = "upstream-sync-ci.yml"
+REVIEW_PENDING = "<!-- upstream-sync-review-pending -->"
 
 
 def git(repo, *args, check=True):
@@ -68,6 +70,8 @@ def gh(path="", *, pages=False, method="GET", data=None):
                             capture_output=True, encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"GitHub API {method} {endpoint}: {result.stderr.strip()}")
+    if not result.stdout.strip():
+        return None
     response = json.loads(result.stdout)
     return [item for page in response for item in page] if pages else response
 
@@ -157,6 +161,33 @@ def close_conflict(issue, dry_run):
             report(f"Closed the resolved conflict issue {issue['html_url']}.")
 
 
+def ensure_review(pr):
+    path = f"pulls/{pr['number']}"
+    if any(user["login"] == MAINTAINER for user in pr["requested_reviewers"]):
+        return
+    reviews = gh(f"{path}/reviews?per_page=100", pages=True)
+    if any(review["user"]["login"] == MAINTAINER and review["submitted_at"] for review in reviews):
+        return
+    updated = gh(f"{path}/requested_reviewers", method="POST", data={"reviewers": [MAINTAINER]})
+    if not any(user["login"] == MAINTAINER for user in updated["requested_reviewers"]):
+        raise RuntimeError(f"GitHub did not request @{MAINTAINER}'s review on {pr['html_url']}")
+    report(f"Requested @{MAINTAINER}'s review on {pr['html_url']}.")
+
+
+def dispatch_ci(number, candidate):
+    workflow = f"actions/workflows/{CI_WORKFLOW}"
+    params = urlencode({"event": "workflow_dispatch", "head_sha": candidate, "per_page": 100})
+    runs = gh(f"{workflow}/runs?{params}")["workflow_runs"]
+    title = f"Sync IPA PR #{number}"
+    if any(run["display_title"] == title and run["head_branch"] == SYNC_BRANCH for run in runs):
+        return
+    run = gh(f"{workflow}/dispatches", method="POST", data={
+        "ref": SYNC_BRANCH, "inputs": {"pr_number": str(number), "head_sha": candidate},
+    })
+    run_url = (run or {}).get("html_url", "")
+    report(f"Dispatched unsigned IPA CI for PR #{number}. {run_url}".rstrip())
+
+
 def require_auto_merge_gate(fork, branch):
     if not fork["allow_auto_merge"] or not fork["allow_merge_commit"]:
         raise RuntimeError("Enable auto-merge and merge commits on the fork")
@@ -166,7 +197,7 @@ def require_auto_merge_gate(fork, branch):
             continue
         parameters = rule["parameters"]
         if parameters["strict_required_status_checks_policy"] and any(
-            check["context"] == IPA_CHECK and check.get("integration_id") == GITHUB_ACTIONS_APP
+            check["context"] == IPA_CHECK and check.get("integration_id") == ACTIONS_CHECK_APP_ID
             for check in parameters["required_status_checks"]
         ):
             return
@@ -207,16 +238,25 @@ def sync_release(repo, dry_run, run_url):
     marker = f"<!-- upstream-sync: {base} {revision} {candidate} -->"
     previous_body = (pr["body"] or "") if pr else ""
     update = bool(pr and (marker not in previous_body or pr["base"]["ref"] != base_branch))
+    pending = REVIEW_PENDING in previous_body
     report(f"Planned sync head `{candidate}` on `{SYNC_BRANCH}`.")
+    if candidate != sync:
+        paths = git(repo, "diff", "--name-only", "-z", sync or base, candidate, "--",
+                    ".github/workflows/").stdout.decode("utf-8", errors="replace").split("\0")
+        files = [path for path in paths if path]
+        if files:
+            report(f"GitHub may reject this `GITHUB_TOKEN` push because the update changes workflow files "
+                   f"{json.dumps(files)}.")
     if dry_run:
         if candidate != sync:
             report(f"Would push `{SYNC_BRANCH}` to `{FORK}`.")
         if not pr:
-            report(f"Would open a PR into `{base_branch}`.")
-        elif update:
+            report(f"Would open a PR into `{base_branch}` and request @{MAINTAINER}'s review.")
+        elif update or pending:
             report(f"Would update PR {pr['html_url']} with base `{base_branch}`.")
         else:
             report(f"PR {pr['html_url']} is already up to date.")
+        report("Would explicitly dispatch the unsigned IPA workflow if needed for this PR and commit.")
         report(f"Would auto-merge after the required '{IPA_CHECK}' check passes.")
         close_conflict(issue, dry_run)
         return 0
@@ -226,7 +266,7 @@ def sync_release(repo, dry_run, run_url):
         git(repo, "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
             "push", FORK_URL, f"{candidate}:{SYNC_REF}")
 
-    ci = f"{FORK_URL}/actions/workflows/upstream-sync-ci.yml?" + urlencode({"query": f"branch:{SYNC_BRANCH}"})
+    ci = f"{FORK_URL}/actions/workflows/{CI_WORKFLOW}?" + urlencode({"query": f"branch:{SYNC_BRANCH}"})
     title = f"Sync upstream {tag}"
     body = (f"{marker}\nUpstream {source}.\n\n"
             f"- [Compare with the fork's default branch]({compare})\n"
@@ -234,9 +274,14 @@ def sync_release(repo, dry_run, run_url):
             f"- [Upstream sync run]({run_url})")
     changes = {"title": title, "body": body, "base": base_branch}
     if not pr:
-        pr = gh("pulls", method="POST", data={**changes, "head": SYNC_BRANCH})
-    elif update:
+        pr = gh("pulls", method="POST", data={**changes, "head": SYNC_BRANCH,
+                "body": f"{body}\n\n{REVIEW_PENDING}"})
+        pending = True
+    if pending:
+        ensure_review(pr)
+    if pending or update:
         pr = gh(f"pulls/{pr['number']}", method="PATCH", data=changes)
+    dispatch_ci(pr["number"], candidate)
     if pr.get("auto_merge") is None:
         subprocess.run(["gh", "pr", "merge", str(pr["number"]), "--repo", FORK,
                         "--merge", "--auto", "--match-head-commit", candidate], check=True)
@@ -251,7 +296,7 @@ def main():
     args = parser.parse_args()
     if args.apply and (os.environ.get("GITHUB_REPOSITORY", "").lower() != FORK.lower()
                        or os.environ.get("GITHUB_ACTIONS") != "true" or not os.environ.get("GH_TOKEN")):
-        parser.error("--apply requires the fork's GitHub Actions job and its GitHub App token")
+        parser.error("--apply requires the fork's GitHub Actions job and its GITHUB_TOKEN")
     run_url = f"{FORK_URL}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
     with tempfile.TemporaryDirectory(prefix="bilifast-upstream-sync-") as directory:
         return sync_release(Path(directory), not args.apply, run_url)

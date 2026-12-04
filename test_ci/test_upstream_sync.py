@@ -16,7 +16,7 @@ spec.loader.exec_module(sync)
 AUTO_MERGE = {"allow_auto_merge": True, "allow_merge_commit": True}
 IPA_RULE = {"type": "required_status_checks", "parameters": {
     "strict_required_status_checks_policy": True,
-    "required_status_checks": [{"context": sync.IPA_CHECK, "integration_id": sync.GITHUB_ACTIONS_APP}],
+    "required_status_checks": [{"context": sync.IPA_CHECK, "integration_id": sync.ACTIONS_CHECK_APP_ID}],
 }}
 
 
@@ -92,11 +92,13 @@ class GitSyncTest(unittest.TestCase):
         fork = {"default_branch": "main", "has_issues": False, **AUTO_MERGE}
         with (patch.object(sync, "latest_release", return_value=release),
               patch.object(sync, "fetch", return_value=(self.root, revision, revision)),
-              patch.object(sync, "gh", side_effect=[fork, [pr], [IPA_RULE]]) as gh,
+              patch.object(sync, "gh", side_effect=[fork, [pr], [IPA_RULE], {"workflow_runs": [
+                  {"display_title": "Sync IPA PR #3", "head_branch": sync.SYNC_BRANCH},
+              ]}]) as gh,
               patch.object(sync, "git", wraps=sync.git) as git,
               patch.object(sync, "report")):
             self.assertEqual(0, sync.sync_release(self.repo, False, "https://example.com/run"))
-        self.assertEqual(3, gh.call_count)
+        self.assertEqual(4, gh.call_count)
         self.assertTrue(all(not call.kwargs for call in gh.call_args_list))
         self.assertTrue(all("push" not in call.args for call in git.call_args_list))
 
@@ -104,7 +106,9 @@ class GitSyncTest(unittest.TestCase):
         revision = self.commit("upstream.txt", "new release", self.root)
         release = {"tag_name": "v2", "html_url": "https://example.com/releases/v2"}
         fork = {"default_branch": "main", "has_issues": False, **AUTO_MERGE}
-        pr = {"number": 3, "html_url": "https://example.com/pull/3", "auto_merge": None}
+        pr = {"number": 3, "html_url": "https://example.com/pull/3", "auto_merge": None,
+              "requested_reviewers": []}
+        review = {"requested_reviewers": [{"login": sync.MAINTAINER}]}
         run = subprocess.run
 
         def run_except_github_merge(args, **kwargs):
@@ -115,11 +119,18 @@ class GitSyncTest(unittest.TestCase):
 
         with (patch.object(sync, "latest_release", return_value=release),
               patch.object(sync, "fetch", return_value=(self.root, revision, revision)),
-              patch.object(sync, "gh", side_effect=[fork, [], [IPA_RULE], pr]) as gh,
+              patch.object(sync, "gh", side_effect=[fork, [], [IPA_RULE], pr, [], review,
+                                                    pr, {"workflow_runs": []}, None]) as gh,
               patch.object(sync.subprocess, "run", side_effect=run_except_github_merge) as runner,
               patch.object(sync, "report")):
             self.assertEqual(0, sync.sync_release(self.repo, False, "https://example.com/run"))
-        self.assertEqual(["POST"], [call.kwargs["method"] for call in gh.call_args_list if call.kwargs])
+        writes = [call for call in gh.call_args_list if "method" in call.kwargs]
+        self.assertEqual(["pulls", "pulls/3/requested_reviewers", "pulls/3",
+                          f"actions/workflows/{sync.CI_WORKFLOW}/dispatches"],
+                         [call.args[0] for call in writes])
+        self.assertEqual({"reviewers": [sync.MAINTAINER]}, writes[1].kwargs["data"])
+        self.assertEqual({"ref": sync.SYNC_BRANCH, "inputs": {"pr_number": "3", "head_sha": revision}},
+                         writes[-1].kwargs["data"])
         self.assertEqual(1, sum(call.args[0][0] == "gh" for call in runner.call_args_list))
 
 
@@ -148,7 +159,7 @@ class GitHubSyncTest(unittest.TestCase):
         with patch.object(sync, "gh", return_value=[IPA_RULE]) as gh:
             sync.require_auto_merge_gate(AUTO_MERGE, "release/main")
             gh.assert_called_once_with("rules/branches/release%2Fmain")
-        for strict, app in ((False, sync.GITHUB_ACTIONS_APP), (True, None), (True, 12345)):
+        for strict, app in ((False, sync.ACTIONS_CHECK_APP_ID), (True, None), (True, 12345)):
             with self.subTest(strict=strict, app=app), patch.object(sync, "gh", return_value=[{
                 "type": "required_status_checks", "parameters": {
                     "strict_required_status_checks_policy": strict,
@@ -162,16 +173,20 @@ class GitHubSyncTest(unittest.TestCase):
                 sync.require_auto_merge_gate({**AUTO_MERGE, "allow_auto_merge": False}, "main")
             gh.assert_not_called()
 
-    def test_preview_and_pr_ci_cannot_access_the_app_key(self):
+    def test_only_sync_can_dispatch_ci_and_pr_code_gets_a_read_token(self):
         def workflow(name):
             return yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
 
         automation = workflow("upstream-sync.yml")
         check = workflow("upstream-sync-ci.yml")
         self.assertTrue(automation[True]["workflow_dispatch"]["inputs"]["dry_run"]["default"])
-        self.assertEqual({"opened", "synchronize", "reopened"}, set(check[True]["pull_request"]["types"]))
+        self.assertNotIn("pull_request", check[True])
+        self.assertEqual({"pr_number", "head_sha"}, set(check[True]["workflow_dispatch"]["inputs"]))
         self.assertEqual({"contents": "read"}, check["permissions"])
         self.assertEqual(sync.IPA_CHECK, check["jobs"]["sideload"]["name"])
+        self.assertEqual({"actions": "write", "contents": "write", "issues": "write",
+                          "pull-requests": "write"}, automation["jobs"]["sync"]["permissions"])
+        self.assertNotIn("checkout", json.dumps(check["jobs"]["other_pr"]))
         for job in (automation["jobs"]["preview"], check["jobs"]["sideload"]):
             self.assertNotIn("environment", job)
             self.assertNotIn("secrets", json.dumps(job))
