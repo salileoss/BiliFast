@@ -15,7 +15,6 @@ import 'package:bilifast/history/watch_history_page.dart';
 import 'package:bilifast/home/avatar_page.dart';
 import 'package:bilifast/home/feed_big_card.dart';
 import 'package:bilifast/home/feed_card.dart';
-import 'package:bilifast/home/feed_divider.dart';
 import 'package:bilifast/home/feed_inline_player.dart';
 import 'package:bilifast/home/feed_model.dart';
 import 'package:bilifast/home/feed_more_sheet.dart';

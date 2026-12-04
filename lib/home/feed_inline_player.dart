@@ -161,7 +161,7 @@ class FeedInlineHost extends ChangeNotifier with WidgetsBindingObserver {
   FeedInlineCard? get playing => _playing;
 
   /// Exposure waits until scrolling rests; covered/background tiles never count.
-  bool get allowsExposure => _shown && _foreground && !_pip.showing && !_scrolling && _autoplayWait == null;
+  bool get allowsExposure => _shown && _foreground && !_pip.showing && !_moving && _rest == null;
 
   /// 首页 is the tab shown and no route is over it (a page, a sheet, ⋮'s menu).
   set shown(bool value) {

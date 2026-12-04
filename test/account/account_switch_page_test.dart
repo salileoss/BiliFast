@@ -9,8 +9,6 @@ import 'package:bilifast/app/app_scope.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/settings/settings_page.dart';
-import 'package:bilifast/settings/font_store.dart';
-import 'package:bilifast/shared/app_theme.dart';
 import 'package:bilifast/shared/remote_image.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/video/fake_page_api.dart';
@@ -75,18 +73,24 @@ void main() {
     bool settings = false,
   }) async {
     environment = _SwitchEnvironment();
-    final systemFont = BiliFonts.family == BiliFonts.system;
+    final previousDark = BiliTheme.dark;
+    BiliTheme.dark = brightness == Brightness.dark;
+    addTearDown(() => BiliTheme.dark = previousDark);
     services = AppServices(
       environment: environment,
       playback: AppPlayback(() => Completer<PlaybackController>().future),
       recents: await RecentStore.load(null),
       pageApi: FakePageApi(),
-      fonts: FontStore.memory()..select(systemFont ? FontChoice.system : FontChoice.miSans),
     );
     addTearDown(services.playback.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: biliTheme(brightness),
+        theme: ThemeData(
+          brightness: brightness,
+          fontFamily: BiliFonts.family,
+          fontFamilyFallback: BiliFonts.fallback,
+          textTheme: BiliFonts.untracked,
+        ),
         builder: (context, child) =>
             AppScope(services: services, child: child!),
         home: Builder(

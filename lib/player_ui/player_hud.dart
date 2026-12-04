@@ -19,7 +19,15 @@ class PlayerHud extends StatelessWidget {
   final PlayerUi ui;
 
   @override
-  Widget build(BuildContext context) => PlayerGestureHud(chrome: ui.chrome, presentation: ui.presentation);
+  Widget build(BuildContext context) {
+    final hud = PlayerGestureHud(chrome: ui.chrome, presentation: ui.presentation);
+    final lock = ui.speedLock;
+    if (lock == null) return hud;
+    return Stack(
+      fit: StackFit.expand,
+      children: [hud, SpeedLockLayer(ui: ui, lock: lock)],
+    );
+  }
 }
 
 /// The shared gesture feedback for a page player or a focused feed tile.
@@ -42,19 +50,6 @@ class PlayerGestureHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hud = _hud();
-    final lock = ui.speedLock;
-    if (lock == null) return hud;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        hud,
-        SpeedLockLayer(ui: ui, lock: lock),
-      ],
-    );
-  }
-
-  Widget _hud() {
     return IgnorePointer(
       child: ValueListenableBuilder<Hud?>(
         valueListenable: chrome.hud,
@@ -77,7 +72,7 @@ class PlayerGestureHud extends StatelessWidget {
           child: switch (hud) {
             null => const SizedBox.shrink(key: ValueKey('hud-none')),
             // 竖屏's is shorter, under the top row (182).
-            SpeedUpHud() when ui.presentation == Presentation.vertical => Align(
+            SpeedUpHud() when presentation == Presentation.vertical => Align(
               key: _speedKey,
               alignment: Alignment.topCenter,
               child: Padding(

@@ -292,7 +292,9 @@ class HistoryOutbox {
   bool holds(String bvid, int cid, {int? ownerMid}) {
     if ((_inFlight[(ownerMid, bvid, cid)] ?? 0) > 0) return true;
     if (_plays.values.any((play) => (ownerMid == null || play.mid == ownerMid) &&
-        play.report.cid == cid && !_expired(play.at))) return true;
+        play.report.cid == cid && !_expired(play.at))) {
+      return true;
+    }
     final report = _held[(ownerMid, bvid)];
     return report != null && report.cid == cid && !_expired(report.at);
   }

@@ -505,7 +505,6 @@ class SkinModel extends ChangeNotifier implements ValueListenable<Skin?> {
     _refreshing = null;
     _account = _environment.account;
     _toldNoToken = false;
-    _appearanceGeneration++;
     _show(null);
     _loading.show(null);
     _loadingRead = _readLoadingCache(generation);
