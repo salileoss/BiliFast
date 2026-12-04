@@ -273,8 +273,6 @@ class OtherWorkflowsTest(unittest.TestCase):
                     self.assertEqual("upstream-sync", job.get("environment"))
                 else:
                     self.assertNotIn("environment", job, f"{path.name}: {name}")
-            if path.name == "upstream-sync.yml":
-                text = text.replace("${{ secrets.UPSTREAM_SYNC_APP_PRIVATE_KEY }}", "")
             self.assertNotRegex(text, SECRET_REF, path.name)
             self.assertNotRegex(text, r"app-store-connect|altool", path.name)
 

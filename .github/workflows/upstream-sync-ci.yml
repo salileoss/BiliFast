@@ -1,30 +1,82 @@
 name: Sideload IPA (upstream sync)
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('Sync IPA PR #{0}', inputs.pr_number) || 'Record the IPA check for another PR' }}
 
 on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Sync pull request number
+        type: string
+        required: true
+      head_sha:
+        description: Exact sync commit to build
+        type: string
+        required: true
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  # Give changes to this workflow a check during its initial rollout.
   pull_request:
-    types: [opened, synchronize, reopened]
+    paths: [.github/workflows/upstream-sync-ci.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: upstream-sync-ci-${{ github.event.pull_request.number }}
+  group: upstream-sync-ci-${{ github.event_name }}-${{ inputs.pr_number || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  other_pr:
+    name: Record the non-sync IPA status
+    if: >-
+      github.repository == 'salileoss/BiliFast' &&
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      (github.event.pull_request.head.repo.full_name != github.repository ||
+       github.event.pull_request.head.ref != 'automation/upstream-sync')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      # Publish the required status without checking out or executing PR code.
+      - name: Mark the IPA build as unnecessary for this PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state=success -f context='Build unsigned iPhone IPA' \
+            -f description='The IPA build runs only for upstream sync PRs.' --silent
+
   sideload:
     name: Build unsigned iPhone IPA
     if: >-
       github.repository == 'salileoss/BiliFast' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'automation/upstream-sync' &&
-      github.event.pull_request.base.ref == github.event.repository.default_branch
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/automation/upstream-sync'
     runs-on: macos-26-intel
     timeout-minutes: 40
     env:
       XCODE_VERSION: '26.6'
       XCODE_BUILD: 17F113
     steps:
+      - name: Verify the requested sync commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          test "$HEAD_SHA" = "$GITHUB_SHA"
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" --arg base "$BASE_BRANCH" '
+              .state == "open" and .head.sha == $sha and .head.ref == "automation/upstream-sync"
+              and .head.repo.full_name == $repo and .base.ref == $base'
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

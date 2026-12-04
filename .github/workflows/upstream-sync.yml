@@ -38,29 +38,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: upstream-sync
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Create fork-scoped GitHub App token
-        if: vars.UPSTREAM_SYNC_APP_CLIENT_ID != ''
-        id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.UPSTREAM_SYNC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.UPSTREAM_SYNC_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-          permission-workflows: write
-
       - name: Check the latest stable release
-        if: steps.app.outputs.token != ''
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/upstream_sync.py --apply
-
-      - name: Report pending GitHub App setup
-        if: vars.UPSTREAM_SYNC_APP_CLIENT_ID == ''
-        run: echo 'Set up the fork GitHub App to enable syncing. See docs/reference/upstream-sync.md.' >> "$GITHUB_STEP_SUMMARY"
