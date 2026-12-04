@@ -375,7 +375,7 @@ void main() {
     final more = http.gates[2] = Completer<void>();
     await show(tester);
     await settle(tester);
-    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -3000));
+    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -7000));
     await settle(tester, 60);
     expect(http.asked, [1, 2]);
     expect(find.byKey(const ValueKey('feed-more')), findsOneWidget);
@@ -505,7 +505,7 @@ void main() {
       expect(tester.widget<SkinLoadingView>(view).playing, isTrue);
       const room = SkinLoadingTheme.size;
       expect(tester.getTopLeft(card('BV1c0')).dy, moreOrLessEquals(cardTop + room), reason: "the picture's 60 pt open");
-      expect(tester.getRect(view).bottom, moreOrLessEquals(cardTop + room - BiliMetrics.feedSpacing));
+      expect(tester.getRect(view).bottom, moreOrLessEquals(cardTop + room - FeedBigCardTheme.topGap));
 
       http.pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1n$i')];
       http.gates[1]!.complete();
@@ -675,6 +675,9 @@ void main() {
   });
 
   testWidgets("a card's page gets the card's part as its hint, and none when the card names no part", (tester) async {
+    final prefs = PlayerPrefs.shared;
+    addTearDown(() => PlayerPrefs.shared = prefs);
+    PlayerPrefs.shared = PlayerPrefs.memory()..homeAutoplay = AutoplayChoice.off;
     http.pages[1] = [
       {...feedItem('BV1aaa'), 'cid': 42},
       {...feedItem('BV1bbb'), 'cid': 0},
@@ -1322,7 +1325,11 @@ void main() {
       await settle(tester, 30);
     }
     Future<void> reveal(WidgetTester tester, Finder target) async {
-      await tester.scrollUntilVisible(target, 250);
+      await tester.scrollUntilVisible(
+        target,
+        250,
+        scrollable: find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)),
+      );
       await settle(tester);
       await Scrollable.ensureVisible(tester.element(target), alignment: 0.3);
       await settle(tester);
@@ -1888,7 +1895,7 @@ void main() {
       addTearDown(() => PlayerPrefs.shared = prefs);
       PlayerPrefs.shared = PlayerPrefs.memory();
       http.officialPages[0] = [for (var i = 0; i < 20; i++) officialItem('BV1c$i')];
-      await show(tester, token: fakeAppToken);
+      await show(tester, token: fakeAppToken, size: const Size(440, 2400));
       await settle(tester);
       expect(card('BV1c0'), findsOneWidget);
       PlayerPrefs.shared.feedRefreshSize = FeedRefreshSize.two;
@@ -2082,6 +2089,7 @@ void main() {
       expect(http.asked, [1], reason: '推荐 untouched');
 
       await swipe(tester, 300);
+      http.pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1fresh$i')];
       await tester.tap(find.byKey(const ValueKey('home-tab-home')));
       await settle(tester, 20);
       expect(reloads, 1);

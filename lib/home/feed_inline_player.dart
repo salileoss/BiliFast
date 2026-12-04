@@ -213,6 +213,7 @@ class FeedInlineHost extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void settle() {
+    if (_disposed) return;
     _hearLists();
     final area = _shown && _foreground && !_pip.showing ? viewport() : null;
     FeedInlineCard? best;
@@ -304,6 +305,7 @@ class FeedInlineHost extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _pip.removeListener(settleSoon);
     _policy.removeListener(settleSoon);

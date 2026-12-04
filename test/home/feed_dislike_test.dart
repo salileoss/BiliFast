@@ -204,7 +204,11 @@ void main() {
     await settle(tester);
     expect(find.byType(FeedSheetRow), findsNothing);
 
-    await tester.scrollUntilVisible(more('BV1ddd'), 100, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      more('BV1ddd'),
+      100,
+      scrollable: find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)),
+    );
     await openMore(tester, 'BV1ddd');
     expect(find.byType(FeedSheetRow), findsOneWidget);
     expect(find.textContaining('不感兴趣'), findsNothing);

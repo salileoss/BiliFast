@@ -357,6 +357,7 @@ class _HomePageState extends State<HomePage> {
       VideoRoute(
         bvid: card.bvid,
         cid: playback == null && start != null && card.cid > 0 ? card.cid : null,
+        cidHint: playback == null && start == null && card.cid > 0 ? card.cid : null,
         start: playback == null ? start : null,
         title: card.title,
         cover: playback == null ? card.cover : null,
@@ -457,7 +458,7 @@ class _HomePageState extends State<HomePage> {
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: pad ? PadHomeTheme.page : BiliColors.card,
+        backgroundColor: pad ? PadHomeTheme.page : BiliColors.pageGrey,
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [

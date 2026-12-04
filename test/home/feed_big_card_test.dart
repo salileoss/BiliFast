@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:bili_core/api.dart' hide VideoPage;
 import 'package:bili_core/devlog.dart';
+import 'package:bili_core/logic.dart';
 import 'package:bili_core/shared.dart';
 import 'package:bilifast/account/keychain_store.dart';
 import 'package:bilifast/app/app_environment.dart';
@@ -182,6 +183,9 @@ void main() {
   FeedInlinePlayback inline(WidgetTester tester) =>
       tester.widget<FeedInlineGestures>(find.byType(FeedInlineGestures).first).playback;
 
+  FeedInlineHost inlineHost(WidgetTester tester) =>
+      tester.widget<FeedBigCardView>(find.byType(FeedBigCardView, skipOffstage: false).first).host!;
+
   group('focused tile gestures', () {
     for (final direction in [1.0, -1.0]) {
       testWidgets('a ${direction > 0 ? 'right' : 'left'} swipe previews and commits one seek', (tester) async {
@@ -192,12 +196,12 @@ void main() {
         await tester.pump();
         final playback = inline(tester);
         final video = tester.getRect(inCard(_bv, const ValueKey('big-card-open')));
-        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+        final scroll = tester.state<ScrollableState>(feedScrollable()).position;
         final before = scroll.pixels;
         final gesture = await tester.startGesture(video.center);
         await gesture.moveBy(Offset(video.width / 4 * direction, 0));
         await tester.pump();
-        final target = 60 + 22.5 * direction;
+        final target = 60 + GestureMath.seekSecondsPerWidth(600) * direction / 4;
         expect(playback.session!.scrubbing.value, closeTo(target, 0.001));
         expect(playback.gestureChrome.hud.value, isA<SeekHud>());
         expect(player().calls.where((call) => call.startsWith('seek ')), isEmpty);
@@ -306,7 +310,7 @@ void main() {
     testWidgets('vertical swiping on the playing video scrolls the feed without seeking or opening', (tester) async {
       await show(tester);
       await started(tester);
-      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      final scroll = tester.state<ScrollableState>(feedScrollable()).position;
       final before = scroll.pixels;
       final gesture = await tester.startGesture(tester.getCenter(inCard(_bv, const ValueKey('big-card-open'))));
       await gesture.moveBy(const Offset(0, -30));
@@ -363,23 +367,24 @@ void main() {
     testWidgets('backgrounding cancels a pending seek preload and restores a held speed', (tester) async {
       await show(tester);
       await started(tester);
-      final playback = inline(tester);
+      final session = inline(tester).session!;
       final center = tester.getCenter(inCard(_bv, const ValueKey('big-card-open')));
       var gesture = await tester.startGesture(center);
       await gesture.moveBy(const Offset(80, 0));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await frames(tester, 8);
-      expect(playback.session!.scrubbing.value, isNull);
+      expect(session.scrubbing.value, isNull);
       expect(engines.first.hints, isEmpty, reason: 'the 150 ms preload timer was cancelled');
       await gesture.up();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await frames(tester, 8);
+      await started(tester);
+      final resumed = inline(tester).session!;
       gesture = await tester.startGesture(center);
       await tester.pump(PlayerGestureLayer.holdDelay + const Duration(milliseconds: 1));
-      expect(playback.session!.speedingUp, isTrue);
+      expect(resumed.speedingUp, isTrue);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await frames(tester, 8);
-      expect(playback.session!.speedingUp, isFalse);
+      expect(resumed.speedingUp, isFalse);
       await gesture.up();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await frames(tester, 8);
@@ -597,25 +602,23 @@ void main() {
     await frames(tester, 30);
     expect(playingNow(player()), isFalse);
     expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget);
-    final paused = player().calls.length;
     final asks = feedRequests.length;
 
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     await tester.drag(find.byKey(const ValueKey('feed')), Offset(0, position.pixels));
     position.jumpTo(0);
     await frames(tester, 30);
-    expect(playingNow(player()), isTrue);
+    expect(playingNow(players.last), isTrue);
     expect(feedRequests, hasLength(asks), reason: 'returning to the tile does not pull a refresh');
-    expect(players, hasLength(2), reason: 'the next tile autoplayed; the first resumes its player');
-    expect(player().calls.skip(paused).where((call) => call.startsWith('load')), isEmpty);
-    expect(controllers.first.currentSeconds, 37);
+    expect(players, hasLength(3), reason: 'the next tile autoplayed; the first resumes with a new player');
+    expect(players.last.loaded?.startSeconds, 37);
   });
 
   testWidgets('a fling starts no passing players and waits briefly after ballistic scrolling ends', (tester) async {
     pages = {1: [bigCard(_bv), ...smalls('a', 50)]};
     await show(tester);
     await started(tester);
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     await tester.fling(find.byKey(const ValueKey('feed')), const Offset(0, -700), 3000);
     expect(position.isScrollingNotifier.value, isTrue);
     var framesLeft = 600;
@@ -637,24 +640,27 @@ void main() {
     await started(tester);
     final video = tester.getRect(inCard(_bv, const ValueKey('big-card-open')));
     final position = tester.state<ScrollableState>(feedScrollable()).position;
-    final half = FeedBigCardTheme.topGap + video.height / 2;
-    tester.view.physicalSize = Size(440, video.height + 142);
+    tester.view.physicalSize = Size(440, video.height + 92);
+    final tile = inCard(_bv, const ValueKey('big-card-open'));
+    Future<void> showFraction(double fraction) async {
+      final current = tester.getRect(tile);
+      final viewport = inlineHost(tester).viewport()!;
+      position.jumpTo(position.pixels + current.bottom - viewport.top - current.height * fraction);
+      await frames(tester, 10);
+    }
+
     await frames(tester, 2);
-    position.jumpTo(half - 0.5);
-    await frames(tester, 10);
+    await showFraction(0.51);
     expect(playingNow(player()), isTrue);
-    position.jumpTo(half + 1);
-    await frames(tester, 10);
+    await showFraction(0.49);
     expect(playingNow(player()), isTrue, reason: 'the focused video can remain below half visible');
-    position.jumpTo(FeedBigCardTheme.topGap + video.height * 2 / 3 + 1);
-    await frames(tester, 10);
+    await showFraction(0.32);
     expect(playingNow(player()), isFalse);
-    position.jumpTo(half + 1);
-    await frames(tester, 10);
+    await showFraction(0.49);
     expect(playingNow(player()), isFalse, reason: 'a paused video needs half visible to regain focus');
-    position.jumpTo(half - 0.5);
-    await frames(tester, 10);
+    await showFraction(0.51);
     expect(playingNow(player()), isTrue);
+    expect(players, hasLength(1), reason: 'no other tile took focus during the test');
   });
 
   testWidgets('one big card plays at a time: the most visible', (tester) async {
@@ -701,9 +707,6 @@ void main() {
     await frames(tester, 20);
     expect(playingNow(player()), isTrue);
   });
-
-  FeedInlineHost inlineHost(WidgetTester tester) =>
-      tester.widget<FeedBigCardView>(find.byType(FeedBigCardView, skipOffstage: false).first).host!;
 
   testWidgets('the app in the background lets its player go; back in front it starts again where it stood', (
     tester,
@@ -801,23 +804,21 @@ void main() {
     expect(services.playback.live, 1, reason: 'the first let go as the second took over');
   });
 
-  testWidgets('paused off screen a while, its player is let go; back, it starts again where it stood', (tester) async {
+  testWidgets('taking focus releases the previous player; returning restores its progress', (tester) async {
     await show(tester);
     await started(tester);
     player().emit(const PositionChanged(seconds: 0, hostMs: 10000, rate: 1));
     player().emit(const PositionChanged(seconds: 37, hostMs: 10000, rate: 1));
     await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -500));
     await frames(tester, 30);
-    expect(services.playback.live, 2);
-    await tester.pump(FeedBigCardTheme.releaseAfter);
-    await frames(tester, 2);
     expect(services.playback.live, 1, reason: 'offscreen player released, focused tile still playing');
+    expect(player().disposed, isTrue);
     final asks = feedRequests.length;
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     await tester.drag(find.byKey(const ValueKey('feed')), Offset(0, position.pixels));
     position.jumpTo(0);
     await frames(tester, 30);
-    expect(services.playback.live, 2);
+    expect(services.playback.live, 1);
     expect(players, hasLength(3));
     expect(player(2).loaded?.startSeconds, 37, reason: 'release preserves progress until the feed is refreshed');
     expect(feedRequests, hasLength(asks), reason: 'returning to the tile does not pull a refresh');
@@ -841,7 +842,7 @@ void main() {
     expect(player().disposed, isTrue, reason: 'the first inline playback and its coverage were released');
     expect(preferences.isWatched(_bv, accountMid: owner), isFalse, reason: '18 seconds is below meaningful viewing');
 
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     await tester.drag(find.byKey(const ValueKey('feed')), Offset(0, position.pixels));
     position.jumpTo(0);
     await frames(tester, 30);
@@ -877,7 +878,7 @@ void main() {
     player().emit(const PositionChanged(seconds: 0, hostMs: 10000, rate: 1));
     player().emit(const PositionChanged(seconds: 37, hostMs: 10000, rate: 1));
     expect(controllers.first.currentSeconds, 37);
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final position = tester.state<ScrollableState>(feedScrollable()).position;
     position.jumpTo(2000);
     await frames(tester, 30);
     expect(card(_bv), findsNothing);
@@ -1010,8 +1011,12 @@ void main() {
     /// The card as it shows when it isn't playing: its cover, ▶ and the duration.
     void still(String why) {
       expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget, reason: why);
-      expect(find.byKey(const ValueKey('big-card-duration')), findsOneWidget, reason: why);
-      expect(find.descendant(of: card(_bv), matching: find.byType(RemoteImage)), findsOneWidget, reason: why);
+      expect(inCard(_bv, const ValueKey('big-card-duration')), findsOneWidget, reason: why);
+      expect(
+        find.descendant(of: inCard(_bv, const ValueKey('big-card-open')), matching: find.byType(RemoteImage)),
+        findsOneWidget,
+        reason: why,
+      );
       expect(find.byType(PlayerLoading), findsNothing, reason: why);
     }
 
@@ -1077,7 +1082,7 @@ void main() {
       await frames(tester, 10);
       expect(playingNow(player()), isFalse);
       expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget);
-      expect(find.byKey(const ValueKey('big-card-duration')), findsOneWidget);
+      expect(inCard(_bv, const ValueKey('big-card-duration')), findsOneWidget);
       await tester.pump(FeedBigCardTheme.releaseAfter);
       await frames(tester, 2);
       expect(services.playback.live, 0, reason: 'let go as any paused card');

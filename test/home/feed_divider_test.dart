@@ -136,7 +136,11 @@ void main() {
     await refresh(tester, [officialItem('BV1top0'), officialItem('BV1top1')]);
     expect(find.byKey(const ValueKey('feed-card-BV1aaa'), skipOffstage: false), findsNothing);
     expect(find.byType(FeedDislikedCard), findsNothing);
-    await tester.scrollUntilVisible(_divider, 200);
+    await tester.scrollUntilVisible(
+      _divider,
+      200,
+      scrollable: find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)),
+    );
     await settle(tester);
     expect(tester.getTopLeft(card('BV1new0')).dy, moreOrLessEquals(tester.getRect(_divider).bottom));
     expect(
