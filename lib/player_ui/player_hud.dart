@@ -18,20 +18,9 @@ class PlayerHud extends StatelessWidget {
 
   final PlayerUi ui;
 
-  static const _appear = Duration(milliseconds: 260);
-  static const _vanish = Duration(milliseconds: 160);
-  static const _speedKey = ValueKey('hud-speed');
-  static final _pop = Tween<double>(begin: 0.82, end: 1);
-
-  /// Full screen's pill as it is; the small player's sized to its box (no screenshot of an inline level).
-  double _levelScale(double height) {
-    if (ui.presentation != Presentation.inline || !height.isFinite) return 1;
-    return (height / BiliMetrics.hudInlineLevelFullHeight).clamp(0.0, 1.0);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final hud = _hud();
+    final hud = PlayerGestureHud(chrome: ui.chrome, presentation: ui.presentation);
     final lock = ui.speedLock;
     if (lock == null) return hud;
     return Stack(
@@ -42,11 +31,31 @@ class PlayerHud extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _hud() {
+/// The shared gesture feedback for a page player or a focused feed tile.
+class PlayerGestureHud extends StatelessWidget {
+  const PlayerGestureHud({super.key, required this.chrome, this.presentation = Presentation.inline});
+
+  final ChromeState chrome;
+  final Presentation presentation;
+
+  static const _appear = Duration(milliseconds: 260);
+  static const _vanish = Duration(milliseconds: 160);
+  static const _speedKey = ValueKey('hud-speed');
+  static final _pop = Tween<double>(begin: 0.82, end: 1);
+
+  /// Full screen's pill as it is; the small player's sized to its box (no screenshot of an inline level).
+  double _levelScale(double height) {
+    if (presentation != Presentation.inline || !height.isFinite) return 1;
+    return (height / BiliMetrics.hudInlineLevelFullHeight).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return IgnorePointer(
       child: ValueListenableBuilder<Hud?>(
-        valueListenable: ui.chrome.hud,
+        valueListenable: chrome.hud,
         builder: (context, hud, _) => AnimatedSwitcher(
           duration: _appear,
           reverseDuration: _vanish,
@@ -65,7 +74,7 @@ class PlayerHud extends StatelessWidget {
           child: switch (hud) {
             null => const SizedBox.shrink(key: ValueKey('hud-none')),
             // 竖屏's is shorter, under the top row (182).
-            SpeedUpHud() when ui.presentation == Presentation.vertical => Align(
+            SpeedUpHud() when presentation == Presentation.vertical => Align(
               key: _speedKey,
               alignment: Alignment.topCenter,
               child: Padding(

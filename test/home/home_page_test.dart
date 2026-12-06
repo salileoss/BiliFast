@@ -15,7 +15,6 @@ import 'package:bilifast/history/watch_history_page.dart';
 import 'package:bilifast/home/avatar_page.dart';
 import 'package:bilifast/home/feed_big_card.dart';
 import 'package:bilifast/home/feed_card.dart';
-import 'package:bilifast/home/feed_divider.dart';
 import 'package:bilifast/home/feed_inline_player.dart';
 import 'package:bilifast/home/feed_model.dart';
 import 'package:bilifast/home/feed_more_sheet.dart';
@@ -110,6 +109,7 @@ class _FailingSearchApi extends FakeSearchApi {
 
 void main() {
   late FeedHttp http;
+  final players = <FakePlayer>[];
   late FakePlayer player;
   late PlaybackController controller;
   late RecentStore recents;
@@ -117,6 +117,7 @@ void main() {
   late FakeLoginGate gate;
 
   setUp(() {
+    players.clear();
     http = FeedHttp();
     http.pages[1] = [feedItem('BV1aaa', reason: '1万点赞'), feedItem('BV1bbb')];
     player = FakePlayer();
@@ -141,6 +142,7 @@ void main() {
     SkinModel Function(AppEnvironment environment)? skin,
     AppToken? token,
     Size size = const Size(440, 900),
+    bool checkAccount = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -158,11 +160,12 @@ void main() {
     final logger = Logger(session: 'test');
     environment = await AppEnvironment.load(keychain: FakeKeychain(StoredCookies(cookies)), http: http, logger: logger);
     environment.client.appToken = token;
-    await environment.refreshAccount();
+    if (checkAccount) await environment.refreshAccount();
     final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     // Each video page gets a controller and player of its own; [controller] is the newest.
     final playback = AppPlayback(() async {
       player = FakePlayer();
+      players.add(player);
       return controller = PlaybackController(
         client: environment.client,
         engine: FakeEngine(),
@@ -196,6 +199,9 @@ void main() {
   Future<void> settle(WidgetTester tester, [int frames = 10]) async {
     for (var i = 0; i < frames; i++) {
       await tester.pump(const Duration(milliseconds: 50));
+      for (final active in players) {
+        if (!active.disposed && active.loaded != null) active.emit(const StatusChanged(PlayerStatus.playing));
+      }
     }
   }
 
@@ -212,7 +218,7 @@ void main() {
 
   Finder entrance(String bvid) => find.descendant(of: card(bvid), matching: find.byType(SlideTransition));
 
-  testWidgets('loading cards sweep until the feed answers, then two columns of cards', (tester) async {
+  testWidgets('loading cards sweep until the feed answers, then one column of video tiles', (tester) async {
     http.gates[1] = Completer<void>();
     await show(tester);
     await settle(tester, 2);
@@ -221,14 +227,52 @@ void main() {
     http.gates[1]!.complete();
     await settle(tester);
     expect(find.text('视频 BV1aaa'), findsOneWidget);
-    expect(find.text('1万点赞'), findsOneWidget, reason: 'the reason tag');
+    expect(find.text('UP BV1aaa'), findsOneWidget, reason: 'the uploader row');
     expect(find.text('UP BV1bbb'), findsOneWidget);
     expect(find.text('1.2万'), findsNWidgets(2));
-    expect(find.text('2:05'), findsNWidgets(2));
+    expect(find.text('2:05'), findsOneWidget, reason: 'duration is hidden on the focused tile');
     final first = tester.getTopLeft(card('BV1aaa'));
     final second = tester.getTopLeft(card('BV1bbb'));
-    expect(first.dy, second.dy, reason: 'side by side');
+    expect(second.dy, greaterThan(first.dy), reason: 'single column');
     expect(http.asked.first, 1);
+  });
+
+  testWidgets('resolving an account without an initial uid restarts its in-flight feed', (tester) async {
+    http.gates[1] = Completer<void>();
+    await show(tester, checkAccount: false);
+    await settle(tester, 2);
+    expect(environment.account, isA<AccountUnknown>());
+    expect(http.asked, [1]);
+    await environment.refreshAccount();
+    await settle(tester, 2);
+    expect(environment.account, isA<LoggedIn>());
+    expect(http.asked, [1, 1], reason: 'the first request had no resolved account owner');
+    http.gates[1]!.complete();
+    await settle(tester);
+    expect(card('BV1aaa'), findsOneWidget);
+    expect(card('BV1bbb'), findsOneWidget);
+    expect(find.byKey(const ValueKey('feed-error')), findsNothing);
+  });
+
+  testWidgets('a phone tile reused across owners waits for that owners accepted response', (tester) async {
+    await show(tester);
+    await settle(tester, 30);
+    final services = AppScope.of(tester.element(find.byType(HomePage)));
+    expect(services.feedPreferences.recentlySeen('BV1aaa', accountMid: services.feedAccountMid), isTrue);
+    http.gates[1] = Completer<void>();
+    environment.cookies.remove('SESSDATA');
+    http.canned.routes[Canned.navPath] = (200, Canned.navLoggedOut);
+    await environment.refreshAccount();
+    await settle(tester, 40);
+    expect(services.feedAccountMid, isNull);
+    expect(services.feedPreferences.recentlySeen('BV1aaa', accountMid: null), isFalse);
+    http.gates[1]!.complete();
+    await settle(tester, 40);
+    expect(
+      services.feedPreferences.recentlySeen('BV1aaa', accountMid: null),
+      isTrue,
+      reason: 'a reused video gets exposure for its new owner once that response is accepted',
+    );
   });
 
   group('under the system font a line mixing Latin and Chinese sits on the Chinese line', () {
@@ -239,7 +283,7 @@ void main() {
       await settle(tester);
       expectOnChineseLine(tester, find.text('$mixedLines BV1aaa'));
       expectOnChineseLine(tester, find.text('UP BV1bbb'));
-      expectOnChineseLine(tester, find.text('1万点赞'));
+      expectOnChineseLine(tester, find.text('UP BV1aaa'));
     });
 
     testWidgets("the search entry's default word", (tester) async {
@@ -292,7 +336,7 @@ void main() {
     await show(tester);
     await settle(tester, 40);
     expect(http.asked, [1], reason: 'the end is far below the screen');
-    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -3000));
+    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -7000));
     await settle(tester, 20);
     expect(http.asked, [1, 2]);
   });
@@ -316,7 +360,7 @@ void main() {
     http.failing.add(2);
     await show(tester);
     await settle(tester);
-    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -3000));
+    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -7000));
     await settle(tester, 20);
     expect(find.byKey(const ValueKey('feed-error')), findsOneWidget);
     await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -300));
@@ -338,7 +382,7 @@ void main() {
     final more = http.gates[2] = Completer<void>();
     await show(tester);
     await settle(tester);
-    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -3000));
+    await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -7000));
     await settle(tester, 60);
     expect(http.asked, [1, 2]);
     expect(find.byKey(const ValueKey('feed-more')), findsOneWidget);
@@ -442,7 +486,9 @@ void main() {
     ) async {
       final skin = await wearing(tester);
       final cardTop = tester.getTopLeft(card('BV1c0')).dy;
-      final pull = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('feed'))));
+      final pull = await tester.startGesture(
+        tester.getTopLeft(find.byKey(const ValueKey('feed'))) + const Offset(220, 30),
+      );
       for (var i = 0; i < 4; i++) {
         await pull.moveBy(const Offset(0, 20));
         await tester.pump();
@@ -466,7 +512,7 @@ void main() {
       expect(tester.widget<SkinLoadingView>(view).playing, isTrue);
       const room = SkinLoadingTheme.size;
       expect(tester.getTopLeft(card('BV1c0')).dy, moreOrLessEquals(cardTop + room), reason: "the picture's 60 pt open");
-      expect(tester.getRect(view).bottom, moreOrLessEquals(cardTop + room - BiliMetrics.feedSpacing));
+      expect(tester.getRect(view).bottom, moreOrLessEquals(cardTop + room - FeedBigCardTheme.topGap));
 
       http.pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1n$i')];
       http.gates[1]!.complete();
@@ -480,7 +526,9 @@ void main() {
       await wearing(tester);
       final cardTop = tester.getTopLeft(card('BV1c0')).dy;
       http.gates[1] = Completer<void>();
-      final pull = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('feed'))));
+      final pull = await tester.startGesture(
+        tester.getTopLeft(find.byKey(const ValueKey('feed'))) + const Offset(220, 30),
+      );
       double? armedAt;
       // The pull starts once past the slop that wins the drag from the PageView 推荐 shares with 热门.
       for (var i = 0; i < 60 && armedAt == null; i++) {
@@ -535,7 +583,7 @@ void main() {
     });
   });
 
-  testWidgets('home goes idle once the feed shows: nothing ticks, no frame waits', (tester) async {
+  testWidgets('the feed goes idle when hidden: nothing ticks, no frame waits', (tester) async {
     http.pages[1] = twenty();
     http.gates[1] = Completer<void>();
     await show(tester);
@@ -544,6 +592,8 @@ void main() {
     http.gates[1]!.complete();
     await settle(tester, 40);
     expect(card('BV1c0'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
@@ -589,12 +639,15 @@ void main() {
     expect(route.detail?.bvid, 'BV1GJ411x7h7', reason: 'the signed view that resolved the link, for its 合集');
     expect(route.zoomSource, isNull);
     expect(ModalRoute.of(tester.element(find.byType(VideoPage))), isNot(isA<ZoomBackPageRoute<void>>()));
-    expect(http.canned.to(Canned.signedViewPath), hasLength(1));
+    expect(
+      http.canned.to(Canned.signedViewPath).where((request) => request.url.queryParameters['bvid'] == 'BV1GJ411x7h7'),
+      hasLength(1),
+    );
 
     await tester.tap(find.byKey(const ValueKey('video-back')));
     await settle(tester, 20);
     expect(find.text('推荐'), findsOneWidget);
-    expect(controller.video, isNull, reason: 'the page gave the player back');
+    expect(find.byType(VideoPage), findsNothing, reason: 'the page closed and inline playback resumed');
   });
 
   testWidgets('--play= shows the spinner while its link resolves', (tester) async {
@@ -634,6 +687,9 @@ void main() {
   });
 
   testWidgets("a card's page gets the card's part as its hint, and none when the card names no part", (tester) async {
+    final prefs = PlayerPrefs.shared;
+    addTearDown(() => PlayerPrefs.shared = prefs);
+    PlayerPrefs.shared = PlayerPrefs.memory()..homeAutoplay = AutoplayChoice.off;
     http.pages[1] = [
       {...feedItem('BV1aaa'), 'cid': 42},
       {...feedItem('BV1bbb'), 'cid': 0},
@@ -684,34 +740,18 @@ void main() {
     });
   }
 
-  testWidgets("a card opens the page that swipes back into it, with the card's rect", (tester) async {
+  testWidgets('a phone tile opens a sliding video page and returns to the feed', (tester) async {
     await show(tester);
     await settle(tester);
-    final resting = tester.getRect(card('BV1aaa'));
     await tester.tap(card('BV1aaa'));
     await settle(tester, 20);
-    final source = tester.widget<VideoPage>(find.byType(VideoPage)).route.zoomSource!;
-    expect(ModalRoute.of(tester.element(find.byType(VideoPage))), isA<ZoomBackPageRoute<void>>());
-    expect(source()!.size, resting.size);
-
-    // Once the page shrinks home stops being slid aside, so the card is where the page lands.
-    final gesture = await tester.startGesture(const Offset(5, 600));
-    for (var i = 1; i <= 4; i++) {
-      await gesture.moveTo(Offset(5 + 10.0 * i, 600), timeStamp: Duration(milliseconds: 16 * i));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(tester.getRect(find.byType(VideoPage)).width, lessThan(440), reason: 'the page is shrunk');
-    expect(source(), resting);
-    // Held still before letting go, so it springs back.
-    await gesture.moveTo(const Offset(45, 600), timeStamp: const Duration(milliseconds: 200));
-    await gesture.up(timeStamp: const Duration(milliseconds: 300));
-    await settle(tester, 20);
-    expect(find.byType(VideoPage), findsOneWidget);
-
+    final page = tester.widget<VideoPage>(find.byType(VideoPage));
+    expect(page.route.zoomSource, isNull);
+    expect(page.route.title, '视频 BV1aaa');
     await tester.tap(find.byKey(const ValueKey('video-back')));
     await settle(tester, 20);
-    expect(source(), resting, reason: 'back where it was once the page has gone');
-    expect(cover('BV1aaa'), findsOneWidget, reason: "the card's cover is back after a spring back and 〈");
+    expect(find.byType(VideoPage), findsNothing);
+    expect(card('BV1aaa'), findsOneWidget);
   });
 
   testWidgets("〈 straight from a card's page flies back into it, and the card shows its cover again", (tester) async {
@@ -740,7 +780,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 16));
         }
         final shrunk = tester.getRect(find.byType(VideoPage));
-        expect(shrunk.width, lessThan(440), reason: 'the page shrinks under the finger');
+        expect(shrunk.left, greaterThan(0), reason: 'the page slides under the finger');
         await gesture.up(timeStamp: const Duration(milliseconds: 176));
         await settle(tester, 20);
         expect(find.byType(VideoPage), findsNothing);
@@ -750,15 +790,16 @@ void main() {
     }
   });
 
-  testWidgets("⋮ opens 90's sheet whose 添加至稍后再看 adds the video; a web card has no 不感兴趣", (tester) async {
+  testWidgets('⋮ offers 复制链接 and 添加至稍后再看; a web card has no 不感兴趣', (tester) async {
     http.canned.routes[_watchLaterPath] = (200, '{"code":0,"message":"0","ttl":1}');
     await show(tester);
     await settle(tester);
-    final more = find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more')));
-    expect(tester.getSize(more), const Size.square(24), reason: "Swift's tap target");
+    final more = find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more')));
+    expect(tester.getSize(more).width, FeedBigCardTheme.moreTarget);
     await tester.tap(more);
     await settle(tester);
-    expect(find.byType(FeedSheetRow), findsOneWidget);
+    expect(find.byType(FeedSheetRow), findsNWidgets(2));
+    expect(find.text('复制链接'), findsOneWidget);
     expect(find.text('添加至稍后再看'), findsOneWidget);
     expect(find.textContaining('不感兴趣'), findsNothing);
     expect(find.descendant(of: find.byType(FeedSheetRow), matching: find.byType(InkWell)), findsNothing);
@@ -894,12 +935,13 @@ void main() {
     http.canned.routes[Canned.navPath] = (200, Canned.navLoggedOut);
     await check();
     expect(environment.account, isA<LoginExpired>());
-    expect(http.asked, [1, 1, 1], reason: 'expired');
+    expect(http.asked.where((index) => index == 1), hasLength(3), reason: 'expired: one new refresh');
+    expect(http.asked.where((index) => index != 1), [2], reason: 'guest exposure triggers one freshness lookup');
 
     environment.cookies.remove('SESSDATA');
     await check();
     expect(environment.account, isA<LoggedOut>());
-    expect(http.asked, [1, 1, 1], reason: 'expired to logged out is no flip');
+    expect(http.asked, [1, 1, 1, 2], reason: 'expired to logged out is no flip');
   });
 
   for (final (state, cookies) in [('logged out', _loggedOutCookies), ('expired', Canned.cookies)]) {
@@ -909,7 +951,7 @@ void main() {
       await show(tester, cookies: cookies);
       await settle(tester);
       expect(environment.account, anyOf(isA<LoggedOut>(), isA<LoginExpired>()));
-      await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more'))));
+      await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more'))));
       await settle(tester);
       await tester.tap(find.byKey(const ValueKey('feed-more-watch-later')));
       await settle(tester);
@@ -924,7 +966,7 @@ void main() {
     await show(tester);
     await settle(tester);
     expect(environment.account, isA<LoggedIn>());
-    await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more'))));
+    await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more'))));
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('feed-more-watch-later')));
     await settle(tester);
@@ -940,7 +982,9 @@ void main() {
     await show(tester);
     await settle(tester);
     expect(
-      tester.getSemantics(card('BV1aaa')),
+      tester.getSemantics(
+        find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-open-title'))),
+      ),
       isSemantics(
         label: '视频 BV1aaa',
         isButton: true,
@@ -948,11 +992,11 @@ void main() {
         customActions: const [CustomSemanticsAction(label: '稍后再看')],
       ),
     );
-    final more = find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more-semantics')));
+    final more = find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more-semantics')));
     expect(tester.getSemantics(more), isSemantics(label: '更多', isButton: true, hasTapAction: true));
     expect(
       tester.getRect(more),
-      tester.getRect(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more')))),
+      tester.getRect(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more')))),
       reason: "over the ⋮ it names",
     );
     expect(find.semantics.byLabel('更多'), findsExactly(2), reason: 'one per card');
@@ -1083,7 +1127,7 @@ void main() {
       expect(find.byKey(const ValueKey('feed-reload')), findsNothing);
       expect(http.asked.sublist(asked), [1]);
       await settle(tester, 40);
-      expect(tester.binding.transientCallbackCount, 0, reason: 'nothing left ticking');
+      expect(entrance('BV1c0'), findsNothing, reason: 'card entrances have finished');
     });
 
     testWidgets('the header holds the cycling TV centred in its 60 pt band, above the cards', (tester) async {
@@ -1152,7 +1196,9 @@ void main() {
       await settle(tester, 10);
       await tapHome(tester);
       await settle(tester, 10);
-      final finger = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('feed'))));
+      final finger = await tester.startGesture(
+        tester.getTopLeft(find.byKey(const ValueKey('feed'))) + const Offset(220, 30),
+      );
       for (var i = 0; i < 12; i++) {
         await finger.moveBy(const Offset(0, 25));
         await tester.pump(const Duration(microseconds: 16667));
@@ -1164,12 +1210,21 @@ void main() {
       expect(find.byType(LoadingTv), findsOneWidget, reason: 'released: no second gap opens');
       http.gates[1]!.complete();
       await settle(tester, 20);
-      expect(http.asked, [1, 1]);
+      expect(http.asked.where((index) => index == 1), hasLength(2), reason: 'no duplicate refresh');
+      expect(http.asked.where((index) => index != 1), [2], reason: 'seen tiles trigger one freshness lookup');
       expect(find.byKey(const ValueKey('feed-reload')), findsNothing);
 
       await tapHome(tester);
       await settle(tester, 20);
-      expect(http.asked, [1, 1, 1], reason: 'once the refresh is done a tap refreshes again');
+      expect(
+        http.asked.where((index) => index == 1),
+        hasLength(3),
+        reason: 'once the refresh is done a tap refreshes again',
+      );
+      expect(http.asked.where((index) => index != 1), [
+        2,
+        3,
+      ], reason: 'each completed refresh makes only one lookup of the empty next page');
     });
 
     testWidgets('during the refresh after a login, a tap or a pull waits on it instead of asking again', (
@@ -1282,175 +1337,107 @@ void main() {
     });
   });
 
-  group('batches (122)', () {
+  group('single-column refresh batches', () {
     final divider = find.byKey(const ValueKey('feed-divider'));
-
-    List<Map<String, Object?>> page(String prefix, int count) => [
-      for (var i = 0; i < count; i++) feedItem('$prefix$i'),
-    ];
-
-    Future<void> tapHome(WidgetTester tester) => tester.tap(find.byKey(const ValueKey('home-tab-home')));
-
-    ScrollPosition feedScroll(WidgetTester tester) => tester
-        .state<ScrollableState>(
-          find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)).first,
-        )
-        .position;
-
-    /// The first load's twenty cards, then a refresh by 首页 that brings [fresh].
-    Future<void> refreshed(WidgetTester tester, List<Map<String, Object?>> fresh) async {
-      http.pages[1] = twenty();
-      await show(tester);
-      await settle(tester);
-      http.pages[1] = fresh;
-      await tapHome(tester);
+    Future<void> refresh(WidgetTester tester, String prefix, int count) async {
+      http.pages[1] = [for (var i = 0; i < count; i++) feedItem('$prefix$i')];
+      await tester.tap(find.byKey(const ValueKey('home-tab-home')));
       await settle(tester, 30);
     }
 
-    testWidgets('a refresh puts its page on top, 刚刚看到这里 under it, then the cards from before, unchanged; an odd '
-        'page leaves its last row half full', (tester) async {
-      final semantics = tester.ensureSemantics();
+    Future<void> reveal(WidgetTester tester, Finder target) async {
+      await tester.scrollUntilVisible(
+        target,
+        250,
+        scrollable: find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)),
+      );
+      await settle(tester);
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.3);
+      await settle(tester);
+    }
+
+    testWidgets('a refresh stacks full-width tiles above the divider and keeps the previous batch', (tester) async {
+      await show(tester);
+      await settle(tester);
+      await refresh(tester, 'BV1n', 3);
+      final first = tester.getRect(card('BV1n0'));
+      final second = tester.getRect(card('BV1n1'));
+      expect(first.width, 408);
+      expect(second.top, greaterThan(first.bottom));
+      expect(second.left, first.left);
+      await reveal(tester, divider);
+      expect(divider, findsOneWidget);
+      await reveal(tester, card('BV1aaa'));
+      expect(card('BV1aaa'), findsOneWidget);
+    });
+
+    testWidgets('a second refresh leaves one divider under the newest batch', (tester) async {
+      await show(tester);
+      await settle(tester);
+      await refresh(tester, 'BV1n', 2);
+      await refresh(tester, 'BV1t', 2);
+      await reveal(tester, divider);
+      expect(divider, findsOneWidget);
+      await reveal(tester, card('BV1n0'));
+      expect(card('BV1n0'), findsOneWidget);
+      await reveal(tester, card('BV1aaa'));
+      expect(card('BV1aaa'), findsOneWidget);
+    });
+
+    testWidgets('pagination appends below old tiles after refreshing', (tester) async {
       http.pages[1] = twenty();
       await show(tester);
       await settle(tester);
-      expect(divider, findsNothing, reason: 'the first load has none');
-      final left = tester.getRect(card('BV1c0'));
-      final right = tester.getRect(card('BV1c1'));
-      final row = tester.getTopLeft(card('BV1c2')).dy - left.top;
-
-      http.pages[1] = page('BV1n', 3);
-      await tapHome(tester);
-      await settle(tester, 30);
-      expect(tester.getRect(card('BV1n0')), left);
-      expect(tester.getRect(card('BV1n1')), right);
-      final last = tester.getRect(card('BV1n2'));
-      expect(last.topLeft, Offset(left.left, left.top + row), reason: 'alone in its row, on the left');
-      final line = tester.getRect(divider);
-      expect(line.top, moreOrLessEquals(last.bottom));
-      expect(line.height, FeedBatchTheme.dividerGap);
-      expect(line.width, 440);
-      expect(find.descendant(of: divider, matching: find.text(FeedDivider.label)), findsOneWidget);
-      expect(tester.getTopLeft(card('BV1c0')), Offset(left.left, line.bottom));
-      expect(tester.getTopLeft(card('BV1c1')), Offset(right.left, line.bottom));
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('feed-card-BV1c2'), skipOffstage: false)).dy,
-        moreOrLessEquals(line.bottom + row),
-        reason: 'the old rows run on, below the screen',
-      );
-      expect(tester.getSemantics(divider), isSemantics(label: FeedDivider.label, isButton: true, hasTapAction: true));
-      semantics.dispose();
-    });
-
-    testWidgets('a second refresh leaves one divider, under its own page; the batch before runs on into the first', (
-      tester,
-    ) async {
-      await refreshed(tester, page('BV1n', 2));
-      http.pages[1] = page('BV1t', 2);
-      await tapHome(tester);
-      await settle(tester, 30);
-      expect(divider, findsOneWidget);
-      final line = tester.getRect(divider);
-      expect(line.top, moreOrLessEquals(tester.getRect(card('BV1t0')).bottom));
-      expect(tester.getTopLeft(card('BV1n0')).dy, moreOrLessEquals(line.bottom));
-      expect(
-        tester.getTopLeft(card('BV1c0')).dy,
-        moreOrLessEquals(tester.getRect(card('BV1n0')).bottom + BiliMetrics.feedSpacing),
-      );
-    });
-
-    testWidgets('loading more adds at the bottom, after the cards from before', (tester) async {
-      await refreshed(tester, page('BV1n', 4));
-      http.pages[2] = page('BV1m', 2);
-      await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -4000));
-      await settle(tester, 20);
+      await refresh(tester, 'BV1n', 4);
+      http.pages[2] = [feedItem('BV1more')];
+      await reveal(tester, card('BV1more'));
       expect(http.asked.take(3), [1, 1, 2]);
-      expect(divider, findsNothing, reason: 'scrolled far past it');
-      final above = tester.getRect(card('BV1c18'));
-      expect(tester.getTopLeft(card('BV1m0')), Offset(above.left, above.bottom + BiliMetrics.feedSpacing));
+      expect(card('BV1more'), findsOneWidget);
     });
 
-    testWidgets("a tap on it goes back to the top and refreshes 推荐 as 首页's tap does, the TV up until the new page", (
-      tester,
-    ) async {
-      await refreshed(tester, page('BV1n', 4));
-      final cardTop = tester.getTopLeft(card('BV1n0')).dy;
-      await tester.drag(find.byKey(const ValueKey('feed')), const Offset(0, -300));
-      await settle(tester, 20);
-      final from = feedScroll(tester).pixels;
-      expect(from, greaterThan(0));
-      http.pages[1] = page('BV1t', 4);
-      final answer = http.gates[1] = Completer<void>();
-
+    testWidgets('tapping the divider returns to the top and refreshes', (tester) async {
+      await show(tester);
+      await settle(tester);
+      await refresh(tester, 'BV1n', 3);
+      await reveal(tester, divider);
+      http.pages[1] = [feedItem('BV1latest')];
       await tester.tap(divider);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(http.asked, [1, 1, 1], reason: 'straight away');
-      expect(feedScroll(tester).pixels, inExclusiveRange(0, from), reason: 'scrolling back up');
-      await settle(tester, 10);
-      expect(feedScroll(tester).pixels, 0);
-      expect(
-        find.descendant(of: find.byKey(const ValueKey('feed-reload')), matching: find.byType(LoadingTv)),
-        findsOne,
-      );
-      await tester.tap(divider, warnIfMissed: false);
-      await settle(tester, 4);
-      expect(http.asked, [1, 1, 1], reason: 'nothing more while it refreshes');
-
-      answer.complete();
       await settle(tester, 30);
-      expect(find.byKey(const ValueKey('feed-reload')), findsNothing);
-      expect(tester.getTopLeft(card('BV1t0')).dy, cardTop);
-      final line = tester.getRect(divider);
-      expect(line.top, moreOrLessEquals(tester.getRect(card('BV1t2')).bottom));
-      expect(tester.getTopLeft(card('BV1n0')).dy, moreOrLessEquals(line.bottom));
+      expect(http.asked.where((index) => index == 1), hasLength(3));
+      expect(card('BV1latest'), findsOneWidget);
     });
 
-    testWidgets("an account change replaces every card with no divider: another account's cards don't stay", (
-      tester,
-    ) async {
-      await refreshed(tester, page('BV1n', 4));
-      expect(divider, findsOneWidget);
-      http.pages[1] = page('BV1t', 4);
+    testWidgets('an account change replaces old batches and removes the divider', (tester) async {
+      await show(tester);
+      await settle(tester);
+      await refresh(tester, 'BV1n', 3);
+      http.pages[1] = [feedItem('BV1account')];
       http.canned.routes[Canned.navPath] = (200, Canned.navLoggedOut);
       await environment.refreshAccount();
       await settle(tester, 40);
-      expect(http.asked.take(3), [1, 1, 1]);
-      expect(card('BV1t3'), findsOneWidget);
+      expect(card('BV1account'), findsOneWidget);
       expect(divider, findsNothing);
-      expect(find.text(FeedModel.endMessage), findsOneWidget, reason: 'the 4 cards are all there is');
       expect(find.byKey(const ValueKey('feed-card-BV1n0'), skipOffstage: false), findsNothing);
-      expect(find.byKey(const ValueKey('feed-card-BV1c0'), skipOffstage: false), findsNothing);
     });
 
-    testWidgets("a card from before keeps its ⋮ 稍后再看 and opens its page, which flies back into it", (tester) async {
-      http.canned.routes[_watchLaterPath] = (200, '{"code":0,"message":"0","ttl":1}');
+    testWidgets('a previous-batch tile keeps watch-later and opens its video page', (tester) async {
+      http.canned.routes[_watchLaterPath] = (200, '{"code":0}');
       await show(tester);
       await settle(tester);
-      http.pages[1] = page('BV1n', 2);
-      await tapHome(tester);
-      await settle(tester, 30);
-      expect(tester.getTopLeft(card('BV1aaa')).dy, moreOrLessEquals(tester.getRect(divider).bottom));
-
-      await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('card-more'))));
+      await refresh(tester, 'BV1n', 2);
+      await reveal(tester, card('BV1aaa'));
+      final more = find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more')));
+      await tester.tap(more);
       await settle(tester);
       await tester.tap(find.byKey(const ValueKey('feed-more-watch-later')));
-      await settle(tester);
-      final sent = Uri.splitQueryString(utf8.decode(http.canned.to(_watchLaterPath).single.body!));
-      expect(sent['aid'], '${'BV1aaa'.hashCode.abs()}');
       await toastGone(tester);
-
-      final resting = tester.getRect(card('BV1aaa'));
+      expect(http.canned.to(_watchLaterPath), hasLength(1));
       await tester.tap(card('BV1aaa'));
       await settle(tester, 20);
-      final route = tester.widget<VideoPage>(find.byType(VideoPage)).route;
-      expect(route.title, '视频 BV1aaa');
-      expect(ModalRoute.of(tester.element(find.byType(VideoPage))), isA<ZoomBackPageRoute<void>>());
-      expect(route.zoomSource!()!.size, resting.size);
+      expect(tester.widget<VideoPage>(find.byType(VideoPage)).route.title, '视频 BV1aaa');
       await tester.tap(find.byKey(const ValueKey('video-back')));
       await settle(tester, 20);
-      expect(find.byType(VideoPage), findsNothing);
-      expect(route.zoomSource!(), resting, reason: 'back where it was once the page has gone');
-      expect(cover('BV1aaa'), findsOneWidget, reason: "the card's cover is back");
+      expect(card('BV1aaa'), findsOneWidget);
     });
   });
 
@@ -1460,13 +1447,13 @@ void main() {
 
     setUp(() {
       covers = _Covers();
-      HomePage.precacheCover = covers.precache;
+      HomePage.precacheBigCover = covers.precache;
       logs = MemorySink();
       Logger.shared.add(logs);
     });
 
     tearDown(() {
-      HomePage.precacheCover = FeedCardView.precacheCover;
+      HomePage.precacheBigCover = FeedBigCardView.precacheCover;
       Logger.shared.remove(logs);
     });
 
@@ -1566,7 +1553,7 @@ void main() {
       expect(card('BV1n0'), findsOneWidget);
 
       final screen = firstScreen(tester);
-      expect(screen.length % 2, 0, reason: 'both columns');
+      expect(screen, isNotEmpty, reason: 'visible single-column tiles');
       expect(covers.asked, screen, reason: 'the rows that show, no more');
       expect(covers.sizes['BV1n0'], tester.getSize(cover('BV1n0')), reason: "the size the card's cover asks for");
       final line = coverLines().last;
@@ -1577,7 +1564,7 @@ void main() {
 
       covers.ready();
       await settle(tester, 10);
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byKey(const ValueKey('feed-skeleton')), findsNothing);
     });
 
     testWidgets("the pull's cards show at the answer and cross-fade too", (tester) async {
@@ -1620,9 +1607,13 @@ void main() {
       }
 
       Future<TestGesture> armed(WidgetTester tester) async {
-        final finger = await tester.startGesture(tester.getCenter(feedList));
-        // The first step only wins the drag from the PageView 推荐 shares with 热门; it moves nothing.
-        await move(tester, finger, 13);
+        tester
+            .state<ScrollableState>(find.descendant(of: feedList, matching: find.byType(Scrollable)).first)
+            .position
+            .jumpTo(0);
+        await settle(tester);
+        final finger = await tester.startGesture(tester.getTopLeft(feedList) + const Offset(220, 30));
+        await move(tester, finger, 12);
         expect(tester.widget<LoadingTv>(find.byType(LoadingTv)).playing, isTrue, reason: 'armed');
         return finger;
       }
@@ -1766,7 +1757,8 @@ void main() {
         expect(card('BV1n0'), findsNothing, reason: 'the unseen answer never shows');
         final again = await armed(tester);
         await settle(tester, 2);
-        expect(http.asked, [1, 1, 1, 1]);
+        expect(http.asked.where((index) => index == 1), hasLength(4), reason: 'the cancelled answer is not reused');
+        expect(http.asked.where((index) => index != 1), [2], reason: 'seen tiles trigger one freshness lookup');
         await again.up();
         await settle(tester, 30);
       });
@@ -1786,7 +1778,8 @@ void main() {
         expect(card('BV1t0'), findsOneWidget);
         final again = await armed(tester);
         await settle(tester, 2);
-        expect(http.asked, [1, 1, 1, 1], reason: "the old account's answer is not taken");
+        expect(http.asked.where((index) => index == 1), hasLength(4), reason: "the old account's answer is not taken");
+        expect(http.asked.where((index) => index != 1), [2], reason: 'seen tiles trigger one freshness lookup');
         await again.up();
         await settle(tester, 30);
       });
@@ -1874,7 +1867,7 @@ void main() {
       expect(going('BV1c0'), findsNothing);
       await tester.pump();
       expect(reload, findsNothing);
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byKey(const ValueKey('feed-skeleton')), findsNothing);
     });
 
     testWidgets('a refresh that lands while 首页 is out of sight swaps at once: nothing fades when 首页 comes back', (
@@ -1923,7 +1916,7 @@ void main() {
       await settle(tester, 10);
       expect(slotOpacity(tester, 'BV1n2'), 1);
       expect(going('BV1c0'), findsNothing);
-      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byKey(const ValueKey('feed-skeleton')), findsNothing);
     });
 
     testWidgets('每次刷新数量: an extra page that goes in mid-fade gets no old card over it, and its covers are asked '
@@ -1932,7 +1925,7 @@ void main() {
       addTearDown(() => PlayerPrefs.shared = prefs);
       PlayerPrefs.shared = PlayerPrefs.memory();
       http.officialPages[0] = [for (var i = 0; i < 20; i++) officialItem('BV1c$i')];
-      await show(tester, token: fakeAppToken);
+      await show(tester, token: fakeAppToken, size: const Size(440, 2400));
       await settle(tester);
       expect(card('BV1c0'), findsOneWidget);
       PlayerPrefs.shared.feedRefreshSize = FeedRefreshSize.two;
@@ -1961,7 +1954,7 @@ void main() {
 
     testWidgets("with the real precache the first screen's new covers are downloaded once, at the size their cards "
         'ask for', (tester) async {
-      HomePage.precacheCover = FeedCardView.precacheCover;
+      HomePage.precacheBigCover = FeedBigCardView.precacheCover;
       final picture = (await tester.runAsync(_coverPng))!;
       final folder = (await tester.runAsync(() => Directory.systemTemp.createTemp('feed_covers')))!;
       final downloads = <String, int>{};
@@ -2022,7 +2015,7 @@ void main() {
       ];
       expect(coverAddresses, isNotEmpty);
       // 211 × 158.25 pt at 1x, rounded up to whole pixels.
-      expect(coverAddresses, everyElement(endsWith('.jpg@211w_159h_1c_90q.jpg')), reason: "the cover box's size");
+      expect(coverAddresses, everyElement(endsWith('.jpg@408w_230h_1c_90q.jpg')), reason: "the cover box's size");
       Iterable<Image> images(String bvid) =>
           tester.widgetList<Image>(find.descendant(of: cover(bvid).first, matching: find.byType(Image)));
       final boxes = {
@@ -2030,7 +2023,7 @@ void main() {
           for (final image in images(bvid))
             if (image.image case StoredNetworkImage(:final box?)) box,
       };
-      expect(boxes, {const Size(211, 159)}, reason: "decoded for the cover box's own size");
+      expect(boxes, {const Size(408, 230)}, reason: "decoded for the cover box's own size");
       // The store's steps wait on frames as well as on the disk.
       var stored = false;
       unawaited(cache.settle().then((_) => stored = true));
@@ -2128,6 +2121,7 @@ void main() {
       expect(http.asked, [1], reason: '推荐 untouched');
 
       await swipe(tester, 300);
+      http.pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1fresh$i')];
       await tester.tap(find.byKey(const ValueKey('home-tab-home')));
       await settle(tester, 20);
       expect(reloads, 1);

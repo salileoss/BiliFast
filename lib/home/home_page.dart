@@ -36,6 +36,7 @@ import 'avatar_page.dart';
 import 'feed_big_card.dart';
 import 'feed_card.dart';
 import 'feed_divider.dart';
+import 'feed_exposure.dart';
 import 'feed_inline_player.dart';
 import 'feed_model.dart';
 import 'home_header.dart';
@@ -72,7 +73,7 @@ class HomePage extends StatefulWidget {
   static Future<bool> Function(BuildContext context, String? url, Size size) precacheBigCover =
       FeedBigCardView.precacheCover;
 
-  /// The website's pages in place of the network's: tests give big cards, which only the official feed sends.
+  /// Feed pages in place of the network for tests.
   @visibleForTesting
   static Future<List<FeedCard>> Function(int index)? feedPages;
 
@@ -113,6 +114,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Whether the feed on screen was fetched logged in; null until the first account check has answered.
   bool? _feedSignedIn;
+  int? _feedOwner;
 
   /// Whether the app token was held when last heard, so a new one can bring the official 推荐 and a lost one take it
   /// away.
@@ -151,8 +153,11 @@ class _HomePageState extends State<HomePage> {
     if (_feed != null) return;
     _services = AppScope.of(context);
     _opener.busy.addListener(_busyChanged);
+    _feedOwner = _services.feedAccountMid;
     _feed = FeedModel(
       client: _environment.client,
+      preferences: _services.feedPreferences,
+      accountMid: () => _services.feedAccountMid,
       minimumRefresh: HomePage.feedMinimumRefresh,
       webPage: HomePage.feedPages,
       refreshPages: () => PlayerPrefs.shared.feedRefreshSize.pages,
@@ -228,7 +233,8 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Logging in or out changes what 推荐 recommends; the first check at launch does not.
+  /// Logging in or out changes 推荐. A first check with an already known uid leaves its initial request alone;
+  /// resolving an unknown uid restarts it so the old owner's response cannot leave the feed blank.
   void _accountChanged() {
     final bool signedIn;
     switch (_environment.account) {
@@ -240,8 +246,12 @@ class _HomePageState extends State<HomePage> {
         signedIn = false;
     }
     final previous = _feedSignedIn;
+    final identityChanged = _feedOwner != _services.feedAccountMid;
+    _feedOwner = _services.feedAccountMid;
     _feedSignedIn = signedIn;
-    if (previous != null && previous != signedIn) unawaited(_refreshFeed(restart: true));
+    if (identityChanged || previous != null && previous != signedIn) {
+      unawaited(_refreshFeed(restart: true));
+    }
   }
 
   /// A token that arrives after 推荐 came from the website (at launch the stored one may land after the first load,
@@ -350,6 +360,7 @@ class _HomePageState extends State<HomePage> {
       VideoRoute(
         bvid: card.bvid,
         cid: playback == null && start != null && card.cid > 0 ? card.cid : null,
+        cidHint: playback == null && start == null && card.cid > 0 ? card.cid : null,
         start: playback == null ? start : null,
         title: card.title,
         cover: playback == null ? card.cover : null,
@@ -759,6 +770,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     pip: AppScope.of(context).pipKeeper,
     autoplay: InlineAutoplay.home,
   );
+  late final _exposures = Listenable.merge([_scroll, _inline]);
 
   @override
   void initState() {
@@ -796,7 +808,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     if (feed.beforeInsert == _beforeInsert) feed.beforeInsert = null;
   }
 
-  /// Whether the last build laid the cards out as the iPad's three columns, where a big card is an ordinary one.
+  /// Whether the last build used the iPad grid rather than the phone video feed.
   bool _pad = false;
 
   double _columnWidth(double gridWidth) =>
@@ -804,13 +816,11 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
 
   static double _bigWidth(double gridWidth) => gridWidth - FeedBigCardTheme.spacing * 2;
 
-  bool _isBig(FeedCard card) => !_pad && card.big != null;
-
   double _cardHeight(double width) => _pad ? PadHomeTheme.cardHeight(width) : FeedCardSize.height(width, _scaler);
 
-  double get _rowGap => _pad ? PadHomeTheme.rowGap : BiliMetrics.feedSpacing;
+  double get _rowGap => _pad ? PadHomeTheme.rowGap : FeedBigCardTheme.topGap * 2 + 0.5;
 
-  /// The cards' area on screen, above a dressed bar's row, for the big cards' half-visible rule.
+  /// The cards' visible area on screen, above a dressed bar's row.
   Rect? _feedArea() {
     final box = mounted ? context.findRenderObject() : null;
     if (box is! RenderBox || !box.hasSize || !box.attached) return null;
@@ -819,7 +829,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   }
 
   /// Notes the cards going and starts the covers of the rows the top of the list shows, at the size their cards will
-  /// ask for: every column of a row, a big card's across both.
+  /// ask for: full-width phone tiles, or every column of an iPad row.
   CoverPrefetch _beforeShow(List<FeedCard> fresh) {
     if (!mounted) return const CoverPrefetch.skipped(CoverSkip.unmounted);
     final feed = widget.feed;
@@ -841,8 +851,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   CoverPrefetch _coversOnScreen(List<FeedCard> cards, {int from = 0, double scrolled = 0}) {
     final viewport = _viewport;
     if (viewport == null) return const CoverPrefetch.skipped(CoverSkip.noLayout);
-    const spacing = BiliMetrics.feedSpacing;
-    final columns = _pad ? PadHomeTheme.columns : 2;
+    const columns = PadHomeTheme.columns;
     final width = _columnWidth(viewport.width);
     final bigWidth = _bigWidth(viewport.width);
     final rowExtent = _cardHeight(width) + _rowGap;
@@ -853,18 +862,18 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
       if (slot >= from) asks.add(HomePage.precacheCover(context, cards[slot].cover, size));
     }
 
-    var top = _pad ? PadHomeTheme.firstRow : spacing;
+    var top = _pad ? PadHomeTheme.firstRow : FeedBigCardTheme.topGap;
     var slot = 0;
     while (slot < cards.length && top < bottom) {
       final card = cards[slot];
-      if (_isBig(card)) {
+      if (!_pad) {
         if (slot >= from) asks.add(HomePage.precacheBigCover(context, card.cover, FeedBigCardSize.video(bigWidth)));
         slot++;
-        top += FeedBigCardSize.height(bigWidth) + spacing;
+        top += FeedBigCardSize.height(bigWidth) + _rowGap;
         continue;
       }
       ask(slot++);
-      for (var column = 1; column < columns && slot < cards.length && !_isBig(cards[slot]); column++) {
+      for (var column = 1; column < columns && slot < cards.length; column++) {
         ask(slot++);
       }
       top += rowExtent;
@@ -978,8 +987,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
             : metrics.pixels;
       }
       _loadMoreNearEnd(notification.metrics);
-      // Only once the scroll has come to rest: a big card dragged half off plays on until the finger lets go.
-      if (notification is ScrollEndNotification) _inline.settleSoon();
+      _inline.onScroll(notification);
     }
     return false;
   }
@@ -1019,9 +1027,13 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
         (context, index) {
           final slot = from + index;
           final card = cards[slot];
+          final services = AppScope.of(context);
+          final environment = services.environment;
+          final owner = services.feedAccountMid;
+          final session = environment.sessionGeneration;
           final enter = !still && _entered.add(card.bvid);
           final handOff = going != null && slot < _handOffSlots;
-          final gone = handOff && slot < going.length && !_isBig(going[slot].card) ? going[slot] : null;
+          final gone = handOff && slot < going.length ? going[slot] : null;
           return _Entrance(
             key: ValueKey('feed-card-${card.bvid}'),
             delay: enter ? _nextStagger() : null,
@@ -1037,14 +1049,32 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
                       onWatchLater: () {},
                       dislike: gone.dislike,
                     ),
-              child: FeedCardView(
-                card: card,
-                onOpen: (source) => widget.onOpen(card, source),
-                onWatchLater: () => widget.onWatchLater(card),
-                dislike: feed.dislikeOf(card),
-                onDislike: (reason) => widget.onDislike(card, reason),
-                onUndo: () => widget.onUndo(card),
-                onReason: (reason) => widget.onReason(card, reason),
+              child: FeedExposure(
+                viewport: _feedArea,
+                visibilityChanges: _exposures,
+                isActive: () =>
+                    _inline.allowsExposure &&
+                    !environment.accountTransitioning &&
+                    session == environment.sessionGeneration &&
+                    owner == services.feedAccountMid &&
+                    feed.dislikeOf(card) == null,
+                onSeen: () {
+                  if (session != environment.sessionGeneration ||
+                      owner != services.feedAccountMid ||
+                      environment.accountTransitioning) {
+                    return;
+                  }
+                  services.feedPreferences.recordSeen(accountMid: owner, bvid: card.bvid, ownerMid: card.ownerMid);
+                },
+                child: FeedCardView(
+                  card: card,
+                  onOpen: (source) => widget.onOpen(card, source),
+                  onWatchLater: () => widget.onWatchLater(card),
+                  dislike: feed.dislikeOf(card),
+                  onDislike: (reason) => widget.onDislike(card, reason),
+                  onUndo: () => widget.onUndo(card),
+                  onReason: (reason) => widget.onReason(card, reason),
+                ),
               ),
             ),
           );
@@ -1061,78 +1091,109 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     );
   }
 
-  /// The big card at [slot], across both columns; built only once scrolled near, as a grid's cards are.
-  Widget _bigCard(List<FeedCard> cards, int slot, {required List<_Going>? going, required bool still}) {
+  /// A phone tile, with the same inline playback for every video.
+  Widget _phoneCard(List<FeedCard> cards, int slot, {required List<_Going>? going, required bool still}) {
     final feed = widget.feed;
     final card = cards[slot];
     final handOff = going != null && slot < _handOffSlots;
-    final gone = handOff && slot < going.length && going[slot].card.big != null ? going[slot] : null;
-    return SliverList(
-      delegate: SliverChildBuilderDelegate((context, _) {
-        final enter = !still && _entered.add(card.bvid);
-        return _Entrance(
-          key: ValueKey('feed-card-${card.bvid}'),
-          delay: enter ? _nextStagger() : null,
-          child: _HandOffSlot(
-            incoming: handOff ? _incoming : null,
-            outgoing: _outgoing,
-            going: gone == null
-                ? null
-                : FeedBigCardView(
-                    key: ValueKey('feed-card-going-${gone.card.bvid}'),
-                    card: gone.card,
-                    onOpen: (_, _) async {},
-                    onWatchLater: () {},
-                    dislike: gone.dislike,
-                  ),
-            child: FeedBigCardView(
-              card: card,
-              host: _inline,
-              onOpen: (playback, start) => widget.onOpenBig(card, playback, start),
-              onWatchLater: () => widget.onWatchLater(card),
-              dislike: feed.dislikeOf(card),
-              onDislike: (reason) => widget.onDislike(card, reason),
-              onUndo: () => widget.onUndo(card),
-              onReason: (reason) => widget.onReason(card, reason),
-            ),
-          ),
-        );
-      }, childCount: 1),
+    final gone = handOff && slot < going.length ? going[slot] : null;
+    final enter = !still && _entered.add(card.bvid);
+    return _Entrance(
+      key: ValueKey('feed-card-${card.bvid}'),
+      delay: enter ? _nextStagger() : null,
+      child: _HandOffSlot(
+        incoming: handOff ? _incoming : null,
+        outgoing: _outgoing,
+        going: gone == null
+            ? null
+            : FeedBigCardView(
+                key: ValueKey('feed-card-going-${gone.card.bvid}'),
+                card: gone.card,
+                onOpen: (_, _) async {},
+                onWatchLater: () {},
+                dislike: gone.dislike,
+              ),
+        child: FeedBigCardView(
+          key: ValueKey((
+            AppScope.of(context).feedAccountMid,
+            AppScope.of(context).environment.sessionGeneration,
+            card.bvid,
+          )),
+          card: card,
+          host: _inline,
+          onOpen: (playback, start) => widget.onOpenBig(card, playback, start),
+          onWatchLater: () => widget.onWatchLater(card),
+          dislike: feed.dislikeOf(card),
+          onDislike: (reason) => widget.onDislike(card, reason),
+          onUndo: () => widget.onUndo(card),
+          onReason: (reason) => widget.onReason(card, reason),
+        ),
+      ),
     );
   }
 
-  /// The cards as slivers: each batch (the one above 刚刚看到这里, the one under it) split where a big card is, the big
-  /// card across both columns and the cards around it in the grid, the feed's spacing between them all.
+  /// Phone tiles in a lazy list, or the iPad grid, split at 刚刚看到这里 after a refresh.
   List<Widget> _cardSlivers(SliverGridDelegate grid, List<FeedCard> cards, int? divider, {required bool still}) {
-    final side = _pad ? PadHomeTheme.margin : BiliMetrics.feedSpacing;
-    final right = _pad ? PadHomeTheme.rightMargin(_laidOutWidth ?? 0) : BiliMetrics.feedSpacing;
-    final top = _pad ? PadHomeTheme.firstRow : BiliMetrics.feedSpacing;
-    final gap = _rowGap;
-    final topEnd = divider ?? cards.length;
+    if (!_pad) {
+      Widget batch(int from, int to, {required bool first}) => SliverPadding(
+        padding: EdgeInsets.fromLTRB(
+          FeedBigCardTheme.spacing,
+          first ? FeedBigCardTheme.topGap : 0,
+          FeedBigCardTheme.spacing,
+          0,
+        ),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final slot = from + index;
+              return KeyedSubtree(
+                key: ValueKey(cards[slot].bvid),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _phoneCard(cards, slot, going: from == 0 ? _going : null, still: still),
+                    const SizedBox(height: FeedBigCardTheme.topGap),
+                    Divider(height: 0.5, thickness: 0.5, color: BiliColors.divider),
+                    const SizedBox(height: FeedBigCardTheme.topGap),
+                  ],
+                ),
+              );
+            },
+            childCount: to - from,
+            findChildIndexCallback: (key) {
+              if (key is! ValueKey<String>) return null;
+              for (var slot = from; slot < to; slot++) {
+                if (cards[slot].bvid == key.value) return slot - from;
+              }
+              return null;
+            },
+          ),
+        ),
+      );
+      return [
+        batch(0, divider ?? cards.length, first: true),
+        if (divider != null) ...[
+          SliverToBoxAdapter(
+            child: FeedDivider(key: const ValueKey('feed-divider'), onTap: () => unawaited(reload())),
+          ),
+          batch(divider, cards.length, first: false),
+        ],
+      ];
+    }
     final slivers = <Widget>[];
     void batch(int from, int to, {required bool first, required bool last}) {
-      final going = from < topEnd ? _going : null;
-      final pieces = <Widget>[];
-      var start = from;
-      for (var slot = from; slot <= to; slot++) {
-        if (slot < to && !_isBig(cards[slot])) continue;
-        if (slot > start) pieces.add(_cardGrid(grid, cards, start, slot, going: going, still: still));
-        if (slot < to) pieces.add(_bigCard(cards, slot, going: going, still: still));
-        start = slot + 1;
-      }
-      for (final (index, piece) in pieces.indexed) {
-        slivers.add(
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              side,
-              index > 0 ? gap : (first ? top : 0),
-              right,
-              index == pieces.length - 1 && last ? gap : 0,
-            ),
-            sliver: piece,
+      if (from == to) return;
+      slivers.add(
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            PadHomeTheme.margin,
+            first ? PadHomeTheme.firstRow : 0,
+            PadHomeTheme.rightMargin(_laidOutWidth ?? 0),
+            last ? PadHomeTheme.rowGap : 0,
           ),
-        );
-      }
+          sliver: _cardGrid(grid, cards, from, to, going: from == 0 ? _going : null, still: still),
+        ),
+      );
     }
 
     if (divider == null) {
@@ -1156,7 +1217,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
     final still = _still = MediaQuery.disableAnimationsOf(context);
     _ticking = TickerMode.valuesOf(context).enabled;
     // A route over 首页 (a page, a sheet, ⋮'s menu) or 我的 shown pauses the big card; the app leaving, its host.
-    _inline.shown = _ticking && (ModalRoute.isCurrentOf(context) ?? true);
+    _inline.shown = _ticking && (ModalRoute.isCurrentOf(context) ?? true) && feed.belongsToCurrentAccount;
     // Under a dressed bar the feed runs to the screen's bottom; its end stays above the bar's row.
     final inset = _inset = MediaQuery.paddingOf(context).bottom;
     final pad = _pad = FormFactor.of(context).isPad;
@@ -1170,11 +1231,11 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
         if (!_rebuilt && laidOut != null && constraints.maxWidth == _laidOutWidth) return laidOut;
         _rebuilt = false;
         _laidOutWidth = constraints.maxWidth;
-        final width = _columnWidth(constraints.maxWidth);
-        final extent = _cardHeight(width);
+        final width = pad ? _columnWidth(constraints.maxWidth) : _bigWidth(constraints.maxWidth);
+        final extent = pad ? _cardHeight(width) : FeedBigCardSize.height(width);
         _rowExtent = extent + _rowGap;
         final grid = SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: pad ? PadHomeTheme.columns : 2,
+          crossAxisCount: pad ? PadHomeTheme.columns : 1,
           mainAxisSpacing: _rowGap,
           crossAxisSpacing: pad ? PadHomeTheme.gutter : spacing,
           mainAxisExtent: extent,
@@ -1203,8 +1264,8 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
                 PadHomeTheme.rightMargin(constraints.maxWidth),
                 0,
               )
-            : const EdgeInsets.fromLTRB(spacing, spacing, spacing, 0);
-        final bannerRadius = pad ? PadHomeTheme.coverRadius : BiliMetrics.cardRadius;
+            : const EdgeInsets.fromLTRB(FeedBigCardTheme.spacing, FeedBigCardTheme.topGap, FeedBigCardTheme.spacing, 0);
+        final bannerRadius = pad ? PadHomeTheme.coverRadius : FeedBigCardTheme.radius;
         final sideload = AppScope.of(context).sideload;
         return _laidOut = AnimatedSwitcher(
           duration: still ? Duration.zero : const Duration(milliseconds: 320),
@@ -1222,11 +1283,14 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
                               PadHomeTheme.rightMargin(constraints.maxWidth),
                               PadHomeTheme.rowGap,
                             )
-                          : const EdgeInsets.all(spacing),
+                          : const EdgeInsets.symmetric(
+                              horizontal: FeedBigCardTheme.spacing,
+                              vertical: FeedBigCardTheme.topGap,
+                            ),
                       sliver: SliverGrid(
                         gridDelegate: grid,
                         delegate: SliverChildBuilderDelegate(
-                          (context, index) => const FeedCardSkeleton(),
+                          (context, index) => FeedCardSkeleton(inline: !pad),
                           childCount: _skeletons,
                         ),
                       ),

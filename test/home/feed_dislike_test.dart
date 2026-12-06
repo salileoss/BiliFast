@@ -176,9 +176,14 @@ void main() {
 
   Finder card(String bvid) => find.byKey(ValueKey('feed-card-$bvid'));
 
-  Finder more(String bvid) => find.descendant(of: card(bvid), matching: find.byKey(const ValueKey('card-more')));
+  Finder more(String bvid) => find.descendant(of: card(bvid), matching: find.byKey(const ValueKey('big-card-more')));
 
   Future<void> openMore(WidgetTester tester, String bvid) async {
+    final feed = tester.getRect(find.byKey(const ValueKey('feed')));
+    if (!feed.contains(tester.getCenter(more(bvid)))) {
+      await Scrollable.ensureVisible(tester.element(card(bvid)));
+      await settle(tester);
+    }
     await tester.tap(more(bvid));
     await settle(tester);
   }
@@ -189,9 +194,10 @@ void main() {
     await saveShot(tester, find.byKey(_screen), '$shots/$name');
   }
 
-  testWidgets("an official card's ⋮ offers 稍后再看 and both 不感兴趣; one without reasons only 稍后再看", (tester) async {
+  testWidgets("a card's ⋮ offers 复制链接 and 稍后再看, with 不感兴趣 when reasons are present", (tester) async {
     await show(tester);
     await openMore(tester, 'BV1aaa');
+    expect(find.text('复制链接'), findsOneWidget);
     expect(find.text('添加至稍后再看'), findsOneWidget);
     expect(find.text('不感兴趣：当前视频'), findsOneWidget);
     expect(find.text('不感兴趣：UP'), findsOneWidget);
@@ -199,9 +205,13 @@ void main() {
     await settle(tester);
     expect(find.byType(FeedSheetRow), findsNothing);
 
-    await tester.scrollUntilVisible(more('BV1ddd'), 100, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      more('BV1ddd'),
+      100,
+      scrollable: find.descendant(of: find.byKey(const ValueKey('feed')), matching: find.byType(Scrollable)),
+    );
     await openMore(tester, 'BV1ddd');
-    expect(find.byType(FeedSheetRow), findsOneWidget);
+    expect(find.byType(FeedSheetRow), findsNWidgets(2));
     expect(find.textContaining('不感兴趣'), findsNothing);
   });
 
@@ -214,8 +224,8 @@ void main() {
 
     await show(tester);
     final live = coverIn(card('BV1aaa'));
-    expect(live.url, 'https://i1.hdslb.com/bfs/archive/BV1aaa.jpg@633w_475h_1c_90q.jpg');
-    expect(live.box, const Size(633, 475), reason: "211 pt's box at 3x");
+    expect(live.url, 'https://i1.hdslb.com/bfs/archive/BV1aaa.jpg@1224w_689h_1c_90q.jpg');
+    expect(live.box, const Size(1224, 689), reason: "211 pt's box at 3x");
     await openMore(tester, 'BV1aaa');
     await tester.tap(find.byKey(const ValueKey('feed-more-dislike-video')));
     await settle(tester);
@@ -422,7 +432,7 @@ void main() {
     await show(tester, token: false);
     expect(http.officialAsked, isEmpty);
     await openMore(tester, 'BV1web');
-    expect(find.byType(FeedSheetRow), findsOneWidget);
+    expect(find.byType(FeedSheetRow), findsNWidgets(2));
   });
 
   testWidgets('a token that arrives later brings the official 推荐', (tester) async {
@@ -496,13 +506,14 @@ void main() {
     final cover = tester.widget<RemoteImage>(
       find.descendant(of: find.byType(FeedDislikedCard), matching: find.byType(RemoteImage)),
     );
-    expect((cover.cover, cover.preset), (true, CoverPreset.feed));
+    expect((cover.cover, cover.preset), (true, CoverPreset.player));
   });
 
   group('look-alike under the system font', () {
-    testWidgets("90: the ⋮ sheet's cards, rows and words where the official app has them", (tester) async {
+    testWidgets('the ⋮ sheet adds 复制链接 above the existing action rows', (tester) async {
       await show(tester, systemFont: true);
       await openMore(tester, 'BV1aaa');
+      expect(tester.getRect(find.byKey(const ValueKey('feed-more-copy-link'))), const Rect.fromLTRB(16, 682, 424, 734));
       final watchLater = tester.getRect(find.byKey(const ValueKey('feed-more-watch-later')));
       expect(watchLater, const Rect.fromLTRB(16, 734, 424, 786));
       expect(tester.getRect(find.byKey(const ValueKey('feed-more-dislike-video'))).top, 802);

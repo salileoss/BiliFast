@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemEntity, Platform;
 
 import 'package:bili_core/devlog.dart';
@@ -32,6 +33,7 @@ import 'devtools/log_forwarder.dart';
 import 'dynamic/fake_dynamic_api.dart';
 import 'dynamic/follow_tab/follow_badge.dart';
 import 'favourites/fake_favourites_api.dart';
+import 'home/feed_preferences.dart';
 import 'home/main_shell.dart';
 import 'home/recent_store.dart';
 import 'me/fake_me_api.dart';
@@ -98,6 +100,7 @@ Future<void> main(List<String> args) async {
   }
   final AppEnvironment environment;
   final RecentStore recents;
+  final FeedPreferences feedPreferences;
   final SearchHistoryStore searchHistory;
   final DanmakuSettingsStore danmakuSettings;
   final CodecMemory codecMemory;
@@ -112,8 +115,11 @@ Future<void> main(List<String> args) async {
   try {
     environment = await (Platform.isWindows
         ? loadWindowsEnvironment(realAccount: args.contains('--real-account') && !args.contains('--fake-account'))
-        : AppEnvironment.load());
+        : AppEnvironment.load(legacyAuthDeclined: await readLegacyAuthDeclined(appDevicePath())));
     recents = await RecentStore.load(supportFilePath('recents.json'));
+    feedPreferences = await FeedPreferences.load(
+      args.contains('--fake-account') ? null : supportFilePath('feed_preferences.json'),
+    );
     PlayerPrefs.shared = await PlayerPrefs.load(supportFilePath('player_prefs.json'));
     searchHistory = await SearchHistoryStore.load(supportFilePath('search_history.json'));
     danmakuSettings = await DanmakuSettingsStore.load(supportFilePath('danmaku_settings.json'));
@@ -189,6 +195,8 @@ Future<void> main(List<String> args) async {
       : DiskOfflineLibrary(
           folder: offlineFolder,
           client: () => environment.client,
+          accountMid: () => environment.activeAccountMid,
+          accountGeneration: () => environment.sessionGeneration,
           engine: engine.lease,
           host: Platform.isIOS ? IosOfflineHost() : const NoOfflineHost(),
           codecMemory: codecMemory,
@@ -204,6 +212,7 @@ Future<void> main(List<String> args) async {
     environment: environment,
     playback: playback,
     recents: recents,
+    feedPreferences: feedPreferences,
     device: device,
     pageApi: fakeAccount ? FakePageApi.demo() : null,
     searchApi: fakeAccount ? FakeSearchApi.demo() : null,
@@ -278,6 +287,17 @@ Future<AppEnvironment> loadWindowsEnvironment({bool realAccount = false}) {
     serverLogout: true,
     pcLogin: loginFile != null,
   );
+}
+
+/// Read before the first account check so migration cannot outrun the existing authorization preference.
+Future<bool> readLegacyAuthDeclined(String? path) async {
+  if (path == null) return false;
+  try {
+    final json = jsonDecode(await File(path).readAsString());
+    return json is Map<String, Object?> && json['authDeclined'] == true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// The launch's account check fails without a network; as Swift's RootView did on becoming active, coming back to
