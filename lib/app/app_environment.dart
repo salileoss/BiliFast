@@ -498,7 +498,12 @@ class AppEnvironment extends ChangeNotifier {
       if (_vaultUnreadable) throw const AccountSwitchFailure('无法读取已保存账号，请重试');
     }
     await _migration;
-    if (!_vaultPresent && cookies.value('SESSDATA') != null) {
+    if (!_vaultPresent && _persistence.blocked) {
+      await _retryBlockedKeychainLoad(_epoch);
+      if (_persistence.blocked) throw const AccountSwitchFailure('无法读取已保存账号，请重试');
+    }
+    // A confirmed expired login has no working session to preserve before replacement or logout.
+    if (!_vaultPresent && _account is! LoginExpired && cookies.value('SESSDATA') != null) {
       final nav = _accountNav?.nav;
       if (nav == null || !nav.isLogin || nav.mid == null) {
         throw const AccountSwitchFailure('请先确认当前账号后重试');

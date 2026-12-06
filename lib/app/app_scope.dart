@@ -340,7 +340,7 @@ class AppServices with WidgetsBindingObserver {
   }
 
   void _accountChangeAborted() {
-    offline.accountChangeFinished();
+    offline.accountChangeAborted();
     playback.resumeAfterAccountChangeFailed();
   }
 

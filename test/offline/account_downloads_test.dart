@@ -80,6 +80,22 @@ void main() {
     expect(library.canResume(1), isTrue);
   });
 
+  test('an aborted handoff restores queued work while leaving manually paused work stopped', () async {
+    final library = await rig.started();
+    await library.enqueue([offlineRequest(cid: 1), offlineRequest(cid: 2), offlineRequest(cid: 3)]);
+    await library.settled();
+    library.pause(3);
+    await library.accountWillChange();
+    expect(library.item(1)!.state, OfflineState.paused);
+    expect(library.item(2)!.state, OfflineState.paused);
+
+    library.accountChangeAborted();
+    await library.settled();
+    expect(library.item(1)!.state, OfflineState.downloading);
+    expect(library.item(2)!.state, OfflineState.waiting);
+    expect(library.item(3)!.state, OfflineState.paused);
+  });
+
   test('a guest download is owned by guest mode and cannot resume as B', () async {
     active = null;
     final library = await rig.started();

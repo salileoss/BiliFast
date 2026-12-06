@@ -70,6 +70,8 @@ abstract class OfflineLibrary extends ChangeNotifier {
   /// Releases the handoff guard after the selected credentials are published, or the change is aborted.
   void accountChangeFinished() {}
 
+  void accountChangeAborted() => accountChangeFinished();
+
   bool canResume(int cid) => true;
 
   /// Stops and removes the parts, files and all.
@@ -200,6 +202,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
   final int Function()? accountGeneration;
   int _accountBoundary = 0;
   bool _accountChanging = false;
+  final _accountPaused = <_Part>{};
 
   bool _owns(_Part part) => accountMid == null || (part.entry.ownerKnown && part.entry.ownerMid == accountMid!());
 
@@ -214,7 +217,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
     _accountChanging = true;
     _accountBoundary++;
     await _loading;
-    pauseAll();
+    _pauseAll(accountChange: true);
     var cancellationFailed = false;
     await _queue(() async {
       await _dropContinued();
@@ -230,15 +233,30 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
       _closeTrip(results, takeBackFailed: false);
       _handedOff = false;
     });
-    if (cancellationFailed) throw StateError('后台下载尚未停止，请重试');
+    if (cancellationFailed) {
+      _accountPaused.clear();
+      throw StateError('后台下载尚未停止，请重试');
+    }
     await Future.wait([for (final part in _parts.values) part.stopping]);
     await Future.wait([for (final part in _parts.values) part.writes]);
   }
 
   @override
   void accountChangeFinished() {
+    _accountPaused.clear();
     _accountChanging = false;
     _notifyNow();
+  }
+
+  @override
+  void accountChangeAborted() {
+    for (final part in _accountPaused) {
+      if (identical(_parts[part.cid], part) && part.item.state == OfflineState.paused && _owns(part)) {
+        _setItem(part, part.item.copyWith(state: OfflineState.waiting), notify: false);
+      }
+    }
+    accountChangeFinished();
+    _pump();
   }
 
   /// Parts being deleted, until their folders are gone; an enqueue of the same cid waits for it.
@@ -632,6 +650,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
   @override
   void pause(int cid) {
     final part = _parts[cid];
+    _accountPaused.remove(part);
     if (part == null || part.item.isDone || part.item.state == OfflineState.paused) return;
     _halt(part);
     _setItem(part, part.item.copyWith(state: OfflineState.paused, bps: 0, clearFailure: true));
@@ -660,11 +679,15 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
   }
 
   @override
-  void pauseAll() {
+  void pauseAll() => _pauseAll();
+
+  void _pauseAll({bool accountChange = false}) {
+    _accountPaused.clear();
     var paused = 0;
     for (final part in _parts.values) {
       final state = part.item.state;
       if (state != OfflineState.waiting && state != OfflineState.downloading) continue;
+      if (accountChange) _accountPaused.add(part);
       _halt(part);
       _setItem(part, part.item.copyWith(state: OfflineState.paused, bps: 0, clearFailure: true), notify: false);
       paused += 1;

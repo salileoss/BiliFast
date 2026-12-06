@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:bili_core/api.dart' show AppToken, HTTPRequest, OfficialIdentity, PlaySource, VideoCard;
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/shared.dart' show ManualClock;
+import 'package:bilifast/account/account_vault.dart';
 import 'package:bilifast/account/keychain_store.dart';
 import 'package:bilifast/account/login_gate.dart';
 import 'package:bilifast/app/app_environment.dart';
@@ -101,7 +102,7 @@ void main() {
     openPage: (context, route) async {},
   );
 
-  Future<void> host(WidgetTester tester) async {
+  Future<void> host(WidgetTester tester, {bool guest = false}) async {
     tester.view
       ..physicalSize = const Size(440, 956)
       ..devicePixelRatio = 1
@@ -109,19 +110,25 @@ void main() {
       ..viewPadding = const FakeViewPadding(top: 62, bottom: 34);
     addTearDown(tester.view.reset);
     final logger = Logger(session: 'test');
+    if (guest) http.routes[Canned.navPath] = (200, Canned.navLoggedOut);
     environment = await AppEnvironment.load(
-      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(
+        guest ? const StoredCookies({'buvid3': 'b3', 'buvid4': 'b4'}) : const StoredCookies(Canned.cookies),
+      ),
+      accountStore: guest ? MemoryAccountVaultStore() : null,
       http: http,
       logger: logger,
     );
     await environment.refreshAccount();
-    environment.client.appToken = AppToken(
-      accessToken: 'ACCESS',
-      refreshToken: 'REFRESH',
-      mid: 7,
-      expiresAt: DateTime.utc(2027, 4, 1),
-      identity: OfficialIdentity.iphone,
-    );
+    if (!guest) {
+      environment.client.appToken = AppToken(
+        accessToken: 'ACCESS',
+        refreshToken: 'REFRESH',
+        mid: 7,
+        expiresAt: DateTime.utc(2027, 4, 1),
+        identity: OfficialIdentity.iphone,
+      );
+    }
     final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     time = ManualClock(10000);
     final playback = AppPlayback(() async {
@@ -196,6 +203,38 @@ void main() {
     expect(beat['track_id'], '');
     expect(beat.containsKey('report_flow_data'), isFalse);
   }
+
+  testWidgets('signing in from a video reloads its part under the new session at the same position', (tester) async {
+    await host(tester, guest: true);
+    final owner = Object();
+    final playback =
+        PagePlayback(
+            services: services,
+            route: const VideoRoute(bvid: bv, cid: p2, start: 0),
+            createSession: pageSession,
+            restorePage: page,
+          )
+          ..attach(owner, requestLogin: () {})
+          ..start();
+    await frames(tester, 12);
+    final player = players.single;
+    await plays(tester, player, 25);
+    final before = playback.controller!.currentSeconds;
+    expect(before, greaterThan(0));
+
+    http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
+    expect(await playback.signIn(() => environment.didLogin(Canned.cookies)), isTrue);
+    await frames(tester, 12);
+
+    expect(playback.controller!.page?.cid, p2);
+    expect(player.calls, contains('unload'));
+    expect(player.sources, hasLength(2));
+    expect(player.sources.last.startSeconds, closeTo(before, 0.01));
+    playback
+      ..letGo(owner)
+      ..close();
+    await frames(tester, 4);
+  });
 
   testWidgets('a page\'s reports name where its route says it was opened from; a route that says nothing, nothing', (
     tester,

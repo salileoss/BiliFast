@@ -252,6 +252,41 @@ void main() {
     expect(legacy.deletes, 0);
   });
 
+  test('an expired legacy session can be replaced with a verified login', () async {
+    await load(absent: true, legacyCookies: StoredCookies(profile(1).cookies));
+    http.expired.add(1);
+    await environment.refreshAccount();
+    expect(environment.account, isA<LoginExpired>());
+
+    expect(await environment.didLogin(profile(2).cookies), isTrue);
+    expect(environment.mid, 2);
+    expect(vault.vault?.activeMid, 2);
+    expect(legacy.deletes, 1);
+  });
+
+  test('logout can clear an expired legacy session without migrating it', () async {
+    await load(absent: true, legacyCookies: StoredCookies(profile(1).cookies));
+    http.expired.add(1);
+    await environment.refreshAccount();
+    expect(environment.account, isA<LoginExpired>());
+
+    await environment.logout();
+    expect(environment.account, isA<LoggedOut>());
+    expect(environment.cookies.value('SESSDATA'), isNull);
+    expect(vault.vault?.accounts, isEmpty);
+    expect(legacy.deletes, 1);
+  });
+
+  test('an unreadable legacy login is preserved before the first vault write', () async {
+    await load(absent: true, legacyCookies: const CookieLoadFailed(-25308));
+
+    await expectLater(environment.didLogin(profile(2).cookies), throwsA(isA<AccountSwitchFailure>()));
+    await expectLater(environment.logout(), throwsA(isA<AccountSwitchFailure>()));
+    expect(vault.writes, 0);
+    expect(legacy.deletes, 0);
+    expect(environment.loginUnreadable, isTrue);
+  });
+
   test('empty or unreadable new vault never resurrects a legacy login', () async {
     await load(initial: AccountVault(), legacyCookies: StoredCookies(profile(1).cookies));
     expect(environment.cookies.value('SESSDATA'), isNull);

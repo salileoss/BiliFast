@@ -102,8 +102,8 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
   bool _storyHalted = false;
 
   bool _inline;
-  final int? _localAccount;
-  final int _localSession;
+  int? _localAccount;
+  int _localSession;
   bool _foreground = true;
   bool _localVisible = true;
   LocalWatchReporter? _localWatch;
@@ -340,13 +340,7 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
       return;
     }
     _controller = controller;
-    _localWatch = LocalWatchReporter(
-      controller: controller,
-      preferences: _services.feedPreferences,
-      accountMid: _localAccount,
-      isCurrent: () => _localCurrent,
-      canCount: () => _localActive,
-    );
+    _watchLocally(controller);
     controller.addListener(_controllerChanged);
     _restores = controller.restoreRequests.listen((_) => _restore());
     if (_covered) controller.holdAutoplay(true);
@@ -379,6 +373,47 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
       session.active = false;
     }
     notifyListeners();
+  }
+
+  void _watchLocally(PlaybackController controller) {
+    _localWatch = LocalWatchReporter(
+      controller: controller,
+      preferences: _services.feedPreferences,
+      accountMid: _localAccount,
+      isCurrent: () => _localCurrent,
+      canCount: () => _localActive,
+    );
+  }
+
+  /// Signing in clears the old session's streams. Reopen this page's video with the new account at the same position.
+  Future<bool> signIn(Future<bool> Function() request) async {
+    final generation = environment.sessionGeneration;
+    final controller = _controller;
+    final part = controller?.page;
+    final cid = part?.cid ?? _cid;
+    final start = part == null ? _startAt : controller!.currentSeconds;
+    final play = controller == null ? _autoplay : controller.loadWillPlay || (_session?.readout.wantsPlay ?? false);
+    final accepted = await request();
+    if (_closed ||
+        _page == null ||
+        controller == null ||
+        controller.phase != PlaybackPhase.idle ||
+        environment.sessionGeneration == generation ||
+        environment.account is! LoggedIn) {
+      return accepted;
+    }
+    _localWatch?.dispose();
+    _localAccount = _services.feedAccountMid;
+    _localSession = environment.sessionGeneration;
+    _watchLocally(controller);
+    _cid = cid;
+    if (cid != null) _cidHint = null;
+    _startAt = start;
+    _view = null;
+    _detail = null;
+    _autoplay = play;
+    _open();
+    return accepted;
   }
 
   /// The small window's restore button. Refused, the window ends at once rather than waiting on a page that won't
