@@ -51,11 +51,11 @@ final class SpeedTestVariant {
 
   /// What the variant is, for the page beside its letter.
   String get label => switch ((mode, nodes)) {
-        (PlaybackMode.direct, _) => '直连',
-        (_, NodeChoice.overseas) => 'BTR·海外',
-        (_, NodeChoice.mainland) => 'BTR·国内',
-        _ => 'BTR',
-      };
+    (PlaybackMode.direct, _) => '直连',
+    (_, NodeChoice.overseas) => 'BTR·海外',
+    (_, NodeChoice.mainland) => 'BTR·国内',
+    _ => 'BTR',
+  };
 }
 
 final class SpeedTestPass {
@@ -161,15 +161,17 @@ final class SpeedTestPlan {
         for (final (position, letter) in [...letters.skip(shift), ...letters.take(shift)].indexed) {
           final repeat = seen[letter] ?? 0;
           seen[letter] = repeat + 1;
-          passes.add(SpeedTestPass(
-            index: passes.length + 1,
-            video: video,
-            videoIndex: videoIndex,
-            quality: quality,
-            variant: variant(letter)!,
-            repeat: repeat,
-            cold: position == 0,
-          ));
+          passes.add(
+            SpeedTestPass(
+              index: passes.length + 1,
+              video: video,
+              videoIndex: videoIndex,
+              quality: quality,
+              variant: variant(letter)!,
+              repeat: repeat,
+              cold: position == 0,
+            ),
+          );
         }
       }
     }
@@ -261,12 +263,13 @@ final class SpeedTestPlan {
       throw SpeedTestPlanError('方案 $name 的 config 有引擎不认识或类型不对的项：${checked.rejected.join(', ')}');
     }
     return SpeedTestVariant(
-        name: name,
-        overrides: Map.unmodifiable(overrides),
-        config: checked.config,
-        connectionsPerHost: perHost,
-        mode: mode,
-        nodes: nodes);
+      name: name,
+      overrides: Map.unmodifiable(overrides),
+      config: checked.config,
+      connectionsPerHost: perHost,
+      mode: mode,
+      nodes: nodes,
+    );
   }
 
   static String _string(Map<String, Object?> json, String key) {
@@ -317,8 +320,11 @@ Future<PlanChoice> choosePlan(
   ConfigCheck check = appConfigCheck,
   Duration timeout = const Duration(seconds: 2),
 }) async {
-  PlanChoice builtin(String note) =>
-      PlanChoice(plan: SpeedTestPlan.parse(SpeedTestPlan.builtinJson, check: check), source: PlanSource.builtin, note: note);
+  PlanChoice builtin(String note) => PlanChoice(
+    plan: SpeedTestPlan.parse(SpeedTestPlan.builtinJson, check: check),
+    source: PlanSource.builtin,
+    note: note,
+  );
   if (server == null) return builtin('没有连接电脑');
   final url = Uri(scheme: 'http', host: server.host, port: server.port, path: '/plan');
   final ({int status, String body}) answer;
@@ -329,7 +335,11 @@ Future<PlanChoice> choosePlan(
   }
   if (answer.status == 404) return builtin('电脑上没有计划');
   if (answer.status != 200) return builtin('电脑回答 ${answer.status}');
-  return PlanChoice(plan: SpeedTestPlan.parse(answer.body, check: check), source: PlanSource.pc, note: '电脑上的计划');
+  return PlanChoice(
+    plan: SpeedTestPlan.parse(answer.body, check: check),
+    source: PlanSource.pc,
+    note: '电脑上的计划',
+  );
 }
 
 Future<({int status, String body})> httpGet(Uri url) async {

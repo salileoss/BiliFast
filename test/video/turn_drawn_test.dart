@@ -33,9 +33,7 @@ void main() {
     final piece = find.byKey(ValueKey(key));
     final positioned = tester.widget<Positioned>(piece);
     final bounds = Rect.fromLTWH(positioned.left!, positioned.top!, positioned.width!, positioned.height!);
-    final clip = tester.renderObject<RenderClipRect>(
-      find.descendant(of: piece, matching: find.byType(ClipRect)).first,
-    );
+    final clip = tester.renderObject<RenderClipRect>(find.descendant(of: piece, matching: find.byType(ClipRect)).first);
     final window = clip.clipper?.getClip(bounds.size).shift(bounds.topLeft);
     return window == null ? bounds : bounds.intersect(window);
   }
@@ -82,8 +80,11 @@ void main() {
       expectCorners(onGlass(tester, TurnPage.area, 0), area, reason: 'area');
       final player = tester.widget<Positioned>(TurnPage.box);
       for (final key in ['page-tab-row', 'page-tabs-area']) {
-        expect(shown(tester, key).bottom, lessThanOrEqualTo(player.top! + player.height!),
-            reason: '$key: nothing shows below the player, the bottom of the window');
+        expect(
+          shown(tester, key).bottom,
+          lessThanOrEqualTo(player.top! + player.height!),
+          reason: '$key: nothing shows below the player, the bottom of the window',
+        );
       }
       await page.leave(tester);
     });
@@ -101,8 +102,11 @@ void main() {
     final tabs = shown(tester, 'page-tabs-area');
     expect(tabs.left, box.left);
     expect(tabs.right, box.left! + portrait.width);
-    expect(tabs.bottom, closeTo(box.top! + portrait.width + portrait.height - box.width!, 1e-6),
-        reason: "the window's height and width add up to the screen's sides");
+    expect(
+      tabs.bottom,
+      closeTo(box.top! + portrait.width + portrait.height - box.width!, 1e-6),
+      reason: "the window's height and width add up to the screen's sides",
+    );
     expect(tabs.bottom, lessThan(box.top! + portrait.height), reason: 'cut short of the upright page');
     await page.leave(tester);
   });

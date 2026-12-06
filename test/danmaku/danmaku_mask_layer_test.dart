@@ -17,7 +17,11 @@ final class Rig {
   final wake = ValueNotifier(0);
   final timeline = DanmakuTimeline()
     ..add([
-      const DisplayDanmaku(elem: DanmakuElem(progressMs: 500, content: '弹幕'), text: '弹幕', isOwn: false),
+      const DisplayDanmaku(
+        elem: DanmakuElem(progressMs: 500, content: '弹幕'),
+        text: '弹幕',
+        isOwn: false,
+      ),
     ]);
   final feed = FakeMaskFeed();
   late final mask = ValueNotifier<MaskFeed?>(feed);
@@ -86,8 +90,10 @@ MaskFrame person() => (
   box: const Size(160, 90),
 );
 
-PaintPattern clipsTo({Iterable<Offset> includes = const [], Iterable<Offset> excludes = const []}) =>
-    paints..clipPath(pathMatcher: isPathThat(includes: includes, excludes: excludes));
+PaintPattern clipsTo({Iterable<Offset> includes = const [], Iterable<Offset> excludes = const []}) => paints
+  ..clipPath(
+    pathMatcher: isPathThat(includes: includes, excludes: excludes),
+  );
 
 Matcher get unclipped => paintsExactlyCountTimes(#clipPath, 0);
 

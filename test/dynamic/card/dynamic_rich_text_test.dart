@@ -267,7 +267,10 @@ void main() {
         expect(gift.left - tester.getTopLeft(_paragraph).dx, closeTo(DynamicCardTheme.giftBefore * scale, 0.01));
         expect(
           _caret(tester, 1).dx,
-          closeTo((DynamicCardTheme.giftBefore + DynamicCardTheme.giftWidth + DynamicCardTheme.giftAfter) * scale, 0.01),
+          closeTo(
+            (DynamicCardTheme.giftBefore + DynamicCardTheme.giftWidth + DynamicCardTheme.giftAfter) * scale,
+            0.01,
+          ),
           reason: '互动抽奖 after the gift and its gap, $size pt',
         );
       }
@@ -301,7 +304,9 @@ void main() {
     ) async {
       await pumpCardHost(
         tester,
-        DynamicCard(item: post('1', kind: DynamicKind.forward, nodes: nodes)),
+        DynamicCard(
+          item: post('1', kind: DynamicKind.forward, nodes: nodes),
+        ),
         systemFont: true,
       );
       final tops = lineTops(tester, '1');
@@ -325,7 +330,10 @@ void main() {
     testWidgets("at the plain pitch nothing grows (136's space)", (tester) async {
       await pumpCardHost(
         tester,
-        DynamicCard(item: post('1', kind: DynamicKind.forward, nodes: nodes), space: true),
+        DynamicCard(
+          item: post('1', kind: DynamicKind.forward, nodes: nodes),
+          space: true,
+        ),
         systemFont: true,
       );
       final tops = lineTops(tester, '1');
@@ -445,11 +453,16 @@ void main() {
           space: true,
         ),
       );
-      expect(suffixInks(tester, 'dynamic-repost-text-o1'), (null, DynamicCardTheme.linkInk), reason: 'a space keeps 136\'s');
+      expect(suffixInks(tester, 'dynamic-repost-text-o1'), (
+        null,
+        DynamicCardTheme.linkInk,
+      ), reason: 'a space keeps 136\'s');
 
       await pumpCardHost(
         tester,
-        DynamicCard(item: post('3', kind: DynamicKind.draw, nodes: const [DynamicTextNode('原文')], folded: true)),
+        DynamicCard(
+          item: post('3', kind: DynamicKind.draw, nodes: const [DynamicTextNode('原文')], folded: true),
+        ),
       );
       expect(suffixInks(tester, 'dynamic-text-3'), (null, DynamicCardTheme.linkInk), reason: "a post's own text, 135");
     });

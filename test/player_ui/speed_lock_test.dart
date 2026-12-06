@@ -54,7 +54,10 @@ void main() {
     expect(phase(), SpeedLockPhase.holding);
     expect(rig.chrome.hud.value, isA<SpeedUpHud>());
     expect(find.text('拖动到此处锁定倍速'), findsOneWidget);
-    expect(tester.getRect(find.byKey(const ValueKey('speed-lock-hint'))).top, 600 - SpeedLock.bandHeight(EdgeInsets.zero));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('speed-lock-hint'))).top,
+      600 - SpeedLock.bandHeight(EdgeInsets.zero),
+    );
     await gesture.up();
     await tester.pump();
   });

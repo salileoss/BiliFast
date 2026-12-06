@@ -9,10 +9,7 @@ void main() {
   late LoopbackServer server;
 
   setUp(() async {
-    server = await LoopbackServer.start({
-      '/keep': const Complete(100000, keepAlive: true),
-      '/hang': const Hang(),
-    });
+    server = await LoopbackServer.start({'/keep': const Complete(100000, keepAlive: true), '/hang': const Hang()});
   });
 
   tearDown(() => server.stop());

@@ -212,11 +212,7 @@ class _PortraitMoreSheetState extends State<PortraitMoreSheet> {
         if (_ui.danmaku != null)
           _SheetRow(
             key: const ValueKey('more-danmaku-settings'),
-            icon: Icon(
-              CustomIcons.danmakuSettings,
-              size: BiliMetrics.panelRowIcon,
-              color: DownloadSheetTheme.ink,
-            ),
+            icon: Icon(CustomIcons.danmakuSettings, size: BiliMetrics.panelRowIcon, color: DownloadSheetTheme.ink),
             title: '弹幕设置',
             onTap: () => _ui.panels.open(PlayerPanel.danmakuSettings),
             trailing: const _Disclosure(),
@@ -748,7 +744,7 @@ class _SpeedStripState extends State<_SpeedStrip> {
         return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) => LinearGradient(
-            colors: const [Color(0x00000000), Color(0xFF000000)],
+            colors: const [BiliColors.clear, BiliColors.maskKeep],
             stops: [0, fade.clamp(0.0, 1.0)],
           ).createShader(bounds),
           child: ListView(

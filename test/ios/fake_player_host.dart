@@ -12,6 +12,9 @@ final class FakePlayerHost extends PlayerHostApi {
   final calls = <String>[];
   Map<String, String>? headers;
 
+  /// Each load's holdFrame, kept apart from the calls so lists of them read as before.
+  final holdFrames = <bool>[];
+
   /// While set, load replies only once it completes, as the native side does after replacing the item.
   Completer<void>? holdLoad;
 
@@ -25,10 +28,40 @@ final class FakePlayerHost extends PlayerHostApi {
   Future<bool> pictureInPictureSupported() async => pictureInPicture;
 
   @override
-  Future<void> load(int playerId, String url, Map<String, String> headers, double startSeconds, bool autoplay) async {
+  Future<void> load(
+    int playerId,
+    String url,
+    Map<String, String> headers,
+    double startSeconds,
+    bool autoplay,
+    bool holdFrame,
+  ) async {
     this.headers = headers;
+    holdFrames.add(holdFrame);
     calls.add('load $playerId $url $startSeconds $autoplay');
     await holdLoad?.future;
+  }
+
+  @override
+  Future<void> queue(
+    int playerId,
+    String url,
+    Map<String, String> headers,
+    double atSeconds,
+    double rate,
+    int queueId,
+  ) async {
+    this.headers = headers;
+    calls.add('queue $playerId $url $atSeconds ${rate}x #$queueId');
+  }
+
+  /// What the next cancelQueue answers.
+  bool cancelAdopts = false;
+
+  @override
+  Future<bool> cancelQueue(int playerId) async {
+    calls.add('cancel queue $playerId');
+    return cancelAdopts;
   }
 
   @override

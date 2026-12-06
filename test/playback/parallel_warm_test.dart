@@ -17,7 +17,8 @@ const p2 = 137649200;
 const playerInfoPath = '/x/player/wbi/v2';
 
 /// A view of [bv] in one part.
-const onePartView = '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
+const onePartView =
+    '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
     '"pages":[{"cid":$p1,"page":1,"part":"","duration":712}]}}';
 
 String playUrlSaved({required int seconds, required int cid}) => Canned.playUrl().replaceFirst(
@@ -78,30 +79,32 @@ void main() {
   /// The view held until the test lets it answer, so the warm runs while it is out.
   Completer<void> holdView() => http.gates[Canned.signedViewPath] = Completer<void>();
 
-  test('kept: the playurl call and the prepare go out while the view is out, and the open makes neither again',
-      () async {
-    http.routes[Canned.signedViewPath] = (200, onePartView);
-    final view = holdView();
-    final controller = make();
-    final opening = controller.openVideo(bv, cidHint: p1);
-    await settle();
-    expect(controller.video, isNull, reason: 'the view is still out');
-    expect(http.to(Canned.playUrlPath).single.url.queryParameters['cid'], '$p1');
-    expect(engine.prepared, hasLength(1));
-    expect(engine.prepared.single.warm, isFalse, reason: 'the video is about to play: an ordinary prepare');
-    expect(engine.preconnects, hasLength(1));
-    view.complete();
-    await opening;
-    expect(playUrls(), 1);
-    expect(engine.prepared, hasLength(1));
-    expect(engine.preconnects, hasLength(1));
-    expect(engine.promoted, isEmpty);
-    expect(player.loaded?.master, FakeEngine.masterOf('tok1'));
-    expect(controller.page?.cid, p1);
-    expect(parallelField(), 'kept');
-    expect(lines('load').last['warm'], isNull, reason: 'no story warm was in play');
-    expect(lines('open warm').single.keys, ['ms']);
-  });
+  test(
+    'kept: the playurl call and the prepare go out while the view is out, and the open makes neither again',
+    () async {
+      http.routes[Canned.signedViewPath] = (200, onePartView);
+      final view = holdView();
+      final controller = make();
+      final opening = controller.openVideo(bv, cidHint: p1);
+      await settle();
+      expect(controller.video, isNull, reason: 'the view is still out');
+      expect(http.to(Canned.playUrlPath).single.url.queryParameters['cid'], '$p1');
+      expect(engine.prepared, hasLength(1));
+      expect(engine.prepared.single.warm, isFalse, reason: 'the video is about to play: an ordinary prepare');
+      expect(engine.preconnects, hasLength(1));
+      view.complete();
+      await opening;
+      expect(playUrls(), 1);
+      expect(engine.prepared, hasLength(1));
+      expect(engine.preconnects, hasLength(1));
+      expect(engine.promoted, isEmpty);
+      expect(player.loaded?.master, FakeEngine.masterOf('tok1'));
+      expect(controller.page?.cid, p1);
+      expect(parallelField(), 'kept');
+      expect(lines('load').last['warm'], isNull, reason: 'no story warm was in play');
+      expect(lines('open warm').single.keys, ['ms']);
+    },
+  );
 
   test('the resume point still comes from the view\'s part, and a start given wins', () async {
     http.routes[Canned.signedViewPath] = (200, onePartView);
@@ -141,8 +144,11 @@ void main() {
     final controller = make();
     await controller.openVideo(bv, cidHint: p2);
     expect(controller.page?.cid, p1, reason: 'a hint chooses nothing: the part Bilibili saw last plays');
-    expect([for (final request in http.to(Canned.playUrlPath)) request.url.queryParameters['cid']], ['$p2', '$p1'],
-        reason: 'one call more than without the hint, never more');
+    expect(
+      [for (final request in http.to(Canned.playUrlPath)) request.url.queryParameters['cid']],
+      ['$p2', '$p1'],
+      reason: 'one call more than without the hint, never more',
+    );
     expect(engine.released, ['tok1']);
     expect(player.loaded?.master, FakeEngine.masterOf('tok2'));
     expect(parallelField(), 'dropped part');
@@ -200,8 +206,10 @@ void main() {
   });
 
   test('dropped on a redirect (番剧): unsupported, and its source released', () async {
-    http.routes[Canned.signedViewPath] =
-        (200, onePartView.replaceFirst('"pages"', '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages"'));
+    http.routes[Canned.signedViewPath] = (
+      200,
+      onePartView.replaceFirst('"pages"', '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages"'),
+    );
     final controller = make();
     await controller.openVideo(bv, cidHint: p1);
     await settle();

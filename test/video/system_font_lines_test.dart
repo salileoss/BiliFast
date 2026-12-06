@@ -95,7 +95,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: appTheme(),
-          home: Scaffold(body: FavouriteSheet(folders: folders, dark: false, onClose: () {})),
+          home: Scaffold(
+            body: FavouriteSheet(folders: folders, dark: false, onClose: () {}),
+          ),
         ),
       );
       await tester.pumpAndSettle();

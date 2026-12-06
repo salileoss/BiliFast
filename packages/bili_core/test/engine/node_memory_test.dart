@@ -237,9 +237,7 @@ void main() {
 
     test('the first measurement is blended with the prior, later ones smoothed as usual', () {
       final stats = NodeStats(
-        priors: NodePriors.fixed({
-          _cosov: const NodePrior(ttfbMs: 100, bps: 2e6, ttfbWeight: 0.5, bpsWeight: 0.5),
-        }),
+        priors: NodePriors.fixed({_cosov: const NodePrior(ttfbMs: 100, bps: 2e6, ttfbWeight: 0.5, bpsWeight: 0.5)}),
       );
       stats
         ..begin(cosov)
@@ -372,8 +370,12 @@ void main() {
       final primaries = PrimaryAssigner().assign(urls: urls, count: 24, speed: remembered.speed, trialKey: remembered);
       expect(primaries.map(NodeCatalog.nodeKey).toSet(), {_akamai, _aliov});
       final plain = resolver();
-      final explored =
-          PrimaryAssigner().assign(urls: plain.rangeCandidates(), count: 24, speed: plain.speed, trialKey: plain);
+      final explored = PrimaryAssigner().assign(
+        urls: plain.rangeCandidates(),
+        count: 24,
+        speed: plain.speed,
+        trialKey: plain,
+      );
       expect(explored.map(NodeCatalog.nodeKey).toSet(), containsAll([_hk1, _hk3]), reason: 'no priors: as Swift');
     });
 
@@ -399,10 +401,9 @@ void main() {
       remembered.rangeCandidates();
       // The second range: the warm-up takes the first six; with priors the remembered two lead and the six places
       // are shared with four explorers.
-      expect(
-        plain.rangeCandidates().map(NodeCatalog.nodeKey),
-        [for (var port = 9001; port <= 9006; port++) '127.0.0.1:$port'],
-      );
+      expect(plain.rangeCandidates().map(NodeCatalog.nodeKey), [
+        for (var port = 9001; port <= 9006; port++) '127.0.0.1:$port',
+      ]);
       final second = remembered.rangeCandidates().map(NodeCatalog.nodeKey).toList();
       expect(second.take(2), ['127.0.0.1:9007', '127.0.0.1:9008']);
       expect(second, hasLength(6));
@@ -417,14 +418,8 @@ void main() {
       final ctx = TestEngine.context(transport)..nodes.priors = priors;
       final range = ByteRange(1000, 600000);
       final bytes = BytesBuilder(copy: false);
-      await RangeDownloader(ctx).stream(
-        range,
-        TestEngine.resolver(),
-        startup: true,
-        priority: 50,
-        hurry: () => true,
-        emit: bytes.add,
-      );
+      await RangeDownloader(ctx)
+          .stream(range, TestEngine.resolver(), startup: true, priority: 50, hurry: () => true, emit: bytes.add);
       expect(bytes.length, range.length);
       return transport.requests.where((request) => request.range.start == range.start).length;
     }

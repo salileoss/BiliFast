@@ -126,6 +126,38 @@ void main() {
     expect(next.stats().concurrency, RipperSession.warmConcurrency);
   });
 
+  test(
+    'one given more connections, for the 3× index\'s heads, reads that many at once and leaves the count alone',
+    () async {
+      final auto = AutoConcurrency();
+      final threads = auto.threads;
+      final transport = _Recorder(SimCDN(size: _size));
+      final session = RipperSession(
+        sources: {TrackKind.video: (primary: TestEngine.primary, backups: const <String>[])},
+        mode: NodeMode.overseas,
+        transport: transport,
+        auto: auto,
+        config: _automatic,
+        logger: Logger(session: 'test'),
+        warm: true,
+        warmConnections: 12,
+      );
+      addTearDown(session.close);
+      session.setSegments(TrackKind.video, all);
+      expect(session.stats().concurrency, 12);
+      expect(auto.onChange, isNull);
+      expect(auto.threads, threads);
+      final pool = session.context.pool;
+      final reads = [
+        for (final segment in all)
+          session.readAside(TrackKind.video, ByteRange(segment.range.start, segment.range.start + 8191)),
+      ];
+      expect(pool.active, 12, reason: 'one connection for each');
+      await Future.wait(reads);
+      expect(transport.ranges, hasLength(all.length));
+    },
+  );
+
   test('promoted, it takes the handler and the count over as a new session does; a fixed count is its own', () {
     final auto = AutoConcurrency();
     final threads = auto.threads;
@@ -139,53 +171,61 @@ void main() {
     auto.pushback(status: 429);
     expect(session.stats().concurrency, auto.threads);
 
-    final fixed = _session(SimCDN(size: _size), warm: true, auto: auto, config: TestEngine.config);
+    final fixed = _session(
+      SimCDN(size: _size),
+      warm: true,
+      auto: auto,
+      config: TestEngine.config,
+    );
     addTearDown(fixed.close);
     expect(fixed.stats().concurrency, RipperSession.warmConcurrency);
     fixed.promote();
     expect(fixed.stats().concurrency, TestEngine.config.fixedConcurrency);
   });
 
-  test('a warm prime downloads its segment and nothing after it, never in a hurry; promoted, it hurries and prefetches',
-      () async {
-    final logs = MemorySink();
-    final cdn = _Recorder(SimCDN(size: _size));
-    final session = _session(cdn, warm: true, logger: Logger(session: 'test')..add(logs));
-    addTearDown(session.close);
+  test(
+    'a warm prime downloads its segment and nothing after it, never in a hurry; promoted, it hurries and prefetches',
+    () async {
+      final logs = MemorySink();
+      final cdn = _Recorder(SimCDN(size: _size));
+      final session = _session(cdn, warm: true, logger: Logger(session: 'test')..add(logs));
+      addTearDown(session.close);
 
-    session.prime(TrackKind.video, seconds: 0);
-    expect(session.priming(TrackKind.video, all[0].range), isTrue);
-    expect(session.hurries(TrackKind.video, all[0].range), isFalse);
-    expect(session.prefetchesRunning(TrackKind.video), 1, reason: 'the prime alone');
-    await _until(() => session.isCached(TrackKind.video, all[0].range));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(session.prefetchesRunning(TrackKind.video), 0);
-    expect(cdn.requestedBytes(all[1].range), 0, reason: 'no prefetch while warm');
-    final prime = logs.events.singleWhere((event) => event.msg == 'prime');
-    expect(prime.f['warm'], const LogBool(true));
-    expect(prime.f['outcome'], const LogString('done'));
+      session.prime(TrackKind.video, seconds: 0);
+      expect(session.priming(TrackKind.video, all[0].range), isTrue);
+      expect(session.hurries(TrackKind.video, all[0].range), isFalse);
+      expect(session.prefetchesRunning(TrackKind.video), 1, reason: 'the prime alone');
+      await _until(() => session.isCached(TrackKind.video, all[0].range));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(session.prefetchesRunning(TrackKind.video), 0);
+      expect(cdn.requestedBytes(all[1].range), 0, reason: 'no prefetch while warm');
+      final prime = logs.events.singleWhere((event) => event.msg == 'prime');
+      expect(prime.f['warm'], const LogBool(true));
+      expect(prime.f['outcome'], const LogString('done'));
 
-    session.promote();
-    expect(session.hurries(TrackKind.video, all[0].range), isTrue);
-    // The engine primes again at the open's start: the segment is in, so only the prefetch after it starts.
-    session.prime(TrackKind.video, seconds: 0);
-    expect(session.prefetchesRunning(TrackKind.video), greaterThan(0));
-    final bytes = await _read(session, all[0].range);
-    expect(bytes, Uint8List.sublistView(cdn.cdn.content, all[0].range.start, all[0].range.end + 1));
-    expect(session.stats().cacheHits, 1, reason: 'the warm prime served the read');
-    expect(cdn.requestedBytes(all[0].range), _segment, reason: 'downloaded once');
-    await _until(() => cdn.requestedBytes(all[1].range) > 0);
-    final promoted = logs.events.singleWhere((event) => event.msg == 'promoted');
-    expect(promoted.f.keys.toSet(), {'threads', 'cachedBytes'});
-    expect(promoted.f['cachedBytes'], const LogInt(_segment));
-  });
+      session.promote();
+      expect(session.hurries(TrackKind.video, all[0].range), isTrue);
+      // The engine primes again at the open's start: the segment is in, so only the prefetch after it starts.
+      session.prime(TrackKind.video, seconds: 0);
+      expect(session.prefetchesRunning(TrackKind.video), greaterThan(0));
+      final bytes = await _read(session, all[0].range);
+      expect(bytes, Uint8List.sublistView(cdn.cdn.content, all[0].range.start, all[0].range.end + 1));
+      expect(session.stats().cacheHits, 1, reason: 'the warm prime served the read');
+      expect(cdn.requestedBytes(all[0].range), _segment, reason: 'downloaded once');
+      await _until(() => cdn.requestedBytes(all[1].range) > 0);
+      final promoted = logs.events.singleWhere((event) => event.msg == 'promoted');
+      expect(promoted.f.keys.toSet(), {'threads', 'cachedBytes'});
+      expect(promoted.f['cachedBytes'], const LogInt(_segment));
+    },
+  );
 
   test('a warm session records nothing in the node memory; promoted, its measurements are recorded', () async {
     final memory = NodeMemory()..signature = 'wifi';
     Map<Object?, Object?> recorded() => memory.toJson()['networks']! as Map<Object?, Object?>;
-    final cdn = SimCDN(size: _size, behaviors: {
-      'upos-sz-mirrorcos.bilivideo.com': const NodeBehavior(firstByteMs: 20),
-    });
+    final cdn = SimCDN(
+      size: _size,
+      behaviors: {'upos-sz-mirrorcos.bilivideo.com': const NodeBehavior(firstByteMs: 20)},
+    );
     final session = _session(cdn, warm: true, memory: memory);
     addTearDown(session.close);
     session.prime(TrackKind.video, seconds: 0);
@@ -210,9 +250,9 @@ void main() {
 
   test('a warm prime still downloading at the promotion is hurried from then on, and the read takes it over', () async {
     final logs = MemorySink();
-    final cdn = _Recorder(SimCDN(size: _size, behaviors: {
-      'upos-sz-mirrorcos.bilivideo.com': const NodeBehavior(firstByteMs: 60),
-    }));
+    final cdn = _Recorder(
+      SimCDN(size: _size, behaviors: {'upos-sz-mirrorcos.bilivideo.com': const NodeBehavior(firstByteMs: 60)}),
+    );
     final session = _session(cdn, warm: true, logger: Logger(session: 'test')..add(logs));
     addTearDown(session.close);
     session.prime(TrackKind.video, seconds: 0);

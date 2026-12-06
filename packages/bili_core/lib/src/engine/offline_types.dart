@@ -129,7 +129,12 @@ abstract final class DownloadRanges {
 
 /// A finished part played from the phone: its two files and the streams they were downloaded as (addresses blank).
 final class LocalPlaybackRequest {
-  const LocalPlaybackRequest({required this.video, required this.audio, required this.videoPath, required this.audioPath});
+  const LocalPlaybackRequest({
+    required this.video,
+    required this.audio,
+    required this.videoPath,
+    required this.audioPath,
+  });
 
   final DashStream video;
   final DashStream audio;

@@ -82,6 +82,18 @@ void main() {
     expect(File('$path.bad').existsSync(), isFalse);
   });
 
+  test('a 字体大小 saved before it was kept per presentation reaches both full screens', () {
+    final old = DanmakuSettings.fromJson({'scale': 1.5});
+    expect(old.scale, 1.5);
+    expect(old.scaleLandscape, 1.5);
+    expect(old.scaleVertical, 1.5);
+
+    final each = DanmakuSettings.fromJson({'scale': 1.25, 'scaleLandscape': 1.5, 'scaleVertical': 0.75});
+    expect(each.scale, 1.25);
+    expect(each.scaleLandscape, 1.5);
+    expect(each.scaleVertical, 0.75);
+  });
+
   test('人像防挡 off survives a reload', () async {
     final store = await DanmakuSettingsStore.load(path, logger: logger);
     store.update(store.value.copyWith(peopleShield: false));

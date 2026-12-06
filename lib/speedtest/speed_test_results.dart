@@ -49,9 +49,9 @@ final class PassResult {
   bool get counts => !skipped && !failed;
 
   List<double> msOf(StepKind kind) => [
-        for (final step in steps)
-          if (step.kind == kind) step.ms,
-      ];
+    for (final step in steps)
+      if (step.kind == kind) step.ms,
+  ];
 
   int get timeouts => steps.where((step) => step.kind != StepKind.first && step.timedOut).length;
 
@@ -63,18 +63,18 @@ final class PassResult {
 /// Every counted pass of one variant at one played quality, cold or warm, pooled.
 final class GroupSummary {
   GroupSummary({required this.variant, required this.quality, this.cold = false, required List<PassResult> passes})
-      : passes = passes.length,
-        firstFrameMs = median([for (final pass in passes) ?pass.firstFrameMs]),
-        seekMedianMs = median(_pooled(passes, StepKind.tap)),
-        seekP90Ms = p90(_pooled(passes, StepKind.tap)),
-        seekMaxMs = _max(_pooled(passes, StepKind.tap)),
-        hintMedianMs = median(_pooled(passes, StepKind.hint)),
-        backMedianMs = median(_pooled(passes, StepKind.back)),
-        timeouts = passes.fold(0, (sum, pass) => sum + pass.timeouts),
-        stalls = passes.fold(0, (sum, pass) => sum + pass.stalls),
-        fastStalls = passes.fold(0, (sum, pass) => sum + pass.fastStalls),
-        memoryWarnings = passes.fold(0, (sum, pass) => sum + pass.memoryWarnings),
-        rssMaxMB = passes.fold(0, (most, pass) => pass.rssMaxBytes > most ? pass.rssMaxBytes : most) ~/ (1024 * 1024);
+    : passes = passes.length,
+      firstFrameMs = median([for (final pass in passes) ?pass.firstFrameMs]),
+      seekMedianMs = median(_pooled(passes, StepKind.tap)),
+      seekP90Ms = p90(_pooled(passes, StepKind.tap)),
+      seekMaxMs = _max(_pooled(passes, StepKind.tap)),
+      hintMedianMs = median(_pooled(passes, StepKind.hint)),
+      backMedianMs = median(_pooled(passes, StepKind.back)),
+      timeouts = passes.fold(0, (sum, pass) => sum + pass.timeouts),
+      stalls = passes.fold(0, (sum, pass) => sum + pass.stalls),
+      fastStalls = passes.fold(0, (sum, pass) => sum + pass.fastStalls),
+      memoryWarnings = passes.fold(0, (sum, pass) => sum + pass.memoryWarnings),
+      rssMaxMB = passes.fold(0, (most, pass) => pass.rssMaxBytes > most ? pass.rssMaxBytes : most) ~/ (1024 * 1024);
 
   final String variant;
   final int quality;
@@ -112,20 +112,21 @@ final class GroupSummary {
     ];
   }
 
-  static List<double> _pooled(List<PassResult> passes, StepKind kind) =>
-      [for (final pass in passes) ...pass.msOf(kind)];
+  static List<double> _pooled(List<PassResult> passes, StepKind kind) => [
+    for (final pass in passes) ...pass.msOf(kind),
+  ];
 }
 
 /// [other] minus [base] at the same quality, cold or warm alike, where both have a number.
 final class GroupDelta {
   GroupDelta(this.base, this.other)
-      : firstFrameMs = _minus(other.firstFrameMs, base.firstFrameMs),
-        seekMedianMs = _minus(other.seekMedianMs, base.seekMedianMs),
-        seekP90Ms = _minus(other.seekP90Ms, base.seekP90Ms),
-        seekMaxMs = _minus(other.seekMaxMs, base.seekMaxMs),
-        backMedianMs = _minus(other.backMedianMs, base.backMedianMs),
-        stalls = other.stalls - base.stalls,
-        rssMaxMB = other.rssMaxMB - base.rssMaxMB;
+    : firstFrameMs = _minus(other.firstFrameMs, base.firstFrameMs),
+      seekMedianMs = _minus(other.seekMedianMs, base.seekMedianMs),
+      seekP90Ms = _minus(other.seekP90Ms, base.seekP90Ms),
+      seekMaxMs = _minus(other.seekMaxMs, base.seekMaxMs),
+      backMedianMs = _minus(other.backMedianMs, base.backMedianMs),
+      stalls = other.stalls - base.stalls,
+      rssMaxMB = other.rssMaxMB - base.rssMaxMB;
 
   final GroupSummary base;
   final GroupSummary other;

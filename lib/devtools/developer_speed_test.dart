@@ -128,14 +128,22 @@ class DeveloperSpeedTest extends StatelessWidget {
     final pass = runner.pass;
     return [
       if (plan != null) '计划 ${plan.plan.id}（${plan.source == PlanSource.pc ? '电脑' : '内置，${plan.note}'}）',
-      if (pass != null) ...['第 ${pass.index}/${runner.passCount} 次', _label(pass.variant, pass.variant.name), _quality(pass.quality)],
+      if (pass != null) ...[
+        '第 ${pass.index}/${runner.passCount} 次',
+        _label(pass.variant, pass.variant.name),
+        _quality(pass.quality),
+      ],
       if (runner.step.isNotEmpty) runner.step,
     ].join(' · ');
   }
 
   static Widget _note(String text, {Key? key, Color? color}) => Builder(
     builder: (context) {
-      final style = TextStyle(fontFamily: BiliFonts.family, fontSize: DevToolsTheme.noteText, color: color ?? DevToolsTheme.note);
+      final style = TextStyle(
+        fontFamily: BiliFonts.family,
+        fontSize: DevToolsTheme.noteText,
+        color: color ?? DevToolsTheme.note,
+      );
       return Text(text, key: key, style: style, strutStyle: BiliFonts.strutOf(context, style));
     },
   );

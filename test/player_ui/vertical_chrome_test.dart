@@ -115,7 +115,13 @@ final class Rig {
       speedLock?.dispose();
     });
     final page = gestures
-        ? Stack(fit: StackFit.expand, children: [PlayerGestureLayer(ui: ui), VerticalChrome(ui: ui)])
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              PlayerGestureLayer(ui: ui),
+              VerticalChrome(ui: ui),
+            ],
+          )
         : VerticalChrome(ui: ui);
     await tester.pumpWidget(
       MaterialApp(
@@ -187,15 +193,8 @@ VideoDetail detail({int reply = 239}) => VideoDetail.fromJson({
   'stat': {'view': 56000, 'reply': reply, 'like': 352, 'coin': 12, 'favorite': 59, 'share': 136},
 });
 
-UploaderCard uploader({int fans = 6129, bool vip = true}) => UploaderCard(
-  mid: 1,
-  name: '我们一起去养猪',
-  face: '',
-  fans: fans,
-  videos: 10,
-  isVip: vip,
-  following: false,
-);
+UploaderCard uploader({int fans = 6129, bool vip = true}) =>
+    UploaderCard(mid: 1, name: '我们一起去养猪', face: '', fans: fans, videos: 10, isVip: vip, following: false);
 
 FakeVideoActions actions09() => FakeVideoActions(likeCount: 352, coinCount: 12, favCount: 59, shareCount: 136);
 
@@ -219,7 +218,11 @@ final class _NoNetwork implements HTTPTransport {
 }
 
 final class _Feed extends DanmakuFeed {
-  _Feed() : super(client: BiliClient(transport: _NoNetwork(), cookies: CookieJar(), logger: _logger), logger: _logger);
+  _Feed()
+    : super(
+        client: BiliClient(transport: _NoNetwork(), cookies: CookieJar(), logger: _logger),
+        logger: _logger,
+      );
 
   static final _logger = Logger(session: 'test');
 
@@ -522,12 +525,30 @@ void main() {
     rig.session.duration.value = 100;
     await rig.mount(tester);
 
+    // The dot at 0:00 is in the edge swipe's strip: the finger lands away from it and jumps first.
     await tester.dragFrom(centre(tester, 'vertical-bar'), const Offset(-80, 0));
     await tester.pumpAndSettle();
-    expect(rig.session.calls.first, 'wantSeekFrames', reason: 'the hold asks for the preview\'s frames');
-    expect(rig.session.calls[1], startsWith('scrub'));
+    expect(rig.session.calls.first, startsWith('scrub'), reason: 'the jump');
+    expect(rig.session.calls[1], 'wantSeekFrames', reason: 'the drag\'s hold asks for the preview\'s frames');
+    expect(rig.session.calls[2], startsWith('scrub'));
     expect(rig.session.calls.last, startsWith('commitSeek'));
     expect(rig.chrome.shows, 1);
+  });
+
+  testWidgets('a tap on the bar away from the dot jumps there and seeks as it lifts, holding nothing (302)', (
+    tester,
+  ) async {
+    final rig = Rig();
+    rig.session.duration.value = 100;
+    await rig.mount(tester);
+
+    final bar = tester.getRect(find.byKey(const ValueKey('vertical-bar')));
+    final finger = await tester.startGesture(bar.centerLeft + Offset(bar.width * 0.4, 0));
+    await tester.pump();
+    expect(rig.session.calls.single, 'scrub 40.0');
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(rig.session.calls, ['scrub 40.0', 'commitSeek 40.0'], reason: 'no hold, so no preview');
   });
 
   group("the left edge's strip is the edge swipe's, under the top row", () {
@@ -823,8 +844,9 @@ void main() {
       expect(actionsOf(rig).calls, ['toggleLike']);
     });
 
-    testWidgets('the uploader as 09: pink name for 大会员, 粉丝 under it, + 关注 beside it on the avatar\'s line',
-        (tester) async {
+    testWidgets('the uploader as 09: pink name for 大会员, 粉丝 under it, + 关注 beside it on the avatar\'s line', (
+      tester,
+    ) async {
       final rig = rig09();
       await rig.mount(tester);
       await tester.pumpAndSettle();
@@ -841,9 +863,11 @@ void main() {
       expect(tester.getTopLeft(name).dx, closeTo(59, 1));
       expect(tester.getTopLeft(find.text('6129粉丝')).dx, closeTo(59, 1));
       expect(tester.getCenter(find.text('6129粉丝')).dy, greaterThan(tester.getCenter(name).dy + 12));
-      final pillColour = tester.widget<AnimatedContainer>(
-        find.descendant(of: pill, matching: find.byType(AnimatedContainer)),
-      ).decoration! as ShapeDecoration;
+      final pillColour =
+          tester
+                  .widget<AnimatedContainer>(find.descendant(of: pill, matching: find.byType(AnimatedContainer)))
+                  .decoration!
+              as ShapeDecoration;
       expect(pillColour.color, BiliColors.pink);
     });
 
@@ -871,9 +895,16 @@ void main() {
       expect(find.text('已关注'), findsOneWidget);
       expect(find.text('关注'), findsNothing);
       expect(find.bySemanticsLabel('已关注'), findsOneWidget);
-      final decoration = tester.widget<AnimatedContainer>(
-        find.descendant(of: find.byKey(const ValueKey('vertical-follow')), matching: find.byType(AnimatedContainer)),
-      ).decoration! as ShapeDecoration;
+      final decoration =
+          tester
+                  .widget<AnimatedContainer>(
+                    find.descendant(
+                      of: find.byKey(const ValueKey('vertical-follow')),
+                      matching: find.byType(AnimatedContainer),
+                    ),
+                  )
+                  .decoration!
+              as ShapeDecoration;
       expect(decoration.color, VerticalActionTheme.followingFill);
 
       await tester.tap(find.byKey(const ValueKey('vertical-follow')));
@@ -920,10 +951,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('vertical-name')));
       expect(rig.chrome.shows, 0);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('我们一起去养猪')),
-        isSemantics(isButton: false, hasTapAction: false),
-      );
+      expect(tester.getSemantics(find.bySemanticsLabel('我们一起去养猪')), isSemantics(isButton: false, hasTapAction: false));
     });
 
     testWidgets('N人正在看 after the back arrow once the poll answers, gone while it hasn\'t', (tester) async {
@@ -1054,7 +1082,9 @@ void main() {
     void status(Rig rig, PlayerStatus status) => rig.session.player.emit(StatusChanged(status));
 
     SeekBarStyle barStyle(WidgetTester tester) => tester
-        .widget<SeekBar>(find.descendant(of: find.byKey(const ValueKey('vertical-bar')), matching: find.byType(SeekBar)))
+        .widget<SeekBar>(
+          find.descendant(of: find.byKey(const ValueKey('vertical-bar')), matching: find.byType(SeekBar)),
+        )
         .style;
 
     testWidgets('the bar carries the TV only while paused; playing, it is 09\'s dot', (tester) async {

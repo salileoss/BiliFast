@@ -17,19 +17,22 @@ void main() {
 
   // iOS's engine registers no CupertinoSystemText, so a family the phone has in a fallback list draws every run of the
   // system font: 1.0.0 (15) listed Apple Color Emoji and drew digits and spaces emoji-wide and low.
-  test('only the launch check sets the system font\'s fallback, and every style takes it through BiliFonts.fallback', () {
-    final setter = RegExp(r'systemFallback\s*=[^=]');
-    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith('.dart')) continue;
-      final source = file.readAsStringSync();
-      expect(setter.allMatches(source).length, file.path.endsWith('theme.dart') ? 1 : 0, reason: file.path);
-      for (final line in source.split('\n').where((line) => line.contains('fontFamilyFallback:'))) {
-        // The launch check's own measuring style.
-        if (file.path.endsWith('theme.dart') && line.contains('fontFamilyFallback: fallback,')) continue;
-        expect(line, contains('BiliFonts.fallback'), reason: '${file.path}: $line');
+  test(
+    'only the launch check sets the system font\'s fallback, and every style takes it through BiliFonts.fallback',
+    () {
+      final setter = RegExp(r'systemFallback\s*=[^=]');
+      for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final source = file.readAsStringSync();
+        expect(setter.allMatches(source).length, file.path.endsWith('theme.dart') ? 1 : 0, reason: file.path);
+        for (final line in source.split('\n').where((line) => line.contains('fontFamilyFallback:'))) {
+          // The launch check's own measuring style.
+          if (file.path.endsWith('theme.dart') && line.contains('fontFamilyFallback: fallback,')) continue;
+          expect(line, contains('BiliFonts.fallback'), reason: '${file.path}: $line');
+        }
       }
-    }
-  });
+    },
+  );
 
   // Tests register the SF stand-in under BiliFonts.system, so the phone's case, where it matches nothing, can't be
   // drawn here; the choice is checked on the widths the launch check would measure.

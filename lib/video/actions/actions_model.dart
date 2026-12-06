@@ -26,13 +26,13 @@ class ActionsModel extends ChangeNotifier implements VideoActions {
     Future<bool> Function()? requestAppAuth,
     this._follows,
     Logger? logger,
-  })  : _appAuthorized = appAuthorized ?? _never,
-        _requestAppAuth = requestAppAuth ?? _refused,
-        _logger = logger ?? Logger.shared,
-        _likeCount = detail.stat.like,
-        _coinCount = detail.stat.coin,
-        _favCount = detail.stat.favorite,
-        _shareCount = detail.stat.share {
+  }) : _appAuthorized = appAuthorized ?? _never,
+       _requestAppAuth = requestAppAuth ?? _refused,
+       _logger = logger ?? Logger.shared,
+       _likeCount = detail.stat.like,
+       _coinCount = detail.stat.coin,
+       _favCount = detail.stat.favorite,
+       _shareCount = detail.stat.share {
     if (relation != null) apply(relation);
     if (uploader != null) applyUploader(uploader);
     _follows?.addListener(_followChanged);
@@ -220,14 +220,18 @@ class ActionsModel extends ChangeNotifier implements VideoActions {
       return;
     }
     final expected = maxCoins;
-    await _perform('triple', () {
-      _setLiked(true);
-      _setFavorited(true);
-    }, (action) async {
-      final result = await _api.triple(aid: detail.aid, bvid: detail.bvid);
-      _settleTriple(action, result, expected);
-      if (expected > 0 && !result.coin) _say('投币失败');
-    });
+    await _perform(
+      'triple',
+      () {
+        _setLiked(true);
+        _setFavorited(true);
+      },
+      (action) async {
+        final result = await _api.triple(aid: detail.aid, bvid: detail.bvid);
+        _settleTriple(action, result, expected);
+        if (expected > 0 && !result.coin) _say('投币失败');
+      },
+    );
   }
 
   @override
@@ -272,13 +276,13 @@ class ActionsModel extends ChangeNotifier implements VideoActions {
 
   @override
   FavouriteFolders openFolders() => FavouritesModel(
-        api: _api,
-        aid: detail.aid,
-        mid: _accountMid,
-        actions: this,
-        requestLogin: _login,
-        logger: _logger,
-      );
+    api: _api,
+    aid: detail.aid,
+    mid: _accountMid,
+    actions: this,
+    requestLogin: _login,
+    logger: _logger,
+  );
 
   @override
   void tapFollow() {
@@ -351,30 +355,30 @@ class ActionsModel extends ChangeNotifier implements VideoActions {
   /// Bilibili words its refusals for the user (硬币不足, 已经点赞过了), so their message shows word for word; codes the
   /// app knows better keep [BiliError.userMessage]. Anything else is a lost connection or a bug (操作失败).
   static String failureMessage(Object error) => switch (error) {
-        BiliAPIError(:final code, :final message) when message.isNotEmpty && !_ownWords.contains(code) => message,
-        _ => requestFailureMessage(error, fallback: '操作失败'),
-      };
+    BiliAPIError(:final code, :final message) when message.isNotEmpty && !_ownWords.contains(code) => message,
+    _ => requestFailureMessage(error, fallback: '操作失败'),
+  };
 
   static const _ownWords = {-101, -352, -412, -404};
 
   /// No token, or one Bilibili turned down (the client's codes for that; it has reported the token to be dropped).
   static bool _tokenRefused(Object error) => switch (error) {
-        BiliNoAppTokenError() => true,
-        BiliAPIError(code: -101 || -2) => true,
-        _ => false,
-      };
+    BiliNoAppTokenError() => true,
+    BiliAPIError(code: -101 || -2) => true,
+    _ => false,
+  };
 
   _Snapshot get _snapshot => _Snapshot(
-        liked: _liked,
-        disliked: _disliked,
-        favorited: _favorited,
-        following: _following,
-        coins: _coins,
-        seasonFav: _seasonFav,
-        likeCount: _likeCount,
-        coinCount: _coinCount,
-        favCount: _favCount,
-      );
+    liked: _liked,
+    disliked: _disliked,
+    favorited: _favorited,
+    following: _following,
+    coins: _coins,
+    seasonFav: _seasonFav,
+    likeCount: _likeCount,
+    coinCount: _coinCount,
+    favCount: _favCount,
+  );
 
   /// Runs [change] for [action], which then holds every field the change moved, and the [confirmed] ones as well.
   void _record(_Action action, void Function() change, {Set<_Field> confirmed = const {}}) {
@@ -483,23 +487,32 @@ class ActionsModel extends ChangeNotifier implements VideoActions {
       if (!result.favorite) _Field.favorited,
     ]);
     final spent = result.coin ? min(result.multiply, expected) : 0;
-    _record(action, () {
-      if (result.like) _setLiked(true);
-      if (result.favorite) _setFavorited(true);
-      final coins = min(_coinLimit, _coins + spent);
-      _coinCount += coins - _coins;
-      _coins = coins;
-    }, confirmed: {
-      if (result.like) ...{_Field.liked, _Field.disliked},
-      if (result.favorite) _Field.favorited,
-      if (spent > 0) _Field.coins,
-    });
+    _record(
+      action,
+      () {
+        if (result.like) _setLiked(true);
+        if (result.favorite) _setFavorited(true);
+        final coins = min(_coinLimit, _coins + spent);
+        _coinCount += coins - _coins;
+        _coins = coins;
+      },
+      confirmed: {
+        if (result.like) ...{_Field.liked, _Field.disliked},
+        if (result.favorite) _Field.favorited,
+        if (spent > 0) _Field.coins,
+      },
+    );
   }
 
   /// One action: shown at once, sent, and taken back with the server's words if it fails. A second tap while it is
   /// out does nothing. An [official] call's -101 is about the app token, not the web login.
-  Future<void> _perform(String name, void Function() change, Future<void> Function(_Action action) call,
-      {VoidCallback? done, bool official = false}) async {
+  Future<void> _perform(
+    String name,
+    void Function() change,
+    Future<void> Function(_Action action) call, {
+    VoidCallback? done,
+    bool official = false,
+  }) async {
     if (!_isLoggedIn()) {
       _login();
       return;
@@ -581,13 +594,13 @@ final class _Snapshot {
 
   /// A count belongs to its field: 点赞's to liked, 投币's to coins, 收藏's to favorited.
   Set<_Field> changedFrom(_Snapshot other) => {
-        if (liked != other.liked || likeCount != other.likeCount) _Field.liked,
-        if (disliked != other.disliked) _Field.disliked,
-        if (favorited != other.favorited || favCount != other.favCount) _Field.favorited,
-        if (following != other.following) _Field.following,
-        if (coins != other.coins || coinCount != other.coinCount) _Field.coins,
-        if (seasonFav != other.seasonFav) _Field.seasonFav,
-      };
+    if (liked != other.liked || likeCount != other.likeCount) _Field.liked,
+    if (disliked != other.disliked) _Field.disliked,
+    if (favorited != other.favorited || favCount != other.favCount) _Field.favorited,
+    if (following != other.following) _Field.following,
+    if (coins != other.coins || coinCount != other.coinCount) _Field.coins,
+    if (seasonFav != other.seasonFav) _Field.seasonFav,
+  };
 }
 
 /// One action's change to one field. [under] is the change it replaced, which shows again if this one is taken back.

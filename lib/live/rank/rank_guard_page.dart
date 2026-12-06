@@ -405,7 +405,7 @@ class _Badge extends StatelessWidget {
       Container(
         width: LiveRankTheme.badgeGlowWidth,
         height: LiveRankTheme.badgeGlowHeight,
-        decoration: BoxDecoration(gradient: RadialGradient(colors: [LiveRankTheme.badgeGlow, const Color(0x00000000)])),
+        decoration: BoxDecoration(gradient: RadialGradient(colors: [LiveRankTheme.badgeGlow, BiliColors.clear])),
       ),
       ShaderMask(
         blendMode: BlendMode.srcIn,

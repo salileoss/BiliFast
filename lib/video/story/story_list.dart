@@ -10,14 +10,13 @@ import '../../shared/theme.dart' show StoryIntroTheme;
 import 'story_feed.dart';
 
 /// A page of the official feed (`BiliClient.storyFeed`).
-typedef StoryPageCall =
-    Future<List<StoryItem>> Function({
-      required int aid,
-      required int cid,
-      required int page,
-      required PlaySource entry,
-      String? trackId,
-    });
+typedef StoryPageCall = Future<List<StoryItem>> Function({
+  required int aid,
+  required int cid,
+  required int page,
+  required PlaySource entry,
+  String? trackId,
+});
 
 /// A video's related list (`BiliClient.related`).
 typedef RelatedCall = Future<List<VideoCard>> Function(String bvid);
@@ -468,12 +467,7 @@ class StoryList extends StoryFeed {
           for (final item in items)
             StoryEntry.fromItem(
               item,
-              source: PlaySource.story(
-                entry: source,
-                entered: false,
-                trackId: item.trackId,
-                flowData: item.flowData,
-              ),
+              source: PlaySource.story(entry: source, entered: false, trackId: item.trackId, flowData: item.flowData),
             ),
         ];
       }),

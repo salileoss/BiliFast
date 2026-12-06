@@ -48,7 +48,8 @@ final class _SlowFeed implements ReleaseFeed {
 
 final _newer = ReleaseInfo(version: '1.3.0', build: 9, page: Uri.parse(releasesPage));
 
-/// The real model under the shell's launch alert: its start's timing against the alert's choice.
+/// The real model under the shell's alerts: its start's timing against the launch's reminder question, and the
+/// release banner's request for the change list.
 void main() {
   final now = DateTime(2026, 11, 4, 9);
   final releaseTitle = find.text('有新版本 1.3.0 (9)');
@@ -102,7 +103,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('reminder on and iOS slow to take it: the release still has its alert', (tester) async {
+  testWidgets('reminder on and iOS slow to take it: no alert at launch, the release waits on its banner', (
+    tester,
+  ) async {
     final host = _SlowHost(const Duration(milliseconds: 800));
     final model = real(
       host: host,
@@ -114,11 +117,11 @@ void main() {
     await run(tester, const Duration(seconds: 3));
     await started;
     expect(host.schedules, 1);
-    expect(model.shouldAnnounceRelease, isTrue);
-    expect(releaseTitle, findsOneWidget);
+    expect(model.showsReleaseBanner, isTrue);
+    expect(alert, findsNothing);
   });
 
-  testWidgets('reminder on and iOS quick: the release has its alert', (tester) async {
+  testWidgets('reminder on and iOS quick: no alert at launch either', (tester) async {
     final model = real(
       host: _SlowHost(const Duration(milliseconds: 20)),
       feed: _SlowFeed(const Duration(milliseconds: 100), _newer),
@@ -128,10 +131,11 @@ void main() {
     await mount(tester, model);
     await run(tester, const Duration(seconds: 3));
     await started;
-    expect(releaseTitle, findsOneWidget);
+    expect(alert, findsNothing);
+    expect(model.showsReleaseBanner, isTrue);
   });
 
-  testWidgets('GitHub slow and the reminder unanswered: the release beats the question, and nothing comes after', (
+  testWidgets('GitHub slow and the reminder unanswered: the question once the check ends, with a release out, once', (
     tester,
   ) async {
     final model = real(
@@ -141,12 +145,14 @@ void main() {
     );
     final started = model.start();
     await mount(tester, model);
-    await run(tester, const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 3));
+    expect(alert, findsNothing, reason: 'it waits for the check');
+    await run(tester, const Duration(seconds: 3));
     await started;
-    expect(releaseTitle, findsOneWidget);
-    expect(reminderTitle, findsNothing);
+    expect(reminderTitle, findsOneWidget);
+    expect(releaseTitle, findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('settings-confirm-稍后')));
+    await tester.tap(find.byKey(const ValueKey('settings-confirm-不用')));
     await tester.pumpAndSettle();
     final again = model.checkNow();
     await run(tester, const Duration(seconds: 6));
@@ -156,7 +162,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await mount(tester, model);
     await run(tester, const Duration(seconds: 2));
-    expect(alert, findsNothing, reason: 'one alert a launch, the shell built again or not');
+    expect(alert, findsNothing, reason: 'one question a launch, the shell built again or not');
+    expect(model.showsReleaseBanner, isTrue);
   });
 
   testWidgets('GitHub failing: the reminder question once the check gives up', (tester) async {
@@ -174,7 +181,7 @@ void main() {
     expect(reminderTitle, findsOneWidget);
   });
 
-  testWidgets('the shell built after start finished: the release still has its alert', (tester) async {
+  testWidgets('the shell built after start finished: the question is still asked', (tester) async {
     final model = real(
       host: _SlowHost(Duration.zero),
       feed: _SlowFeed(Duration.zero, _newer),
@@ -183,10 +190,11 @@ void main() {
     await tester.runAsync(model.start);
     await mount(tester, model);
     await run(tester, const Duration(seconds: 2));
-    expect(releaseTitle, findsOneWidget);
+    expect(reminderTitle, findsOneWidget);
+    expect(releaseTitle, findsNothing);
   });
 
-  testWidgets('a popup over the shell holds the alert until it closes', (tester) async {
+  testWidgets('a popup over the shell holds the question until it closes', (tester) async {
     final model = real(
       host: _SlowHost(Duration.zero),
       feed: _SlowFeed(const Duration(milliseconds: 100), _newer),
@@ -198,17 +206,99 @@ void main() {
     unawaited(navigator.push(RawDialogRoute<void>(pageBuilder: (_, _, _) => const Center(child: Text('sheet')))));
     await run(tester, const Duration(seconds: 2));
     await started;
-    expect(releaseTitle, findsNothing);
+    expect(reminderTitle, findsNothing);
 
     navigator.pop();
     await run(tester, const Duration(seconds: 2));
-    expect(releaseTitle, findsOneWidget);
+    expect(reminderTitle, findsOneWidget);
   });
 
-  testWidgets('an install that isn\'t sideloaded shows nothing', (tester) async {
+  testWidgets("the banner's request opens the change list whenever the shell shows, as often as asked", (tester) async {
+    final model = real(
+      host: _SlowHost(Duration.zero),
+      feed: _SlowFeed(const Duration(milliseconds: 100), _newer),
+      store: await reminderOn(),
+    );
+    final started = model.start();
+    await mount(tester, model);
+    await run(tester, const Duration(seconds: 2));
+    await started;
+    expect(alert, findsNothing);
+    for (var i = 0; i < 2; i++) {
+      model.requestReleaseNotes();
+      await run(tester, const Duration(milliseconds: 200));
+      expect(releaseTitle, findsOneWidget, reason: 'request $i');
+      await tester.tap(find.byKey(const ValueKey('settings-confirm-稍后')));
+      await tester.pumpAndSettle();
+      expect(alert, findsNothing);
+      expect(model.showsReleaseBanner, isTrue, reason: '稍后 keeps the banner');
+    }
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(RawDialogRoute<void>(pageBuilder: (_, _, _) => const Center(child: Text('sheet')))));
+    await run(tester, const Duration(milliseconds: 500));
+    model.requestReleaseNotes();
+    await run(tester, const Duration(milliseconds: 200));
+    navigator.pop();
+    await run(tester, const Duration(seconds: 1));
+    expect(alert, findsNothing, reason: 'a request while covered is dropped, not kept for later');
+  });
+
+  testWidgets('a request while the change list fades out after 稍后 opens it again; after 更新 it does not', (
+    tester,
+  ) async {
+    final model = real(
+      host: _SlowHost(Duration.zero),
+      feed: _SlowFeed(const Duration(milliseconds: 100), _newer),
+      store: await reminderOn(),
+    );
+    final started = model.start();
+    await mount(tester, model);
+    await run(tester, const Duration(seconds: 2));
+    await started;
+
+    model.requestReleaseNotes();
+    await run(tester, const Duration(milliseconds: 200));
+    expect(releaseTitle, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-confirm-稍后')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(alert, findsOneWidget, reason: 'still fading');
+    model.requestReleaseNotes();
+    await run(tester, const Duration(seconds: 1));
+    expect(releaseTitle, findsOneWidget, reason: 'the tap during the fade is kept');
+
+    await tester.tap(find.byKey(const ValueKey('settings-confirm-下载')));
+    await tester.pump(const Duration(milliseconds: 50));
+    model.requestReleaseNotes();
+    await run(tester, const Duration(seconds: 1));
+    expect(alert, findsNothing, reason: 'on the way to the signer');
+  });
+
+  testWidgets('two requests in a row open one change list, and 稍后 closes it', (tester) async {
+    final model = real(
+      host: _SlowHost(Duration.zero),
+      feed: _SlowFeed(const Duration(milliseconds: 100), _newer),
+      store: await reminderOn(),
+    );
+    final started = model.start();
+    await mount(tester, model);
+    await run(tester, const Duration(seconds: 2));
+    await started;
+
+    model.requestReleaseNotes();
+    model.requestReleaseNotes();
+    await run(tester, const Duration(milliseconds: 200));
+    expect(releaseTitle, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-confirm-稍后')));
+    await run(tester, const Duration(seconds: 1));
+    expect(alert, findsNothing);
+  });
+
+  testWidgets("an install that isn't sideloaded shows nothing", (tester) async {
     final model = SideloadModel.none();
     final started = model.start();
     await mount(tester, model);
+    model.requestReleaseNotes();
     await run(tester, const Duration(seconds: 2));
     await started;
     expect(alert, findsNothing);

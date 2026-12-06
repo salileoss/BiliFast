@@ -42,16 +42,16 @@ String _episode(String bvid, int cid, String title) =>
     '"pic":"https://i0.hdslb.com/$cid.jpg","pubdate":1700000000,"stat":{"view":12000,"danmaku":34}}}';
 
 Episode _seasonEpisode(String bvid, int cid, String title, {required bool current}) => Episode(
-      bvid: bvid,
-      cid: cid,
-      title: title,
-      current: current,
-      cover: 'https://i0.hdslb.com/$cid.jpg',
-      duration: 100,
-      pubdate: 1700000000,
-      views: 12000,
-      danmaku: 34,
-    );
+  bvid: bvid,
+  cid: cid,
+  title: title,
+  current: current,
+  cover: 'https://i0.hdslb.com/$cid.jpg',
+  duration: 100,
+  pubdate: 1700000000,
+  views: 12000,
+  danmaku: 34,
+);
 
 /// A one-part video [bvid] in a 合集 of two sections: 第一集 and 第二集, then 番外.
 String seasonView(String bvid, int cid) =>
@@ -258,41 +258,43 @@ void main() {
     expect(notified, 2);
   });
 
-  test('a hold only changes the rate of the player: no pause, play, seek or load; the engine just hears the rate',
-      () async {
-    final session = makeSession();
-    await controller.openVideo(bv, cid: p1);
-    playing();
-    player.emit(PositionChanged(seconds: 0.2, hostMs: time.clock.nowMs(), rate: 1));
-    await settle();
-    player.calls.clear();
-    final prepares = engine.prepared.length;
-    final releases = engine.released.length;
-    final hints = engine.hints.length;
-    final drops = engine.cacheDrops;
+  test(
+    'a hold only changes the rate of the player: no pause, play, seek or load; the engine just hears the rate',
+    () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p1);
+      playing();
+      player.emit(PositionChanged(seconds: 0.2, hostMs: time.clock.nowMs(), rate: 1));
+      await settle();
+      player.calls.clear();
+      final prepares = engine.prepared.length;
+      final releases = engine.released.length;
+      final hints = engine.hints.length;
+      final drops = engine.cacheDrops;
 
-    session.speedUp(true);
-    // As AVPlayer reports a rate change: the rate, then readings at it.
-    player.emit(const RateChanged(2));
-    time.advance(600);
-    player.emit(PositionChanged(seconds: 1.4, hostMs: time.clock.nowMs(), rate: 2));
-    await settle();
-    session.speedUp(false);
-    player.emit(const RateChanged(1));
-    time.advance(600);
-    player.emit(PositionChanged(seconds: 2.0, hostMs: time.clock.nowMs(), rate: 1));
-    await settle();
+      session.speedUp(true);
+      // As AVPlayer reports a rate change: the rate, then readings at it.
+      player.emit(const RateChanged(2));
+      time.advance(600);
+      player.emit(PositionChanged(seconds: 1.4, hostMs: time.clock.nowMs(), rate: 2));
+      await settle();
+      session.speedUp(false);
+      player.emit(const RateChanged(1));
+      time.advance(600);
+      player.emit(PositionChanged(seconds: 2.0, hostMs: time.clock.nowMs(), rate: 1));
+      await settle();
 
-    expect(player.calls, ['rate 2.0', 'rate 1.0']);
-    expect(engine.prepared, hasLength(prepares));
-    expect(engine.released, hasLength(releases));
-    expect(engine.hints, hasLength(hints));
-    expect(engine.cacheDrops, drops);
-    expect(engine.stalls, isEmpty);
-    expect(engine.playheads.map((playhead) => playhead.rate), containsAllInOrder([2.0, 1.0]));
-    expect(controller.rate, 1);
-    expect(controller.phase, PlaybackPhase.playing);
-  });
+      expect(player.calls, ['rate 2.0', 'rate 1.0']);
+      expect(engine.prepared, hasLength(prepares));
+      expect(engine.released, hasLength(releases));
+      expect(engine.hints, hasLength(hints));
+      expect(engine.cacheDrops, drops);
+      expect(engine.stalls, isEmpty);
+      expect(engine.playheads.map((playhead) => playhead.rate), containsAllInOrder([2.0, 1.0]));
+      expect(controller.rate, 1);
+      expect(controller.phase, PlaybackPhase.playing);
+    },
+  );
 
   test('fit and mirroring reach the player and stay for the next load; fit is saved', () async {
     final session = makeSession();
@@ -539,8 +541,7 @@ void main() {
       await ended();
       await reporter.leave();
       final played = [
-        for (final request in http.to(heartbeatPath))
-          Uri.splitQueryString(utf8.decode(request.body!))['played_time'],
+        for (final request in http.to(heartbeatPath)) Uri.splitQueryString(utf8.decode(request.body!))['played_time'],
       ];
       expect(played, ['0', '16', '-1', '0', '16', '-1', '0', '0'], reason: 'the last is leaving, back at 0');
     });
@@ -739,22 +740,24 @@ void main() {
       });
     }
 
-    test('after the last part with the related videos still on their way, it ends; their answer opens nothing',
-        () async {
-      final gate = http.gates[relatedPath] = Completer<void>();
-      final session = makeSession();
-      await controller.openVideo(bv, cid: p2);
-      await settle();
-      playing();
-      session.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await ended();
-      expect(opened, isEmpty);
-      expect(session.ended, isTrue);
-      gate.complete();
-      await settle();
-      expect(session.related, isNotEmpty);
-      expect(opened, isEmpty);
-    });
+    test(
+      'after the last part with the related videos still on their way, it ends; their answer opens nothing',
+      () async {
+        final gate = http.gates[relatedPath] = Completer<void>();
+        final session = makeSession();
+        await controller.openVideo(bv, cid: p2);
+        await settle();
+        playing();
+        session.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await ended();
+        expect(opened, isEmpty);
+        expect(session.ended, isTrue);
+        gate.complete();
+        await settle();
+        expect(session.related, isNotEmpty);
+        expect(opened, isEmpty);
+      },
+    );
 
     test('单集循环 still plays the same part again', () async {
       makeSession().setLoop(LoopMode.single);
@@ -848,40 +851,45 @@ void main() {
       expect(player.nowPlaying, isNull);
     });
 
-    test('⏭ is off on the last part without related videos; the cover is left out when its file cannot be had',
-        () async {
-      http.routes[relatedPath] = (200, '{"code":0,"data":[]}');
-      makeSession(coverFile: (url) async => throw const FileSystemException('gone'));
-      await controller.openVideo(bv, cid: p2);
-      playing();
-      await settle();
-      expect(
-        player.nowPlaying,
-        const NowPlayingInfo(title: '测试视频', artist: 'UP主', hasPrevious: true, hasNext: false),
-      );
-      final failed = logs.events.where((event) => event.msg == 'now playing cover failed');
-      expect(failed.length, inInclusiveRange(1, 2), reason: 'asked once more at the next update');
-      expect(failed.map((event) => event.f['error']?.toJson()).toSet(), {'FileSystemException'});
-    });
+    test(
+      '⏭ is off on the last part without related videos; the cover is left out when its file cannot be had',
+      () async {
+        http.routes[relatedPath] = (200, '{"code":0,"data":[]}');
+        makeSession(coverFile: (url) async => throw const FileSystemException('gone'));
+        await controller.openVideo(bv, cid: p2);
+        playing();
+        await settle();
+        expect(
+          player.nowPlaying,
+          const NowPlayingInfo(title: '测试视频', artist: 'UP主', hasPrevious: true, hasNext: false),
+        );
+        final failed = logs.events.where((event) => event.msg == 'now playing cover failed');
+        expect(failed.length, inInclusiveRange(1, 2), reason: 'asked once more at the next update');
+        expect(failed.map((event) => event.f['error']?.toJson()).toSet(), {'FileSystemException'});
+      },
+    );
 
-    test('a covered page keeps it only while its video plays, and shown again paused leaves it to the others', () async {
-      final session = makeSession(coverFile: coverFile);
-      await controller.openVideo(bv, cid: p1);
-      playing();
-      await settle();
-      player.calls.clear();
-      session.active = false;
-      expect(lockScreen(), isEmpty);
-      player.emit(const StatusChanged(PlayerStatus.paused));
-      expect(lockScreen(), ['now playing null']);
+    test(
+      'a covered page keeps it only while its video plays, and shown again paused leaves it to the others',
+      () async {
+        final session = makeSession(coverFile: coverFile);
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        await settle();
+        player.calls.clear();
+        session.active = false;
+        expect(lockScreen(), isEmpty);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        expect(lockScreen(), ['now playing null']);
 
-      player.calls.clear();
-      session.active = true;
-      await settle();
-      expect(lockScreen(), isEmpty, reason: 'another page may have it, playing in the small window');
-      player.emit(const StatusChanged(PlayerStatus.playing));
-      expect(lockScreen(), ['now playing 测试视频']);
-    });
+        player.calls.clear();
+        session.active = true;
+        await settle();
+        expect(lockScreen(), isEmpty, reason: 'another page may have it, playing in the small window');
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        expect(lockScreen(), ['now playing 测试视频']);
+      },
+    );
 
     test("推荐's card never sets it; the page that takes the card over does", () async {
       final session = makeSession(coverFile: coverFile)..active = false;
@@ -984,27 +992,31 @@ void main() {
       expect(await missing('$url?blocked'), 'store failed');
     });
 
-    test('a cover with no file is logged with why, never its address, and asked once more at the next update',
-        () async {
-      final asked = <String>[];
-      makeSession(coverFile: (url) async {
-        asked.add(url);
-        throw const CoverMissing('store failed');
-      });
-      await controller.openVideo(bv, cid: p1);
-      playing();
-      await settle();
-      for (var i = 0; i < 3; i++) {
-        player.emit(const StatusChanged(PlayerStatus.paused));
-        player.emit(const StatusChanged(PlayerStatus.playing));
+    test(
+      'a cover with no file is logged with why, never its address, and asked once more at the next update',
+      () async {
+        final asked = <String>[];
+        makeSession(
+          coverFile: (url) async {
+            asked.add(url);
+            throw const CoverMissing('store failed');
+          },
+        );
+        await controller.openVideo(bv, cid: p1);
+        playing();
         await settle();
-      }
-      expect(asked, hasLength(2), reason: 'once more, not on every update');
-      expect(player.nowPlaying?.artworkPath, isNull);
-      final lines = logs.events.where((event) => event.msg == 'now playing cover missing').toList();
-      expect(lines, hasLength(2));
-      expect(lines.first.f.map((key, value) => MapEntry(key, value.toJson())), {'reason': 'store failed'});
-    });
+        for (var i = 0; i < 3; i++) {
+          player.emit(const StatusChanged(PlayerStatus.paused));
+          player.emit(const StatusChanged(PlayerStatus.playing));
+          await settle();
+        }
+        expect(asked, hasLength(2), reason: 'once more, not on every update');
+        expect(player.nowPlaying?.artworkPath, isNull);
+        final lines = logs.events.where((event) => event.msg == 'now playing cover missing').toList();
+        expect(lines, hasLength(2));
+        expect(lines.first.f.map((key, value) => MapEntry(key, value.toJson())), {'reason': 'store failed'});
+      },
+    );
 
     test('across 后台连播 to a related video it is never cleared, then shows the new video', () async {
       final session = makeSession(coverFile: coverFile);
@@ -1061,33 +1073,35 @@ void main() {
       expect(lowerPlayer.nowPlaying, shown);
     });
 
-    test('a covered page ignores its buttons, even before its pause lands; one kept for the small window does not',
-        () async {
-      final session = makeSession(coverFile: coverFile);
-      await controller.openVideo(bv, cid: p1);
-      playing();
-      await settle();
-      session.active = false;
-      player.calls.clear();
-      for (final kind in RemoteCommandKind.values) {
-        player.emit(RemoteCommand(kind, seconds: kind == RemoteCommandKind.seek ? 30 : null));
-      }
-      await settle();
-      expect(opened, isEmpty);
-      expect(player.calls, isEmpty);
-      expect(logs.events.where((event) => event.msg == 'remote command ignored'), hasLength(6));
-      player.emit(const StatusChanged(PlayerStatus.paused));
-      expect(player.nowPlaying, isNull);
+    test(
+      'a covered page ignores its buttons, even before its pause lands; one kept for the small window does not',
+      () async {
+        final session = makeSession(coverFile: coverFile);
+        await controller.openVideo(bv, cid: p1);
+        playing();
+        await settle();
+        session.active = false;
+        player.calls.clear();
+        for (final kind in RemoteCommandKind.values) {
+          player.emit(RemoteCommand(kind, seconds: kind == RemoteCommandKind.seek ? 30 : null));
+        }
+        await settle();
+        expect(opened, isEmpty);
+        expect(player.calls, isEmpty);
+        expect(logs.events.where((event) => event.msg == 'remote command ignored'), hasLength(6));
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        expect(player.nowPlaying, isNull);
 
-      // Shown again and played, then popped into the small window: still active.
-      session.active = true;
-      player.emit(const StatusChanged(PlayerStatus.playing));
-      player.emit(const PictureInPictureChanged(true));
-      session.didChangeAppLifecycleState(AppLifecycleState.paused);
-      player.emit(const RemoteCommand(RemoteCommandKind.next));
-      await settle();
-      expect(opened, ['$bv $p2']);
-    });
+        // Shown again and played, then popped into the small window: still active.
+        session.active = true;
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        player.emit(const PictureInPictureChanged(true));
+        session.didChangeAppLifecycleState(AppLifecycleState.paused);
+        player.emit(const RemoteCommand(RemoteCommandKind.next));
+        await settle();
+        expect(opened, ['$bv $p2']);
+      },
+    );
 
     group('with 后台听视频 off', () {
       setUp(() => prefs.backgroundListen = false);
@@ -1131,42 +1145,46 @@ void main() {
         expect(player.nowPlaying, shown);
       });
 
-      test('away without the small window, no button plays it: ▶, ⏯, ⏭ and ◀◀ do nothing; ❚❚ and seeking still go',
-          () async {
-        await inBackground();
-        Future<void> press(RemoteCommandKind kind, {double? seconds}) async {
-          player.emit(RemoteCommand(kind, seconds: seconds));
-          await settle();
-        }
+      test(
+        'away without the small window, no button plays it: ▶, ⏯, ⏭ and ◀◀ do nothing; ❚❚ and seeking still go',
+        () async {
+          await inBackground();
+          Future<void> press(RemoteCommandKind kind, {double? seconds}) async {
+            player.emit(RemoteCommand(kind, seconds: seconds));
+            await settle();
+          }
 
-        player.calls.clear();
-        for (final kind in [
-          RemoteCommandKind.play,
-          RemoteCommandKind.toggle,
-          RemoteCommandKind.next,
-          RemoteCommandKind.previous,
-        ]) {
-          await press(kind);
-        }
-        expect(player.calls, isEmpty);
-        expect(opened, isEmpty);
-        expect(
-          logs.events.where((event) => event.msg == 'remote command ignored').map((event) => event.f['kind']?.toJson()),
-          ['play', 'toggle', 'next', 'previous'],
-        );
-        await press(RemoteCommandKind.seek, seconds: 30);
-        expect(player.calls, ['seek 30.0']);
-        player.emit(const StatusChanged(PlayerStatus.playing));
-        player.calls.clear();
-        await press(RemoteCommandKind.toggle);
-        expect(player.calls, ['pause'], reason: 'a ⏯ that pauses');
+          player.calls.clear();
+          for (final kind in [
+            RemoteCommandKind.play,
+            RemoteCommandKind.toggle,
+            RemoteCommandKind.next,
+            RemoteCommandKind.previous,
+          ]) {
+            await press(kind);
+          }
+          expect(player.calls, isEmpty);
+          expect(opened, isEmpty);
+          expect(
+            logs.events
+                .where((event) => event.msg == 'remote command ignored')
+                .map((event) => event.f['kind']?.toJson()),
+            ['play', 'toggle', 'next', 'previous'],
+          );
+          await press(RemoteCommandKind.seek, seconds: 30);
+          expect(player.calls, ['seek 30.0']);
+          player.emit(const StatusChanged(PlayerStatus.playing));
+          player.calls.clear();
+          await press(RemoteCommandKind.toggle);
+          expect(player.calls, ['pause'], reason: 'a ⏯ that pauses');
 
-        player.emit(const StatusChanged(PlayerStatus.paused));
-        player.emit(const PictureInPictureChanged(true));
-        player.calls.clear();
-        await press(RemoteCommandKind.play);
-        expect(player.calls, ['play'], reason: 'the small window plays on in the background');
-      });
+          player.emit(const StatusChanged(PlayerStatus.paused));
+          player.emit(const PictureInPictureChanged(true));
+          player.calls.clear();
+          await press(RemoteCommandKind.play);
+          expect(player.calls, ['play'], reason: 'the small window plays on in the background');
+        },
+      );
     });
 
     test('▶ after the end plays from the start', () async {
@@ -1238,11 +1256,14 @@ void main() {
     for (final (name, pause) in <(String, void Function(PagePlayerSession session))>[
       ('❚❚ on the page', (session) => session.togglePlay()),
       ("the lock screen's ❚❚", (_) => player.emit(const RemoteCommand(RemoteCommandKind.pause))),
-      ('定时关闭', (session) {
-        session.setSleepTimer(const Duration(minutes: 1));
-        time.advance(60000);
-        periodic.tick();
-      }),
+      (
+        '定时关闭',
+        (session) {
+          session.setSleepTimer(const Duration(minutes: 1));
+          time.advance(60000);
+          periodic.tick();
+        },
+      ),
     ]) {
       test('a pause asked by $name just before it began is not undone, landed or still on its way', () async {
         final session = makeSession();
@@ -1332,15 +1353,21 @@ void main() {
           if (call.startsWith('now playing')) call,
       ];
 
-      test('ending with the app still away it plays nothing; the lock screen stays for its end, then comes off',
-          () async {
-        await calledAway();
-        expect(lockScreen(), isNot(contains('now playing null')), reason: 'its end goes to the lock screen\'s player');
-        player.calls.clear();
-        await interrupt(began: false, shouldResume: true);
-        expect(player.calls, ['now playing null']);
-        expect(logs.events.map((event) => event.msg), contains('not resumed in the background'));
-      });
+      test(
+        'ending with the app still away it plays nothing; the lock screen stays for its end, then comes off',
+        () async {
+          await calledAway();
+          expect(
+            lockScreen(),
+            isNot(contains('now playing null')),
+            reason: 'its end goes to the lock screen\'s player',
+          );
+          player.calls.clear();
+          await interrupt(began: false, shouldResume: true);
+          expect(player.calls, ['now playing null']);
+          expect(logs.events.map((event) => event.msg), contains('not resumed in the background'));
+        },
+      );
 
       test('back in front before it ends, it plays again, the lock screen kept throughout', () async {
         final session = await calledAway();
@@ -1366,35 +1393,38 @@ void main() {
         expect(player.calls, isNot(contains('play')));
       });
 
-      test('in the small window, a call that takes the window down while away keeps the lock screen for its end',
-          () async {
-        final session = makeSession();
-        await controller.openVideo(bv, cid: p1);
-        playing();
-        player.emit(const PictureInPictureChanged(true));
-        await settle();
-        away(session);
-        timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
-        await interrupt(began: true);
-        player.emit(const StatusChanged(PlayerStatus.paused));
-        player.emit(const PictureInPictureChanged(false));
-        await settle();
-        expect(lockScreen(), isNot(contains('now playing null')));
-        player.calls.clear();
-        await interrupt(began: false, shouldResume: true);
-        expect(player.calls, ['now playing null'], reason: 'no window, so nothing plays in the background');
-      });
+      test(
+        'in the small window, a call that takes the window down while away keeps the lock screen for its end',
+        () async {
+          final session = makeSession();
+          await controller.openVideo(bv, cid: p1);
+          playing();
+          player.emit(const PictureInPictureChanged(true));
+          await settle();
+          away(session);
+          timers.activeWith(PagePlayerSession.backgroundGrace)!.fire();
+          await interrupt(began: true);
+          player.emit(const StatusChanged(PlayerStatus.paused));
+          player.emit(const PictureInPictureChanged(false));
+          await settle();
+          expect(lockScreen(), isNot(contains('now playing null')));
+          player.calls.clear();
+          await interrupt(began: false, shouldResume: true);
+          expect(player.calls, ['now playing null'], reason: 'no window, so nothing plays in the background');
+        },
+      );
     });
   });
 
   group('人像防挡', () {
     const maskUrl = 'https://upos-sz-mirrorcos.bilivideo.com/dm_mask/mask.webmask';
-    String withMask(int cid) =>
-        playerInfo(lastPlayCid: p1).replaceFirst('"data":{', '"data":{"dm_mask":{"cid":$cid,"plat":0,"fps":30,'
-            '"time":7,"mask_url":"$maskUrl"},');
+    String withMask(int cid) => playerInfo(lastPlayCid: p1).replaceFirst(
+      '"data":{',
+      '"data":{"dm_mask":{"cid":$cid,"plat":0,"fps":30,'
+          '"time":7,"mask_url":"$maskUrl"},',
+    );
 
-    test('the mask of the part playing: from the player info that chose it, else its own; none until known',
-        () async {
+    test('the mask of the part playing: from the player info that chose it, else its own; none until known', () async {
       http.routes[playerInfoPath] = (200, withMask(p1));
       final session = makeSession();
       await controller.openVideo(bv);
@@ -1528,22 +1558,24 @@ void main() {
     expect(session.related.single.bvid, 'BV1EF411e9oF');
   });
 
-  test('a card\'s session (set inactive as made) asks nothing at the open; released before its view, nothing at all',
-      () async {
-    final gate = http.gates[Canned.signedViewPath] = Completer<void>();
-    final controller = makeController();
-    unawaited(controller.openVideo(bv));
-    final card = makeSession(on: controller)..active = false;
-    await settle();
-    expect(controller.video, isNull, reason: 'the view is still out');
-    expect(http.to(relatedPath), isEmpty);
-    card.dispose();
-    sessions.remove(card);
-    controller.close();
-    gate.complete();
-    await settle();
-    expect(http.to(relatedPath), isEmpty);
-  });
+  test(
+    'a card\'s session (set inactive as made) asks nothing at the open; released before its view, nothing at all',
+    () async {
+      final gate = http.gates[Canned.signedViewPath] = Completer<void>();
+      final controller = makeController();
+      unawaited(controller.openVideo(bv));
+      final card = makeSession(on: controller)..active = false;
+      await settle();
+      expect(controller.video, isNull, reason: 'the view is still out');
+      expect(http.to(relatedPath), isEmpty);
+      card.dispose();
+      sessions.remove(card);
+      controller.close();
+      gate.complete();
+      await settle();
+      expect(http.to(relatedPath), isEmpty);
+    },
+  );
 
   test('a card handed to a page before its view lands asks then; after, on its video', () async {
     final gate = http.gates[Canned.signedViewPath] = Completer<void>();
@@ -1814,27 +1846,29 @@ void main() {
 
   String lastRate() => player.calls.lastWhere((call) => call.startsWith('rate'));
 
-  test('holding 2× through an autoplay part change plays the next part at 2×, and at the chosen rate when let go',
-      () async {
-    final session = makeSession();
-    await controller.openVideo(bv, cid: p1);
-    await session.setRate(1.5);
-    playing();
-    session.speedUp(true);
-    expect(player.calls.last, 'rate 2.0');
-    await ended();
-    expect(controller.page?.cid, p2);
-    playing();
-    await settle();
-    expect(lastRate(), 'rate 2.0', reason: 'the finger is still down');
-    expect(session.speedingUp, isTrue);
-    player.calls.clear();
-    session.speedUp(false);
-    await settle();
-    expect(player.calls, ['rate 1.5']);
-    expect(session.rate, 1.5);
-    expect(session.speedingUp, isFalse);
-  });
+  test(
+    'holding 2× through an autoplay part change plays the next part at 2×, and at the chosen rate when let go',
+    () async {
+      final session = makeSession();
+      await controller.openVideo(bv, cid: p1);
+      await session.setRate(1.5);
+      playing();
+      session.speedUp(true);
+      expect(player.calls.last, 'rate 2.0');
+      await ended();
+      expect(controller.page?.cid, p2);
+      playing();
+      await settle();
+      expect(lastRate(), 'rate 2.0', reason: 'the finger is still down');
+      expect(session.speedingUp, isTrue);
+      player.calls.clear();
+      session.speedUp(false);
+      await settle();
+      expect(player.calls, ['rate 1.5']);
+      expect(session.rate, 1.5);
+      expect(session.speedingUp, isFalse);
+    },
+  );
 
   test('a quality reload under a held finger stays at 2×, and a reload without one keeps the chosen rate', () async {
     final session = makeSession();
@@ -1907,8 +1941,10 @@ void main() {
       expect(await session.setMirrored(true), '切换镜像失败');
       expect(session.mirrored, isFalse);
       expect(await session.startPictureInPicture(), '小窗播放启动失败');
-      expect(logs.events.map((event) => event.msg),
-          containsAll(['rate failed', 'fit failed', 'mirror failed', 'pip start failed']));
+      expect(
+        logs.events.map((event) => event.msg),
+        containsAll(['rate failed', 'fit failed', 'mirror failed', 'pip start failed']),
+      );
     });
 
     test('a switch that throws answers with its toast', () async {
@@ -2150,24 +2186,26 @@ void main() {
     });
 
     for (final remember in [false, true]) {
-      test('the parts opened on the page keep its switch, and so does showing it again (记忆 ${remember ? '开' : '关'})',
-          () async {
-        prefs.rememberDanmaku = remember;
-        final session = makeSession();
-        await controller.openVideo(bv, cid: p1);
-        session.setDanmakuOn(false);
-        expect(prefs.danmakuOn, !remember);
-        // Another page's toggle, saved while this one was covered.
-        prefs.danmakuOn = true;
-        session.playEpisode(session.episodes[1]);
-        await settle();
-        expect(controller.page?.cid, p2);
-        expect(session.danmakuOn, isFalse);
-        session
-          ..active = false
-          ..active = true;
-        expect(session.danmakuOn, isFalse);
-      });
+      test(
+        'the parts opened on the page keep its switch, and so does showing it again (记忆 ${remember ? '开' : '关'})',
+        () async {
+          prefs.rememberDanmaku = remember;
+          final session = makeSession();
+          await controller.openVideo(bv, cid: p1);
+          session.setDanmakuOn(false);
+          expect(prefs.danmakuOn, !remember);
+          // Another page's toggle, saved while this one was covered.
+          prefs.danmakuOn = true;
+          session.playEpisode(session.episodes[1]);
+          await settle();
+          expect(controller.page?.cid, p2);
+          expect(session.danmakuOn, isFalse);
+          session
+            ..active = false
+            ..active = true;
+          expect(session.danmakuOn, isFalse);
+        },
+      );
     }
 
     test("a page taking 推荐's card over starts there", () {
@@ -2342,37 +2380,39 @@ void main() {
       expect(chosen(), 80);
     });
 
-    test("竖屏's next video, warmed after it changed over the page, is chosen as its open will and plays from the warm",
-        () async {
-      const nextBv = 'BV1Nx411c7mD';
-      const nextCid = 222;
-      final nextDetail = VideoDetail.fromJson({
-        'bvid': nextBv,
-        'aid': 2,
-        'title': '下一个',
-        'owner': {'mid': 3, 'name': 'UP'},
-        'pages': [
-          {'cid': nextCid, 'page': 1, 'part': '', 'duration': 60},
-        ],
-      });
-      final session = makeSession(on: logged());
-      await controller.openVideo(bv, cid: p1);
-      await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
-      expect(engine.warmed.single.choice.video.id, 126);
+    test(
+      "竖屏's next video, warmed after it changed over the page, is chosen as its open will and plays from the warm",
+      () async {
+        const nextBv = 'BV1Nx411c7mD';
+        const nextCid = 222;
+        final nextDetail = VideoDetail.fromJson({
+          'bvid': nextBv,
+          'aid': 2,
+          'title': '下一个',
+          'owner': {'mid': 3, 'name': 'UP'},
+          'pages': [
+            {'cid': nextCid, 'page': 1, 'part': '', 'duration': 60},
+          ],
+        });
+        final session = makeSession(on: logged());
+        await controller.openVideo(bv, cid: p1);
+        await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
+        expect(engine.warmed.single.choice.video.id, 126);
 
-      // 清晰度设置 over the page. Its cover drops the warm too (PagePlayback), which here is left to the ask again.
-      session.active = false;
-      prefs.preferHdr = false;
-      session.active = true;
-      expect(controller.preferHdr, isTrue, reason: 'the part playing keeps its choice');
-      await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
-      expect(engine.warmed.map((request) => request.choice.video.id), [126, 120]);
+        // 清晰度设置 over the page. Its cover drops the warm too (PagePlayback), which here is left to the ask again.
+        session.active = false;
+        prefs.preferHdr = false;
+        session.active = true;
+        expect(controller.preferHdr, isTrue, reason: 'the part playing keeps its choice');
+        await controller.warm(nextBv, cid: nextCid, detail: nextDetail);
+        expect(engine.warmed.map((request) => request.choice.video.id), [126, 120]);
 
-      await controller.openVideo(nextBv, cid: nextCid);
-      final load = choices.events.where((event) => event.msg == 'load').last;
-      expect(load.f['warm']?.toJson(), 'hit');
-      expect(controller.playing?.quality, 120);
-    });
+        await controller.openVideo(nextBv, cid: nextCid);
+        final load = choices.events.where((event) => event.msg == 'load').last;
+        expect(load.f['warm']?.toJson(), 'hit');
+        expect(controller.playing?.quality, 120);
+      },
+    );
 
     test('an offline page leaves it alone', () {
       prefs.preferHdr = false;

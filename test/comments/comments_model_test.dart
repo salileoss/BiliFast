@@ -103,13 +103,7 @@ void main() {
       var prompt = '随便聊聊吧～';
       final api = ScriptedApi()
         ..pages = (sort, offset) => offset == null
-            ? CommentPage(
-                comments: [comment(1)],
-                nextOffset: 'B',
-                isEnd: false,
-                rootPrompt: prompt,
-                childPrompt: '说说看',
-              )
+            ? CommentPage(comments: [comment(1)], nextOffset: 'B', isEnd: false, rootPrompt: prompt, childPrompt: '说说看')
             : CommentPage(comments: [comment(2)], rootPrompt: '后面的页', childPrompt: '后面的页');
       final model = CommentsRig(api: api).model;
       expect((model.rootPrompt, model.childPrompt), (null, null));
@@ -472,7 +466,10 @@ void main() {
 
     test('a failure that isn\'t Bilibili\'s is logged with its stack, so a bug isn\'t read as the network', () async {
       final logs = MemorySink();
-      final rig = CommentsRig(api: pagedApi(), logger: Logger(session: 'test')..add(logs));
+      final rig = CommentsRig(
+        api: pagedApi(),
+        logger: Logger(session: 'test')..add(logs),
+      );
       await rig.model.loadMore();
       rig.api.failures['likeComment'] = StateError('bug');
       await rig.model.toggleLike(rig.model.comments.first);
@@ -480,7 +477,10 @@ void main() {
       await rig.model.toggleLike(rig.model.comments.first);
       rig.model.fail(StateError('composer bug'));
 
-      final failed = [for (final event in logs.events) if (event.msg == 'comment action failed') event.f];
+      final failed = [
+        for (final event in logs.events)
+          if (event.msg == 'comment action failed') event.f,
+      ];
       expect(failed, hasLength(3));
       expect(failed[0]['stack']?.toJson(), contains('comments_model'));
       expect(failed[1].containsKey('stack'), isFalse);

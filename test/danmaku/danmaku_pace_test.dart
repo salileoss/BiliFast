@@ -15,10 +15,7 @@ List<(double, double)> run(
   for (var i = 0; i < frames; i++) {
     playhead += rate * frame;
     final at = start + (i + 1) * frame;
-    out.add((
-      playhead,
-      pace.follow(playhead, rate: rate, running: true, frameSeconds: at),
-    ));
+    out.add((playhead, pace.follow(playhead, rate: rate, running: true, frameSeconds: at)));
   }
   return out;
 }
@@ -38,10 +35,7 @@ void main() {
     pace.follow(10, rate: 1, running: true, frameSeconds: 0);
     run(pace, from: 10, frames: 120, rate: 1);
     final frames = run(pace, from: 11, frames: 360, rate: 2, start: 1);
-    final speeds = [
-      for (var i = 1; i < frames.length; i++)
-        (frames[i].$2 - frames[i - 1].$2) * 120,
-    ];
+    final speeds = [for (var i = 1; i < frames.length; i++) (frames[i].$2 - frames[i - 1].$2) * 120];
     // First frame barely faster than 1×, never a jump to 2×; never backwards; overshoot small.
     expect(speeds.first, lessThan(1.2));
     expect(speeds.every((speed) => speed > 0), isTrue);
@@ -66,18 +60,8 @@ void main() {
   test('a playhead stepping back by jitter never draws backwards', () {
     final pace = DanmakuPace();
     pace.follow(10, rate: 2, running: true, frameSeconds: 0);
-    final first = pace.follow(
-      10.0167,
-      rate: 2,
-      running: true,
-      frameSeconds: 1 / 120,
-    );
-    final second = pace.follow(
-      9.97,
-      rate: 2,
-      running: true,
-      frameSeconds: 2 / 120,
-    );
+    final first = pace.follow(10.0167, rate: 2, running: true, frameSeconds: 1 / 120);
+    final second = pace.follow(9.97, rate: 2, running: true, frameSeconds: 2 / 120);
     expect(second, greaterThanOrEqualTo(first));
   });
 
@@ -95,10 +79,7 @@ void main() {
     final pace = DanmakuPace();
     pace.follow(10, rate: 1, running: true, frameSeconds: 0);
     expect(pace.follow(40, rate: 1, running: true, frameSeconds: 1 / 120), 40);
-    expect(
-      pace.follow(40.3, rate: 1, running: false, frameSeconds: 2 / 120),
-      40.3,
-    );
+    expect(pace.follow(40.3, rate: 1, running: false, frameSeconds: 2 / 120), 40.3);
     pace.restart();
     expect(pace.follow(41, rate: 1, running: true, frameSeconds: 0), 41);
   });

@@ -82,7 +82,9 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: Center(
-            child: CommentAvatar(member: CommentMember(mid: 1, name: 'a', face: face)),
+            child: CommentAvatar(
+              member: CommentMember(mid: 1, name: 'a', face: face),
+            ),
           ),
         ),
       );

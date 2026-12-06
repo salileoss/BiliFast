@@ -265,7 +265,7 @@ void main() {
       await tester.pumpAndSettle();
       final grabber = find.byKey(const ValueKey('favourite-grabber'));
       final top = tester.getTopLeft(grabber).dy;
-      await tester.drag(grabber, const Offset(0, 200));
+      await tester.fling(grabber, const Offset(0, 200), 1500);
       await tester.pump();
       expect(rig.controller.value, isNull);
       await tester.pump(const Duration(milliseconds: 100));

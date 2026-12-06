@@ -76,7 +76,10 @@ abstract final class PhoneFrame {
     final media = MediaQuery.of(context);
     final landscape = media.size.width > media.size.height;
     final padding = _pad ? padPadding : (landscape ? landscapePadding : portraitPadding);
-    final framed = MediaQuery(data: media.copyWith(padding: padding, viewPadding: padding), child: child);
+    final framed = MediaQuery(
+      data: media.copyWith(padding: padding, viewPadding: padding),
+      child: child,
+    );
     // The phone hides its status bar in landscape full screen; the iPad keeps it (08).
     if (landscape && !_pad) return framed;
     return Stack(
@@ -273,12 +276,12 @@ class PadStatusPainter extends CustomPainter {
   }
 
   TextPainter _text(String text, Paint fill) => TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(fontFamily: family, fontSize: 13.5, fontWeight: FontWeight.w500, foreground: fill),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+    text: TextSpan(
+      text: text,
+      style: TextStyle(fontFamily: family, fontSize: 13.5, fontWeight: FontWeight.w500, foreground: fill),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   void _onBaseline(Canvas canvas, TextPainter text, double left) =>
       text.paint(canvas, Offset(left, _baseline - text.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
@@ -320,8 +323,14 @@ class PadStatusPainter extends CustomPainter {
     );
     canvas.drawRRect(RRect.fromLTRBR(right - 40.5, 11.5, right - 20, 20, const Radius.circular(2.5)), fill);
     canvas.drawRRect(
-      RRect.fromLTRBAndCorners(right - 16.5, 13.5, right - 15.25, 17.5,
-          topRight: const Radius.circular(1), bottomRight: const Radius.circular(1)),
+      RRect.fromLTRBAndCorners(
+        right - 16.5,
+        13.5,
+        right - 15.25,
+        17.5,
+        topRight: const Radius.circular(1),
+        bottomRight: const Radius.circular(1),
+      ),
       _paint(alpha: 0.5),
     );
   }

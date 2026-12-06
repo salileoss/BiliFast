@@ -203,7 +203,10 @@ void main() {
   });
 
   group("a refresh's covers", () {
-    List<LogEvent> coverLines() => [for (final event in logs.events) if (event.msg == 'feed covers') event];
+    List<LogEvent> coverLines() => [
+      for (final event in logs.events)
+        if (event.msg == 'feed covers') event,
+    ];
 
     test("its cards show the moment the answer is in, beforeShow called just before with the old ones still there; "
         "the log counts the covers ready by then, the failed apart", () async {
@@ -270,10 +273,13 @@ void main() {
       http.pages[1] = [feedItem('BV2')];
       await feed.refresh();
       expect(bvids(feed), ['BV2', 'BV1']);
-      expect([for (final line in coverLines()) line.f.map((key, value) => MapEntry(key, value.toJson()))], [
-        {'ready': 0, 'failed': 0, 'of': 0, 'why': 'noGrid', 'early': false},
-        {'ready': 0, 'failed': 0, 'of': 0, 'why': 'noLayout', 'early': false},
-      ]);
+      expect(
+        [for (final line in coverLines()) line.f.map((key, value) => MapEntry(key, value.toJson()))],
+        [
+          {'ready': 0, 'failed': 0, 'of': 0, 'why': 'noGrid', 'early': false},
+          {'ready': 0, 'failed': 0, 'of': 0, 'why': 'noLayout', 'early': false},
+        ],
+      );
     });
 
     test('an empty answer asks for no covers', () async {
@@ -298,49 +304,59 @@ void main() {
     FeedModel held() {
       now = DateTime(2026, 10, 23, 12);
       asked = [];
-      client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'));
+      client = BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      );
       return FeedModel(
-        client: client,
-        officialWanted: () => true,
-        logger: Logger(session: 'test')..add(logs),
-        now: () => now,
-        minimumRefresh: Duration.zero,
-      )..beforeShow = (fresh) {
-        asked.addAll([for (final card in fresh) card.bvid]);
-        return CoverPrefetch([for (final _ in fresh) Future.value(true)]);
-      };
+          client: client,
+          officialWanted: () => true,
+          logger: Logger(session: 'test')..add(logs),
+          now: () => now,
+          minimumRefresh: Duration.zero,
+        )
+        ..beforeShow = (fresh) {
+          asked.addAll([for (final card in fresh) card.bvid]);
+          return CoverPrefetch([for (final _ in fresh) Future.value(true)]);
+        };
     }
 
-    List<LogEvent> lines(String msg) => [for (final event in logs.events) if (event.msg == msg) event];
+    List<LogEvent> lines(String msg) => [
+      for (final event in logs.events)
+        if (event.msg == msg) event,
+    ];
 
-    test('armed, page 1 is asked for at once and its covers once it is in, but nothing shows until the release',
-        () async {
-      http.pages[1] = [feedItem('BV1')];
-      final feed = held();
-      await feed.refresh();
-      asked.clear();
-      http.pages[1] = [feedItem('BV2'), feedItem('BV3')];
-      var notified = 0;
-      feed.addListener(() => notified++);
-      feed.pullArmed();
-      await pumpEventQueue();
-      expect(http.asked, [1, 1]);
-      expect(asked, ['BV2', 'BV3'], reason: 'covers on their way');
-      expect(bvids(feed), ['BV1']);
-      expect(feed.loading, isFalse);
-      expect(notified, 0, reason: 'nothing on screen changed');
-      expect(lines('feed page'), hasLength(1), reason: 'the first load only');
+    test(
+      'armed, page 1 is asked for at once and its covers once it is in, but nothing shows until the release',
+      () async {
+        http.pages[1] = [feedItem('BV1')];
+        final feed = held();
+        await feed.refresh();
+        asked.clear();
+        http.pages[1] = [feedItem('BV2'), feedItem('BV3')];
+        var notified = 0;
+        feed.addListener(() => notified++);
+        feed.pullArmed();
+        await pumpEventQueue();
+        expect(http.asked, [1, 1]);
+        expect(asked, ['BV2', 'BV3'], reason: 'covers on their way');
+        expect(bvids(feed), ['BV1']);
+        expect(feed.loading, isFalse);
+        expect(notified, 0, reason: 'nothing on screen changed');
+        expect(lines('feed page'), hasLength(1), reason: 'the first load only');
 
-      now = now.add(const Duration(milliseconds: 1500));
-      await feed.refresh(pulled: true);
-      expect(http.asked, [1, 1], reason: 'the release joined the early page');
-      expect(bvids(feed), ['BV2', 'BV3', 'BV1']);
-      final line = lines('feed covers').last;
-      expect(line.f['early']?.toJson(), true);
-      expect(line.f['heldMs']?.toJson(), 1500);
-      expect(line.f['ready']?.toJson(), 2, reason: 'asked for while held, ready by the release');
-      expect(line.f['of']?.toJson(), 2);
-    });
+        now = now.add(const Duration(milliseconds: 1500));
+        await feed.refresh(pulled: true);
+        expect(http.asked, [1, 1], reason: 'the release joined the early page');
+        expect(bvids(feed), ['BV2', 'BV3', 'BV1']);
+        final line = lines('feed covers').last;
+        expect(line.f['early']?.toJson(), true);
+        expect(line.f['heldMs']?.toJson(), 1500);
+        expect(line.f['ready']?.toJson(), 2, reason: 'asked for while held, ready by the release');
+        expect(line.f['of']?.toJson(), 2);
+      },
+    );
 
     test('released before the answer, it shows when the answer comes', () async {
       http.pages[1] = [feedItem('BV1')];
@@ -505,7 +521,11 @@ void main() {
       String Function()? format,
       Duration minimumRefresh = Duration.zero,
     }) => FeedModel(
-      client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test')),
+      client: BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      ),
       logger: Logger(session: 'test')..add(logs),
       officialWanted: () => false,
       now: clock ?? () => now,
@@ -514,40 +534,45 @@ void main() {
       minimumRefresh: minimumRefresh,
     )..beforeShow = (fresh) => CoverPrefetch([for (final _ in fresh) Future.value(true)]);
 
-    List<LogEvent> lines(String msg) => [for (final event in logs.events) if (event.msg == msg) event];
+    List<LogEvent> lines(String msg) => [
+      for (final event in logs.events)
+        if (event.msg == msg) event,
+    ];
 
     List<Map<String, Object?>> done() => [
       for (final line in lines('feed covers done')) line.f.map((key, value) => MapEntry(key, value.toJson())),
     ];
 
-    test("a refresh opens it while page 1 is out, asking i1 for the top card's cover; the first load asks the host",
-        () async {
-      http.pages[1] = [
-        {...feedItem('BV1'), 'pic': 'http://i1.hdslb.com/bfs/archive/BV1.jpg'},
-      ];
-      final feed = connected();
-      await feed.refresh();
-      final launch = pictureHttp.sent.single;
-      expect(launch.method, 'HEAD');
-      expect('${launch.url}', 'https://i1.hdslb.com/', reason: 'no picture shown yet to ask for');
-      pictureHttp.sent.clear();
+    test(
+      "a refresh opens it while page 1 is out, asking i1 for the top card's cover; the first load asks the host",
+      () async {
+        http.pages[1] = [
+          {...feedItem('BV1'), 'pic': 'http://i1.hdslb.com/bfs/archive/BV1.jpg'},
+        ];
+        final feed = connected();
+        await feed.refresh();
+        final launch = pictureHttp.sent.single;
+        expect(launch.method, 'HEAD');
+        expect('${launch.url}', 'https://i1.hdslb.com/', reason: 'no picture shown yet to ask for');
+        pictureHttp.sent.clear();
 
-      now = now.add(const Duration(minutes: 1));
-      http.pages[1] = [feedItem('BV2')];
-      final gate = http.gates[1] = Completer<void>();
-      final refresh = feed.refresh();
-      await pumpEventQueue();
-      expect(http.asked, [1, 1]);
-      expect(gate.isCompleted, isFalse, reason: 'page 1 still out');
-      final head = pictureHttp.sent.single;
-      expect(head.method, 'HEAD');
-      expect('${head.url}', 'https://i1.hdslb.com/bfs/archive/BV1.jpg');
-      gate.complete();
-      await refresh;
+        now = now.add(const Duration(minutes: 1));
+        http.pages[1] = [feedItem('BV2')];
+        final gate = http.gates[1] = Completer<void>();
+        final refresh = feed.refresh();
+        await pumpEventQueue();
+        expect(http.asked, [1, 1]);
+        expect(gate.isCompleted, isFalse, reason: 'page 1 still out');
+        final head = pictureHttp.sent.single;
+        expect(head.method, 'HEAD');
+        expect('${head.url}', 'https://i1.hdslb.com/bfs/archive/BV1.jpg');
+        gate.complete();
+        await refresh;
 
-      await feed.refresh();
-      expect(pictureHttp.sent, hasLength(1), reason: 'answered moments ago: the connection is still open');
-    });
+        await feed.refresh();
+        expect(pictureHttp.sent, hasLength(1), reason: 'answered moments ago: the connection is still open');
+      },
+    );
 
     test('a pull armed opens it once; the release that takes its page asks nothing more', () async {
       http.pages[1] = [feedItem('BV1')];
@@ -793,7 +818,11 @@ void main() {
     final start = DateTime(2026, 10, 23, 12);
 
     FeedModel timed() => FeedModel(
-      client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test')),
+      client: BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      ),
       logger: Logger(session: 'test')..add(logs),
       officialWanted: () => false,
       now: () => start.add(clock.elapsed),
@@ -815,52 +844,57 @@ void main() {
     void Function(int ms) clockFrom(FakeAsync async, Duration from) =>
         (ms) => async.elapse(Duration(milliseconds: ms) - (async.elapsed - from));
 
-    List<LogEvent> lines(String msg) => [for (final event in logs.events) if (event.msg == msg) event];
+    List<LogEvent> lines(String msg) => [
+      for (final event in logs.events)
+        if (event.msg == msg) event,
+    ];
 
-    test('with cards shown, a page in at 300 ms swaps at 1500 ms, its covers asked at 300 ms and counted at the swap',
-        () {
-      fakeAsync((async) {
-        final feed = showing(async);
-        final t0 = async.elapsed;
-        final till = clockFrom(async, t0);
-        http.pages[1] = [feedItem('BV2'), feedItem('BV3'), feedItem('BV4')];
-        final gate = http.gates[1] = Completer<void>();
-        final covers = [for (var i = 0; i < 3; i++) Completer<bool>()];
-        int? askedAt;
-        feed.beforeShow = (_) {
-          askedAt = (async.elapsed - t0).inMilliseconds;
-          return CoverPrefetch([for (final cover in covers) cover.future]);
-        };
-        String? result = 'unfinished';
-        unawaited(feed.refresh().then((value) => result = value));
-        till(300);
-        gate.complete();
-        async.flushMicrotasks();
-        expect(askedAt, 300, reason: 'asked for as the answer lands');
-        till(800);
-        covers[0].complete(true);
-        till(1100);
-        covers[1].complete(true);
-        till(1499);
-        expect(bvids(feed), ['BV1']);
-        expect(feed.loading, isTrue, reason: 'the TV stays up');
-        expect(result, 'unfinished');
-        expect(lines('feed covers'), hasLength(1), reason: 'the first load only');
-        till(1500);
-        expect(bvids(feed), ['BV2', 'BV3', 'BV4', 'BV1']);
-        expect(feed.loading, isFalse);
-        expect(result, isNull);
-        final line = lines('feed covers').last;
-        expect(line.f['ready']?.toJson(), 2, reason: 'loaded during the wait');
-        expect(line.f['of']?.toJson(), 3);
-        till(1700);
-        covers[2].complete(true);
-        async.flushMicrotasks();
-        final done = lines('feed covers done').last;
-        expect(done.f['thirdMs']?.toJson(), 1400, reason: 'from the answer, not the swap');
-        expect(done.f['lastMs']?.toJson(), 1400);
-      });
-    });
+    test(
+      'with cards shown, a page in at 300 ms swaps at 1500 ms, its covers asked at 300 ms and counted at the swap',
+      () {
+        fakeAsync((async) {
+          final feed = showing(async);
+          final t0 = async.elapsed;
+          final till = clockFrom(async, t0);
+          http.pages[1] = [feedItem('BV2'), feedItem('BV3'), feedItem('BV4')];
+          final gate = http.gates[1] = Completer<void>();
+          final covers = [for (var i = 0; i < 3; i++) Completer<bool>()];
+          int? askedAt;
+          feed.beforeShow = (_) {
+            askedAt = (async.elapsed - t0).inMilliseconds;
+            return CoverPrefetch([for (final cover in covers) cover.future]);
+          };
+          String? result = 'unfinished';
+          unawaited(feed.refresh().then((value) => result = value));
+          till(300);
+          gate.complete();
+          async.flushMicrotasks();
+          expect(askedAt, 300, reason: 'asked for as the answer lands');
+          till(800);
+          covers[0].complete(true);
+          till(1100);
+          covers[1].complete(true);
+          till(1499);
+          expect(bvids(feed), ['BV1']);
+          expect(feed.loading, isTrue, reason: 'the TV stays up');
+          expect(result, 'unfinished');
+          expect(lines('feed covers'), hasLength(1), reason: 'the first load only');
+          till(1500);
+          expect(bvids(feed), ['BV2', 'BV3', 'BV4', 'BV1']);
+          expect(feed.loading, isFalse);
+          expect(result, isNull);
+          final line = lines('feed covers').last;
+          expect(line.f['ready']?.toJson(), 2, reason: 'loaded during the wait');
+          expect(line.f['of']?.toJson(), 3);
+          till(1700);
+          covers[2].complete(true);
+          async.flushMicrotasks();
+          final done = lines('feed covers done').last;
+          expect(done.f['thirdMs']?.toJson(), 1400, reason: 'from the answer, not the swap');
+          expect(done.f['lastMs']?.toJson(), 1400);
+        });
+      },
+    );
 
     for (final (releaseMs, swapMs) in [(2000, 2000), (800, 1500)]) {
       test('a held pull counts the minimum from when it armed: released at $releaseMs ms, it swaps at $swapMs ms', () {
@@ -993,8 +1027,11 @@ void main() {
 
     FeedModel official() {
       wanted = true;
-      client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-        ..appToken = fakeAppToken;
+      client = BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      )..appToken = fakeAppToken;
       return FeedModel(
         client: client,
         logger: Logger(session: 'test')..add(logs),
@@ -1240,13 +1277,7 @@ void main() {
       final logger = Logger(session: 'test')..add(logs);
       client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger)
         ..appToken = fakeIphoneToken;
-      return FeedModel(
-        client: client,
-        logger: logger,
-        pad: () => pad,
-        now: () => now,
-        minimumRefresh: Duration.zero,
-      );
+      return FeedModel(client: client, logger: logger, pad: () => pad, now: () => now, minimumRefresh: Duration.zero);
     }
 
     /// Each official request's `idx`, `pull`, `flush` and `open_event`.
@@ -1457,8 +1488,11 @@ void main() {
 
     test('an old card the page brings again moves up into it, one turned over by 不感兴趣 goes, and no 不感兴趣 '
         'carries over', () async {
-      final client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-        ..appToken = fakeAppToken;
+      final client = BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      )..appToken = fakeAppToken;
       final feed = FeedModel(
         client: client,
         logger: Logger(session: 'test')..add(logs),
@@ -1538,8 +1572,11 @@ void main() {
 
     FeedModel feed() {
       pages = 3;
-      client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-        ..appToken = fakeAppToken;
+      client = BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      )..appToken = fakeAppToken;
       return FeedModel(
         client: client,
         logger: Logger(session: 'test')..add(logs),
@@ -1567,8 +1604,11 @@ void main() {
         'whether the extra page comes before the swap or after', () async {
       // The extra pages land within the hold a refresh over cards on screen keeps, as on the phone.
       final model = FeedModel(
-        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-          ..appToken = fakeAppToken,
+        client: BiliClient(
+          transport: http,
+          cookies: CookieJar(Canned.cookies),
+          logger: Logger(session: 'test'),
+        )..appToken = fakeAppToken,
         logger: Logger(session: 'test')..add(logs),
         officialWanted: () => true,
         refreshPages: () => pages,
@@ -1585,7 +1625,13 @@ void main() {
       await settled(model);
       final cards = model.cards;
       expect([for (final card in cards) card.bvid].take(3), ['BVa0', 'BVa1', 'BVbig1']);
-      expect([for (final card in cards) if (card.big != null) card.bvid], ['BVbig1', 'BVbig2']);
+      expect(
+        [
+          for (final card in cards)
+            if (card.big != null) card.bvid,
+        ],
+        ['BVbig1', 'BVbig2'],
+      );
     });
 
     test('page 1\'s big card stays on top and the extra pages\' are drawn as ordinary ones', () async {
@@ -1596,13 +1642,22 @@ void main() {
       await model.refresh();
       await settled(model);
       expect(model.cards.first.bvid, 'BVbig0');
-      expect([for (final card in model.cards) if (card.big != null) card.bvid], ['BVbig0', 'BVbig1']);
+      expect(
+        [
+          for (final card in model.cards)
+            if (card.big != null) card.bvid,
+        ],
+        ['BVbig0', 'BVbig1'],
+      );
     });
 
     test('a big card on an extra page that comes after the swap stays big, under page 1', () async {
       final model = FeedModel(
-        client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-          ..appToken = fakeAppToken,
+        client: BiliClient(
+          transport: http,
+          cookies: CookieJar(Canned.cookies),
+          logger: Logger(session: 'test'),
+        )..appToken = fakeAppToken,
         logger: Logger(session: 'test')..add(logs),
         officialWanted: () => true,
         refreshPages: () => 2,
@@ -1616,7 +1671,13 @@ void main() {
       http.officialGates[1]!.complete();
       await settled(model);
       expect(model.cards.first.bvid, 'BVa0');
-      expect([for (final card in model.cards) if (card.big != null) card.bvid], ['BVbig1']);
+      expect(
+        [
+          for (final card in model.cards)
+            if (card.big != null) card.bvid,
+        ],
+        ['BVbig1'],
+      );
     });
 
     test('one page shows as before: one call, and the refresh is done when it comes back', () async {
@@ -1654,11 +1715,16 @@ void main() {
       http.officialGates[1]!.complete();
       await settled(model);
       expect(http.officialAsked, [0, 1, 2]);
-      expect(
-        bvids(model),
-        ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVc0', 'BVc1', 'BVold0', 'BVold1'],
-        reason: 'a card already shown is not shown twice',
-      );
+      expect(bvids(model), [
+        'BVa0',
+        'BVa1',
+        'BVb0',
+        'BVb1',
+        'BVc0',
+        'BVc1',
+        'BVold0',
+        'BVold1',
+      ], reason: 'a card already shown is not shown twice');
       expect(model.dividerAt, 6);
       expect(newest(model), ['BVa0', 'BVa1', 'BVb0', 'BVb1', 'BVc0', 'BVc1']);
       expect(model.error, isNull);
@@ -1842,12 +1908,13 @@ void main() {
 
       /// Showing BVold0 after a one-page first load, with three pages a refresh from then on: `changes` lists the cards
       /// at each notify that changed [FeedModel.cards], `inserts` each [FeedModel.beforeInsert] call.
-      ({FeedModel model, List<List<String>> changes, List<String> inserts}) showing(
-        FakeAsync async,
-      ) {
+      ({FeedModel model, List<List<String>> changes, List<String> inserts}) showing(FakeAsync async) {
         pages = 1;
-        client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'))
-          ..appToken = fakeAppToken;
+        client = BiliClient(
+          transport: http,
+          cookies: CookieJar(Canned.cookies),
+          logger: Logger(session: 'test'),
+        )..appToken = fakeAppToken;
         final model = FeedModel(
           client: client,
           logger: Logger(session: 'test')..add(logs),
@@ -1889,10 +1956,7 @@ void main() {
           async.elapse(const Duration(milliseconds: 300));
           expect(http.officialAsked, [0, 1, 2], reason: 'asked while the TV is held');
           expect(bvids(model), ['BVold0'], reason: 'nothing shows before the minimum');
-          expect(inserts, [
-            'BVa0 BVa1 + BVb0 BVb1',
-            'BVa0 BVa1 BVb0 BVb1 + BVold0 BVc0',
-          ]);
+          expect(inserts, ['BVa0 BVa1 + BVb0 BVb1', 'BVa0 BVa1 BVb0 BVb1 + BVold0 BVc0']);
           expect(model.loading, isTrue);
 
           async.elapse(const Duration(milliseconds: 1200));

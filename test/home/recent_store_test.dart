@@ -74,8 +74,11 @@ void main() {
       expect(warning.msg, 'recents unreadable, starting empty');
       expect(warning.f['file']?.toJson(), 'recents.json');
       expect(warning.f['bytes']?.toJson(), utf8.encode('{not json 秘密').length);
-      expect(logged(logs).where((text) => text.contains('not json') || text.contains('秘密')), isEmpty,
-          reason: 'never the content');
+      expect(
+        logged(logs).where((text) => text.contains('not json') || text.contains('秘密')),
+        isEmpty,
+        reason: 'never the content',
+      );
     });
 
     test('of the wrong shape: not a list is set aside; entries that are not videos are skipped', () async {
@@ -98,20 +101,24 @@ void main() {
 
     test('keeps every entry that decodes, in order', () async {
       final good = [video('BV1', title: '第一'), video('BV2', cid: 2, title: '第二')];
-      await File(path).writeAsString(jsonEncode([
-        good[0].toJson(),
-        {'bvid': 'BV3', 'title': '没有cid'},
-        null,
-        'BV4',
-        good[1].toJson(),
-      ]));
+      await File(path).writeAsString(
+        jsonEncode([
+          good[0].toJson(),
+          {'bvid': 'BV3', 'title': '没有cid'},
+          null,
+          'BV4',
+          good[1].toJson(),
+        ]),
+      );
       final logs = MemorySink();
       final store = await RecentStore.load(path, logger: Logger(session: 'test')..add(logs));
       expect(store.items, good);
       final warning = logs.events.single;
       expect(warning.msg, 'recents entries skipped');
-      expect({for (final MapEntry(:key, :value) in warning.f.entries) key: value.toJson()},
-          {'file': 'recents.json', 'bytes': await File(path).length(), 'skipped': 3, 'kept': 2});
+      expect(
+        {for (final MapEntry(:key, :value) in warning.f.entries) key: value.toJson()},
+        {'file': 'recents.json', 'bytes': await File(path).length(), 'skipped': 3, 'kept': 2},
+      );
       expect(logged(logs).where((text) => text.contains('没有cid')), isEmpty);
     });
   });
@@ -120,8 +127,10 @@ void main() {
     final sep = Platform.pathSeparator;
     await File('${folder.path}${sep}blocker').writeAsString('');
     final logs = MemorySink();
-    final store = await RecentStore.load('${folder.path}${sep}blocker${sep}recents.json',
-        logger: Logger(session: 'test')..add(logs));
+    final store = await RecentStore.load(
+      '${folder.path}${sep}blocker${sep}recents.json',
+      logger: Logger(session: 'test')..add(logs),
+    );
     store
       ..add(video('BV1'))
       ..add(video('BV2', cid: 2));
@@ -144,17 +153,28 @@ void main() {
       }
 
       final logs = MemorySink();
-      final store = await RecentStore.load(path, logger: Logger(session: 'test')..add(logs), readSwift: reader);
+      final store = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test')..add(logs),
+        readSwift: reader,
+      );
       await store.settle();
       expect(reads, 1);
-      expect([for (final item in store.items) item.toJson()], [
-        {'bvid': 'BV1GJ411x7h7', 'cid': 137649199, 'title': '【4K】城市夜景/延时', 'part': 'P2 夜', 'page': 2, 'pageCount': 3},
-        {'bvid': 'BV1xx411c7mD', 'cid': 24601234567, 'title': '单P', 'part': '', 'page': 1, 'pageCount': 1},
-      ]);
+      expect(
+        [for (final item in store.items) item.toJson()],
+        [
+          {'bvid': 'BV1GJ411x7h7', 'cid': 137649199, 'title': '【4K】城市夜景/延时', 'part': 'P2 夜', 'page': 2, 'pageCount': 3},
+          {'bvid': 'BV1xx411c7mD', 'cid': 24601234567, 'title': '单P', 'part': '', 'page': 1, 'pageCount': 1},
+        ],
+      );
       expect(logs.events.single.msg, 'recents carried over from the Swift app');
       expect(logged(logs).where((text) => text.contains('城市')), isEmpty);
 
-      final again = await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: reader);
+      final again = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test'),
+        readSwift: reader,
+      );
       expect(reads, 1, reason: 'the saved file wins from then on');
       expect(again.items, store.items);
       expect(again.items.last.cid, 24601234567);
@@ -169,25 +189,40 @@ void main() {
           return answer;
         }
 
-        final store = await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: reader);
+        final store = await RecentStore.load(
+          path,
+          logger: Logger(session: 'test'),
+          readSwift: reader,
+        );
         await store.settle();
         expect(store.items, isEmpty);
         expect(await File(path).readAsString(), '[]');
-        await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: reader);
+        await RecentStore.load(
+          path,
+          logger: Logger(session: 'test'),
+          readSwift: reader,
+        );
         expect(reads, 1, reason: '$answer');
       }
     });
 
     test('with bad entries keeps the rest; unreadable, it starts empty', () async {
       final mixed = '[${swiftRecents.substring(1, swiftRecents.length - 1)},{"bvid":"BV9"}]';
-      final store = await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: () async => mixed);
+      final store = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test'),
+        readSwift: () async => mixed,
+      );
       expect(store.items.map((item) => item.bvid), ['BV1GJ411x7h7', 'BV1xx411c7mD']);
       await store.settle();
       await File(path).delete();
 
       final logs = MemorySink();
-      final broken =
-          await RecentStore.load(path, logger: Logger(session: 'test')..add(logs), readSwift: () async => '[{"秘密');
+      final broken = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test')..add(logs),
+        readSwift: () async => '[{"秘密',
+      );
       await broken.settle();
       expect(broken.items, isEmpty);
       expect(logs.events.single.msg, 'Swift recents unreadable');
@@ -203,13 +238,21 @@ void main() {
       }
 
       final logs = MemorySink();
-      final store = await RecentStore.load(path, logger: Logger(session: 'test')..add(logs), readSwift: failing);
+      final store = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test')..add(logs),
+        readSwift: failing,
+      );
       await store.settle();
       expect(store.items, isEmpty);
       expect(File(path).existsSync(), isFalse);
       expect(logs.events.single.msg, 'Swift recents not read');
       expect(logs.events.single.f['error']?.toJson(), 'PlatformException(boom)');
-      final again = await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: () async => swiftRecents);
+      final again = await RecentStore.load(
+        path,
+        logger: Logger(session: 'test'),
+        readSwift: () async => swiftRecents,
+      );
       expect(reads, 1);
       expect(again.items, hasLength(2));
       // The import's save still runs, and Windows refuses to delete a folder with a file open in it.
@@ -224,15 +267,33 @@ void main() {
         return swiftRecents;
       }
 
-      expect((await RecentStore.load(path, logger: Logger(session: 'test'), readSwift: reader)).items, [video('BV1')]);
-      expect((await RecentStore.load(null, logger: Logger(session: 'test'), readSwift: reader)).items, isEmpty);
+      expect(
+        (await RecentStore.load(
+          path,
+          logger: Logger(session: 'test'),
+          readSwift: reader,
+        )).items,
+        [video('BV1')],
+      );
+      expect(
+        (await RecentStore.load(
+          null,
+          logger: Logger(session: 'test'),
+          readSwift: reader,
+        )).items,
+        isEmpty,
+      );
       expect(reads, 0);
     });
   });
 
   test('an opened part is stamped with the time and keeps the progress it had', () async {
     var clock = DateTime.utc(2026, 10, 19, 10);
-    final store = await RecentStore.load(null, logger: Logger(session: 'test'), now: () => clock);
+    final store = await RecentStore.load(
+      null,
+      logger: Logger(session: 'test'),
+      now: () => clock,
+    );
     store.add(video('BV1'));
     expect(store.items.single.openedAt, clock.millisecondsSinceEpoch ~/ 1000);
     store.recordProgress(bvid: 'BV1', cid: 1, seconds: 42);
@@ -284,7 +345,11 @@ void main() {
     expect(item.progress, 60);
 
     final fresh = '${folder.path}${Platform.pathSeparator}fresh.json';
-    final loaded = await RecentStore.load(fresh, logger: Logger(session: 'test'), readSwift: () async => swiftRecents);
+    final loaded = await RecentStore.load(
+      fresh,
+      logger: Logger(session: 'test'),
+      readSwift: () async => swiftRecents,
+    );
     await loaded.settle();
     final old = loaded.items;
     expect(old.first.cover, isNull);

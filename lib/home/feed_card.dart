@@ -104,12 +104,10 @@ class _FeedCardViewState extends State<FeedCardView> {
   /// shrinks the card nor opens the video.
   bool _onUploader = false;
 
-  static TextStyle get _title => TextStyle(
-    fontSize: BiliMetrics.cardTitleText,
-    color: BiliColors.text,
-    height: FeedCardSize._lineHeight,
-  );
-  static TextStyle get _owner => TextStyle(fontSize: BiliMetrics.cardFooterText, color: BiliColors.secondaryText, height: 1);
+  static TextStyle get _title =>
+      TextStyle(fontSize: BiliMetrics.cardTitleText, color: BiliColors.text, height: FeedCardSize._lineHeight);
+  static TextStyle get _owner =>
+      TextStyle(fontSize: BiliMetrics.cardFooterText, color: BiliColors.secondaryText, height: 1);
 
   void _press(bool pressed) {
     if (pressed && _onUploader) return;
@@ -231,9 +229,7 @@ class _FeedCardViewState extends State<FeedCardView> {
       button: true,
       label: card.title,
       onTap: () => widget.onOpen(source),
-      customSemanticsActions: {
-        const CustomSemanticsAction(label: '稍后再看'): widget.onWatchLater,
-      },
+      customSemanticsActions: {const CustomSemanticsAction(label: '稍后再看'): widget.onWatchLater},
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -350,7 +346,10 @@ class _FeedCardViewState extends State<FeedCardView> {
           key: const ValueKey('card-uploader'),
           behavior: HitTestBehavior.opaque,
           onTap: open,
-          child: SizedBox(height: FeedCardSize.footerHeight, child: Center(widthFactor: 1, child: drawn)),
+          child: SizedBox(
+            height: FeedCardSize.footerHeight,
+            child: Center(widthFactor: 1, child: drawn),
+          ),
         ),
       ),
     );

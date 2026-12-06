@@ -16,7 +16,12 @@ Widget field(PasteButton button) => MaterialApp(
       child: SizedBox(
         width: 300,
         height: BiliMetrics.linkFieldHeight,
-        child: Row(children: [const Expanded(child: SizedBox()), button]),
+        child: Row(
+          children: [
+            const Expanded(child: SizedBox()),
+            button,
+          ],
+        ),
       ),
     ),
   ),
@@ -29,15 +34,21 @@ void main() {
   setUp(() {
     clipboard = [];
     clipboardText = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform,
-        (call) async {
-      if (call.method != 'Clipboard.getData') return null;
-      clipboard.add(call);
-      return clipboardText == null ? null : <String, Object?>{'text': clipboardText};
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method != 'Clipboard.getData') return null;
+        clipboard.add(call);
+        return clipboardText == null ? null : <String, Object?>{'text': clipboardText};
+      },
+    );
   });
-  tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(SystemChannels.platform, null));
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
 
   group('elsewhere', () {
     testWidgets('a tap reads the clipboard and hands over its text trimmed, or empty', (tester) async {
@@ -69,7 +80,8 @@ void main() {
     late List<MethodCall> views;
     late List<MethodCall> sent;
 
-    int viewId() => (views.firstWhere((call) => call.method == 'create').arguments as Map<Object?, Object?>)['id']! as int;
+    int viewId() =>
+        (views.firstWhere((call) => call.method == 'create').arguments as Map<Object?, Object?>)['id']! as int;
 
     Future<void> fromNative(WidgetTester tester, MethodCall call) =>
         tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -109,7 +121,10 @@ void main() {
       expect(recognizer, isA<EagerGestureRecognizer>());
       recognizer.dispose();
       expect(find.byType(IconButton), findsNothing);
-      expect(tester.getSize(find.byType(UiKitView)), const Size(BiliMetrics.pasteControlWidth, BiliMetrics.pasteControlHeight));
+      expect(
+        tester.getSize(find.byType(UiKitView)),
+        const Size(BiliMetrics.pasteControlWidth, BiliMetrics.pasteControlHeight),
+      );
       final field = tester.getRect(find.byType(Row).first);
       final control = tester.getRect(find.byType(UiKitView));
       expect(control.top, greaterThan(field.top), reason: 'inside the field, not over its edge');
@@ -118,8 +133,10 @@ void main() {
 
       final create = views.firstWhere((call) => call.method == 'create').arguments as Map<Object?, Object?>;
       expect(create['viewType'], 'bilifast/paste_control');
-      expect(const StandardMessageCodec().decodeMessage(ByteData.sublistView(create['params']! as Uint8List)),
-          {'fill': 0xFFFF6699, 'glyph': 0xFFFFFFFF});
+      expect(const StandardMessageCodec().decodeMessage(ByteData.sublistView(create['params']! as Uint8List)), {
+        'fill': 0xFFFF6699,
+        'glyph': 0xFFFFFFFF,
+      });
     }, variant: ios);
 
     testWidgets('a tap goes to the control and never reads the clipboard from Dart', (tester) async {
@@ -143,14 +160,22 @@ void main() {
       await host(tester, PasteButton(enabled: true, onText: pasted.add));
       await tester.pumpWidget(field(PasteButton(enabled: false, onText: pasted.add)));
       expect(sent, isEmpty, reason: 'the control enables itself from the clipboard; forcing it brings the prompt back');
-      expect(tester.widget<IgnorePointer>(
-        find.ancestor(of: find.byType(UiKitView), matching: find.byType(IgnorePointer)).first,
-      ).ignoring, isTrue);
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find.ancestor(of: find.byType(UiKitView), matching: find.byType(IgnorePointer)).first,
+            )
+            .ignoring,
+        isTrue,
+      );
       await tester.tap(find.byType(PasteButton), warnIfMissed: false);
       await tester.pump();
       expect(views.where((call) => call.method == 'acceptGesture'), isEmpty);
-      expect(views.where((call) => call.method == 'rejectGesture'), hasLength(1),
-          reason: 'the native side holds the touch back from the control');
+      expect(
+        views.where((call) => call.method == 'rejectGesture'),
+        hasLength(1),
+        reason: 'the native side holds the touch back from the control',
+      );
       await fromNative(tester, const MethodCall('paste', 'BV1GJ411x7h7'));
       expect(pasted, isEmpty);
 
@@ -170,8 +195,12 @@ void main() {
         const MethodCall('layout', {'width': 40.0, 'height': 34.0, 'wantedWidth': 44.0, 'wantedHeight': 44.0}),
       );
       final event = logs.events.singleWhere((event) => event.msg == 'paste control');
-      expect(event.f.map((key, value) => MapEntry(key, value.toJson())),
-          {'width': 40.0, 'height': 34.0, 'wantedWidth': 44.0, 'wantedHeight': 44.0});
+      expect(event.f.map((key, value) => MapEntry(key, value.toJson())), {
+        'width': 40.0,
+        'height': 34.0,
+        'wantedWidth': 44.0,
+        'wantedHeight': 44.0,
+      });
     }, variant: ios);
   });
 }

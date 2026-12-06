@@ -2,13 +2,13 @@
 
 Snapshot of BiliNative `main` at `a956b99` (2026-10-17), read-only.
 
-**Path shorthand.** `App/` means `D:/Repos/Apps/BiliNative/ios/Sources/App/`. Every other path is written in full. Where I give a line number (`:N`), it is the line in that file.
+**Path shorthand.** `App/` means `BiliNative/ios/Sources/App/`. Every other path is written in full from the Swift app's repo, `BiliNative/`. Where I give a line number (`:N`), it is the line in that file.
 
 ---
 
 ## 1. `ios/Sources` layout
 
-`D:/Repos/Apps/BiliNative/ios/Sources/` holds only `App/`: 132 Swift files, 19,394 lines.
+`BiliNative/ios/Sources/` holds only `App/`: 132 Swift files, 19,394 lines.
 
 Other things under `ios/`:
 - `ios/project.yml`
@@ -466,7 +466,7 @@ DEBUG-only launch keys: `DemoData`, `DemoScreen`, `DemoPanel`, `DemoPortrait`, `
 - The call it enables is `/x/v2/view/dislike` on the app API host, sent without cookies.
 
 ### `BILI_APP_KEYS`
-- `D:/Repos/Apps/BiliNative/tools/write_app_keys.py <out>` reads the env var `BILI_APP_KEYS` in the form `appkey:appsec`.
+- `BiliNative/tools/write_app_keys.py <out>` reads the env var `BILI_APP_KEYS` in the form `appkey:appsec`.
   - It masks both halves with `::add-mask::`.
   - It writes `ios/Generated/AppKeys.swift` containing `enum AppKeys { static let tv: (key: String, secret: String)? }`.
   - When the variable is missing or malformed, it writes `nil` and prints a notice.
@@ -493,7 +493,7 @@ DEBUG-only launch keys: `DemoData`, `DemoScreen`, `DemoPanel`, `DemoPortrait`, `
 - **Entitlements:** none declared, and there is no `.entitlements` file in the repo.
 - **Compilation conditions:** Debug has `DEBUG DEV_TOOLS`. Release has `DEV_TOOLS` as well. m1-deferred lists this as something to fix before any public release.
 - **Schemes:** `BiliNative` (app plus `BiliNativeTests`, archive in Release) and `BiliNativeUI` (`BiliNativeUITests` only).
-- **Resources** (`D:/Repos/Apps/BiliNative/ios/Resources`):
+- **Resources** (`BiliNative/ios/Resources`):
   - `Assets.xcassets/AppIcon.appiconset/icon-1024.png`;
   - `Localizable.xcstrings`, which is empty (sourceLanguage zh-Hans);
   - `Borrowed/` (from PiliPlus): `custom_icon.ttf`, `ic_22_gun_sister.png`, `ic_22_mario.png`, `ic_22_not_enough_pay.png`, `ic_coins_one.png`, `ic_coins_two.png`, `ic_left.png`, `ic_left_disable.png`, `ic_panel_close.png`, `ic_pay_coins_box.png`, `ic_pay_coins_close.png`, `ic_right.png`, `ic_right_disable.png`, `ic_thunder_1.png`, `ic_thunder_2.png`, `ic_thunder_3.png`.
@@ -605,7 +605,7 @@ Format: file — lines / test count.
   8. `app-store-connect publish` when uploading.
 - Job "Apple processing" on `ubuntu-latest`: polls `builds list ... processingState` every 30 s for up to 1 h. VALID passes; FAILED or INVALID fails.
 
-### `D:/Repos/Apps/BiliNative/scripts/testflight.py`
+### `BiliNative/scripts/testflight.py`
 - Repo `KaiC5504/BiliNative`, workflow `testflight.yml`, environment `testflight`.
 - Required environment secrets: the 3 `APP_STORE_CONNECT_*` and `CERT_KEY_B64`.
 - Commands:
@@ -634,7 +634,7 @@ Format: file — lines / test count.
 
 ## 8. Docs
 
-### `D:/Repos/Apps/BiliNative/docs/official-app-reference.md`
+### `BiliNative/docs/official-app-reference.md`
 A table of 28 screenshots (01-28), then these sections:
 
 | Section | What the screen shows |
@@ -722,7 +722,7 @@ A table of 28 screenshots (01-28), then these sections:
 
 ---
 
-## 9. `tools/` (`D:/Repos/Apps/BiliNative/tools/`)
+## 9. `tools/` (`BiliNative/tools/`)
 
 ### `logserver.py`
 - A uv script that depends on zeroconf.
@@ -758,7 +758,7 @@ See section 3.
 ## 10. Hard-won rules (file:line)
 
 ### System controllers, hosting controllers, overlays
-- `D:/Repos/Apps/BiliNative/CLAUDE.md:79-83`: code that hands a view to a system controller needs a simulator test of that transition. Never make a hosting controller a child of a system controller whose views it may move. Build 1 crashed this way.
+- `BiliNative/CLAUDE.md:79-83`: code that hands a view to a system controller needs a simulator test of that transition. Never make a hosting controller a child of a system controller whose views it may move. Build 1 crashed this way.
 - `App/Player/PlayerHostView.swift:20-21`: video, danmaku and gestures live in one plain UIView, so rotation and PiP never move them into a system controller.
 - `App/Player/PlayerHostView.swift:23-24`: the AVPlayerLayer sits on its own subview so letterboxing and mirroring never touch danmaku or gestures.
 - `App/Player/OrientationController.swift:5-6`: full screen is the same page rotated, never a presented controller.
@@ -780,7 +780,7 @@ See section 3.
 - `App/Player/OrientationController.swift:21-23`: after the button, lifting the phone off a table reports portrait, so portrait exits only after a real landscape turn.
 - `App/Player/OrientationController.swift:49-58`: the most recent `begin` wins; a covered page's late `end` must not reset the top page.
 - `App/Player/OrientationController.swift:113-134`: the scene is asked again even when nothing changed, and a refused rotation reverts. Going inline is never undone (:125).
-- `D:/Repos/Apps/BiliNative/docs/background.md:196-197`: UIKit refuses a rotation while a push animates (error 101).
+- `BiliNative/docs/background.md:196-197`: UIKit refuses a rotation while a push animates (error 101).
 - `App/Player/Chrome/ChromeLayer.swift:65`: nothing pushes from full screen; go inline first, then wait 450 ms.
 - `App/Player/Chrome/ChromeLayer.swift:85-86`: a reader that ignores the safe area reports none, so the window is asked as well.
 - `App/Player/DeviceControls.swift:31-33`: the hidden MPVolumeView exists only in full screen, because it also suppresses the system HUD.

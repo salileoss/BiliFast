@@ -15,6 +15,7 @@ import '../video/player_prefs.dart';
 import 'codec_memory.dart';
 import 'danmaku_feed.dart';
 import 'overlay_stats.dart';
+import 'playback_tuning.dart';
 import 'playing_stream.dart';
 import 'seek_timer.dart';
 
@@ -54,7 +55,8 @@ final class FirstFrame extends PlaybackMark {
 
   final double ms;
 
-  /// False when the load waited on the user (loaded paused), so [ms] means nothing.
+  /// False when the load waited on the user (loaded paused), or a switch between the playlists and the file for a rate
+  /// above 2×, or across its quality cap, came first, so [ms] means nothing.
   final bool timed;
 }
 
@@ -83,8 +85,12 @@ const _videoUnavailable = {-404, 62002, 62004, 62012};
 /// open on Windows) while its WBI-signed twin works, so a BV link asks the signed one first. Only the signed view
 /// says when a video redirects (番剧); the unsigned one has no such field. [onDetail] hears the signed view's answer
 /// when it is the one that resolved the link.
-Future<(VideoView, int?)> resolveVideoLink(BiliClient client, VideoLink link,
-    {Logger? logger, void Function(VideoDetail detail)? onDetail}) async {
+Future<(VideoView, int?)> resolveVideoLink(
+  BiliClient client,
+  VideoLink link, {
+  Logger? logger,
+  void Function(VideoDetail detail)? onDetail,
+}) async {
   final log = logger ?? Logger.shared;
   Future<VideoView> signedView({String? bvid, int? aid}) async {
     final detail = await client.videoDetail(bvid: bvid, aid: aid);
@@ -185,21 +191,22 @@ class PlaybackController extends ChangeNotifier {
     StartTimer? startTimer,
     Logger? logger,
     bool Function()? autoPipAllowed,
-  })  : _client = client,
-        _engine = engine,
-        _autoPipAllowed = autoPipAllowed ?? _autoPipSetting,
-        _memory = codecMemory ?? CodecMemory(),
-        _selectedQuality = quality,
-        _mode = mode,
-        _transportName = transportName,
-        _monotonic = clock ?? MonotonicClock.system,
-        _now = now ?? DateTime.now,
-        _startTimer = startTimer ?? Timer.new,
-        _logger = logger ?? Logger.shared,
-        clock = PlaybackClock(clock: clock),
-        stats = ValueNotifier(OverlayStats(mode: mode, transport: transportName.isEmpty ? null : transportName)),
-        duration = ValueNotifier(0),
-        danmaku = DanmakuFeed(client: client, logger: logger) {
+    this._tuning = const PlaybackTuning(),
+  }) : _client = client,
+       _engine = engine,
+       _autoPipAllowed = autoPipAllowed ?? _autoPipSetting,
+       _memory = codecMemory ?? CodecMemory(),
+       _selectedQuality = quality,
+       _mode = mode,
+       _transportName = transportName,
+       _monotonic = clock ?? MonotonicClock.system,
+       _now = now ?? DateTime.now,
+       _startTimer = startTimer ?? Timer.new,
+       _logger = logger ?? Logger.shared,
+       clock = PlaybackClock(clock: clock),
+       stats = ValueNotifier(OverlayStats(mode: mode, transport: transportName.isEmpty ? null : transportName)),
+       duration = ValueNotifier(0),
+       danmaku = DanmakuFeed(client: client, logger: logger) {
     _playerEvents = player.events.listen(_onPlayerEvent);
     _engineStats = _listenToStats(engine);
     _engineFatals = _listenToFatals(engine);
@@ -261,6 +268,7 @@ class PlaybackController extends ChangeNotifier {
   final DateTime Function() _now;
   final StartTimer _startTimer;
   final Logger _logger;
+  final PlaybackTuning _tuning;
   late final StreamSubscription<PlayerEvent> _playerEvents;
   late StreamSubscription<EngineSnapshot> _engineStats;
   late StreamSubscription<FatalReport> _engineFatals;
@@ -344,7 +352,8 @@ class PlaybackController extends ChangeNotifier {
   bool _itemPlayed = false;
   bool _sawFirstFrame = false;
 
-  /// False when this playback's first frame waited on the user (loaded paused), so its time means nothing.
+  /// False when this playback's first frame waited on the user (loaded paused), or came after a switch between the
+  /// playlists and the file, so its time means nothing.
   bool _firstFrameTimed = true;
   bool _loggedPlayUrl = false;
   bool _autoPipSet = false;
@@ -361,6 +370,24 @@ class PlaybackController extends ChangeNotifier {
   PlayerStatus _status = PlayerStatus.idle;
   double _rate = 1;
   double _wantedRate = 1;
+
+  /// The rate this controller last put on the player. AVPlayer keeps it from item to item, so a load at 1× after a
+  /// switch from the file at 3× must put 1× back.
+  double _putRate = 1;
+
+  /// The item in the player is the current token's file, not its playlists. Set as its load is sent: the player swaps
+  /// its item there and then, before the call returns.
+  bool _onFile = false;
+
+  /// The epoch of the item in the player, from the moment its load is sent; older than [_epoch] while a reload, a
+  /// restart or a fallback is still on its way to a load of its own.
+  int _loadEpoch = 0;
+
+  /// A switch ([_switchItem]) away from an item that played, until the new item plays: a pause meanwhile is the user's.
+  bool _switchLoad = false;
+
+  /// The file asked for the current token; any new token forgets it.
+  _FastFile? _fast;
   FitMode _fit = FitMode.fit;
   bool _mirrored = false;
   VideoDetail? _detail;
@@ -376,6 +403,7 @@ class PlaybackController extends ChangeNotifier {
   bool _detailFailed = false;
   ({int cid, PlayerInfo info})? _playerInfo;
   final _endings = StreamController<void>.broadcast();
+  final _fastFellBack = StreamController<String>.broadcast();
   bool _disposed = false;
   bool _comfortable = false;
 
@@ -470,6 +498,235 @@ class PlaybackController extends ChangeNotifier {
   /// The speed chosen; every load plays at it.
   double get rate => _wantedRate;
 
+  /// Above this, a player with [PlayerCapabilities.fastNeedsFile] plays from `PlaybackEngine.prepareFast`'s file.
+  static const playlistMaxRate = 2.0;
+
+  /// The rate the item in the player runs at for [rate]: [playlistMaxRate] while a file-needing player still holds
+  /// the playlists (until the file is ready, for good when it can't be made, or while a stream over [fileDecodeMax]
+  /// plays until its step to the cap switches), [rate] otherwise; the rate it already plays at while a pick's step is
+  /// queued to hand over ([_rateHold]). Holding to 2× and letting go come back to this.
+  double get playerRate => _rateHold?.rate ?? (_fileWanted && !_onFile ? playlistMaxRate : _wantedRate);
+
+  bool get _fileWanted => _wantsFile(_wantedRate);
+
+  bool _wantsFile(double rate) => player.capabilities.fastNeedsFile && rate > playlistMaxRate;
+
+  /// Pixels a second the iPhone's decoder keeps up with from the file: 4K60 at 2× plays, 4K60 at 3× broke into single
+  /// frames while the sound went on. Above [playlistMaxRate] a file-needing player picks the best stream under it; the
+  /// user's [selectedQuality] stays as it is.
+  static const fileDecodeMax = 3840 * 2160 * 120;
+
+  /// Frames a second taken for a stream whose answer gives no readable frame rate.
+  static const assumedFrameRate = 60.0;
+
+  /// The one rate above [playlistMaxRate] the 倍速 panel offers, which [readyFast] readies for.
+  static const readyRate = 3.0;
+
+  /// The frame rate a playurl answer gives [stream], as `29.412` or `30000/1001`; [assumedFrameRate] without one.
+  static double frameRateOf(DashStream stream) {
+    final text = stream.frameRate?.trim() ?? '';
+    final parts = text.split('/');
+    final value = switch (parts) {
+      [final whole] => double.tryParse(whole),
+      [final over, final under] => switch ((double.tryParse(over), double.tryParse(under))) {
+        (final a?, final b?) when b > 0 => a / b,
+        _ => null,
+      },
+      _ => null,
+    };
+    return value != null && value.isFinite && value > 0 ? value : assumedFrameRate;
+  }
+
+  /// Width and height of [stream]; an answer without them gets its quality's usual size.
+  static (int, int) sizeOf(DashStream stream) {
+    if (stream.width > 0 && stream.height > 0) return (stream.width, stream.height);
+    return _usualSize(stream.id);
+  }
+
+  static (int, int) _usualSize(int id) => id >= 127 ? (7680, 4320) : (id > 116 ? (3840, 2160) : (1920, 1080));
+
+  /// Pixels a second the decoder is asked for to play [stream] at [rate].
+  static double decodeLoad(DashStream stream, double rate) {
+    final (width, height) = sizeOf(stream);
+    return width * height * frameRateOf(stream) * rate;
+  }
+
+  /// The qualities a pick may take before the answer is in, heaviest first.
+  static const _usualIds = [127, 126, 125, 120, 116, 112, 80, 64, 32, 16];
+
+  /// The ceiling a pick takes at [rate]: [quality], or where that rate wants the file, the best quality [dash] offers
+  /// under [quality] whose stream, as a pick takes it (codec order, refusals), [fileDecodeMax] allows; the lowest
+  /// offered when none is. Without [dash], each quality's usual size at [assumedFrameRate].
+  int _ceilingAt(int quality, Dash? dash, double rate) {
+    if (!_wantsFile(rate)) return quality;
+    bool fits(int id) {
+      if (dash == null) {
+        final (width, height) = _usualSize(id);
+        return width * height * assumedFrameRate * rate <= fileDecodeMax;
+      }
+      final stream = _pick(dash, quality: id, skipHEV1: _skipHEV1)?.video;
+      return stream != null && stream.id == id && decodeLoad(stream, rate) <= fileDecodeMax;
+    }
+
+    final ids = dash == null
+        ? _usualIds
+        : ({for (final stream in dash.video) stream.id}.toList()..sort((a, b) => b - a));
+    final under = ids.where((id) => id <= quality).toList();
+    if (under.isEmpty) return quality;
+    return under.where(fits).firstOrNull ?? under.last;
+  }
+
+  int _ceilingFor(int quality, Dash? dash) => _ceilingAt(quality, dash, _wantedRate);
+
+  /// The ceiling the next pick takes, for the label while nothing is chosen yet; a cached part's own quality.
+  int get choiceCeiling => _local?.files.video.id ?? _ceilingFor(_selectedQuality, _dash);
+
+  /// A step across the cap prepares its stream to start this many seconds of the playhead moving ahead of it, never
+  /// under 2 s of video; twice that going down, where nothing waits on the switch and a 4K start is the slow one.
+  /// Phone logs: a 1080P prepare and its index in about 1 s, a 4K reload ready in about 4 s.
+  static const capStepLeadSeconds = 4.0;
+
+  /// [capStepLeadSeconds] where the player hands over, for a step onto its file: the least wall time between its queue
+  /// and its hand-over, at the rate the playhead then moves and with no floor in video seconds. A step ready too late
+  /// for its own second is queued this far from the playhead rather than readied again: the player reads its start
+  /// itself, and the file's index is kept (made again, it cost a 53 min video 13 s). Phone logs: a file prerolled in
+  /// 0.33–0.80 s.
+  static const fileStepLeadSeconds = 1.1;
+
+  /// [fileStepLeadSeconds] for a step onto its playlists: the player reads the stream's segment 0 before its seek
+  /// lands, 3 MB of a 4K one. Phone logs: both 4K steps queued 1.1 s ahead were dropped as not ready; one queued 1.6 s
+  /// ahead prerolled in 0.55 s.
+  static const playlistsStepLeadSeconds = 2.0;
+
+  /// A step is planned this much wall time further ahead than its lead, for its prepare and the read of its start: one
+  /// ready within it is queued at the second its start was read for, not past it in a segment nothing has read. Phone
+  /// logs: a 4K step ready 0.41 s after the pick. [readyFast]'s step, ready long before its pick, gets none.
+  static const stepReadySeconds = 0.5;
+
+  /// [readyFast]'s step, never picked, is kept this much of the playhead past its second where the player hands over:
+  /// a pick then queues from it at once.
+  static const readiedKeepSeconds = 60.0;
+
+  /// A switch through [BiliPlayer.queue] is asked for this much wall time ahead of the playhead, so the player can
+  /// ready the other item before it goes over to it.
+  static const handOverLeadSeconds = 1.0;
+
+  /// The player refuses to hand over at a second this close to the end of either item, which would end there by itself
+  /// (`handOverEndMargin` in PlayerRegistry.swift).
+  static const handOverEndMarginSeconds = 1.0;
+
+  /// A rate held for a step's hand-over ([_rateHold]) is let go this much wall time after the hand-over was due, and
+  /// the pick's rate put in place. Phone logs: hand-overs 0.4 s after their lead.
+  static const rateHoldSpareSeconds = 1.0;
+
+  /// A paused report holds off a pending step's or queued switch's held load this long. AVPlayer stalled right after a
+  /// hand-over read as paused for an instant before its stall recovery played it again, and the held load that cut the
+  /// hand-over froze the picture for 1.6 s. A pause that lasts, the user's or the system's, still switches.
+  static const pauseSettleMs = 300;
+
+  /// The stream a pick would now take is on the other side of the cap from the one chosen: [_CapWay.up] when the rate
+  /// wants the file over a stream heavier than [fileDecodeMax] allows, [_CapWay.down] when it no longer does over one
+  /// the cap held down. Never on a player that plays every rate from the playlists, nor for a cached part.
+  _CapWay? get _capWay {
+    final dash = _dash;
+    final choice = _choice;
+    if (dash == null || choice == null || _local != null || !player.capabilities.fastNeedsFile) return null;
+    final wanted = _pick(dash, quality: _ceilingFor(_selectedQuality, dash), skipHEV1: _skipHEV1)?.video.id;
+    final chosen = choice.video.id;
+    if (wanted == null || wanted == chosen) return null;
+    if (_fileWanted && wanted < chosen) return _CapWay.up;
+    if (!_fileWanted && _cap != null && wanted > chosen) return _CapWay.down;
+    return null;
+  }
+
+  /// The part whose `fast cap rule` line is out: the rule is logged once a part.
+  int? _ruleCid;
+
+  String? _readied;
+
+  String? _fellBackFor;
+
+  /// The switch [BiliPlayer.queue] readied behind the item playing, until [HandedOver] or [QueueDropped].
+  _Queued? _queued;
+  int _queueIds = 0;
+
+  /// Queues cancelled by id until [BiliPlayer.cancelQueue] answers: the player may have gone over to one just before
+  /// the cancel, and then it is adopted ([_adopt]).
+  final _cancelled = <int, _Queued>{};
+
+  /// The token in the player was loaded while the rate already wanted the file, and no rate was picked since: its
+  /// switch to the file is an open's (`open`), not a rate's (`rate`).
+  bool _loadedWanting = false;
+
+  /// Loads sent to the player that haven't returned; a file landing meanwhile waits for the last one.
+  int _loadsOut = 0;
+
+  /// The epoch a step was last found too near the end for, so [_followFast] logs that once.
+  int? _stepEndNoted;
+
+  /// The step across the cap under way in the background ([_startStep]); null when none is.
+  _CapStep? _step;
+
+  /// A step was given up after the player was twice not ready for it ([_requeueStep]): the next reading with the item
+  /// playing [comfortableSeconds] ahead starts it again, once ([_checkComfort]). A pick or a seek starts one anyway.
+  bool _stepParked = false;
+
+  /// The page's held finger: this rate plays over [playerRate] until let go ([speedUp]).
+  double? _speedUp;
+
+  /// A pick up across the cap whose readied step was queued at once: the item playing keeps its rate until the
+  /// hand-over starts the step's item at the pick. On the phone, 4K changed in place to 2.0 stopped its picture for
+  /// 1.3 s while the step's player prerolled; held, only the hand-over's change shows.
+  _RateHold? _rateHold;
+
+  /// The quality the cap holds the current choice down from, and the one it took; null while it holds nothing down.
+  ({int from, int to})? _cap;
+
+  /// The streams [PlaybackEngine.warmFast] was last asked for in this part; asked once each, never again after a
+  /// failure. One stopped before its end (cancelled here, or ended by the engine) is forgotten, so the next due check
+  /// asks again for what the engine lacks.
+  _FastKey? _fastWarmed;
+
+  /// The [PlaybackEngine.warmFast] still out.
+  _FastWarm? _fastWarming;
+
+  /// The user's last pick of a rate, until the player plays at it ([_checkReached]).
+  ({double rate, double atMs})? _ratePick;
+
+  /// The app is away (hidden or paused): a switch waits until it is back, as under the small window.
+  bool _inBackground = false;
+
+  /// A paused report with a switch pending, until it lasts [pauseSettleMs] ([_settlePause]), and what
+  /// [_playWhenLoaded] was before it.
+  Timer? _pauseSettle;
+  bool _playWhenLoadedBeforePause = true;
+
+  /// The current token's file, once `prepareFast` has answered for it.
+  Uri? get _fastUri {
+    final fast = _fast;
+    return fast != null && fast.token == _token ? fast.uri : null;
+  }
+
+  /// Why the current token has no file for good; null while it may still come.
+  String? get _fastUnavailable {
+    final fast = _fast;
+    return fast != null && fast.token == _token ? fast.unavailable : null;
+  }
+
+  /// The item in the player isn't the one [rate] wants: the file is known for a rate above [playlistMaxRate], or the
+  /// file plays at a rate the playlists can take. Never while a newer load is on its way: it replaces the source, and
+  /// follows the rate once sent. Never while a step across the cap is due: the item stays until its switch.
+  bool get _switchDue {
+    if (!_inPlayer || _capWay != null) return false;
+    return _onFile ? !_fileWanted : _fileWanted && _fastUri != null;
+  }
+
+  /// An item of the current playback is in the player, or its load has been sent.
+  bool get _inPlayer => _token != null && _source != null && _loadEpoch == _epoch;
+
+  /// A load now starts playing: the user hasn't paused, and no covered page holds it.
+  bool get _playsOn => _playWhenLoaded && !_autoplayHeld;
+
   FitMode get fit => _fit;
 
   bool get mirrored => _mirrored;
@@ -487,21 +744,369 @@ class PlaybackController extends ChangeNotifier {
   /// Fires when the playing item reaches its end.
   Stream<void> get endings => _endings.stream;
 
+  /// A rate above [playlistMaxRate] that can't have its file plays at [playlistMaxRate] instead: fires once per token
+  /// with the reason, for the page's toast.
+  Stream<String> get fastFellBack => _fastFellBack.stream;
+
   /// The player info [openVideo] asked for to choose the part, when it was asked with [cid] for this video.
   PlayerInfo? playerInfoFor(int cid) {
     final asked = _playerInfo;
     return asked != null && asked.cid == cid ? asked.info : null;
   }
 
+  /// The 倍速 panel opened: what a pick of [readyRate] needs is readied now, so the switch it makes waits on nothing:
+  /// the file of the token playing, asked once per token, or where that rate takes a lighter stream, that stream's step
+  /// prepared and primed (and its file made) without switching until the pick. Never for a cached part, nor while the
+  /// rate already wants the file.
+  void readyFast() {
+    final token = _token;
+    final dash = _dash;
+    final choice = _choice;
+    if (!player.capabilities.fastNeedsFile || _local != null || _fileWanted || !_inPlayer || _onFile) return;
+    if (token == null || dash == null || choice == null) return;
+    final wanted = _pick(dash, quality: _ceilingAt(_selectedQuality, dash, readyRate), skipHEV1: _skipHEV1);
+    if (wanted == null) return;
+    if (wanted.video.id < choice.video.id) {
+      if (_step == null) _startStep(_CapWay.up, armed: false);
+      return;
+    }
+    if (_readied == token) return;
+    _readied = token;
+    _askFast(token);
+  }
+
+  /// The streams a pick of [readyRate] plays from the file: where the cap holds the current stream down at that rate,
+  /// the stream its step takes ([_startStep]'s pick), else the current one. Null where the player needs no file, and
+  /// for a cached part.
+  TrackChoice? get _fastTarget {
+    final dash = _dash;
+    final choice = _choice;
+    if (!player.capabilities.fastNeedsFile || _local != null || dash == null || choice == null) return null;
+    final wanted = _pick(dash, quality: _ceilingAt(_selectedQuality, dash, readyRate), skipHEV1: _skipHEV1);
+    if (wanted == null) return null;
+    return wanted.video.id < choice.video.id ? wanted : choice;
+  }
+
+  _FastKey? _keyOf(TrackChoice? target) {
+    final cid = _page?.cid;
+    if (cid == null || target == null) return null;
+    return (cid: cid, video: target.video.id, codecs: target.video.codecs, audio: target.audio.id);
+  }
+
+  /// Once the load playing is [comfortable], the file's index for [_fastTarget] is made ahead, so a 3.0X pick a few
+  /// seconds into the video doesn't wait seconds for it: the file's own ask then finds it kept. Once a part for each
+  /// target, never again after a failure. Not while the rate already wants the file, which asks for it itself.
+  void _warmFastIfDue(String reason) {
+    if (!_comfortable || _fileWanted || _engineClosed) return;
+    final target = _fastTarget;
+    final key = _keyOf(target);
+    if (key == null || target == null || key == _fastWarmed) return;
+    _cancelWarmFast('target');
+    _fastWarmed = key;
+    final warming = _FastWarm(key, _engine);
+    _fastWarming = warming;
+    final began = _nowMs();
+    final request = PlaybackRequest(
+      choice: target,
+      mode: activeMode,
+      mediaHeaders: BiliClient.mediaHeaders,
+      startSeconds: currentSeconds,
+    );
+    _logger.info(LogCategory.player, 'fast warm', {'to': key.video, 'reason': reason});
+    unawaited(
+      warming.engine
+          .warmFast(request)
+          .then(
+            (_) {
+              if (!identical(_fastWarming, warming)) return;
+              _fastWarming = null;
+              _logger.info(LogCategory.player, 'fast warmed', {'to': key.video, 'ms': (_nowMs() - began).round()});
+            },
+            onError: (Object error) {
+              final ours = identical(_fastWarming, warming);
+              if (ours) _fastWarming = null;
+              if (_disposed) return;
+              if (_isClosed(error)) {
+                // Not a cancel from here: a prepareFast of the same streams took it over (readyFast's step), another
+                // page's warm replaced it, or the engine is gone, which the playback hears itself.
+                if (ours && _fastWarmed == key) _fastWarmed = null;
+                return;
+              }
+              _logger.warn(LogCategory.player, 'fast warm failed', {'to': key.video, 'error': loggableError(error)});
+            },
+          ),
+    );
+  }
+
+  /// A warm whose streams a 3.0X pick no longer takes is stopped. The new target's starts as the playback can take it:
+  /// at a hand-over at once ([_commitQueued]), after a reload once its load is [comfortable].
+  void _keepFastWarm() {
+    final warming = _fastWarming;
+    if (warming != null && warming.key != _keyOf(_fastTarget)) _cancelWarmFast('target');
+  }
+
+  void _cancelWarmFast(String why) {
+    final warming = _fastWarming;
+    if (warming == null) return;
+    _fastWarming = null;
+    if (_fastWarmed == warming.key) _fastWarmed = null;
+    _logger.info(LogCategory.player, 'fast warm cancelled', {'to': warming.key.video, 'why': why});
+    warming.engine.cancelWarmFast();
+  }
+
   /// The look setters below show the new value at once and put the old one back when the player refuses it, unless a
   /// newer value was set meanwhile; the failure is rethrown for the toast.
+  ///
+  /// Where the player needs the file above [playlistMaxRate], a rate across that line moves the same second to the
+  /// other item, once the file is known; until then the playlists run at [playerRate]. Playing, the item in the player
+  /// plays on at [playerRate] while the other is queued behind it ([_switchItem]); paused, or on a player that can't
+  /// hand over, it reloads with the frame held. A rate across that line over a stream heavier than [fileDecodeMax]
+  /// allows at it keeps what plays (the playlists at 2× going up, the capped file at the new rate going down) while
+  /// the stream on the other side of the cap is made ready, then switches to it once ([_startStep]); a rate back across
+  /// the line before then drops that step, and a queued switch. Going up with [readyFast]'s step ready, the step is
+  /// queued at once and the item playing keeps its rate until the hand-over ([_rateHold]).
   Future<void> setRate(double rate) async {
     final old = _wantedRate;
+    final picked = rate != old;
     _wantedRate = rate;
+    // This setRate puts the new rate itself, or holds it again below. A pick that still wants the held step keeps its
+    // hold, since that armed step isn't held again and 2× would go on the stream the hold keeps it off; the hand-over
+    // puts the newest pick's rate.
+    final keptHold = picked && _holdsFor(_rateHold);
+    if (picked && !keptHold) _endRateHold('rate', apply: false);
+    _loadedWanting = false;
+    if (picked) _picked(rate, from: old);
     _notify();
-    await _orRestore(() => player.setRate(rate), () {
-      if (_wantedRate == rate) _wantedRate = old;
+    _keepStep();
+    _keepQueue();
+    final queuedBefore = _queued;
+    final stepBefore = _step;
+    final fastBefore = _fast;
+    String? armed = keptHold ? 'hold' : null;
+    if (_step case final step? when !step.armed) {
+      // Set before the arm queues the step, whose second is planned at the rate the playhead then moves at.
+      if (_tuning.hold && step.ready && step.way == _CapWay.up && _speedUp == null && _putRate != playerRate) {
+        _rateHold = _RateHold(_putRate);
+      }
+      _armStep(step);
+      _keepRateHold(step);
+      if (_rateHold != null) {
+        armed = 'hold';
+      } else if (identical(_queued?.step, step)) {
+        armed = 'ready';
+      } else if (identical(_step, step) && step.armed) {
+        armed = 'armed';
+      }
+    }
+    if (_dash case final dash? when _fileWanted) _noteRule(dash);
+    if (_capWay != null && _step == null && (!_inPlayer || urlsNearExpiry(_choice!, _now()))) {
+      if (picked) _trace('pick', {'rate': rate, 'how': 'reload'});
+      return _recap();
+    }
+    if (_fastUnavailable case final why? when _fileWanted) {
+      _logger.info(LogCategory.player, 'fast file unavailable', {'why': why});
+      _fellBackFast(why);
+    }
+    if (_switchDue && !_canQueue && _switchHold == null) {
+      if (picked) _trace('pick', {'rate': rate, 'how': 'load'});
+      return _switchItem();
+    }
+    final put = playerRate;
+    final held = _rateHold != null;
+    if (!held) {
+      await _orRestore(() => player.setRate(put), () {
+        if (_wantedRate == rate) _wantedRate = old;
+        _keepStep();
+        _keepQueue();
+      });
+    }
+    _putRate = put;
+    _followFast();
+    if (picked && _tuning.trace) {
+      final queued = _queued;
+      final how =
+          armed ??
+          switch (_step) {
+            final step? when !identical(step, stepBefore) => 'step',
+            _ when queued != null && !identical(queued, queuedBefore) => queued.toFile ? 'queueFile' : 'queuePlaylist',
+            _ when _fast != null && !identical(_fast, fastBefore) => 'askFile',
+            _ => 'inPlace',
+          };
+      _trace('pick', {'rate': rate, 'how': how, 'put': ?(held ? null : put), 'wait': ?_switchHold});
+    }
+    _warmFastIfDue('rate');
+    // Its wait for the playhead follows the new rate.
+    if (_step case final step? when step.wait != null) _waitFor(step);
+  }
+
+  /// The page's held finger plays [rate] over [playerRate] until null; the page puts it on the player. A switch the
+  /// player hands over starts its item at it and keeps it; one queued before the finger takes it at its commit, since
+  /// queued again it would lose the player already readied.
+  void speedUp(double? rate) {
+    if (rate == _speedUp) return;
+    final from = _speedUp ?? _wantedRate;
+    if (_rateHold != null) {
+      // The page puts the finger's rate now and playerRate at its let-go, which is then the pick's.
+      _endRateHold('finger', apply: false);
+      _putRate = playerRate;
+    }
+    _speedUp = rate;
+    _picked(rate ?? _wantedRate, from: from);
+    _trace('pick', {'rate': rate ?? playerRate, 'how': rate == null ? 'letGo' : 'finger'});
+  }
+
+  /// A pick that changes the rate: logged, and timed until the player plays at it ([_checkReached]); a newer pick
+  /// takes over the wait.
+  void _picked(double rate, {required double from}) {
+    if (rate == from) {
+      _ratePick = null;
+      return;
+    }
+    _ratePick = (rate: rate, atMs: _nowMs());
+    _logger.info(LogCategory.player, 'rate picked', _traced({'rate': rate, 'from': from}));
+  }
+
+  /// The pick waiting in [_ratePick] is reached once the item it wants plays at its rate: a switch of item the rate
+  /// still waits on (the file, the playlists, a step up across the cap) plays the old item at another rate meanwhile,
+  /// and a held finger plays its rate on whatever item is in.
+  void _checkReached() {
+    final pick = _ratePick;
+    if (pick == null || _status != PlayerStatus.playing || _awaitingLoad || (_rate - pick.rate).abs() > 0.01) return;
+    if (_speedUp == null && (_loadEpoch != _epoch || _switchDue || _capWay == _CapWay.up)) return;
+    _ratePick = null;
+    _logger.info(LogCategory.player, 'rate reached', {'rate': pick.rate, 'ms': (_nowMs() - pick.atMs).round()});
+  }
+
+  /// A step the rate no longer wants is dropped: the rate crossed back before its switch.
+  void _keepStep() {
+    final step = _step;
+    if (step != null && step.way != _capWay) _dropStep('rate');
+  }
+
+  /// A step the part needs and has none under way (the last one was dropped) starts again: called from a user's pick,
+  /// or once after a step given up ([_stepParked]), so a step that keeps failing is tried once per action, never in a
+  /// loop.
+  void _resumeStep({bool fromComfort = false}) {
+    if (_step != null || !_inPlayer) return;
+    if (_capWay case final way?) _startStep(way, fromComfort: fromComfort);
+  }
+
+  /// A switch on the token playing that the rate no longer wants is cancelled: the rate crossed back before it.
+  void _keepQueue() {
+    final queued = _queued;
+    if (queued != null && queued.step == null && queued.toFile != _fileWanted) _cancelQueue('rate');
+  }
+
+  /// [readyFast]'s step, taken by the pick that wants it; one the playhead has passed is readied again from here,
+  /// unless the player hands over, where [_stepGo] queues it from the playhead.
+  void _armStep(_CapStep step) {
+    if (step.way != _capWay) return;
+    if (_playsOn && currentSeconds > step.at && !player.capabilities.handOver) {
+      _dropStep('passed');
+      _startStep(step.way);
+      return;
+    }
+    step.armed = true;
+    if (step.ready) _stepGo(step, by: 'picked');
+  }
+
+  /// The hold [setRate] began stays only where the arm queued [step]; it is let go in place if the hand-over is not
+  /// in by [rateHoldSpareSeconds] after its second.
+  void _keepRateHold(_CapStep step) {
+    final hold = _rateHold;
+    if (hold == null) return;
+    final queued = _queued;
+    if (queued == null || !identical(queued.step, step)) {
+      _rateHold = null;
+      return;
+    }
+    hold.queued = queued;
+    final wait = max(0.0, queued.at - currentSeconds) / hold.rate + rateHoldSpareSeconds;
+    hold.timer = _startTimer(Duration(microseconds: (wait * Duration.microsecondsPerSecond).round()), () {
+      if (identical(_rateHold, hold)) _endRateHold('late');
     });
+    _logger.info(
+      LogCategory.player,
+      'rate held',
+      _traced(
+        {'rate': hold.rate, 'to': step.choice.video.id},
+        {'why': 'ready', 'at': _s(queued.at), 'dueMs': (wait * 1000).round()},
+      ),
+    );
+  }
+
+  /// [hold]'s queue is still the step's queued switch, and the rate still wants that step.
+  bool _holdsFor(_RateHold? hold) {
+    final queued = hold?.queued;
+    final step = _step;
+    return queued != null &&
+        step != null &&
+        identical(_queued, queued) &&
+        identical(queued.step, step) &&
+        step.way == _capWay;
+  }
+
+  /// The hold ends ([why]); without its hand-over the pick's rate goes on the item playing in place, as it would have
+  /// without a hold. Not under a held finger, whose let-go puts it, nor where a load or a commit puts it next (not
+  /// [apply]).
+  void _endRateHold(String why, {bool apply = true}) {
+    final hold = _rateHold;
+    if (hold == null) return;
+    _rateHold = null;
+    hold.timer?.cancel();
+    final put = apply && _speedUp == null ? playerRate : null;
+    _logger.info(LogCategory.player, 'rate hold ended', _traced({'why': why}, {'put': ?put}));
+    if (put == null) return;
+    _putRate = put;
+    _quietly(() => player.setRate(put), 'rate');
+  }
+
+  /// One `fast cap rule` line a part, as a rate above [playlistMaxRate] first judges it: the stream the user's quality
+  /// takes, and whether [fileDecodeMax] holds the pick below it.
+  void _noteRule(Dash dash) {
+    final cid = _page?.cid;
+    if (cid == null || cid == _ruleCid || _local != null || !_fileWanted) return;
+    final free = _pick(dash, quality: _selectedQuality, skipHEV1: _skipHEV1)?.video;
+    if (free == null) return;
+    _ruleCid = cid;
+    final (width, height) = sizeOf(free);
+    _logger.info(LogCategory.player, 'fast cap rule', {
+      'w': width,
+      'h': height,
+      'fps': frameRateOf(free),
+      'rate': _wantedRate,
+      'capped': _ceilingFor(_selectedQuality, dash) < free.id,
+    });
+  }
+
+  /// A rate above [playlistMaxRate] can't have its file on this token ([why]) and plays at [playlistMaxRate]: the page
+  /// hears it once a token.
+  void _fellBackFast(String why) {
+    final token = _token;
+    if (!_fileWanted || token == null || _fellBackFor == token || _fastFellBack.isClosed) return;
+    _fellBackFor = token;
+    _fastFellBack.add(why);
+  }
+
+  /// The same second again, chosen from the answer in hand under the ceiling [rate] now wants: a reload like
+  /// [_reload]'s, so the phase and play state stay and the load puts the rate. Its load at a rate above
+  /// [playlistMaxRate] is the playlists at 2×, then its own file; a newer pick meanwhile makes this one stale. For a
+  /// rate across the cap with nothing in the player yet to keep, or whose URLs are about to expire.
+  Future<void> _recap() async {
+    final time = currentSeconds;
+    final previous = _choice;
+    if (!_sawFirstFrame) _firstFrameTimed = false;
+    if (previous == null || urlsNearExpiry(previous, _now())) return _begin(time);
+    final current = _advance();
+    _cancelRefresh();
+    _heldPosition = time;
+    try {
+      final choice = _choose(_dash!);
+      await _prepareAndLoad(choice, time, current);
+      _scheduleRefresh(choice, current);
+    } catch (error, stack) {
+      await _handle(error, stack, time, current);
+    }
   }
 
   Future<void> setFit(FitMode fit) async {
@@ -589,40 +1194,48 @@ class PlaybackController extends ChangeNotifier {
     final knownDetail = given != null && given.bvid == bvid && given.redirectURL == null ? given : null;
     final known = view?.bvid == bvid ? view : (knownDetail == null ? null : _viewOf(knownDetail));
     final parallel = known == null && warm == null ? _warmBeside(bvid, cid: cid ?? cidHint, start: start) : null;
-    await _openWith((current) async {
-      var resolved = knownDetail;
-      // One ask for the fingerprint cookies, shared with the warm, so a fresh install doesn't make two.
-      if (parallel?.cookies case final cookies?) await cookies;
-      final view = known ?? (await _resolve(BvidLink(bvid), onDetail: (detail) => resolved = detail)).$1;
-      if (current != _epoch) return null;
-      _detail = resolved;
-      if (known == null && resolved == null) _signedRefused = view.bvid;
-      if (known != null && resolved == null && view.bvid != _signedRefused) _fetchDetail(view.bvid);
-      final pages = view.pages;
-      if (pages.isEmpty) throw const BiliError.decoding('view has no pages');
-      if (cid != null) {
-        final match = pages.where((page) => page.cid == cid).firstOrNull;
-        if (match == null) {
-          _logger.warn(LogCategory.player, 'part not in the video, playing P1', {'bvid': view.bvid, 'cid': cid});
+    await _openWith(
+      (current) async {
+        var resolved = knownDetail;
+        // One ask for the fingerprint cookies, shared with the warm, so a fresh install doesn't make two.
+        if (parallel?.cookies case final cookies?) await cookies;
+        final view = known ?? (await _resolve(BvidLink(bvid), onDetail: (detail) => resolved = detail)).$1;
+        if (current != _epoch) return null;
+        _detail = resolved;
+        if (known == null && resolved == null) _signedRefused = view.bvid;
+        if (known != null && resolved == null && view.bvid != _signedRefused) _fetchDetail(view.bvid);
+        final pages = view.pages;
+        if (pages.isEmpty) throw const BiliError.decoding('view has no pages');
+        if (cid != null) {
+          final match = pages.where((page) => page.cid == cid).firstOrNull;
+          if (match == null) {
+            _logger.warn(LogCategory.player, 'part not in the video, playing P1', {'bvid': view.bvid, 'cid': cid});
+          }
+          return (view, match ?? pages.first);
         }
-        return (view, match ?? pages.first);
-      }
-      if (pages.length == 1) return (view, pages.first);
-      PlayerInfo? info;
-      // last_play_cid is per video, so any part's cid asks for it; the playurl answer has it too, but only after a
-      // part is chosen.
-      try {
-        info = await _client.playerInfo(bvid: view.bvid, cid: pages.first.cid);
-      } catch (error) {
-        _logger.warn(LogCategory.player, 'player info failed, playing P1',
-            {'bvid': view.bvid, 'cid': pages.first.cid, 'error': '$error'});
-      }
-      if (current != _epoch) return null;
-      // P1's chapters come with it, so the page needn't ask again when P1 is the one chosen.
-      if (info != null) _playerInfo = (cid: pages.first.cid, info: info);
-      final saved = info?.lastPlayCid;
-      return (view, pages.where((page) => page.cid == saved).firstOrNull ?? pages.first);
-    }, start: start, autoplay: autoplay, warm: warm ?? parallel);
+        if (pages.length == 1) return (view, pages.first);
+        PlayerInfo? info;
+        // last_play_cid is per video, so any part's cid asks for it; the playurl answer has it too, but only after a
+        // part is chosen.
+        try {
+          info = await _client.playerInfo(bvid: view.bvid, cid: pages.first.cid);
+        } catch (error) {
+          _logger.warn(LogCategory.player, 'player info failed, playing P1', {
+            'bvid': view.bvid,
+            'cid': pages.first.cid,
+            'error': '$error',
+          });
+        }
+        if (current != _epoch) return null;
+        // P1's chapters come with it, so the page needn't ask again when P1 is the one chosen.
+        if (info != null) _playerInfo = (cid: pages.first.cid, info: info);
+        final saved = info?.lastPlayCid;
+        return (view, pages.where((page) => page.cid == saved).firstOrNull ?? pages.first);
+      },
+      start: start,
+      autoplay: autoplay,
+      warm: warm ?? parallel,
+    );
   }
 
   /// The open's own warm, started beside its view when the part is known: the playurl call, the choice, the
@@ -736,6 +1349,11 @@ class PlaybackController extends ChangeNotifier {
 
   /// The player UI reads the clock and the duration as soon as the next video is set, before its load resets them.
   void _clearVideo({bool keepSize = false}) {
+    _endRateHold('video', apply: false);
+    _dropStep('video');
+    _cancelWarmFast('video');
+    _fastWarmed = null;
+    _ratePick = null;
     _stopPlayback();
     _local = null;
     _video = null;
@@ -748,6 +1366,8 @@ class PlaybackController extends ChangeNotifier {
     if (!keepSize) _videoSize = null;
     _playerInfo = null;
     _qualities = const [];
+    _cap = null;
+    _ruleCid = null;
     _flacOffered = false;
     _flacRefused = false;
     _flacGone = false;
@@ -806,8 +1426,9 @@ class PlaybackController extends ChangeNotifier {
     } catch (error, stack) {
       if (current != _epoch) return;
       if (!picked && taken != null && taken.parallel) {
-        _logger.info(LogCategory.player, 'open warm dropped',
-            {'why': error == PlaybackFailure.unsupported ? 'redirect' : 'view'});
+        _logger.info(LogCategory.player, 'open warm dropped', {
+          'why': error == PlaybackFailure.unsupported ? 'redirect' : 'view',
+        });
       }
       _fail(error, stack);
     } finally {
@@ -832,7 +1453,11 @@ class PlaybackController extends ChangeNotifier {
   /// alone chooses again too.
   Future<void> setQuality(int quality, {bool? preferHdr}) async {
     final hdr = preferHdr ?? this.preferHdr;
-    if (quality == _selectedQuality && hdr == this.preferHdr) return;
+    if (quality == _selectedQuality && hdr == this.preferHdr) {
+      // A step that was dropped (it failed) left the part on the other side of the cap; the same pick asks again.
+      _resumeStep();
+      return;
+    }
     _logger.info(LogCategory.ui, 'quality', {'id': quality});
     if (quality != _selectedQuality) _dropWarm('quality');
     _selectedQuality = quality;
@@ -881,8 +1506,11 @@ class PlaybackController extends ChangeNotifier {
       _lastNetworkRestart = null;
       _updateModeStats();
     }
-    _logger.info(LogCategory.player, 'replay',
-        {'quality': _selectedQuality, 'engineReplaced': engine != null, 'mode': _mode.label});
+    _logger.info(LogCategory.player, 'replay', {
+      'quality': _selectedQuality,
+      'engineReplaced': engine != null,
+      'mode': _mode.label,
+    });
     danmaku.seeked(0);
     _resetStart(autoplay: true);
     await _chooseAgain(0);
@@ -953,11 +1581,21 @@ class PlaybackController extends ChangeNotifier {
     clock.jump(seconds, precise: precise);
     _jumpedTo(seconds);
     danmaku.seeked((seconds * 1000).round());
+    // The step's stream was readied where the playhead was heading, and a queued item's second is the old spot's: both
+    // start again from the new second (the player holds the new queue until the seek lands), as does a step dropped
+    // earlier (it failed).
+    _dropStep('seek');
+    _cancelQueue('seek');
+    _followFast();
     if (!_sawFirstFrame) return;
-    final timed = _seekTimer.jumped(position: seconds, atMs: now, rate: _playerRate, exact: precise);
+    final timed = _seekTimer.jumped(position: seconds, atMs: now, rate: _reportedRate, exact: precise);
     _seekPrecise = precise;
-    _logger.info(
-        LogCategory.player, 'seek', {'to': seconds.round(), 'mode': modeLabel, 'timed': timed, 'precise': precise});
+    _logger.info(LogCategory.player, 'seek', {
+      'to': seconds.round(),
+      'mode': modeLabel,
+      'timed': timed,
+      'precise': precise,
+    });
   }
 
   /// The finger rests on the seek bar at [seconds] while dragging: the engine starts loading there. Null when the
@@ -1046,8 +1684,13 @@ class PlaybackController extends ChangeNotifier {
   Stream<AudioInterruption> get interruptions => _interruptions.stream;
   final _interruptions = StreamController<AudioInterruption>.broadcast();
 
-  /// The app is in the background: no danmaku segment is fetched until it is back.
-  set inBackground(bool value) => danmaku.holdFetches(value);
+  /// The app is in the background: no danmaku segment is fetched until it is back, and no switch between items runs
+  /// until [appResumed].
+  set inBackground(bool value) {
+    danmaku.holdFetches(value);
+    _inBackground = value;
+    if (value) _endRateHold('background');
+  }
 
   /// The small window's restore button was tapped.
   Stream<void> get restoreRequests => _restores.stream;
@@ -1105,6 +1748,7 @@ class PlaybackController extends ChangeNotifier {
     }
     final held = _warm;
     if (restarted || (held != null && _servedBefore(held))) _dropWarm('restarted');
+    if (prepared && !restarted && current == _epoch) _resumeSwitch();
     if (!prepared || !restarted || current != _epoch) return;
     _logger.warn(LogCategory.player, 'local server restarted, preparing again', {'at': currentSeconds});
     await _reload(current);
@@ -1126,15 +1770,21 @@ class PlaybackController extends ChangeNotifier {
         ? pages.where((page) => page.cid == cid).firstOrNull
         : (pages.length == 1 ? pages.single : null);
     final held = _warm;
-    if (held != null &&
+    final same =
+        held != null &&
         held.bvid == bvid &&
         held.page.cid == page?.cid &&
         held.quality == _selectedQuality &&
         held.codec == _codec &&
         (held.hiRes ?? _hiRes) == _hiRes &&
-        (held.preferHdr ?? _preferHdrAhead) == _preferHdrAhead) {
-      return;
-    }
+        (held.preferHdr ?? _preferHdrAhead) == _preferHdrAhead;
+    // A rate across 2.0 since its answer moves the ceiling its streams were picked under: picked again from the same
+    // answer, with no second call.
+    final heldDash = held?.info?.dash;
+    final ceilingMoved = heldDash != null && held!.ceiling != _ceilingFor(_selectedQuality, heldDash);
+    if (same && !ceilingMoved) return;
+    final answer = same ? held.info : null;
+    final answeredAt = same ? held.answeredAt : null;
     _dropWarm('replaced');
     String? why() {
       if (_mode != PlaybackMode.btr) return 'mode';
@@ -1149,14 +1799,9 @@ class PlaybackController extends ChangeNotifier {
       _logger.info(LogCategory.player, 'story warm', {'skipped': ?skipped});
       return;
     }
-    final warm = _Warm(
-      bvid: bvid,
-      page: page,
-      detail: known,
-      quality: _selectedQuality,
-      codec: _codec,
-      engine: _engine,
-    );
+    final warm = _Warm(bvid: bvid, page: page, detail: known, quality: _selectedQuality, codec: _codec, engine: _engine)
+      ..info = answer
+      ..answeredAt = answeredAt;
     _warm = warm;
     final done = _runWarm(warm);
     warm.done = done;
@@ -1175,23 +1820,29 @@ class PlaybackController extends ChangeNotifier {
     final began = _nowMs();
     final fields = <String, Object>{};
     try {
-      await (warm.cookies ?? _client.ensureRiskCookies());
-      final info = await _client.playURL(bvid: warm.bvid, cid: warm.page.cid, quality: warm.quality);
-      warm.info = info;
-      warm.answeredAt = _now();
+      var info = warm.info;
+      if (info == null) {
+        await (warm.cookies ?? _client.ensureRiskCookies());
+        info = await _client.playURL(bvid: warm.bvid, cid: warm.page.cid, quality: warm.quality);
+        warm.info = info;
+        warm.answeredAt = _now();
+      }
       if (warm.dropped) return;
       final dash = info.dash;
       // Read as the answer lands, not when the warm began: a page's session sets it just after the open starts.
       final hiRes = warm.hiRes = _hiRes;
       final hdr = warm.preferHdr = warm.parallel ? preferHdr : _preferHdrAhead;
+      final ceiling = warm.ceiling = _ceilingFor(warm.quality, dash);
       final choice = dash == null
           ? null
-          : choose(dash,
-              quality: warm.quality,
+          : choose(
+              dash,
+              quality: ceiling,
               codecOrder: _memory.order(preferred: warm.codec),
               excluded: _memory.failedKinds,
               hiRes: hiRes,
-              preferHdr: hdr);
+              preferHdr: hdr,
+            );
       if (choice == null) {
         warm.failure = dash == null ? 'dash' : 'track';
         return;
@@ -1199,7 +1850,8 @@ class PlaybackController extends ChangeNotifier {
       warm.choice = choice;
       warm.tookFlac = choice.audio == dash!.flac;
       final duration = warm.page.duration > 0 ? warm.page.duration : dash.duration;
-      warm.start = warm.startAt ??
+      warm.start =
+          warm.startAt ??
           ResumePoint.start(
             lastPlayTimeMs: info.lastPlayTimeMs,
             lastPlayCid: info.lastPlayCid,
@@ -1215,13 +1867,15 @@ class PlaybackController extends ChangeNotifier {
       ]);
       // Read before the prepare: a restart while it is out leaves the source suspect.
       warm.serverGeneration = engine.serverGeneration;
-      final source = await engine.prepare(PlaybackRequest(
-        choice: choice,
-        mode: PlaybackMode.btr,
-        mediaHeaders: BiliClient.mediaHeaders,
-        startSeconds: warm.start,
-        warm: !warm.parallel,
-      ));
+      final source = await engine.prepare(
+        PlaybackRequest(
+          choice: choice,
+          mode: PlaybackMode.btr,
+          mediaHeaders: BiliClient.mediaHeaders,
+          startSeconds: warm.start,
+          warm: !warm.parallel,
+        ),
+      );
       if (warm.dropped) {
         _quietly(() => engine.release(source.token), 'release');
         return;
@@ -1244,16 +1898,18 @@ class PlaybackController extends ChangeNotifier {
       } else if (warm.failure case final failure?) {
         fields['skipped'] = failure;
       }
-      _logger.info(
-          LogCategory.player, warm.parallel ? 'open warm' : 'story warm', {'ms': (_nowMs() - began).round(), ...fields});
+      _logger.info(LogCategory.player, warm.parallel ? 'open warm' : 'story warm', {
+        'ms': (_nowMs() - began).round(),
+        ...fields,
+      });
     }
   }
 
   static int? _codeOf(Object error) => switch (error) {
-        BiliAPIError(:final code) => code,
-        BiliHTTPError(:final status) => status,
-        _ => null,
-      };
+    BiliAPIError(:final code) => code,
+    BiliHTTPError(:final status) => status,
+    _ => null,
+  };
 
   /// The warm [openVideo] of [bvid] takes out of the slot; another video's goes.
   _Warm? _takeWarm(String bvid) {
@@ -1331,7 +1987,8 @@ class PlaybackController extends ChangeNotifier {
       if (warm.source == null || warmed == null) return warm.failure ?? 'failed';
       if (_memory.failedKinds.contains(TrackSelector.codecKind(warmed.video))) return 'refused';
       if (warm.tookFlac != _choseFlac) return 'hiRes';
-      final same = warmed.video.baseURL == choice.video.baseURL &&
+      final same =
+          warmed.video.baseURL == choice.video.baseURL &&
           warmed.video.codecid == choice.video.codecid &&
           warmed.audio.baseURL == choice.audio.baseURL;
       if (!same) return 'streams';
@@ -1373,36 +2030,54 @@ class PlaybackController extends ChangeNotifier {
       final fetch = (bvid: bvid, answer: ask());
       pending = fetch;
       _detailFetch = fetch;
-      unawaited(fetch.answer.then((_) {}, onError: (Object error) {
-        _logger.warn(LogCategory.player, 'detail failed, playing without it',
-            {'bvid': bvid, 'attempt': attempt, 'error': '$error'});
-      }).whenComplete(() {
-        if (identical(_detailFetch, fetch)) _detailFetch = null;
-      }));
+      unawaited(
+        fetch.answer
+            .then(
+              (_) {},
+              onError: (Object error) {
+                _logger.warn(LogCategory.player, 'detail failed, playing without it', {
+                  'bvid': bvid,
+                  'attempt': attempt,
+                  'error': '$error',
+                });
+              },
+            )
+            .whenComplete(() {
+              if (identical(_detailFetch, fetch)) _detailFetch = null;
+            }),
+      );
     }
-    unawaited(pending.answer.then((detail) {
-      if (_disposed || _detailFor?.open != open) return;
-      _detailFor = null;
-      if (detail.bvid != bvid || detail.redirectURL != null) {
-        _logger.info(LogCategory.player, 'detail dropped',
-            {'bvid': bvid, 'answered': detail.bvid, 'redirects': detail.redirectURL != null});
-        return;
-      }
-      _detail = detail;
-      _notify();
-    }, onError: (Object _) {
-      if (_disposed || _detailFor?.open != open) return;
-      if (attempt >= detailRetryGaps.length) {
-        _detailFailed = true;
-        _notify();
-        return;
-      }
-      _detailRetry = _startTimer(detailRetryGaps[attempt], () {
-        _detailRetry = null;
-        if (_disposed || _detailFor?.open != open) return;
-        _fetchDetail(bvid, attempt: attempt + 1);
-      });
-    }));
+    unawaited(
+      pending.answer.then(
+        (detail) {
+          if (_disposed || _detailFor?.open != open) return;
+          _detailFor = null;
+          if (detail.bvid != bvid || detail.redirectURL != null) {
+            _logger.info(LogCategory.player, 'detail dropped', {
+              'bvid': bvid,
+              'answered': detail.bvid,
+              'redirects': detail.redirectURL != null,
+            });
+            return;
+          }
+          _detail = detail;
+          _notify();
+        },
+        onError: (Object _) {
+          if (_disposed || _detailFor?.open != open) return;
+          if (attempt >= detailRetryGaps.length) {
+            _detailFailed = true;
+            _notify();
+            return;
+          }
+          _detailRetry = _startTimer(detailRetryGaps[attempt], () {
+            _detailRetry = null;
+            if (_disposed || _detailFor?.open != open) return;
+            _fetchDetail(bvid, attempt: attempt + 1);
+          });
+        },
+      ),
+    );
   }
 
   /// 简介's 点击重试: one more ask for a detail whose asks ran out, with no retries of its own.
@@ -1534,9 +2209,21 @@ class PlaybackController extends ChangeNotifier {
   }
 
   TrackChoice _choose(Dash dash) {
-    final choice = _pickTracks(dash, skipHEV1: activeMode == PlaybackMode.direct && _memory.hev1LabelsHoldHEV1);
+    final choice = _pickTracks(dash, skipHEV1: _skipHEV1);
+    _take(choice, dash);
+    return choice;
+  }
+
+  /// [choice], picked from [dash], is the one playing from here: the label, the stats line, the `choice` line and the
+  /// cap's.
+  void _take(TrackChoice choice, Dash dash) {
+    _noteRule(dash);
+    final ceiling = _ceilingFor(_selectedQuality, dash);
+    final free = ceiling == _selectedQuality ? null : _pick(dash, quality: _selectedQuality, skipHEV1: _skipHEV1);
+    _noteCap(free != null && free.video.id > choice.video.id ? free.video.id : null, choice.video.id);
     _choice = choice;
     _choseFlac = choice.audio == dash.flac;
+    _keepFastWarm();
     final playing = PlayingStream(choice.video);
     _playing = playing;
     if (choice.video.width > 0 && choice.video.height > 0) {
@@ -1552,32 +2239,47 @@ class PlaybackController extends ChangeNotifier {
       'host': Uri.tryParse(choice.video.baseURL)?.host ?? '',
       'btr': activeMode == PlaybackMode.btr,
     });
-    if (!preferHdr && !TrackSelector.isHdr(_selectedQuality)) {
+    if (!preferHdr && !TrackSelector.isHdr(ceiling)) {
       final passed = {
         for (final stream in dash.video)
-          if (TrackSelector.isHdr(stream.id) && stream.id > choice.video.id && stream.id <= _selectedQuality) stream.id,
+          if (TrackSelector.isHdr(stream.id) && stream.id > choice.video.id && stream.id <= ceiling) stream.id,
       }.toList()..sort();
       if (passed.isNotEmpty) {
         _logger.info(LogCategory.player, 'hdr passed over', {'hdr': passed.join(','), 'quality': choice.video.id});
       }
     }
     _notify();
-    return choice;
   }
 
+  /// One `fast cap` line as the cap starts holding a part's choice down ([from] the quality it would take) and as it
+  /// stops.
+  void _noteCap(int? from, int to) {
+    final was = _cap;
+    _cap = from == null ? null : (from: from, to: to);
+    if ((was == null) == (from == null)) return;
+    _logger.info(LogCategory.player, 'fast cap', {'on': from != null, 'from': from ?? was!.to, 'to': to});
+  }
+
+  bool get _skipHEV1 => activeMode == PlaybackMode.direct && _memory.hev1LabelsHoldHEV1;
+
+  TrackChoice? _pick(Dash dash, {required int quality, required bool skipHEV1}) => choose(
+    dash,
+    quality: quality,
+    codecOrder: _memory.order(preferred: _codec),
+    excluded: {..._memory.failedKinds, ..._rejectedHere},
+    skipHEV1: skipHEV1,
+    hiRes: _hiRes && !_flacRefused && !_flacGone,
+    preferHdr: preferHdr,
+  );
+
   TrackChoice _pickTracks(Dash dash, {required bool skipHEV1}) {
+    final quality = _ceilingFor(_selectedQuality, dash);
     final excluded = {..._memory.failedKinds, ..._rejectedHere};
-    final choice = choose(dash,
-        quality: _selectedQuality,
-        codecOrder: _memory.order(preferred: _codec),
-        excluded: excluded,
-        skipHEV1: skipHEV1,
-        hiRes: _hiRes && !_flacRefused && !_flacGone,
-        preferHdr: preferHdr);
+    final choice = _pick(dash, quality: quality, skipHEV1: skipHEV1);
     if (choice != null) return choice;
-    final offered = TrackSelector.choose(dash, quality: _selectedQuality, codecOrder: const []) != null;
-    final withoutMemory = choose(dash,
-            quality: _selectedQuality, codecOrder: VideoCodec.values, excluded: _rejectedHere, skipHEV1: skipHEV1) !=
+    final offered = TrackSelector.choose(dash, quality: quality, codecOrder: const []) != null;
+    final withoutMemory =
+        choose(dash, quality: quality, codecOrder: VideoCodec.values, excluded: _rejectedHere, skipHEV1: skipHEV1) !=
         null;
     _logger.warn(LogCategory.player, 'no track', {
       'excluded': (excluded.toList()..sort()).join(','),
@@ -1592,24 +2294,28 @@ class PlaybackController extends ChangeNotifier {
   /// TrackSelector falls back to any codec the quality has, so rejected kinds are removed from the streams
   /// first. Once anything was rejected, codecs of unknown kind are left out too. [hiRes] takes the FLAC track; without
   /// [preferHdr] HDR is passed over as [TrackSelector.choose] says.
-  static TrackChoice? choose(Dash dash,
-      {required int quality,
-      required List<VideoCodec> codecOrder,
-      required Set<String> excluded,
-      bool skipHEV1 = false,
-      bool hiRes = false,
-      bool preferHdr = true}) {
+  static TrackChoice? choose(
+    Dash dash, {
+    required int quality,
+    required List<VideoCodec> codecOrder,
+    required Set<String> excluded,
+    bool skipHEV1 = false,
+    bool hiRes = false,
+    bool preferHdr = true,
+  }) {
     final banned = {...excluded};
     if (banned.isNotEmpty) banned.add('other');
     final videos = dash.video
         .where((stream) => !banned.contains(TrackSelector.codecKind(stream)) && !(skipHEV1 && _isHEV1(stream)))
         .toList();
     if (videos.isEmpty) return null;
-    return TrackSelector.choose(Dash(duration: dash.duration, video: videos, audio: dash.audio, flac: dash.flac),
-        quality: quality,
-        codecOrder: codecOrder.where((codec) => !banned.contains(codec.name)).toList(),
-        hiRes: hiRes,
-        preferHdr: preferHdr);
+    return TrackSelector.choose(
+      Dash(duration: dash.duration, video: videos, audio: dash.audio, flac: dash.flac),
+      quality: quality,
+      codecOrder: codecOrder.where((codec) => !banned.contains(codec.name)).toList(),
+      hiRes: hiRes,
+      preferHdr: preferHdr,
+    );
   }
 
   bool _picksFlac(Dash dash) => _hiRes && !_flacRefused && !_flacGone && dash.flac != null;
@@ -1645,8 +2351,7 @@ class PlaybackController extends ChangeNotifier {
       final all = {
         for (final stream in streams)
           for (final url in [stream.baseURL, ...stream.backupURLs]) ?Uri.tryParse(url)?.host,
-      }.toList()
-        ..sort();
+      }.toList()..sort();
       return all.join(',');
     }
 
@@ -1665,8 +2370,12 @@ class PlaybackController extends ChangeNotifier {
   /// The local server serves an init AVPlayer can read (hev1 renamed to hvc1), so a format failure in BTR mode
   /// is the player's verdict on the codec, and the same quality is tried in the next codec, still in BTR mode.
   /// A format failure after the load played only moves this playback to the next codec.
-  static ItemFailureReaction reaction(ItemFailure failure,
-      {required bool btr, required bool servedUnpatchedHEV1, required bool played}) {
+  static ItemFailureReaction reaction(
+    ItemFailure failure, {
+    required bool btr,
+    required bool servedUnpatchedHEV1,
+    required bool played,
+  }) {
     if (failure == ItemFailure.format && played) return ItemFailureReaction.nextCodec;
     if (failure == ItemFailure.format && btr) return ItemFailureReaction.nextCodecRemembered;
     if (btr) return ItemFailureReaction.fallBackToDirect;
@@ -1705,8 +2414,14 @@ class PlaybackController extends ChangeNotifier {
       source = local != null
           ? await _engine.prepareLocal(local.files)
           : warmSource ??
-              await _engine.prepare(PlaybackRequest(
-                  choice: choice, mode: requested, mediaHeaders: BiliClient.mediaHeaders, startSeconds: time));
+                await _engine.prepare(
+                  PlaybackRequest(
+                    choice: choice,
+                    mode: requested,
+                    mediaHeaders: BiliClient.mediaHeaders,
+                    startSeconds: time,
+                  ),
+                );
     } catch (error) {
       if (_isClosed(error)) throw _engineGone();
       final codec = error is PlaybackError && error.kind == PlaybackErrorKind.codecUnplayable;
@@ -1737,6 +2452,7 @@ class PlaybackController extends ChangeNotifier {
     final previous = _token;
     _token = source.token;
     _source = source;
+    if (_fast?.token != source.token) _fast = null;
     if (fromWarm != null) {
       fromWarm.promoted = true;
       if (fromWarm.parallel) {
@@ -1749,35 +2465,49 @@ class PlaybackController extends ChangeNotifier {
     // A new token starts in use on the engine, so a card or page still idle marks the reload's token idle again.
     if (_idle && source.mode == PlaybackMode.btr) _engine.setIdle(source.token, true);
     if (previous != null && previous != source.token) _release(previous);
+    // At a rate that already wants the file, it is asked beside the playlists' load rather than after it.
+    if (_fileWanted && _capWay == null) _askFast(source.token);
     await _load(source, time, current);
   }
 
   void _noteSourceEntry(PreparedSource source, TrackChoice choice) {
     if (!_isHEV1(choice.video)) return;
     if (source.sourceEntry == 'hev1') _memory.noteHEV1Entry();
-    _logger.info(LogCategory.player, 'hev1 label',
-        {'entry': source.sourceEntry ?? 'none', 'rewritten': source.rewroteHEV1, 'mode': source.mode.label});
+    _logger.info(LogCategory.player, 'hev1 label', {
+      'entry': source.sourceEntry ?? 'none',
+      'rewritten': source.rewroteHEV1,
+      'mode': source.mode.label,
+    });
   }
 
-  Future<void> _load(PreparedSource source, double time, int current) async {
+  Future<void> _load(PreparedSource source, double time, int current, {bool holdFrame = false}) async {
+    _endRateHold('load', apply: false);
+    // The load drops a queued item in the player: a step's is readied again from here.
+    if (_queued?.step != null) _dropStep('load');
+    _cancelQueue('load');
+    _forgetCancelled();
     _seekTimer.reloadBegan();
     _itemPlayed = false;
     _comfortable = false;
-    final autoplay = _playWhenLoaded && !_autoplayHeld;
+    final autoplay = _playsOn;
     // Loaded paused, the first frame waits on the user: that wait is not startup time.
     if (!autoplay && !_sawFirstFrame) _firstFrameTimed = false;
+    final file = _fileWanted && _fast?.token == source.token ? _fast?.uri : null;
     clock.reset(time);
     _buffered = const [];
+    _onFile = file != null;
+    _loadedWanting = _fileWanted && file == null;
+    _loadEpoch = current;
     _jumpedTo(time);
     _awaitingLoad = true;
-    await player.load(PlayerSource(
-      master: source.master,
-      video: source.video,
-      audio: source.audio,
-      headers: source.mode == PlaybackMode.direct ? source.mediaHeaders : const {},
-      startSeconds: time,
-      autoplay: autoplay,
-    ));
+    _loadsOut += 1;
+    try {
+      await player.load(
+        _sourceFor(source, file ?? source.master, startSeconds: time, autoplay: autoplay, holdFrame: holdFrame),
+      );
+    } finally {
+      _loadsOut -= 1;
+    }
     _ensureCurrent(current);
     _applyLook();
     if (!autoplay) _phase = PlaybackPhase.playing;
@@ -1787,15 +2517,680 @@ class PlaybackController extends ChangeNotifier {
     final parallel = _parallelOutcome;
     _warmOutcome = null;
     _parallelOutcome = null;
-    _logger.info(LogCategory.player, 'load',
-        {'mode': modeLabel, 'at': time, 'play': autoplay, 'warm': ?warm, 'parallel': ?parallel});
+    _logger.info(LogCategory.player, 'load', {
+      'mode': modeLabel,
+      'at': time,
+      'play': autoplay,
+      'warm': ?warm,
+      'parallel': ?parallel,
+      'file': ?(player.capabilities.fastNeedsFile ? file != null : null),
+    });
+    _followFast();
   }
 
-  /// The rate, fit and mirroring chosen outlive the item; the defaults need no call.
+  /// The rate, fit and mirroring chosen outlive the item; the defaults need no call, but 1× does after another rate.
   void _applyLook() {
-    if (_wantedRate != 1) _quietly(() => player.setRate(_wantedRate), 'rate');
+    final rate = playerRate;
+    if (rate != 1 || _putRate != 1) {
+      _putRate = rate;
+      _quietly(() => player.setRate(rate), 'rate');
+    }
     if (_fit != FitMode.fit) _quietly(() => player.setFit(_fit), 'fit');
     if (_mirrored) _quietly(() => player.setMirrored(true), 'mirror');
+  }
+
+  PlayerSource _sourceFor(
+    PreparedSource source,
+    Uri master, {
+    required double startSeconds,
+    bool autoplay = true,
+    bool holdFrame = false,
+  }) => PlayerSource(
+    master: master,
+    video: source.video,
+    audio: source.audio,
+    headers: source.mode == PlaybackMode.direct ? source.mediaHeaders : const {},
+    startSeconds: startSeconds,
+    autoplay: autoplay,
+    holdFrame: holdFrame,
+  );
+
+  /// Moves the player to the item [rate] wants: the file once its address is known, asked for the first time here,
+  /// else the playlists; across the cap, a step to the stream on the other side, whose token alone is asked for a
+  /// file. A newer load on its way does this itself once sent.
+  void _followFast() {
+    if (_loadEpoch != _epoch) return;
+    if (_switchDue) {
+      unawaited(_switchItem());
+      return;
+    }
+    final token = _token;
+    if (token == null) return;
+    if (_capWay case final way?) {
+      if (_step == null) _startStep(way);
+      return;
+    }
+    if (_fileWanted && !_onFile) _askFast(token);
+  }
+
+  /// Once per token; a failed read ([PlaybackErrorKind.noSource]) is forgotten, so the user's next pick above
+  /// [playlistMaxRate] (or a seek at one) asks again. Nothing else asks again for the same token, so it can't loop.
+  void _askFast(String token) {
+    if (_fast?.token == token) return;
+    final asked = _FastFile(token);
+    _fast = asked;
+    final askedAt = _nowMs();
+    unawaited(
+      _engine
+          .prepareFast(token)
+          .then(
+            (uri) {
+              if (_disposed || !identical(_fast, asked)) return;
+              asked.uri = uri;
+              // The rate may have dropped to 2× or below meanwhile: the address waits for this token's next 3×.
+              final switching = _switchDue;
+              _logger.info(LogCategory.player, 'fast file', {'ms': (_nowMs() - askedAt).round(), 'switch': switching});
+              // A load still on its way switches once it returns.
+              if (switching && _loadsOut == 0) unawaited(_switchItem());
+            },
+            onError: (Object error) {
+              if (_disposed || !identical(_fast, asked)) return;
+              final retry = error is PlaybackError && error.kind == PlaybackErrorKind.noSource;
+              final why = error is PlaybackError ? error.kind.name : 'engine';
+              if (retry) {
+                _fast = null;
+              } else {
+                asked.unavailable = why;
+              }
+              _logger.warn(LogCategory.player, 'fast file failed, staying at 2x', {
+                'error': _logged(error),
+                'retry': retry,
+              });
+              if (token == _token) _fellBackFast(why);
+            },
+          ),
+    );
+  }
+
+  /// A switch now goes through [BiliPlayer.queue]: the player can hand over, the item in it has played, and nothing
+  /// holds it paused.
+  bool get _canQueue => player.capabilities.handOver && _playsOn && _itemPlayed;
+
+  /// Why no switch between items may run now, `pip` or `background`: the small window draws only the item's layer,
+  /// so the player won't hand over there, and a held load would blink. The rate changes at once regardless; the
+  /// switch waits for [_resumeSwitch].
+  String? get _switchHold => _pictureInPicture ? 'pip' : (_inBackground ? 'background' : null);
+
+  static bool _holdsSwitch(String why) => why == 'pip' || why == 'background';
+
+  /// The small window closed or the app came back: a switch the rate still wants, held meanwhile, runs now. A step
+  /// readied before then goes from where the playhead is, unless its addresses are about to expire.
+  void _resumeSwitch() {
+    if (_disposed || _switchHold != null || !_inPlayer || _loadEpoch != _epoch) return;
+    if (_step case final step? when step.armed && step.ready && !identical(_queued?.step, step)) {
+      if (!urlsNearExpiry(step.choice, _now())) {
+        _stepGo(step, by: 'resumed');
+        return;
+      }
+      _dropStep('expired');
+    }
+    _followFast();
+  }
+
+  /// The same source again at the same second, on its file or its playlists as [rate] wants. Where [_canQueue] (and
+  /// not [held]), the other item is queued [handOverLeadSeconds] ahead and taken over at [HandedOver]. Otherwise a
+  /// reload, not a new start, so nothing is prepared, the play state is kept, the frame on screen is held until the
+  /// new item draws, and the first frame isn't timed again (nor at all when the switch comes before it: that time would
+  /// cover two loads and the file's index).
+  Future<void> _switchItem({bool held = false, bool failed = false}) async {
+    final source = _source;
+    // A failed item has no picture to blink, and nothing would load it again once the hold ends.
+    if (source == null || _token == null || _loadEpoch != _epoch || (_switchHold != null && !failed)) return;
+    if (!held) {
+      if (_queued != null) return;
+      if (_canQueue) return _queueSwitch(source);
+    }
+    final current = _epoch;
+    final time = currentSeconds;
+    if (!_sawFirstFrame) _firstFrameTimed = false;
+    // With nothing played yet, AVPlayer reports paused while the start seek runs; an item that played left its rate on
+    // the player, so a pause after it is the user's.
+    if (_itemPlayed) _switchLoad = true;
+    try {
+      await _load(source, time, current, holdFrame: true);
+    } catch (error, stack) {
+      await _handle(error, stack, time, current);
+    }
+  }
+
+  /// [_switchItem]'s queue: the token's other item, behind the one playing, which plays on at [playerRate] until the
+  /// player goes over at [handOverLeadSeconds] of it from here.
+  void _queueSwitch(PreparedSource source) {
+    final toFile = !_onFile;
+    final master = toFile ? _fastUri : source.master;
+    if (master == null) return;
+    final at = currentSeconds + handOverLeadSeconds * _movingRate;
+    _queueOn(
+      _sourceFor(source, master, startSeconds: at),
+      kind: toFile && _loadedWanting ? 'open' : 'rate',
+      at: at,
+      toFile: toFile,
+    );
+  }
+
+  /// The rate the playhead moves at: a held finger's, over [playerRate].
+  double get _movingRate => _speedUp ?? playerRate;
+
+  void _queueOn(PlayerSource source, {required String kind, required double at, required bool toFile, _CapStep? step}) {
+    _cancelQueue('replaced');
+    final queued = _Queued(
+      id: ++_queueIds,
+      epoch: _epoch,
+      kind: kind,
+      at: at,
+      toFile: toFile,
+      source: source,
+      step: step,
+    );
+    _queued = queued;
+    final rate = _queueRate(toFile: toFile);
+    _trace('queue', {
+      'kind': kind,
+      'item': toFile ? 'file' : 'playlist',
+      'at': _s(at),
+      'rate': rate,
+      'pos': _s(currentSeconds),
+      'ahead': _s((at - currentSeconds) / _movingRate),
+    });
+    unawaited(
+      player.queue(source, at: at, rate: rate, id: queued.id).catchError((Object error) {
+        if (identical(_queued, queued)) _queueDropped(queued.id, '$error');
+      }),
+    );
+  }
+
+  double _queueRate({required bool toFile}) => _speedUp ?? (toFile ? _wantedRate : min(_wantedRate, playlistMaxRate));
+
+  /// Forgets the queued switch, if any, and tells the player to drop it; it is kept in [_cancelled] until the player
+  /// answers whether it had already gone over to it. A step's is dropped by [_dropStep], and its token released once
+  /// that answer says it never played.
+  void _cancelQueue(String why) {
+    final queued = _queued;
+    if (queued == null) return;
+    _queued = null;
+    queued.cancelledFor = why;
+    if (identical(_rateHold?.queued, queued)) _endRateHold(why);
+    _cancelled[queued.id] = queued;
+    _logger.info(LogCategory.player, 'hand over cancelled', _traced({'why': why, 'kind': queued.kind}));
+    unawaited(
+      Future.sync(player.cancelQueue).then(
+        (tookOver) {
+          if (_cancelled.remove(queued.id) == null) return;
+          tookOver ? _adopt(queued, 'cancel') : _letQueueGo(queued);
+        },
+        onError: (Object error) {
+          _logger.warn(LogCategory.player, 'cancel queue failed', {'error': '$error'});
+          if (_cancelled.remove(queued.id) != null) _letQueueGo(queued);
+        },
+      ),
+    );
+  }
+
+  /// A cancelled queue's item never played: a dropped step's token goes now.
+  void _letQueueGo(_Queued queued) {
+    final step = queued.step;
+    final token = step?.source?.token;
+    if (step == null || !step.dropped || token == null || token == _token) return;
+    _quietly(() => step.engine.release(token), 'release');
+  }
+
+  /// A load replaces whatever the player went over to, so no cancel's answer is waited for.
+  void _forgetCancelled() {
+    final cancelled = [..._cancelled.values];
+    _cancelled.clear();
+    cancelled.forEach(_letQueueGo);
+  }
+
+  /// The live queue's item took over: committed with the playhead the player sent. A cancelled queue's [HandedOver],
+  /// come before its cancel's answer, adopts it. Any other is an older queue's, and ignored.
+  void _handedOver(HandedOver event) {
+    final queued = _queued;
+    if (queued == null || queued.id != event.id) {
+      if (_cancelled.remove(event.id) case final cancelled?) _adopt(cancelled, 'event');
+      return;
+    }
+    _queued = null;
+    if (queued.step case final step? when !identical(_step, step)) return;
+    // The player's playhead as the event left it; the clock may already be past it, and must not step back.
+    final seconds = max(event.seconds, currentSeconds);
+    _commitQueued(queued, seconds: seconds);
+    _logger.info(LogCategory.player, 'hand over', {
+      'kind': queued.kind,
+      'gapMs': event.gapMs.round(),
+      'at': (queued.at * 10).round() / 10,
+      'seconds': (event.seconds * 100).round() / 100,
+      'late': ((event.seconds - queued.at) * 1000).round(),
+    });
+    _notify();
+    _followFast();
+  }
+
+  /// A queue cancelled just as the player went over to it: it is what plays, so it is committed as a hand-over would
+  /// be, and the action that cancelled it (a seek, a rate) is followed from it. A queue of an older playback, or one
+  /// a load has since replaced, is only let go.
+  void _adopt(_Queued queued, String by) {
+    if (_disposed || queued.epoch != _epoch || _loadEpoch != _epoch) return _letQueueGo(queued);
+    if (queued.step != null) {
+      // Started or queued from the item the controller took to be playing; they follow the adopted one again below.
+      _dropStep('adopted');
+      _cancelQueue('adopted');
+    } else if (_queued?.step == null) {
+      _cancelQueue('adopted');
+    }
+    // The seconds a HandedOver carries may predate a seek since, so the clock only takes the rate.
+    _commitQueued(queued);
+    // A step up committed at a rate that no longer caps clears the cap, yet its stream is the capped one: the cap
+    // stands, so the step back down follows.
+    if (queued.step case final step? when step.way == _CapWay.up && _cap == null && step.from > step.choice.video.id) {
+      _noteCap(step.from, step.choice.video.id);
+    }
+    _logger.info(LogCategory.player, 'hand over adopted', {'kind': queued.kind, 'by': by, 'why': ?queued.cancelledFor});
+    _notify();
+    _followFast();
+  }
+
+  /// What a held load would have committed, with no reload, no new first frame and the play state as it is.
+  void _commitQueued(_Queued queued, {double? seconds}) {
+    _endRateHold('handOver', apply: false);
+    if (queued.step case final step?) {
+      final current = _commitStep(step);
+      _loadEpoch = current;
+      _scheduleRefresh(step.choice, current);
+    }
+    _onFile = queued.toFile;
+    _buffered = const [];
+    final rate = playerRate;
+    final put = _speedUp ?? rate;
+    if (seconds == null || !clock.handle(PositionChanged(seconds: seconds, hostMs: _nowMs(), rate: put))) {
+      clock.handle(RateChanged(put));
+    }
+    _putRate = rate;
+    _quietly(() => player.setRate(put), 'rate');
+    _jumpedTo(currentSeconds);
+    _warmFastIfDue('handOver');
+  }
+
+  /// The player won't hand over queue [id] ([why]): today's held load instead, at once for the token's other item, at
+  /// its second for a step. A step the player wasn't ready for in time is queued again while the item playing goes on
+  /// ([_requeueStep]); one too near the end is dropped, since its second has passed and the held load would freeze the
+  /// frame for the last second the item playing reaches by itself. An older queue's answer changes nothing.
+  void _queueDropped(int id, String why) {
+    final queued = _queued;
+    if (queued == null || queued.id != id) return;
+    _queued = null;
+    _logger.info(LogCategory.player, 'hand over dropped', _traced({'why': why, 'kind': queued.kind}));
+    if (identical(_rateHold?.queued, queued)) _endRateHold(why);
+    // The step, or the rate's switch, stays due for [_resumeSwitch].
+    if (_holdsSwitch(why)) return;
+    // Out of the event's own delivery: a player that reports synchronously would fire the load's inside it.
+    scheduleMicrotask(() {
+      if (queued.step case final step?) {
+        if (!identical(_step, step) || _queued != null) return;
+        if (why == 'notReady' && _itemGoesOn) {
+          _requeueStep(step);
+        } else if (why == 'end' && _itemGoesOn) {
+          _dropStep('end');
+        } else {
+          _waitFor(step);
+        }
+      } else if (_switchDue && _queued == null) {
+        unawaited(_switchItem(held: true));
+      }
+    });
+  }
+
+  /// The item in the player plays on by itself: nothing holds it paused, and it hasn't ended or failed.
+  bool get _itemGoesOn => _playsOn && _status != PlayerStatus.ended && _phase != PlaybackPhase.failed;
+
+  /// A step whose item the player had not readied by its second, queued once more from the playhead with twice its
+  /// lead; dropped again, it is given up until [_stepParked]'s check, a pick or a seek. Either way the item playing goes
+  /// on: the held load would freeze the frame for as long as the new item takes to start, 1.8 s for 4K on the phone.
+  /// The comfort check's step up, dropped again, takes that held load once all the same: the rate picked waits on it,
+  /// and nothing else would start it before a pick or a seek. A second within the player's end margin, or a held load
+  /// that would draw only within it, is given up.
+  void _requeueStep(_CapStep step) {
+    if (step.requeued) {
+      if (step.fromComfort && step.armed && step.way == _CapWay.up) {
+        final end = duration.value;
+        // The load takes about the step's lead to draw: nearer the end, it would only freeze the last frame.
+        if (end > 0 && currentSeconds >= end - handOverEndMarginSeconds - _stepLead(step) * _movingRate) {
+          _trace('giveUp', {'how': 'end'});
+          _dropStep('end');
+          return;
+        }
+        _trace('giveUp', {'how': 'load'});
+        unawaited(_switchStep(step, why: 'comfort'));
+        return;
+      }
+      _trace('giveUp', {'how': step.fromComfort ? 'drop' : 'park'});
+      _dropStep('notReady');
+      _stepParked = !step.fromComfort;
+      return;
+    }
+    final at = currentSeconds + 2 * _stepLead(step) * _movingRate;
+    final end = duration.value;
+    if (end > 0 && at >= end - handOverEndMarginSeconds) {
+      _trace('giveUp', {'how': 'end'});
+      _dropStep('end');
+      return;
+    }
+    step.requeued = true;
+    _queueStep(step, at, why: 'requeue');
+  }
+
+  /// The background half of a switch across the cap, while what plays goes on: the stream a pick now takes, prepared
+  /// to start [capStepLeadSeconds] of playing ahead of the playhead (twice that on a [retry]; where the player hands
+  /// over, its item's lead and [stepReadySeconds]), or where it stands while paused; then its start downloaded and,
+  /// going up, its file made ([_runStep]). Nothing shows of it until [_switchStep] or a hand-over. Not [armed]
+  /// ([readyFast]'s), it is readied for [readyRate] and waits for the pick.
+  void _startStep(_CapWay way, {int retry = 0, bool armed = true, bool fromComfort = false}) {
+    _stepParked = false;
+    if (_switchHold != null) return;
+    final dash = _dash;
+    final rate = armed ? _wantedRate : readyRate;
+    final choice = dash == null
+        ? null
+        : _pick(dash, quality: _ceilingAt(_selectedQuality, dash, rate), skipHEV1: _skipHEV1);
+    final from = _choice;
+    if (dash == null || choice == null || from == null) return;
+    final now = currentSeconds;
+    // Until the pick, the playlists run at no more than 2×, which is what they run at after it; where the player hands
+    // over, the pick keeps the rate playing now until the step's hand-over ([_rateHold]), unless the tuning turns the
+    // hold off.
+    final moving = armed || (player.capabilities.handOver && _tuning.hold) ? _movingRate : playlistMaxRate;
+    final lead = player.capabilities.handOver
+        ? moving * (_itemLead(toFile: way == _CapWay.up) + (armed ? _tuning.stepReadySeconds : 0))
+        : max(2.0, moving * capStepLeadSeconds) * (way == _CapWay.down ? 2 : 1) * (retry + 1);
+    final at = _playsOn ? now + lead : now;
+    final end = duration.value;
+    if (end > 0 && at >= end) {
+      if (_stepEndNoted != _epoch) {
+        _stepEndNoted = _epoch;
+        _logger.info(
+          LogCategory.player,
+          'fast cap step dropped',
+          _traced({'why': 'end', 'to': choice.video.id, 'retry': retry}),
+        );
+      }
+      return;
+    }
+    final step = _CapStep(
+      way: way,
+      choice: choice,
+      dash: dash,
+      at: at,
+      retry: retry,
+      from: from.video.id,
+      engine: _engine,
+      serverGeneration: _engine.serverGeneration,
+      armed: armed,
+      fromComfort: fromComfort,
+    );
+    _step = step;
+    _trace('step', {
+      'way': way.name,
+      'kind': way == _CapWay.up ? 'file' : 'playlist',
+      'lead': _s(lead / moving),
+      'at': _s(at),
+      'pos': _s(now),
+      'rate': moving,
+      'armed': armed,
+      'retry': ?(retry == 0 ? null : retry),
+      'comfort': ?(fromComfort ? true : null),
+    });
+    unawaited(_runStep(step));
+  }
+
+  /// The least wall time between a step's queue and its hand-over, by the item it queues, as [_tuning] sets it.
+  double _itemLead({required bool toFile}) => toFile ? _tuning.fileStepLeadSeconds : _tuning.playlistsStepLeadSeconds;
+
+  double _stepLead(_CapStep step) => _itemLead(toFile: _stepFile(step) != null);
+
+  /// The item a step queues: its file going up (made only then, [_runStep]), else its playlists.
+  Uri? _stepFile(_CapStep step) => _fileWanted ? step.fastUri : null;
+
+  Future<void> _runStep(_CapStep step) async {
+    final engine = step.engine;
+    final began = _nowMs();
+    try {
+      final source = await engine.prepare(
+        PlaybackRequest(
+          choice: step.choice,
+          mode: activeMode,
+          mediaHeaders: BiliClient.mediaHeaders,
+          startSeconds: step.at,
+        ),
+      );
+      if (step.dropped) {
+        _quietly(() => engine.release(source.token), 'release');
+        return;
+      }
+      step.source = source;
+      final prepared = _nowMs();
+      step.prepareMs = prepared - began;
+      _noteSourceEntry(source, step.choice);
+      if (source.mode == PlaybackMode.direct && !directCanPlay(step.choice.video, sourceEntry: source.sourceEntry)) {
+        _dropStep('hev1');
+        return;
+      }
+      Future<void> fast() async {
+        try {
+          step.fastUri = await engine.prepareFast(source.token);
+        } catch (_) {
+          step.failedIn ??= 'fast';
+          rethrow;
+        }
+        step.fastMs = _nowMs() - prepared;
+      }
+
+      Future<void> primed() async {
+        try {
+          await engine.primed(source.token);
+        } catch (_) {
+          step.failedIn ??= 'primed';
+          rethrow;
+        }
+        step.primedMs = _nowMs() - prepared;
+      }
+
+      await Future.wait([primed(), if (step.way == _CapWay.up) fast()], eagerError: true);
+      if (step.dropped) return;
+      _stepReady(step);
+    } catch (error, stack) {
+      // Released by its drop, its token answers closed: that is no one's failure.
+      if (step.dropped || !identical(_step, step)) return;
+      if (_isClosed(error)) {
+        _dropStep('engine');
+        _fail(_engineGone(), stack);
+        return;
+      }
+      _dropStep('failed', error: error, stage: step.failedIn ?? 'prepare');
+    }
+  }
+
+  /// Everything the step's switch needs is in hand; one [readyFast] readied waits here for the pick.
+  void _stepReady(_CapStep step) {
+    step.readyMs = _nowMs();
+    if (step.armed) _stepGo(step, by: 'ready');
+  }
+
+  /// Paused, the step switches at once; playing, at its second: queued there where the player hands over (or its
+  /// item's lead from the playhead when that second is nearer or passed), else loaded once the playhead reaches it. A
+  /// held load's step that passed its second meanwhile runs once more with twice the lead, then switches wherever it
+  /// is. [by] says what let it go (`picked`, `ready` or `resumed`), which is why a queue past its second is late.
+  void _stepGo(_CapStep step, {required String by}) {
+    if (_switchHold != null) return;
+    if (!_playsOn) {
+      unawaited(_switchStep(step, why: 'paused'));
+    } else if (player.capabilities.handOver) {
+      final fromHere = currentSeconds + _stepLead(step) * _movingRate;
+      _queueStep(step, max(step.at, fromHere), why: step.at >= fromHere ? 'ahead' : by);
+    } else if (currentSeconds <= step.at) {
+      _waitFor(step);
+    } else if (step.retry == 0) {
+      _dropStep('overshot');
+      if (_capWay == step.way) _startStep(step.way, retry: 1);
+    } else {
+      unawaited(_switchStep(step, why: 'overshot'));
+    }
+  }
+
+  /// The step's stream queued behind what plays, to take over at [at]: its file going up, its playlists going down.
+  /// [why] it is queued there: its own second still a lead ahead (`ahead`), or what made it late.
+  void _queueStep(_CapStep step, double at, {required String why}) {
+    if (!identical(step.engine, _engine) || step.serverGeneration != _engine.serverGeneration) {
+      _dropStep('restarted');
+      if (_capWay == step.way) _startStep(step.way);
+      return;
+    }
+    final source = step.source!;
+    final file = _stepFile(step);
+    if (_tuning.trace) {
+      _trace('lead', {
+        'kind': file != null ? 'file' : 'playlist',
+        'lead': _stepLead(step),
+        'ahead': _s((at - currentSeconds) / _movingRate),
+        'at': _s(at),
+        'plan': _s(step.at),
+        'pos': _s(currentSeconds),
+        'rate': _movingRate,
+        'why': why,
+        'prepMs': (step.prepareMs + max(step.primedMs, step.fastMs ?? 0)).round(),
+        if (step.readyMs case final ready?) 'waitedMs': (_nowMs() - ready).round(),
+      });
+    }
+    // Without a playhead of its own, the step's token reads its start as a lowest-priority aside to what plays.
+    if (source.mode == PlaybackMode.btr || file != null) {
+      step.engine.updatePlayhead(
+        source.token,
+        seconds: at,
+        rate: _queueRate(toFile: file != null),
+      );
+      step.engine.hint(source.token, at);
+    }
+    _queueOn(
+      _sourceFor(source, file ?? source.master, startSeconds: at),
+      kind: 'step',
+      at: at,
+      toFile: file != null,
+      step: step,
+    );
+  }
+
+  /// A timer for the gap to the step's second at the rate the playhead moves, checked against the playhead when it
+  /// fires and on every position reading (a held 2× moves it faster than [playerRate]); paused meanwhile, the step
+  /// switches at once.
+  void _waitFor(_CapStep step) {
+    step.wait?.cancel();
+    step.wait = null;
+    final gap = step.at - currentSeconds;
+    if (gap <= 0 || !_playsOn) {
+      unawaited(_switchStep(step, why: _playsOn ? 'second' : 'paused'));
+      return;
+    }
+    // A clock held just short of the second would otherwise re-arm at once.
+    final micros = max(100000, (gap / playerRate * Duration.microsecondsPerSecond).ceil());
+    step.wait = _startTimer(Duration(microseconds: micros), () {
+      step.wait = null;
+      if (identical(_step, step)) _waitFor(step);
+    });
+  }
+
+  /// The step's one load, at the second the playhead stands at, as [_switchItem] loads: the play state kept, the frame
+  /// held until the new item draws, the first frame not timed again. Its stream is the choice from here, and the one
+  /// it replaces is released. [why] the held load rather than a hand-over: `paused`, `second` (reached without one),
+  /// `overshot` or `comfort`.
+  Future<void> _switchStep(_CapStep step, {required String why}) async {
+    if (!identical(_step, step) || _switchHold != null) return;
+    // A server restarted since the prepare left the step's addresses naming the old listener.
+    if (!identical(step.engine, _engine) || step.serverGeneration != _engine.serverGeneration) {
+      _dropStep('restarted');
+      if (_capWay == step.way) _startStep(step.way);
+      return;
+    }
+    _trace('stepLoad', {'why': why, 'pos': _s(currentSeconds), 'plan': _s(step.at)});
+    // The load puts the pick's rate.
+    _endRateHold('held', apply: false);
+    if (identical(_queued?.step, step)) _cancelQueue('held');
+    final time = currentSeconds;
+    if (!_sawFirstFrame) _firstFrameTimed = false;
+    if (_itemPlayed) _switchLoad = true;
+    final current = _commitStep(step);
+    try {
+      await _load(step.source!, time, current, holdFrame: true);
+      _scheduleRefresh(step.choice, current);
+    } catch (error, stack) {
+      await _handle(error, stack, time, current);
+    }
+  }
+
+  /// The step's stream is the choice from here, under a new epoch, and the one it replaces is released; the item
+  /// itself is the caller's to put in the player.
+  int _commitStep(_CapStep step) {
+    _step = null;
+    step.wait?.cancel();
+    final source = step.source!;
+    final previous = _token;
+    final current = _advance();
+    _cancelRefresh();
+    _logger.info(LogCategory.player, 'fast cap step', {
+      'from': step.from,
+      'to': step.choice.video.id,
+      'at': (step.at * 10).round() / 10,
+      'prepareMs': step.prepareMs.round(),
+      'fastMs': ?step.fastMs?.round(),
+      'primedMs': step.primedMs.round(),
+      'waitedMs': (_nowMs() - step.readyMs!).round(),
+      'retry': step.retry,
+      'requeued': ?(step.requeued ? true : null),
+      'paused': ?(_playsOn ? null : true),
+    });
+    _take(step.choice, step.dash);
+    _token = source.token;
+    _source = source;
+    _fast = step.fastUri == null ? null : (_FastFile(source.token)..uri = step.fastUri);
+    if (_idle && source.mode == PlaybackMode.btr) _engine.setIdle(source.token, true);
+    if (previous != null && previous != source.token) _release(previous);
+    return current;
+  }
+
+  /// Drops the step under way, if any, saying [why]: its queued item is cancelled, and its source released, now or as
+  /// it lands, or once the cancel answers that its item never played. A step up that failed leaves the rate at 2×,
+  /// which the page hears.
+  void _dropStep(String why, {Object? error, String? stage}) {
+    final step = _step;
+    if (step == null) return;
+    _step = null;
+    step.dropped = true;
+    step.wait?.cancel();
+    if (identical(_queued?.step, step)) _cancelQueue(why);
+    final awaitingCancel = _cancelled.values.any((queued) => identical(queued.step, step));
+    if (step.source case final source? when !awaitingCancel) {
+      _quietly(() => step.engine.release(source.token), 'release');
+    }
+    if (step.armed && step.way == _CapWay.up && (why == 'failed' || why == 'hev1')) _fellBackFast(why);
+    final fields = _traced({
+      'why': why,
+      'to': step.choice.video.id,
+      'retry': step.retry,
+      'stage': ?stage,
+      'error': ?(error == null ? null : _logged(error)),
+    });
+    if (error == null) {
+      _logger.info(LogCategory.player, 'fast cap step dropped', fields);
+    } else {
+      _logger.warn(LogCategory.player, 'fast cap step dropped', fields);
+    }
   }
 
   /// A server that could not be bound again, or an engine isolate that is gone, fails the playback; the user
@@ -1844,6 +3239,8 @@ class PlaybackController extends ChangeNotifier {
       throw const _Stale();
     }
     _dropWarm('engine');
+    _cancelWarmFast('engine');
+    _fastWarmed = null;
     unawaited(_engineStats.cancel());
     unawaited(_engineFatals.cancel());
     _engine = next;
@@ -1855,10 +3252,12 @@ class PlaybackController extends ChangeNotifier {
     _logger.info(LogCategory.engine, 'engine replaced');
   }
 
-  StreamSubscription<EngineSnapshot> _listenToStats(PlaybackEngine engine) =>
-      engine.stats.listen(_onEngineStats, onError: (Object error) {
-        _logger.warn(LogCategory.engine, 'stats failed', {'error': '$error'});
-      });
+  StreamSubscription<EngineSnapshot> _listenToStats(PlaybackEngine engine) => engine.stats.listen(
+    _onEngineStats,
+    onError: (Object error) {
+      _logger.warn(LogCategory.engine, 'stats failed', {'error': '$error'});
+    },
+  );
 
   StreamSubscription<FatalReport> _listenToFatals(PlaybackEngine engine) => engine.fatals.listen(_onEngineFatal);
 
@@ -1940,8 +3339,12 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _refuseFlac(String by, String how, String reason, double time) async {
     _flacRefused = true;
     _refusedAs = how;
-    _logger.warn(LogCategory.player, 'flac refused, playing aac',
-        {'by': by, 'how': how, 'reason': reason, 'mode': modeLabel});
+    _logger.warn(LogCategory.player, 'flac refused, playing aac', {
+      'by': by,
+      'how': how,
+      'reason': reason,
+      'mode': modeLabel,
+    });
     await _chooseAgain(time);
   }
 
@@ -1967,6 +3370,19 @@ class PlaybackController extends ChangeNotifier {
       'code': event.code ?? 0,
     });
     final time = currentSeconds;
+    if (_onFile) {
+      // The file is ours, not the stream: its failure blames no codec, and the playlists carry on at 2× for this token.
+      if (_fast case final fast?) {
+        fast.uri = null;
+        fast.unavailable = 'player';
+      }
+      _logger.warn(LogCategory.player, 'fast file failed, back to the playlists', {'at': time.round()});
+      _fellBackFast('player');
+      // Out of the failure's own event first: a player that reports synchronously would fire the load's inside it.
+      await Future<void>.value();
+      if (current == _epoch) await _switchItem(held: true, failed: true);
+      return;
+    }
     if (_local != null) {
       await _localItemFailed(failure, current);
       return;
@@ -1981,7 +3397,12 @@ class PlaybackController extends ChangeNotifier {
     final kind = TrackSelector.codecKind(choice.video);
     final source = _source;
     final unpatched = source != null && source.mode == PlaybackMode.direct && source.sourceEntry == 'hev1';
-    switch (reaction(failure, btr: activeMode == PlaybackMode.btr, servedUnpatchedHEV1: unpatched, played: _itemPlayed)) {
+    switch (reaction(
+      failure,
+      btr: activeMode == PlaybackMode.btr,
+      servedUnpatchedHEV1: unpatched,
+      played: _itemPlayed,
+    )) {
       case ItemFailureReaction.fallBackToDirect:
         await _fallBackToDirect('item failed in btr mode', current);
       case ItemFailureReaction.nextCodec:
@@ -1999,7 +3420,10 @@ class PlaybackController extends ChangeNotifier {
         // Unexplained failures are often expired URLs: one fresh start before the codec is blamed.
         if (!_unknownRetried.contains(kind) && _claimNetworkRestart()) {
           _unknownRetried.add(kind);
-          _logger.warn(LogCategory.player, 'unexplained failure, restarting with fresh urls', {'at': time, 'kind': kind});
+          _logger.warn(LogCategory.player, 'unexplained failure, restarting with fresh urls', {
+            'at': time,
+            'kind': kind,
+          });
           await _begin(time);
         } else {
           await _nextCodec(kind, remember: false, time: time);
@@ -2024,11 +3448,11 @@ class PlaybackController extends ChangeNotifier {
 
   /// What a cached part's failure tells the user: its codec, its files, or the local server.
   static Object _localFailure(Object error) => switch (error) {
-        PlaybackError(kind: PlaybackErrorKind.codecUnplayable) => PlaybackFailure.localUnplayable,
-        PlaybackError(kind: PlaybackErrorKind.serverDown) => error,
-        PlaybackError() || FileSystemException() => PlaybackFailure.localMissing,
-        _ => error,
-      };
+    PlaybackError(kind: PlaybackErrorKind.codecUnplayable) => PlaybackFailure.localUnplayable,
+    PlaybackError(kind: PlaybackErrorKind.serverDown) => error,
+    PlaybackError() || FileSystemException() => PlaybackFailure.localMissing,
+    _ => error,
+  };
 
   Future<void> _fallBackToDirect(String reason, int current) async {
     final choice = _choice;
@@ -2118,9 +3542,7 @@ class PlaybackController extends ChangeNotifier {
           .where((stream) => stream.id == choice.video.id && stream.codecid == choice.video.codecid)
           .firstOrNull;
       // The FLAC track isn't in the AAC list.
-      final audio = _choseFlac
-          ? dash?.flac
-          : dash?.audio.where((stream) => stream.id == choice.audio.id).firstOrNull;
+      final audio = _choseFlac ? dash?.flac : dash?.audio.where((stream) => stream.id == choice.audio.id).firstOrNull;
       // The FLAC addresses can't be renewed, and stop working at their deadline.
       final flacGone = _choseFlac && dash != null && dash.flac == null;
       if (flacGone) _flacGone = true;
@@ -2160,8 +3582,10 @@ class PlaybackController extends ChangeNotifier {
         return;
       }
     } catch (error) {
-      _logger.warn(LogCategory.player, 'url refresh failed, retrying',
-          {'error': '$error', 'seconds': refreshRetrySeconds});
+      _logger.warn(LogCategory.player, 'url refresh failed, retrying', {
+        'error': '$error',
+        'seconds': refreshRetrySeconds,
+      });
       if (current == _epoch && token == _token) _scheduleRefresh(choice, current, retry: true);
       return;
     }
@@ -2181,10 +3605,20 @@ class PlaybackController extends ChangeNotifier {
         final playing = _status == PlayerStatus.playing;
         // A stale reading from before a seek landed would time the seek as done.
         if (accepted) {
-          final ms = _seekTimer.ticked(position: seconds, rate: _playerRate, playing: playing, atMs: _nowMs());
+          final ms = _seekTimer.ticked(position: seconds, rate: _reportedRate, playing: playing, atMs: _nowMs());
           if (ms != null) _seekResumed(ms, 'playhead');
           _feedEngine(seconds);
           _checkComfort(seconds);
+          _checkReached();
+          // Outside the event's delivery: the switch's load makes the player report again.
+          if (_step case final step? when step.wait != null && seconds >= step.at) {
+            scheduleMicrotask(() {
+              if (identical(_step, step) && step.wait != null) _waitFor(step);
+            });
+          }
+          // [readyFast]'s step, never picked, is let go once the playhead passes its second (and what it keeps).
+          final keep = player.capabilities.handOver ? readiedKeepSeconds : 0;
+          if (_step case final step? when !step.armed && seconds > step.at + keep) _dropStep('unused');
         }
         danmaku.update(positionMs: (seconds * 1000).round(), playing: playing);
       case DurationChanged(:final seconds):
@@ -2196,6 +3630,7 @@ class PlaybackController extends ChangeNotifier {
         _statusChanged(status);
       case RateChanged(:final rate):
         if (rate > 0) _rate = rate;
+        _checkReached();
       case SizeChanged(:final width, :final height):
         _videoSize = (width: width, height: height);
         _notify();
@@ -2205,26 +3640,36 @@ class PlaybackController extends ChangeNotifier {
       case PictureInPictureChanged(:final active):
         _pictureInPicture = active;
         _logger.info(LogCategory.player, 'pip', {'active': active});
+        if (active) _endRateHold('pip');
         _notify();
+        // Out of the event's own delivery, as a dropped queue's held load is.
+        if (!active) scheduleMicrotask(_resumeSwitch);
       case PictureInPictureRestore():
         _restores.add(null);
       case BufferedChanged(:final ranges):
         _buffered = ranges;
         _checkComfort(clock.seconds);
       case PlayerLog(:final kind, :final fields):
-        _logger.info(LogCategory.player, kind, {
-          for (final MapEntry(:key, :value) in fields.entries) key: ?value,
-        });
+        _logger.info(LogCategory.player, kind, {for (final MapEntry(:key, :value) in fields.entries) key: ?value});
       // NowPlaying.swift logs both, with more than Dart knows.
       case RemoteCommand():
         _remoteCommands.add(event);
       case AudioInterruption():
         _interruptions.add(event);
+      case HandedOver():
+        _handedOver(event);
+      case QueueDropped(:final id, :final why):
+        _queueDropped(id, why);
     }
   }
 
   void _statusChanged(PlayerStatus status) {
     _status = status;
+    final pauseCut = status != PlayerStatus.paused && _pauseSettle != null;
+    if (pauseCut) {
+      _pauseSettle!.cancel();
+      _pauseSettle = null;
+    }
     if (status == PlayerStatus.loading) {
       _awaitingLoad = false;
       return;
@@ -2235,6 +3680,7 @@ class PlaybackController extends ChangeNotifier {
       case PlayerStatus.playing:
         _playWhenLoaded = true;
         _itemPlayed = true;
+        _switchLoad = false;
         if (_refusedAs != null && !_choseFlac) {
           _refusedAs = null;
           if (!_hiResRefusals.isClosed) _hiResRefusals.add(null);
@@ -2269,7 +3715,10 @@ class PlaybackController extends ChangeNotifier {
         }
         _phase = PlaybackPhase.playing;
         _notify();
+        _checkReached();
       case PlayerStatus.buffering:
+        // A stall read as a pause for an instant: the player still means to play, and a pending switch stays pending.
+        if (pauseCut) _playWhenLoaded = _playWhenLoadedBeforePause;
         // Waits before this load first played are startup, not stalls.
         if (_itemPlayed && !_seekTimer.isRunning) {
           final token = _btrToken;
@@ -2278,7 +3727,10 @@ class PlaybackController extends ChangeNotifier {
         }
       case PlayerStatus.paused:
         _seekTimer.paused();
-        if (_itemPlayed) _playWhenLoaded = false;
+        final wanted = _playWhenLoaded;
+        // A switch's item counts as not played, so its start waits aren't stalls; a pause before it plays still holds.
+        if (_itemPlayed || _switchLoad) _playWhenLoaded = false;
+        _settlePause(wanted);
       case PlayerStatus.ended:
         _playWhenLoaded = false;
         _logger.info(LogCategory.player, 'ended', {'mode': modeLabel});
@@ -2286,6 +3738,29 @@ class PlaybackController extends ChangeNotifier {
       case PlayerStatus.idle || PlayerStatus.loading:
         break;
     }
+  }
+
+  /// Paused, the playhead won't reach a pending step's or queued switch's second: the held load instead, once the
+  /// pause has lasted [pauseSettleMs]. Playing or buffering meanwhile cancels it ([_statusChanged]). [wanted] is what
+  /// [_playWhenLoaded] was before the pause.
+  void _settlePause(bool wanted) {
+    if (_playsOn || _pauseSettle != null) return;
+    final stepDue = _step?.ready == true && _step!.armed;
+    if (!stepDue && (_queued == null || _queued!.step != null)) return;
+    _playWhenLoadedBeforePause = wanted;
+    final current = _epoch;
+    _pauseSettle = _startTimer(const Duration(milliseconds: pauseSettleMs), () {
+      _pauseSettle = null;
+      if (_disposed || current != _epoch || _status != PlayerStatus.paused || _playsOn) return;
+      if (_step case final step? when step.ready && step.armed) {
+        unawaited(_switchStep(step, why: 'paused'));
+      } else if (_queued case final queued? when queued.step == null) {
+        _cancelQueue('paused');
+        scheduleMicrotask(() {
+          if (_switchDue && _queued == null) unawaited(_switchItem(held: true));
+        });
+      }
+    });
   }
 
   void _checkStall() {
@@ -2317,8 +3792,13 @@ class PlaybackController extends ChangeNotifier {
       worstSeekMs: max(s.worstSeekMs ?? 0, ms),
       stalls: lag ? s.stalls + 1 : s.stalls,
     );
-    _logger.info(LogCategory.player, 'seek resumed',
-        {'ms': ms.round(), 'mode': modeLabel, 'via': via, 'lag': lag, 'precise': _seekPrecise});
+    _logger.info(LogCategory.player, 'seek resumed', {
+      'ms': ms.round(),
+      'mode': modeLabel,
+      'via': via,
+      'lag': lag,
+      'precise': _seekPrecise,
+    });
     _mark(SeekResumed(ms));
   }
 
@@ -2329,38 +3809,52 @@ class PlaybackController extends ChangeNotifier {
   /// The token of the source playing through the engine; null in direct mode and while nothing is loaded.
   String? get _btrToken => _source?.mode == PlaybackMode.btr ? _token : null;
 
+  /// A direct source's file is read through the engine too, which holds its reads to a window past this playhead:
+  /// AVPlayer would otherwise read a plain file to its end at once.
+  String? get _playheadToken => _btrToken ?? (_onFile ? _token : null);
+
   /// A regular playhead reading: the engine hears it, with the buffer ahead, at most every [engineFeedMs].
   void _feedEngine(double seconds) {
-    final token = _btrToken;
+    final token = _playheadToken;
     if (token == null) return;
     final now = _nowMs();
     final last = _lastFeedMs;
     if (last != null && now - last < engineFeedMs) return;
     _lastFeedMs = now;
-    _engine.updatePlayhead(token, seconds: seconds, rate: _playerRate);
+    _engine.updatePlayhead(token, seconds: seconds, rate: _reportedRate);
+    if (token != _btrToken) return;
     final ahead = _bufferedRange(seconds);
-    _engine.reportBuffer(token,
-        aheadSeconds: ahead == null ? 0 : ahead.end - seconds, playing: _status == PlayerStatus.playing);
+    _engine.reportBuffer(
+      token,
+      aheadSeconds: ahead == null ? 0 : ahead.end - seconds,
+      playing: _status == PlayerStatus.playing,
+    );
   }
 
   ({double start, double end})? _bufferedRange(double seconds) =>
       _buffered.where((range) => range.start <= seconds + 0.5 && range.end >= seconds).firstOrNull;
 
   void _checkComfort(double seconds) {
-    if (_comfortable || !_itemPlayed || _status != PlayerStatus.playing) return;
+    if ((_comfortable && !_stepParked) || !_itemPlayed || _status != PlayerStatus.playing) return;
     final range = _bufferedRange(seconds);
     if (range == null) return;
     final end = duration.value;
     final toEnd = end > 0 && range.end >= end - 0.5;
     if (range.end - seconds < comfortableSeconds && !toEnd) return;
+    if (_stepParked) {
+      _stepParked = false;
+      _resumeStep(fromComfort: true);
+    }
+    if (_comfortable) return;
     _comfortable = true;
     _notify();
+    _warmFastIfDue('comfortable');
   }
 
   /// Swift fed the session from AVPlayer's time observer, which also fires on jumps: a seek or a load reaches the
   /// engine at once. The rate is the one playback resumes at; the buffer waits for the next regular reading.
   void _jumpedTo(double seconds) {
-    final token = _btrToken;
+    final token = _playheadToken;
     if (token == null) return;
     _lastFeedMs = _nowMs();
     _engine.updatePlayhead(token, seconds: seconds, rate: _rate);
@@ -2368,7 +3862,9 @@ class PlaybackController extends ChangeNotifier {
 
   void _onEngineFatal(FatalReport report) {
     if (_disposed || report.token != _btrToken) return;
-    unawaited(_ripperFailed(report.message, _epoch).catchError((Object error, StackTrace stack) => _fail(error, stack)));
+    unawaited(
+      _ripperFailed(report.message, _epoch).catchError((Object error, StackTrace stack) => _fail(error, stack)),
+    );
   }
 
   void _onEngineStats(EngineSnapshot snapshot) {
@@ -2400,8 +3896,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// The player's rate as AVPlayer reports it: zero unless playing or waiting to play.
-  double get _playerRate =>
-      _status == PlayerStatus.playing || _status == PlayerStatus.buffering ? _rate : 0;
+  double get _reportedRate => _status == PlayerStatus.playing || _status == PlayerStatus.buffering ? _rate : 0;
 
   void _stopPlayback() {
     _heldPosition = currentSeconds;
@@ -2442,12 +3937,12 @@ class PlaybackController extends ChangeNotifier {
   }
 
   static String userMessage(Object error) => switch (error) {
-        BiliError() => error.userMessage,
-        PlaybackError() => error.userMessage,
-        PlaybackFailure() => error.userMessage,
-        IOException() || TimeoutException() => '网络连接失败，请检查网络后重试',
-        _ => '播放失败，请稍后重试',
-      };
+    BiliError() => error.userMessage,
+    PlaybackError() => error.userMessage,
+    PlaybackFailure() => error.userMessage,
+    IOException() || TimeoutException() => '网络连接失败，请检查网络后重试',
+    _ => '播放失败，请稍后重试',
+  };
 
   void _teardownPlayback() {
     _cancelRefresh();
@@ -2455,6 +3950,8 @@ class PlaybackController extends ChangeNotifier {
       timer.cancel();
     }
     _stallChecks.clear();
+    _pauseSettle?.cancel();
+    _pauseSettle = null;
     _seekTimer.cancel();
     _comfortable = false;
     // The released item can still report a failure; it must not take over the next load.
@@ -2462,6 +3959,9 @@ class PlaybackController extends ChangeNotifier {
     final token = _token;
     _token = null;
     _source = null;
+    _fast = null;
+    _onFile = false;
+    _switchLoad = false;
     if (token != null) _release(token);
     if (!_disposed) _quietly(player.pause, 'pause');
   }
@@ -2473,7 +3973,14 @@ class PlaybackController extends ChangeNotifier {
     _refreshTimer = null;
   }
 
-  int _advance() => ++_epoch;
+  /// A step across the cap, and a queued switch, belong to the playback they began in.
+  int _advance() {
+    _endRateHold('reload', apply: false);
+    _dropStep('reload');
+    _stepParked = false;
+    _cancelQueue('reload');
+    return ++_epoch;
+  }
 
   void _ensureCurrent(int current) {
     if (current != _epoch) throw const _Stale();
@@ -2481,10 +3988,25 @@ class PlaybackController extends ChangeNotifier {
 
   double _nowMs() => _monotonic.nowMs();
 
+  /// One `trace decision` line ([PlaybackTuning.trace]) for [decision], at the controller's clock.
+  void _trace(String decision, Map<String, Object> fields) {
+    if (!_tuning.trace) return;
+    _logger.info(LogCategory.player, 'trace decision', {'ms': _nowMs().round(), 'd': decision, ...fields});
+  }
+
+  /// A line that already says a decision joins the trace with the controller's clock, and [extra] if it has any.
+  Map<String, Object> _traced(Map<String, Object> fields, [Map<String, Object> extra = const {}]) =>
+      _tuning.trace ? {...fields, ...extra, 'ms': _nowMs().round()} : fields;
+
+  /// Seconds as the trace writes them, to the hundredth.
+  static double _s(double seconds) => (seconds * 100).round() / 100;
+
   void _quietly(Future<void> Function() action, String what) {
-    unawaited(Future.sync(action).catchError((Object error) {
-      _logger.warn(LogCategory.player, '$what failed', {'error': '$error'});
-    }));
+    unawaited(
+      Future.sync(action).catchError((Object error) {
+        _logger.warn(LogCategory.player, '$what failed', {'error': '$error'});
+      }),
+    );
   }
 
   void _notify() {
@@ -2494,6 +4016,11 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _endRateHold('disposed', apply: false);
+    _dropStep('disposed');
+    _cancelWarmFast('disposed');
+    _cancelQueue('disposed');
+    _forgetCancelled();
     _advance();
     _teardownPlayback();
     _dropWarm('closed');
@@ -2509,6 +4036,7 @@ class PlaybackController extends ChangeNotifier {
     duration.dispose();
     unawaited(_marks.close());
     unawaited(_endings.close());
+    unawaited(_fastFellBack.close());
     unawaited(_hiResRefusals.close());
     unawaited(_restores.close());
     unawaited(_remoteCommands.close());
@@ -2548,6 +4076,9 @@ final class _Warm {
   /// The 优先播放HDR清晰度 its pick took, read as its answer landed; null before.
   bool? preferHdr;
 
+  /// The ceiling its pick took, under the rate as its answer landed; null before.
+  int? ceiling;
+
   /// The fingerprint cookies' ask, shared with the open's view.
   Future<void>? cookies;
   late final Future<void> done;
@@ -2571,6 +4102,133 @@ final class _Warm {
 
   /// The player took its source.
   bool promoted = false;
+}
+
+/// The plain file `PlaybackEngine.prepareFast` makes over [token]'s segments; [uri] once it has answered.
+final class _FastFile {
+  _FastFile(this.token);
+
+  final String token;
+  Uri? uri;
+
+  /// Why the token plays no file for good: the ask's [PlaybackError] kind (`noSidx`: the index can't be made), `engine`
+  /// for any other failure of the ask, or `player` when the file failed there.
+  String? unavailable;
+}
+
+/// A part's streams [PlaybackEngine.warmFast] makes the file's index for.
+typedef _FastKey = ({int cid, int video, String codecs, int audio});
+
+/// A [PlaybackEngine.warmFast] out on [engine] for [key].
+final class _FastWarm {
+  _FastWarm(this.key, this.engine);
+
+  final _FastKey key;
+  final PlaybackEngine engine;
+}
+
+/// Which way a step crosses the cap ([PlaybackController.fileDecodeMax]): [up] to the stream under it for a rate above
+/// [PlaybackController.playlistMaxRate], [down] back to the user's quality.
+enum _CapWay { up, down }
+
+/// A switch across the cap readied in the background: [choice] prepared on [engine] to start at [at], its start
+/// downloaded and, going up, its file made, before one load or a hand-over switches to it.
+final class _CapStep {
+  _CapStep({
+    required this.way,
+    required this.choice,
+    required this.dash,
+    required this.at,
+    required this.retry,
+    required this.from,
+    required this.engine,
+    required this.serverGeneration,
+    required this.armed,
+    required this.fromComfort,
+  });
+
+  final _CapWay way;
+
+  /// False for [PlaybackController.readyFast]'s, which switches only once a pick wants it.
+  bool armed;
+  final TrackChoice choice;
+
+  /// The answer [choice] was picked from.
+  final Dash dash;
+  final double at;
+
+  /// 1 for the step run again after the playhead passed the first one's [at].
+  final int retry;
+
+  /// Started again by the comfort check after one given up ([PlaybackController._stepParked]): given up in its turn, a
+  /// step down waits for a pick or a seek, and a step up switches by the held load.
+  final bool fromComfort;
+
+  /// Queued again after the player was not ready for its first queue ([PlaybackController._requeueStep]).
+  bool requeued = false;
+
+  /// The quality playing as it began.
+  final int from;
+  final PlaybackEngine engine;
+
+  /// [engine]'s [PlaybackEngine.serverGeneration] as it began.
+  final int serverGeneration;
+  PreparedSource? source;
+  Uri? fastUri;
+  double prepareMs = 0;
+  double? fastMs;
+  double primedMs = 0;
+
+  /// Which wait failed, `fast` or `primed`; null for the prepare.
+  String? failedIn;
+
+  /// When everything was in hand; from then it waits only for the playhead.
+  double? readyMs;
+  Timer? wait;
+  bool dropped = false;
+
+  bool get ready => readyMs != null;
+}
+
+final class _RateHold {
+  _RateHold(this.rate);
+
+  /// The rate the item playing keeps.
+  final double rate;
+
+  /// The step's queue whose hand-over ends the hold.
+  _Queued? queued;
+  Timer? timer;
+}
+
+/// A switch [BiliPlayer.queue] readied behind the item playing, to take over at [at]: the token's other item (`rate`,
+/// or `open` when its load came at a rate that already wanted the file), or a [step]'s stream (`step`).
+final class _Queued {
+  _Queued({
+    required this.id,
+    required this.epoch,
+    required this.kind,
+    required this.at,
+    required this.toFile,
+    required this.source,
+    this.step,
+  });
+
+  /// The id [BiliPlayer.queue] was given, which [HandedOver] and [QueueDropped] echo.
+  final int id;
+
+  /// The playback it was queued in; adopted only within it.
+  final int epoch;
+
+  final String kind;
+  final double at;
+
+  final bool toFile;
+  final PlayerSource source;
+  final _CapStep? step;
+
+  /// Why it was cancelled, for the log of an adoption.
+  String? cancelledFor;
 }
 
 /// Work of an older epoch; dropped without a word.

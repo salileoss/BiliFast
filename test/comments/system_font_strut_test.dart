@@ -199,7 +199,10 @@ void main() {
         alignment: Alignment.topLeft,
         child: SizedBox(
           width: 372,
-          child: CommentText(runs: runs, style: style.copyWith(fontFamily: BiliFonts.family)),
+          child: CommentText(
+            runs: runs,
+            style: style.copyWith(fontFamily: BiliFonts.family),
+          ),
         ),
       ),
     );
@@ -224,20 +227,22 @@ void main() {
 
       await show(tester, [RichRun.text('$line\n$line\n$line')]);
       final plain = tops();
-      expect(plain, [for (final top in [0, 25, 50]) closeTo(top, 0.01)]);
+      expect(plain, [
+        for (final top in [0, 25, 50]) closeTo(top, 0.01),
+      ]);
       await show(tester, [
         RichRun.text('$line\n$line'),
         const RichRun.emote(token: '[无语]', url: _emoteUrl, size: 1),
         RichRun.text('\n$line'),
       ]);
-      expect(tops(), [for (final top in [0, 25, 52]) closeTo(top, 0.01)]);
+      expect(tops(), [
+        for (final top in [0, 25, 52]) closeTo(top, 0.01),
+      ]);
       expect(tester.getSize(paragraph()).height, closeTo(75 + CommentTextTheme.emoteLineGrowth, 0.01));
     });
   });
 
-  testWidgets('the row\'s name, time, likes, UP主觉得很赞, 共N条回复 and reply previews keep the Chinese line', (
-    tester,
-  ) async {
+  testWidgets('the row\'s name, time, likes, UP主觉得很赞, 共N条回复 and reply previews keep the Chinese line', (tester) async {
     await tester.runAsync(loadSystemFontStandIns);
     final preview = _comment(
       rpid: 2,
@@ -294,21 +299,20 @@ void main() {
     await tester.runAsync(loadSystemFontStandIns);
     final model = FakeComposerModel(hint: '回复 KaiC5504 :');
     addTearDown(model.dispose);
-    await _show(tester, Composer(model: model, onClose: () {}, pick: ({required limit}) async => const PicturePick([])));
+    await _show(
+      tester,
+      Composer(model: model, onClose: () {}, pick: ({required limit}) async => const PicturePick([])),
+    );
     final hint = find.text('回复 KaiC5504 :');
     _expectChineseLines(tester, hint);
-    final hintBaseline =
-        tester.getTopLeft(hint).dy +
-        _baseline(tester.renderObject<RenderParagraph>(hint));
+    final hintBaseline = tester.getTopLeft(hint).dy + _baseline(tester.renderObject<RenderParagraph>(hint));
 
     final field = find.byKey(const ValueKey('composer-field'));
     await tester.enterText(field, 'KaiC 说 iPhone 17 上 4K 很好看，');
     await tester.pump();
     _expectChineseField(tester, field);
     final editable = tester.state<EditableTextState>(find.descendant(of: field, matching: find.byType(EditableText)));
-    final typedBaseline =
-        editable.renderEditable.localToGlobal(Offset.zero).dy +
-        _baseline(editable.renderEditable);
+    final typedBaseline = editable.renderEditable.localToGlobal(Offset.zero).dy + _baseline(editable.renderEditable);
     expect(typedBaseline, closeTo(hintBaseline, 0.01), reason: 'the hint sits where the typed text does');
 
     await tester.enterText(field, 'KaiC 说 iPhone 17 Pro Max 上的 4K HDR 很好看，' * 3);
@@ -347,7 +351,10 @@ void main() {
       name: '颜文字',
       icon: '',
       isText: true,
-      emotes: [Emote(token: 'ヾ(≧▽≦*)o', url: '', large: false), Emote(token: '(=・ω・=)', url: '', large: false)],
+      emotes: [
+        Emote(token: 'ヾ(≧▽≦*)o', url: '', large: false),
+        Emote(token: '(=・ω・=)', url: '', large: false),
+      ],
     );
     await _show(
       tester,

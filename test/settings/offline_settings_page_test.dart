@@ -105,7 +105,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(page, findsOneWidget);
     expect(tester.widget<OfflineSettingsPage>(page).prefs, same(world.services.offlinePrefs));
-    expect(find.descendant(of: page, matching: find.text('离线缓存设置')), findsOneWidget, reason: 'its title');
+    expect(
+      find.descendant(of: page, matching: find.text('离线缓存设置')),
+      findsOneWidget,
+      reason: 'its title',
+    );
 
     await tester.tap(find.byKey(const ValueKey('settings-back')).last);
     await tester.pumpAndSettle();
@@ -182,21 +186,11 @@ void main() {
     await showPage(tester, prefs);
     expect(
       tester.getSemantics(row('offline-auto-cache')),
-      isSemantics(
-        label: '收藏后自动缓存\n收藏的视频会自动缓存到本地，按收藏夹分组',
-        hasToggledState: true,
-        isToggled: false,
-        hasTapAction: true,
-      ),
+      isSemantics(label: '收藏后自动缓存\n收藏的视频会自动缓存到本地，按收藏夹分组', hasToggledState: true, isToggled: false, hasTapAction: true),
     );
     expect(
       tester.getSemantics(row('offline-wifi-only')),
-      isSemantics(
-        label: '仅Wi-Fi下自动缓存\n使用流量时，连上Wi-Fi后再缓存',
-        hasToggledState: true,
-        isToggled: true,
-        hasTapAction: true,
-      ),
+      isSemantics(label: '仅Wi-Fi下自动缓存\n使用流量时，连上Wi-Fi后再缓存', hasToggledState: true, isToggled: true, hasTapAction: true),
     );
     tester.semantics.tap(find.semantics.byLabel(RegExp('^收藏后自动缓存')));
     await tester.pumpAndSettle();
@@ -244,9 +238,15 @@ void main() {
     testWidgets('its label, rows and switches land where 174\'s first section does', (tester) async {
       await shoot(tester, '174-pip', PipSettingsPage(prefs: PlayerPrefs.memory()));
       final label = tester.getRect(find.text('小窗播放设置'));
-      final rows = [for (final key in ['pip-outside', 'pip-inside']) tester.getRect(row(key))];
-      final switches = [for (final key in ['pip-outside', 'pip-inside']) switchIn(tester, key)];
-      final titles = [for (final text in ['应用外自动小窗播放', '应用内自动小窗播放']) tester.getRect(find.text(text))];
+      final rows = [
+        for (final key in ['pip-outside', 'pip-inside']) tester.getRect(row(key)),
+      ];
+      final switches = [
+        for (final key in ['pip-outside', 'pip-inside']) switchIn(tester, key),
+      ];
+      final titles = [
+        for (final text in ['应用外自动小窗播放', '应用内自动小窗播放']) tester.getRect(find.text(text)),
+      ];
       final subtitle = tester.getRect(find.text('切出APP时自动出小窗，继续播放视频/直播'));
 
       await shoot(tester, 'offline-settings', OfflineSettingsPage(prefs: OfflinePrefs.memory()));

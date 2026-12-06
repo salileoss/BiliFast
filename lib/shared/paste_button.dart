@@ -93,10 +93,7 @@ class _NativePasteControlState extends State<_NativePasteControl> {
         // Its colours are set only when it's made, so a change of 深色模式 makes it again.
         key: ValueKey(BiliTheme.dark),
         viewType: _NativePasteControl.viewType,
-        creationParams: <String, Object?>{
-          'fill': BiliColors.pink.toARGB32(),
-          'glyph': BiliColors.onPink.toARGB32(),
-        },
+        creationParams: <String, Object?>{'fill': BiliColors.pink.toARGB32(), 'glyph': BiliColors.onPink.toARGB32()},
         creationParamsCodec: const StandardMessageCodec(),
         hitTestBehavior: PlatformViewHitTestBehavior.opaque,
         gestureRecognizers: _gestures,

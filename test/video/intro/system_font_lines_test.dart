@@ -72,7 +72,14 @@ Future<void> _expand(WidgetTester tester, String title) async {
 }
 
 Future<void> _top(WidgetTester tester, Widget child) async {
-  await tester.pumpWidget(appHost(Align(alignment: Alignment.topLeft, child: SizedBox(width: 440, child: child))));
+  await tester.pumpWidget(
+    appHost(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: 440, child: child),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -114,7 +121,11 @@ void main() {
       await expectMixedOnChineseLines(
         tester,
         show: (name) async {
-          await _block(tester, _detail(), tags: [VideoTag(id: 1, name: name, kind: VideoTagKind.normal)]);
+          await _block(
+            tester,
+            _detail(),
+            tags: [VideoTag(id: 1, name: name, kind: VideoTagKind.normal)],
+          );
           await _expand(tester, _detail().title);
         },
       );
@@ -124,7 +135,12 @@ void main() {
       await useSystemFont(tester);
       await expectMixedOnChineseLines(
         tester,
-        show: (name) => _top(tester, TagChips(tags: [VideoTag(id: 1, name: name, kind: VideoTagKind.topic)])),
+        show: (name) => _top(
+          tester,
+          TagChips(
+            tags: [VideoTag(id: 1, name: name, kind: VideoTagKind.topic)],
+          ),
+        ),
       );
     });
 
@@ -171,7 +187,11 @@ void main() {
         );
         await tester.pumpWidget(
           appHost(
-            CustomScrollView(slivers: [RelatedSliver(cards: [card], onOpen: (_) {}, onWatchLater: (_) {})]),
+            CustomScrollView(
+              slivers: [
+                RelatedSliver(cards: [card], onOpen: (_) {}, onWatchLater: (_) {}),
+              ],
+            ),
           ),
         );
         await tester.pumpAndSettle();

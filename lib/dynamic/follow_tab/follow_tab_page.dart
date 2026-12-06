@@ -399,7 +399,13 @@ class _FollowTabPageState extends State<FollowTabPage> with SkinRefreshRoom, Tic
   void _openOwnBangumi() {
     final mid = _environment.mid;
     if (mid == null) return;
-    unawaited(openSpace(context, UploaderRef(mid: mid, face: _environment.face), ownTab: SpaceTabKind.bangumi));
+    unawaited(
+      openSpace(
+        context,
+        UploaderRef(mid: mid, face: _environment.face),
+        ownTab: SpaceTabKind.bangumi,
+      ),
+    );
   }
 
   void _openFace(DynamicUp up) {
@@ -766,9 +772,7 @@ final class _Leaving {
     required this.height,
     required this.band,
     required this.controller,
-  }) : _curve = controller == null
-           ? null
-           : CurvedAnimation(parent: controller, curve: DynamicFeedTheme.leaveCurve);
+  }) : _curve = controller == null ? null : CurvedAnimation(parent: controller, curve: DynamicFeedTheme.leaveCurve);
 
   final DynamicItem item;
   final FollowFeed feed;

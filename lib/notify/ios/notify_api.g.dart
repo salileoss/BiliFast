@@ -9,22 +9,14 @@ import 'dart:typed_data' show Float64List, Int32List, Int64List;
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
-Object? _extractReplyValueOrThrow(
-    List<Object?>? replyList,
-    String channelName, {
-    required bool isNullValid,
-}) {
+Object? _extractReplyValueOrThrow(List<Object?>? replyList, String channelName, {required bool isNullValid}) {
   if (replyList == null) {
     throw PlatformException(
       code: 'channel-error',
       message: 'Unable to establish connection on channel: "$channelName".',
     );
   } else if (replyList.length > 1) {
-    throw PlatformException(
-      code: replyList[0]! as String,
-      message: replyList[1] as String?,
-      details: replyList[2],
-    );
+    throw PlatformException(code: replyList[0]! as String, message: replyList[1] as String?, details: replyList[2]);
   } else if (!isNullValid && (replyList.isNotEmpty && replyList[0] == null)) {
     throw PlatformException(
       code: 'null-error',
@@ -33,7 +25,6 @@ Object? _extractReplyValueOrThrow(
   }
   return replyList.firstOrNull;
 }
-
 
 List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
   if (empty) {
@@ -44,6 +35,7 @@ List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty
   }
   return <Object?>[error.code, error.message, error.details];
 }
+
 bool _deepEquals(Object? a, Object? b) {
   if (identical(a, b)) {
     return true;
@@ -55,9 +47,7 @@ bool _deepEquals(Object? a, Object? b) {
     return a == b;
   }
   if (a is List && b is List) {
-    return a.length == b.length &&
-        a.indexed
-            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+    return a.length == b.length && a.indexed.every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) {
@@ -106,20 +96,9 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
+enum NativeNotifyPermission { notDetermined, denied, allowed }
 
-enum NativeNotifyPermission {
-  notDetermined,
-  denied,
-  allowed;
-}
-
-enum NativeNotifyTarget {
-  video,
-  dynamicPost,
-  app,
-  likes,
-  messages;
-}
+enum NativeNotifyTarget { video, dynamicPost, app, likes, messages }
 
 /// 推送设置's switches. Kept natively, so a background check needs no Dart.
 class NativeNotifyKinds {
@@ -147,17 +126,12 @@ class NativeNotifyKinds {
   bool uploads;
 
   List<Object?> _toList() {
-    return <Object?>[
-      replies,
-      mentions,
-      likes,
-      messages,
-      uploads,
-    ];
+    return <Object?>[replies, mentions, likes, messages, uploads];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeNotifyKinds decode(Object result) {
     result as List<Object?>;
@@ -179,7 +153,11 @@ class NativeNotifyKinds {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(replies, other.replies) && _deepEquals(mentions, other.mentions) && _deepEquals(likes, other.likes) && _deepEquals(messages, other.messages) && _deepEquals(uploads, other.uploads);
+    return _deepEquals(replies, other.replies) &&
+        _deepEquals(mentions, other.mentions) &&
+        _deepEquals(likes, other.likes) &&
+        _deepEquals(messages, other.messages) &&
+        _deepEquals(uploads, other.uploads);
   }
 
   @override
@@ -220,18 +198,12 @@ class NativeNotifyRoute {
   bool toComments;
 
   List<Object?> _toList() {
-    return <Object?>[
-      target,
-      bvid,
-      commentRoot,
-      comment,
-      dynamicId,
-      toComments,
-    ];
+    return <Object?>[target, bvid, commentRoot, comment, dynamicId, toComments];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeNotifyRoute decode(Object result) {
     result as List<Object?>;
@@ -254,7 +226,12 @@ class NativeNotifyRoute {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(target, other.target) && _deepEquals(bvid, other.bvid) && _deepEquals(commentRoot, other.commentRoot) && _deepEquals(comment, other.comment) && _deepEquals(dynamicId, other.dynamicId) && _deepEquals(toComments, other.toComments);
+    return _deepEquals(target, other.target) &&
+        _deepEquals(bvid, other.bvid) &&
+        _deepEquals(commentRoot, other.commentRoot) &&
+        _deepEquals(comment, other.comment) &&
+        _deepEquals(dynamicId, other.dynamicId) &&
+        _deepEquals(toComments, other.toComments);
   }
 
   @override
@@ -269,12 +246,7 @@ class NativeNotifyRoute {
 
 /// One background check, for the phone log at the next launch. No ids, names or text.
 class NativeNotifyTrip {
-  NativeNotifyTrip({
-    required this.atMs,
-    required this.outcome,
-    required this.calls,
-    required this.posted,
-  });
+  NativeNotifyTrip({required this.atMs, required this.outcome, required this.calls, required this.posted});
 
   int atMs;
 
@@ -287,16 +259,12 @@ class NativeNotifyTrip {
   int posted;
 
   List<Object?> _toList() {
-    return <Object?>[
-      atMs,
-      outcome,
-      calls,
-      posted,
-    ];
+    return <Object?>[atMs, outcome, calls, posted];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeNotifyTrip decode(Object result) {
     result as List<Object?>;
@@ -317,7 +285,10 @@ class NativeNotifyTrip {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(atMs, other.atMs) && _deepEquals(outcome, other.outcome) && _deepEquals(calls, other.calls) && _deepEquals(posted, other.posted);
+    return _deepEquals(atMs, other.atMs) &&
+        _deepEquals(outcome, other.outcome) &&
+        _deepEquals(calls, other.calls) &&
+        _deepEquals(posted, other.posted);
   }
 
   @override
@@ -330,7 +301,6 @@ class NativeNotifyTrip {
   }
 }
 
-
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -338,19 +308,19 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is NativeNotifyPermission) {
+    } else if (value is NativeNotifyPermission) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    }    else if (value is NativeNotifyTarget) {
+    } else if (value is NativeNotifyTarget) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    }    else if (value is NativeNotifyKinds) {
+    } else if (value is NativeNotifyKinds) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeNotifyRoute) {
+    } else if (value is NativeNotifyRoute) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeNotifyTrip) {
+    } else if (value is NativeNotifyTrip) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
     } else {
@@ -385,18 +355,14 @@ class NotifyHostApi {
   /// Constructor for [NotifyHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  NotifyHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  NotifyHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
-
 
   Future<NativeNotifyKinds> kinds() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.NotifyHostApi.kinds$pigeonVar_messageChannelSuffix';
@@ -409,11 +375,10 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as NativeNotifyKinds;
   }
 
@@ -428,12 +393,7 @@ class NotifyHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[kinds]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<NativeNotifyPermission> permission() async {
@@ -447,17 +407,17 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as NativeNotifyPermission;
   }
 
   /// Asks iOS for alert and sound permission, as the sideload reminder does; true when given.
   Future<bool> requestPermission() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.NotifyHostApi.requestPermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.NotifyHostApi.requestPermission$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -467,17 +427,17 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 
   /// iOS's Background App Refresh for the app (UIApplication.backgroundRefreshStatus): without it no check ever runs.
   Future<bool> backgroundRefreshAllowed() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.NotifyHostApi.backgroundRefreshAllowed$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.NotifyHostApi.backgroundRefreshAllowed$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -487,17 +447,17 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 
   /// The latest tap before Dart first asked (the one that launched the app, if any), once; null if none.
   Future<NativeNotifyRoute?> takeLaunchRoute() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.NotifyHostApi.takeLaunchRoute$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.NotifyHostApi.takeLaunchRoute$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -507,11 +467,10 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
     return pigeonVar_replyValue as NativeNotifyRoute?;
   }
 
@@ -527,11 +486,10 @@ class NotifyHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return (pigeonVar_replyValue! as List<Object?>).cast<NativeNotifyTrip>();
   }
 }
@@ -542,16 +500,14 @@ abstract class NotifyEventApi {
   /// A notification tapped while the app runs.
   void onTap(NativeNotifyRoute route);
 
-  static void setUp(NotifyEventApi? api, {
-    BinaryMessenger? binaryMessenger, 
-    String messageChannelSuffix = '',
-  }) 
-{
+  static void setUp(NotifyEventApi? api, {BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''}) {
     messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.bilifast.NotifyEventApi.onTap$messageChannelSuffix', pigeonChannelCodec,
-          binaryMessenger: binaryMessenger);
+        'dev.flutter.pigeon.bilifast.NotifyEventApi.onTap$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -563,8 +519,10 @@ abstract class NotifyEventApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          }          catch (e) {
-            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
           }
         });
       }

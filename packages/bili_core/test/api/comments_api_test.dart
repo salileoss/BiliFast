@@ -19,20 +19,22 @@ abstract final class CommentFixtures {
 {"mid":"1002","uname":"测试用户乙","avatar":"https://i0.hdslb.com/bfs/face/face-b.jpg",
 "level_info":{"current_level":3},"pendant":{"pid":0,"name":"","image":""},"vip":{"vipType":1,"vipStatus":0},"user_sailing":null}''';
 
-  static String reply(
-          {required int rpid,
-          required String member,
-          required String message,
-          String extra = '',
-          String content = '',
-          String replies = 'null'}) =>
+  static String reply({
+    required int rpid,
+    required String member,
+    required String message,
+    String extra = '',
+    String content = '',
+    String replies = 'null',
+  }) =>
       '{"rpid":$rpid,"oid":80433022,"type":1,"mid":1001,"root":0,"parent":0,"count":12,"rcount":10,"state":0,"ctime":1760000000,\n'
       '"like":321,"action":1,"member":$member,\n'
       '"content":{"message":"$message","members":[]${content.isEmpty ? '' : ',$content'}},\n'
       '"replies":$replies,"up_action":{"like":false,"reply":false},"reply_control":{"time_desc":"3天前发布"$extra}}';
 
   /// The root comment with an emote, a mention, a jump link, a picture, an up-liked flag and a location.
-  static const rich = r'''
+  static const rich =
+      r'''
 {"rpid":9001,"oid":80433022,"type":1,"mid":1001,"root":0,"parent":0,"count":12,"rcount":10,"state":0,"ctime":1760000000,
 "like":321,"action":1,"member":''' +
       memberA +
@@ -48,7 +50,8 @@ abstract final class CommentFixtures {
 "reply_control":{"time_desc":"3天前发布","location":"IP属地：广东"}}''';
 
   /// A reply to a user who has since renamed: the text keeps the old name, at_name_to_mid holds the new one.
-  static const subReply = r'''
+  static const subReply =
+      r'''
 {"rpid":9002,"oid":80433022,"type":1,"mid":1002,"root":9001,"parent":9001,"count":0,"rcount":0,"ctime":1760000500,"like":7,"action":0,
 "member":''' +
       memberB +
@@ -59,13 +62,18 @@ abstract final class CommentFixtures {
   static final plain = reply(rpid: 9003, member: memberB, message: '普通评论');
   static final pinned = reply(rpid: 9100, member: memberA, message: '置顶评论', extra: ',"location":"IP属地：北京"');
 
-  static String page(
-          {required List<String> replies, List<String> top = const [], required String cursor, String? control}) =>
+  static String page({
+    required List<String> replies,
+    List<String> top = const [],
+    required String cursor,
+    String? control,
+  }) =>
       '{"code":0,"message":"OK","ttl":1,"data":{"cursor":$cursor,"replies":[${replies.join(',')}],'
       '"top_replies":[${top.join(',')}]${control == null ? '' : ',"control":$control'}}}';
 
   /// The section's own write prompts, as the list and thread responses carry them; the texts are invented.
-  static const control = '{"input_disable":false,"root_input_text":"随便聊聊吧～","child_input_text":" 说说你的看法 ",'
+  static const control =
+      '{"input_disable":false,"root_input_text":"随便聊聊吧～","child_input_text":" 说说你的看法 ",'
       '"giveup_input_text":"下次再聊吧","screenshot_icon_state":1,"upload_picture_icon_state":1}';
 
   static const cursorMore =
@@ -117,26 +125,32 @@ void main() {
 
     final root = page.comments[0];
     expect(root.id, 9001);
-    expect([root.oid, root.mid, root.root, root.parent, root.ctime, root.likes], [80433022, 1001, 0, 0, 1760000000, 321]);
+    expect(
+      [root.oid, root.mid, root.root, root.parent, root.ctime, root.likes],
+      [80433022, 1001, 0, 0, 1760000000, 321],
+    );
     expect(root.replyCount, 10);
     expect(root.action, 1);
     expect(root.upLiked, isTrue);
     expect(root.isPinned, isFalse);
     expect(root.location, '广东');
     expect(
-        root.member,
-        const CommentMember(
-            mid: 1001,
-            name: '测试用户甲',
-            face: 'https://i0.hdslb.com/bfs/face/face-a.jpg',
-            level: 6,
-            isVip: true,
-            pendant: 'https://i0.hdslb.com/bfs/garb/item/pendant-a.png',
-            fanCardImage: 'https://i0.hdslb.com/bfs/garb/item/card-a.png',
-            fanCardNumber: '000095',
-            fanCardColor: '#f35543'));
-    expect(root.pictures,
-        const [CommentPicture(url: 'https://i0.hdslb.com/bfs/new_dyn/pic-1.jpg', width: 1080, height: 1920.5)]);
+      root.member,
+      const CommentMember(
+        mid: 1001,
+        name: '测试用户甲',
+        face: 'https://i0.hdslb.com/bfs/face/face-a.jpg',
+        level: 6,
+        isVip: true,
+        pendant: 'https://i0.hdslb.com/bfs/garb/item/pendant-a.png',
+        fanCardImage: 'https://i0.hdslb.com/bfs/garb/item/card-a.png',
+        fanCardNumber: '000095',
+        fanCardColor: '#f35543',
+      ),
+    );
+    expect(root.pictures, const [
+      CommentPicture(url: 'https://i0.hdslb.com/bfs/new_dyn/pic-1.jpg', width: 1080, height: 1920.5),
+    ]);
     expect(root.runs, const [
       RichRun.text('看'),
       RichRun.emote(token: '[doge]', url: 'https://i0.hdslb.com/bfs/emote/doge.png', size: 1),
@@ -193,8 +207,9 @@ void main() {
   });
 
   test('a vote with no title reads 投票, and with no vote the token stays text', () {
-    Comment decode(String content) => Comment.fromJson(jsonDecode(
-        '{"rpid":1,"member":{"mid":"1","uname":"甲"},"content":{"message":"投{vote:7}"$content}}'));
+    Comment decode(String content) => Comment.fromJson(
+      jsonDecode('{"rpid":1,"member":{"mid":"1","uname":"甲"},"content":{"message":"投{vote:7}"$content}}'),
+    );
     expect(decode(',"vote":{"id":7,"title":""}').runs, const [
       RichRun.text('投'),
       RichRun.link(title: '投票', url: 'https://t.bilibili.com/vote/h5/index?vote_id=7#/result'),
@@ -272,9 +287,11 @@ void main() {
 
   test('a thread reads its own child prompt', () async {
     final root = CommentFixtures.plain;
-    http.routes[threadPath] = (200,
-        '{"code":0,"data":{"page":{"num":1,"size":20,"count":1},"root":$root,"replies":[$root],'
-            '"control":${CommentFixtures.control}}}');
+    http.routes[threadPath] = (
+      200,
+      '{"code":0,"data":{"page":{"num":1,"size":20,"count":1},"root":$root,"replies":[$root],'
+          '"control":${CommentFixtures.control}}}',
+    );
     final page = await client.thread(aid: 1, root: 9003, page: 1, sort: CommentSort.time);
     expect(page.childPrompt, '说说你的看法');
     expect(page.copyWith(total: 2).childPrompt, '说说你的看法');
@@ -293,8 +310,10 @@ void main() {
 
   test('one broken comment does not fail the page', () async {
     const broken = '{"rpid":0,"content":{"message":"没有编号"}}';
-    http.routes[signedPath] =
-        (200, CommentFixtures.page(replies: [broken, CommentFixtures.plain], cursor: CommentFixtures.cursorEnd));
+    http.routes[signedPath] = (
+      200,
+      CommentFixtures.page(replies: [broken, CommentFixtures.plain], cursor: CommentFixtures.cursorEnd),
+    );
     final page = await client.comments(aid: 1, sort: CommentSort.hot);
     expect(page.comments.map((comment) => comment.rpid), [9003]);
   });
@@ -331,7 +350,9 @@ void main() {
     http.routes[signedPath] = (200, '{"code":-352,"message":"风控校验失败"}');
     http.routes[unsignedPath] = (200, '{"code":-352,"message":"风控校验失败"}');
     await expectLater(
-        client.comments(aid: 1, sort: CommentSort.hot), throwsA(const BiliError.api(code: -352, message: '风控校验失败')));
+      client.comments(aid: 1, sort: CommentSort.hot),
+      throwsA(const BiliError.api(code: -352, message: '风控校验失败')),
+    );
     expect(http.requestsTo(unsignedPath).length, 1);
   });
 
@@ -340,7 +361,9 @@ void main() {
       http.requests.clear();
       http.routes[signedPath] = (200, '{"code":$code,"message":"$message"}');
       await expectLater(
-          client.comments(aid: 1, sort: CommentSort.hot), throwsA(BiliError.api(code: code, message: message)));
+        client.comments(aid: 1, sort: CommentSort.hot),
+        throwsA(BiliError.api(code: code, message: message)),
+      );
       expect(http.requestsTo(unsignedPath), isEmpty);
     }
   });
@@ -353,8 +376,10 @@ void main() {
     expect(reply.rpid, 9003);
     var request = http.requestsTo(addPath).last;
     expect(request.method, 'POST');
-    expect(http.bodyText(request),
-        'csrf=T&message=%E5%9B%9E%E5%A4%8D%20%26%20%E5%86%85%E5%AE%B9&oid=80433022&parent=11&root=10&type=1');
+    expect(
+      http.bodyText(request),
+      'csrf=T&message=%E5%9B%9E%E5%A4%8D%20%26%20%E5%86%85%E5%AE%B9&oid=80433022&parent=11&root=10&type=1',
+    );
     expect(request.headers['Referer'], 'https://www.bilibili.com/video/av80433022');
 
     await client.postComment(aid: 80433022, message: '顶层');
@@ -371,8 +396,10 @@ void main() {
 
   test('postComment without login throws without sending', () async {
     final loggedOut = makeTestClient(http);
-    await expectLater(loggedOut.postComment(aid: 1, message: 'x'),
-        throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)));
+    await expectLater(
+      loggedOut.postComment(aid: 1, message: 'x'),
+      throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)),
+    );
     expect(http.requestsTo(addPath), isEmpty);
   });
 
@@ -398,11 +425,16 @@ void main() {
 
   test('a thread ends on the last page or an empty one', () async {
     final root = CommentFixtures.plain;
-    http.routes[threadPath] = (200, '{"code":0,"data":{"page":{"num":3,"size":20,"count":45},"root":$root,"replies":[]}}');
+    http.routes[threadPath] = (
+      200,
+      '{"code":0,"data":{"page":{"num":3,"size":20,"count":45},"root":$root,"replies":[]}}',
+    );
     final empty = await client.thread(aid: 1, root: 9003, page: 3, sort: CommentSort.time);
     expect(empty.isEnd, isTrue);
-    http.routes[threadPath] =
-        (200, '{"code":0,"data":{"page":{"num":3,"size":20,"count":45},"root":$root,"replies":[$root]}}');
+    http.routes[threadPath] = (
+      200,
+      '{"code":0,"data":{"page":{"num":3,"size":20,"count":45},"root":$root,"replies":[$root]}}',
+    );
     final last = await client.thread(aid: 1, root: 9003, page: 3, sort: CommentSort.time);
     expect(last.isEnd, isTrue);
     expect(last.replies.length, 1);
@@ -420,10 +452,14 @@ void main() {
     await client.hateComment(aid: 80433022, rpid: 9001, on: false);
     await client.deleteComment(aid: 80433022, rpid: 9001);
 
-    expect(http.requestsTo('/x/v2/reply/action').map(http.bodyText),
-        ['action=1&csrf=T&oid=80433022&rpid=9001&type=1', 'action=0&csrf=T&oid=80433022&rpid=9001&type=1']);
-    expect(http.requestsTo('/x/v2/reply/hate').map(http.bodyText),
-        ['action=1&csrf=T&oid=80433022&rpid=9001&type=1', 'action=0&csrf=T&oid=80433022&rpid=9001&type=1']);
+    expect(http.requestsTo('/x/v2/reply/action').map(http.bodyText), [
+      'action=1&csrf=T&oid=80433022&rpid=9001&type=1',
+      'action=0&csrf=T&oid=80433022&rpid=9001&type=1',
+    ]);
+    expect(http.requestsTo('/x/v2/reply/hate').map(http.bodyText), [
+      'action=1&csrf=T&oid=80433022&rpid=9001&type=1',
+      'action=0&csrf=T&oid=80433022&rpid=9001&type=1',
+    ]);
     expect(http.requestsTo('/x/v2/reply/del').map(http.bodyText), ['csrf=T&oid=80433022&rpid=9001&type=1']);
   });
 
@@ -431,8 +467,10 @@ void main() {
     const ok = '{"code":0,"message":"0","data":null}';
     http.routes[signedPath] = (200, CommentFixtures.lastPage);
     http.routes[threadPath] = (200, CommentFixtures.thread);
-    http.routes['POST $addPath'] =
-        (200, '{"code":0,"message":"0","data":{"success_action":0,"reply":${CommentFixtures.plain}}}');
+    http.routes['POST $addPath'] = (
+      200,
+      '{"code":0,"message":"0","data":{"success_action":0,"reply":${CommentFixtures.plain}}}',
+    );
     http.routes['POST /x/v2/reply/action'] = (200, ok);
     http.routes['POST /x/v2/reply/hate'] = (200, ok);
     http.routes['POST /x/v2/reply/del'] = (200, ok);
@@ -468,7 +506,10 @@ void main() {
       Emote(token: '[doge]', url: 'https://i0.hdslb.com/bfs/emote/doge.png', large: false),
       Emote(token: '[大笑]', url: 'https://i0.hdslb.com/bfs/emote/lol.png', large: true),
     ]);
-    expect(packages[1].emotes, const [Emote(token: '(⌒▽⌒)', url: '', large: false), Emote(token: 'orz', url: '', large: false)]);
+    expect(packages[1].emotes, const [
+      Emote(token: '(⌒▽⌒)', url: '', large: false),
+      Emote(token: 'orz', url: '', large: false),
+    ]);
     expect(packages[2].emotes, isEmpty);
     expect(packages[2].name, '');
   });

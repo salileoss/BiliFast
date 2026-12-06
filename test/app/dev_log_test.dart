@@ -33,7 +33,8 @@ void main() {
       forwarder = LogForwarder(
         logger: logger,
         discovery: discovery,
-        poster: (endpoint) => (body) async => posted.add((endpoint, utf8.decode(body))),
+        poster: (endpoint) =>
+            (body) async => posted.add((endpoint, utf8.decode(body))),
         initialTarget: '',
       );
     });
@@ -47,7 +48,8 @@ void main() {
       Future<LogForwarder> launch() async => LogForwarder(
         logger: logger,
         discovery: discovery,
-        poster: (endpoint) => (body) async => posted.add((endpoint, utf8.decode(body))),
+        poster: (endpoint) =>
+            (body) async => posted.add((endpoint, utf8.decode(body))),
         initialTarget: '',
         prefsPath: path,
         saved: await LogServerPrefs.read(path, logger),
@@ -117,24 +119,29 @@ void main() {
       forwarder.setEnabled(true);
       await forwarder.sink!.flushOnce();
       List<String> sent() => [
-            for (final (_, body) in posted)
-              for (final line in const LineSplitter().convert(body)) LogEvent.decode(line)!.msg,
-          ];
+        for (final (_, body) in posted)
+          for (final line in const LineSplitter().convert(body)) LogEvent.decode(line)!.msg,
+      ];
       expect(sent(), ['failed', 'log server on']);
 
       forwarder.setEnabled(false);
       logger.info(LogCategory.player, 'while off');
       forwarder.setEnabled(true);
       await forwarder.sink!.flushOnce();
-      expect(sent(), ['failed', 'log server on', 'while off', 'log server on'],
-          reason: 'the second sink sends only what the first never had');
+      expect(sent(), [
+        'failed',
+        'log server on',
+        'while off',
+        'log server on',
+      ], reason: 'the second sink sends only what the first never had');
     });
 
     test('the history keeps the newest 5,000 events', () {
       final history = MemorySink(capacity: LogForwarder.historyLimit);
       for (var index = 0; index < LogForwarder.historyLimit + 10; index++) {
-        history.receive(LogEvent(
-            t: 0, seq: index + 1, session: 's', level: LogLevel.info, cat: LogCategory.app, msg: 'e$index'));
+        history.receive(
+          LogEvent(t: 0, seq: index + 1, session: 's', level: LogLevel.info, cat: LogCategory.app, msg: 'e$index'),
+        );
       }
       expect(history.events, hasLength(LogForwarder.historyLimit));
       expect(history.events.first.msg, 'e10');
@@ -190,8 +197,12 @@ void main() {
       final logger = Logger(session: 'test');
       final sink = MemorySink();
       logger.add(sink);
-      CrashLog.report(StateError('bad cookie SESSDATA=abc123'), StackTrace.fromString('#0 main'),
-          source: 'platform', logger: logger);
+      CrashLog.report(
+        StateError('bad cookie SESSDATA=abc123'),
+        StackTrace.fromString('#0 main'),
+        source: 'platform',
+        logger: logger,
+      );
       final event = sink.events.single;
       expect((event.cat, event.level, event.msg), (LogCategory.app, LogLevel.error, 'crash'));
       expect(event.f['source'], const LogString('platform'));

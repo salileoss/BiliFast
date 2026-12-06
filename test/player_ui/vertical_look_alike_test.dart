@@ -42,9 +42,7 @@ void main() {
       'ugc_season': {'id': 1, 'title': '合集', 'sections': <Object>[]},
     })
     ..session.episodesAreParts = false
-    ..session.episodes = [
-      for (var i = 1; i <= 20; i++) Episode(bvid: 'BV$i', cid: i, title: '第$i集', current: i == 18),
-    ]
+    ..session.episodes = [for (var i = 1; i <= 20; i++) Episode(bvid: 'BV$i', cid: i, title: '第$i集', current: i == 18)]
     ..details = FakePageDetails(
       actions: FakeVideoActions(likeCount: 5064, coinCount: 813, favCount: 1946, shareCount: 122),
       uploader: const UploaderCard(
@@ -65,7 +63,9 @@ void main() {
     isOwn: false,
   );
 
-  testWidgets('118: the ▶, the time, the TV on the bar, the 合集 line and the danmaku where 118 has them', (tester) async {
+  testWidgets('118: the ▶, the time, the TV on the bar, the 合集 line and the danmaku where 118 has them', (
+    tester,
+  ) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);

@@ -1,7 +1,8 @@
 # A release on GitHub Actions: the unsigned IPA and source.json as a GitHub release, and, only when asked
 # (`testflight`), a signed build uploaded to TestFlight. KaiC installs dev builds from the Mac and rarely uses
-# TestFlight (2026-11-19), so it is opt-in but kept working. Free and queue-free on a public repo. The only workflow
-# (KaiC's call, 2026-10-18): tests run locally (scripts/gate.py). It runs only when dispatched.
+# TestFlight (2026-11-19), so it is opt-in but kept working. Free and queue-free on a public repo. One of two
+# workflows (KaiC's call, 2026-10-18: as few as possible); the other, check.yml, checks pull requests. Our own tests
+# run locally first (scripts/gate.py). It runs only when dispatched.
 #
 # Start it with `python scripts/testflight.py start`, never by hand: that hands main's
 # exact head to this workflow and checks the environment first.
@@ -58,7 +59,7 @@ env:
   ASC_APP_ID: "6823476667"
   # Must match pubspec.yaml's version. Build numbers count from 1 within each version: iOS needs them unique only
   # per version (the Swift app shipped 0.1.0 (1-8), the first Flutter builds 0.2.0 (100)).
-  BUILD_NAME: 1.5.0
+  BUILD_NAME: 1.6.0
   FLUTTER_VERSION: 3.47.7
   # Flutter 3.47.7 with Xcode 26.6 is the pair Kazumi has proven. The image keeps the
   # Xcode_26.6.app path across patch releases, so the build number is checked too.
@@ -418,11 +419,16 @@ jobs:
           fi
 
       # What this build changed, for the release page and the source. It rides the artifact because the release job
-      # checks nothing out; testflight.py refuses a release whose notes are still the last one's.
+      # checks nothing out; testflight.py refuses a release whose notes are still the last one's. Their shape, which
+      # testflight.py checks in full: `- ` lines for users, then at most one 感谢 line for the release page alone.
       - name: Take the release notes
         run: |
-          if ! grep -q '[^[:space:]]' docs/release-notes.md; then
-            echo "docs/release-notes.md is empty"
+          if ! grep -q '^- ' docs/release-notes.md; then
+            echo "docs/release-notes.md has no line saying what changed"
+            exit 1
+          fi
+          if grep -vE '^(- .*|感谢 .*|[[:space:]]*)$' docs/release-notes.md; then
+            echo "docs/release-notes.md holds something other than its lines and the one 感谢 line"
             exit 1
           fi
           cp docs/release-notes.md "$RUNNER_TEMP/release-notes.md"
@@ -468,6 +474,10 @@ jobs:
           fi
           size=$(stat -c %s "$1")
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # The update text shown inside SideStore, AltStore and the app: what changed, without the 感谢 line, whose
+          # names and issue numbers link only on the release page. Drawn as plain text there, so each line leads with a
+          # bullet where the page's markdown has its dash.
+          grep '^- ' ipa/release-notes.md | sed 's/^- /• /' > "$RUNNER_TEMP/app-notes.md"
           cat > "$RUNNER_TEMP/source.jq" <<'JQ'
           # The input is the sideload job's sideload-app.json; it crossed a job boundary, so it is checked first.
           def fail($why): error("source.json: \($why)");
@@ -518,7 +528,7 @@ jobs:
             --arg url "$repo/releases/download/v$BUILD_NAME-$BUILD_NUMBER/${1#ipa/}" \
             --argjson size "$size" \
             --arg icon "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/icon-1024.png" \
-            --arg website "$repo"             --rawfile notes ipa/release-notes.md \
+            --arg website "$repo"             --rawfile notes "$RUNNER_TEMP/app-notes.md" \
             -f "$RUNNER_TEMP/source.jq" ipa/sideload-app.json > "$RUNNER_TEMP/source.json"
           cat "$RUNNER_TEMP/source.json"
 
@@ -538,14 +548,11 @@ jobs:
             echo
             cat ipa/release-notes.md
             echo
-            echo "## 安装"
-            echo
           } > "$notes"
-          # The address in backticks: GitHub's autolinker would run a bare one on into the full-width comma after it.
+          # How to install lives in the README alone. Its heading's anchor is percent-encoded and ends the line:
+          # GitHub's autolinker runs a bare address on into any Chinese after it.
           cat >> "$notes" <<EOF
-          未签名的 IPA，用 SideStore、AltStore、Sideloadly 或 Feather 签名后安装。免费 Apple ID 的签名 7 天后过期，到期重签就行，数据不会丢。
-
-          SideStore、AltStore Classic 和 Feather 可以添加源 \`$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/source.json\`，之后新版本直接在里面更新。
+          安装方法见 [README]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY#-%E5%AE%89%E8%A3%85)
           EOF
           gh release create "v$BUILD_NAME-$BUILD_NUMBER" "$1" "$RUNNER_TEMP/source.json" \
             --repo "$GITHUB_REPOSITORY" \

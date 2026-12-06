@@ -3,8 +3,10 @@ import 'package:test/test.dart';
 
 void main() {
   test('full video URL with page', () {
-    expect(LinkParser.parse('https://www.bilibili.com/video/BV1GJ411x7h7?p=2&spm_id_from=333.1007'),
-        const VideoLink.bvid('BV1GJ411x7h7', page: 2));
+    expect(
+      LinkParser.parse('https://www.bilibili.com/video/BV1GJ411x7h7?p=2&spm_id_from=333.1007'),
+      const VideoLink.bvid('BV1GJ411x7h7', page: 2),
+    );
   });
 
   test('bare ids', () {

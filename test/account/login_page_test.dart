@@ -34,10 +34,12 @@ void main() {
       pageApi: FakePageApi(),
     );
     addTearDown(services.playback.dispose);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(services: services, child: child!),
-      home: const LoginPage(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(services: services, child: child!),
+        home: const LoginPage(),
+      ),
+    );
     await tester.pump();
     expect(find.text('登录'), findsOneWidget);
     expect(find.byType(QrLogin), findsNothing, reason: 'the QR login is only for a --real-account run');
@@ -158,12 +160,14 @@ void main() {
         final web = FakeWebCookies();
         final http = Canned.http();
         late AppEnvironment environment;
-        unawaited(AppEnvironment.load(
-          keychain: FakeKeychain(const NoStoredCookies()),
-          webCookies: web,
-          http: http,
-          logger: Logger(session: 'test'),
-        ).then((loaded) => environment = loaded));
+        unawaited(
+          AppEnvironment.load(
+            keychain: FakeKeychain(const NoStoredCookies()),
+            webCookies: web,
+            http: http,
+            logger: Logger(session: 'test'),
+          ).then((loaded) => environment = loaded),
+        );
         async.flushMicrotasks();
         final answers = <bool>[];
         final watcher = LoginWatcher(

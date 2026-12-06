@@ -166,7 +166,10 @@ class SpaceGlyphPainter extends CustomPainter {
   void _ip(Canvas canvas, double w, double h) {
     const s = SpaceTheme.tagIconStroke;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(s / 2, s / 2, w - s, h - s), const Radius.circular(SpaceTheme.tagIconRadius)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(s / 2, s / 2, w - s, h - s),
+        const Radius.circular(SpaceTheme.tagIconRadius),
+      ),
       _line(s),
     );
     final letter = _line(s * 1.15)..strokeCap = StrokeCap.butt;
@@ -229,10 +232,7 @@ class SpaceLevelBadge extends StatelessWidget {
       label: senior ? 'LV$clamped 硬核会员' : 'LV$clamped',
       child: CustomPaint(
         key: const ValueKey('space-level'),
-        size: Size(
-          SpaceTheme.levelWidth + (senior ? SpaceTheme.levelSeniorExtra : 0),
-          SpaceTheme.levelHeight,
-        ),
+        size: Size(SpaceTheme.levelWidth + (senior ? SpaceTheme.levelSeniorExtra : 0), SpaceTheme.levelHeight),
         painter: _LevelPainter(clamped, senior: senior),
       ),
     );
@@ -252,7 +252,10 @@ class _LevelPainter extends CustomPainter {
     final block = Paint()..color = SpaceTheme.levels[level];
     canvas
       ..drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, unit, 12 * unit, 8 * unit), corner), block)
-      ..drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(11 * unit, 0, size.width - 11 * unit, 9 * unit), corner), block);
+      ..drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(11 * unit, 0, size.width - 11 * unit, 9 * unit), corner),
+        block,
+      );
     final weight = 1.3 * unit;
     final ink = Paint()..color = SpaceTheme.levelInk;
     SegmentGlyph.draw(canvas, 'L', Rect.fromLTWH(1.3 * unit, 2.1 * unit, 3.5 * unit, 5.7 * unit), weight, ink);

@@ -22,9 +22,8 @@ void main() {
   });
 
   List<Map<String, Object>> lines() => [
-        for (final event in logs.events)
-          {'msg': event.msg, ...event.f.map((key, value) => MapEntry(key, value.toJson()))},
-      ];
+    for (final event in logs.events) {'msg': event.msg, ...event.f.map((key, value) => MapEntry(key, value.toJson()))},
+  ];
 
   test('each event is logged at once as turn <kind>, category ui, with the wall clock', () {
     recorder.presentation(Presentation.inline, Presentation.landscape, wide: false, waiting: true, drawn: true);

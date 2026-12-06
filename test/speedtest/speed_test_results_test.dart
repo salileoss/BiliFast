@@ -1,13 +1,16 @@
 import 'package:bilifast/speedtest/speed_test_results.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-PassResult pass(String variant, int quality,
-    {double? first,
-    List<double> taps = const [],
-    List<double> backs = const [],
-    int stalls = 0,
-    int rssMB = 0,
-    bool cold = false}) {
+PassResult pass(
+  String variant,
+  int quality, {
+  double? first,
+  List<double> taps = const [],
+  List<double> backs = const [],
+  int stalls = 0,
+  int rssMB = 0,
+  bool cold = false,
+}) {
   final result = PassResult(pass: 1, variant: variant, askedQuality: quality, bvid: 'BV1', seed: 1, cold: cold)
     ..firstFrameMs = first
     ..stalls = stalls
@@ -41,8 +44,11 @@ void main() {
       pass('B', 127, first: 1)..failed = true,
     ];
     final groups = GroupSummary.of(results);
-    expect(groups.map((group) => (group.variant, group.quality, group.passes)),
-        [('A', 127, 2), ('B', 127, 1), ('B', 120, 1)]);
+    expect(groups.map((group) => (group.variant, group.quality, group.passes)), [
+      ('A', 127, 2),
+      ('B', 127, 1),
+      ('B', 120, 1),
+    ]);
     final a = groups.first;
     expect(a.firstFrameMs, 1100);
     expect(a.seekMedianMs, 500);
@@ -74,9 +80,15 @@ void main() {
       pass('B', 127, taps: [5000], cold: true),
     ];
     final groups = GroupSummary.of(results);
-    expect(groups.map((group) => (group.variant, group.cold, group.seekMedianMs)),
-        [('A', true, 8000), ('A', false, 400), ('B', true, 5000), ('B', false, 300)]);
-    expect(GroupDelta.of(groups).map((delta) => (delta.base.cold, delta.other.cold, delta.seekMedianMs)),
-        [(true, true, -3000), (false, false, -100)]);
+    expect(groups.map((group) => (group.variant, group.cold, group.seekMedianMs)), [
+      ('A', true, 8000),
+      ('A', false, 400),
+      ('B', true, 5000),
+      ('B', false, 300),
+    ]);
+    expect(GroupDelta.of(groups).map((delta) => (delta.base.cold, delta.other.cold, delta.seekMedianMs)), [
+      (true, true, -3000),
+      (false, false, -100),
+    ]);
   });
 }

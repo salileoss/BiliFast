@@ -19,7 +19,6 @@ final _t0 = DateTime(2026, 11, 17, 20);
 
 const _viewer = LiveUser(uid: _viewerUid, name: '我自己');
 
-
 LivePlayInfo _playInfo({LiveStatus status = LiveStatus.live, int qn = 10000}) => LivePlayInfo(
   roomId: _realId,
   shortId: _shortId,
@@ -51,14 +50,8 @@ LiveUser _user(int uid) => LiveUser(uid: uid, name: '观众$uid');
 LiveChatMessage _message(String id, {int uid = 5, String? text, DateTime? time, LiveEmote? bigEmote}) =>
     LiveChatMessage(id: id, user: _user(uid), text: text ?? id, time: time ?? _t0, bigEmote: bigEmote);
 
-LiveSuperChat _superChat(int id, {required Duration start, required Duration end}) => LiveSuperChat(
-  id: id,
-  user: _user(id),
-  message: '留言$id',
-  price: 30,
-  start: _t0.add(start),
-  end: _t0.add(end),
-);
+LiveSuperChat _superChat(int id, {required Duration start, required Duration end}) =>
+    LiveSuperChat(id: id, user: _user(id), message: '留言$id', price: 30, start: _t0.add(start), end: _t0.add(end));
 
 final class _Room {
   _Room(
@@ -361,9 +354,7 @@ void main() {
       expect(room.model.like, throwsA(isA<LiveNotLoggedIn>()));
       final errors = <Object>[];
       room.model.send('hi').catchError((Object error) => errors.add(error));
-      room.model
-          .sendEmote(const LiveEmote(text: 'a', url: ''))
-          .catchError((Object error) => errors.add(error));
+      room.model.sendEmote(const LiveEmote(text: 'a', url: '')).catchError((Object error) => errors.add(error));
       room.model.setFollowing(true).catchError((Object error) => errors.add(error));
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 1));
@@ -832,7 +823,10 @@ void main() {
 
   test('dispose sends gathered taps, closes the socket and stops every timer', () {
     fakeAsync((async) {
-      final room = _Room(async, superChats: [_superChat(1, start: Duration.zero, end: const Duration(minutes: 1))]);
+      final room = _Room(
+        async,
+        superChats: [_superChat(1, start: Duration.zero, end: const Duration(minutes: 1))],
+      );
       room.start();
       room.model.like();
       room.model.setShown(false);

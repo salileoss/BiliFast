@@ -1,4 +1,4 @@
-import 'package:bili_core/api.dart' show Dash, VideoPage, VideoView;
+import 'package:bili_core/api.dart' show Dash, QualityOption, VideoPage, VideoView;
 import 'package:bilifast/device/orientation.dart';
 import 'package:bilifast/offline/fake_offline_library.dart';
 import 'package:bilifast/offline/offline_models.dart';
@@ -6,6 +6,7 @@ import 'package:bilifast/offline/offline_size.dart';
 import 'package:bilifast/offline/sheet/download_entries.dart';
 import 'package:bilifast/offline/sheet/download_mark.dart';
 import 'package:bilifast/offline/sheet/download_rows.dart';
+import 'package:bilifast/offline/sheet/quality_picker.dart';
 import 'package:bilifast/offline/sheet/sheet_art.dart';
 import 'package:bilifast/player_ui/panels/panel_controller.dart';
 import 'package:bilifast/shared/remote_image.dart';
@@ -272,6 +273,60 @@ void main() {
     expect((request.ownerMid, request.ownerName), (9, '问寒不留白'));
   });
 
+  testWidgets("pulled down by its list, it closes only when the drag began at the list's top", (tester) async {
+    final rig = await pumpSheetRig(tester, session: collectionVideo(playing: 4));
+    await expectPullAtTopOnly(
+      tester,
+      rig.panels,
+      PlayerPanel.download,
+      find.byKey(const ValueKey('download-list')),
+      down: 40,
+    );
+  });
+
+  testWidgets("画质's list pulled down closes it only when the drag began at the list's top", (tester) async {
+    tester.view
+      ..physicalSize = const Size(440, 956)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var dismissed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QualityPicker(
+          options: [for (var id = 1; id <= 20; id++) QualityOption(id: id, name: '画质$id')],
+          selected: 1,
+          sizes: const {},
+          onPick: (_) {},
+          dismissed: () => dismissed++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final sheet = find.byKey(const ValueKey('download-quality-sheet'));
+    final top = tester.getRect(sheet).top;
+    final list = tester.state<ScrollableState>(find.descendant(of: sheet, matching: find.byType(Scrollable))).position;
+    expect(list.maxScrollExtent, greaterThan(60));
+    list.jumpTo(60);
+    await tester.pump();
+    await tester.timedDrag(
+      find.byKey(const ValueKey('download-quality-4')),
+      const Offset(0, 450),
+      const Duration(milliseconds: 150),
+    );
+    await tester.pumpAndSettle();
+    expect(dismissed, 0, reason: 'a drag begun down the list moves no sheet');
+    expect(tester.getRect(sheet).top, top);
+    expect(list.pixels, 0);
+
+    await tester.timedDrag(
+      find.byKey(const ValueKey('download-quality-4')),
+      const Offset(0, 400),
+      const Duration(milliseconds: 270),
+    );
+    await tester.pumpAndSettle();
+    expect(dismissed, 1);
+  });
+
   group("a 合集 episode's place", () {
     Map<String, Object?> episode(int n) => {
       'aid': 800 + n,
@@ -296,8 +351,16 @@ void main() {
           'id': 4001,
           'title': '星铁',
           'sections': [
-            {'id': 1, 'title': '上', 'episodes': [episode(0), episode(1)]},
-            {'id': 2, 'title': '下', 'episodes': [episode(2), episode(3), episode(4)]},
+            {
+              'id': 1,
+              'title': '上',
+              'episodes': [episode(0), episode(1)],
+            },
+            {
+              'id': 2,
+              'title': '下',
+              'episodes': [episode(2), episode(3), episode(4)],
+            },
           ],
         },
       })
@@ -312,11 +375,10 @@ void main() {
         inParts: false,
       );
       final entries = downloadEntries(session);
-      expect([for (final entry in entries) (entry.cid, entry.request.collection?.index)], [
-        (702, 2),
-        (703, 3),
-        (704, 4),
-      ]);
+      expect(
+        [for (final entry in entries) (entry.cid, entry.request.collection?.index)],
+        [(702, 2), (703, 3), (704, 4)],
+      );
     });
 
     test("is a multi-part episode's for each of its parts", () {
@@ -329,10 +391,10 @@ void main() {
         pages[0],
         inParts: true,
       );
-      expect([for (final entry in downloadEntries(session)) (entry.cid, entry.request.collection?.index)], [
-        (701, 1),
-        (711, 1),
-      ]);
+      expect(
+        [for (final entry in downloadEntries(session)) (entry.cid, entry.request.collection?.index)],
+        [(701, 1), (711, 1)],
+      );
     });
   });
 

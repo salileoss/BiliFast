@@ -15,8 +15,8 @@ and checks the signed one, which makes it the check after a change to signing. -
 It refuses unless the local gate passed on that commit (scripts/gate.py), nothing else is building,
 and the `testflight` environment (the build number asks App Store Connect) is locked to main with its
 secrets in place. The release's 更新内容 is docs/release-notes.md, so a release is refused while
-that file is still the last shipped one's. Each release also keeps a dated copy of CLAUDE.md under
-local/.
+that file is still the last shipped one's, or isn't in its shape (notes_problems). Each release also
+keeps a dated copy of CLAUDE.md under local/.
 
 There is no watch command: polling GitHub tripped its rate limit on 2026-10-17. Start, then run
 `status` once, about 10 minutes later, or 20 with --testflight (green once Apple has processed it).
@@ -80,6 +80,43 @@ def blob(sha: str, path: str) -> str:
     result = subprocess.run(["git", "rev-parse", "--verify", "-q", f"{sha}:{path}"],
                             capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else ""
+
+
+THANKS = "感谢 "
+CREDIT = re.compile(r"#\d|@[A-Za-z0-9]")
+
+
+def notes_problems(text: str) -> list[str]:
+    """What is wrong with docs/release-notes.md's shape; empty when nothing is.
+
+    Lines starting `- ` say what a user notices: they are the release's 更新内容 and the update text
+    the source shows inside SideStore, AltStore and the app. After them, optionally, one blank line and
+    one line starting `感谢 ` naming who reported or contributed (@name, #issue): it shows on the
+    release page only, the one place those link.
+    """
+    lines = text.rstrip().splitlines()
+    if not any(line.strip() for line in lines):
+        return [f"{NOTES} is empty"]
+    problems = []
+    thanks = [i for i, line in enumerate(lines) if line.startswith(THANKS)]
+    changes = lines[:thanks[0]] if thanks else lines
+    if thanks:
+        if len(thanks) > 1 or thanks[0] != len(lines) - 1:
+            problems.append("the 感谢 line is one line, and the last")
+        if len(changes) < 2 or changes[-1].strip() or not changes[-2].strip():
+            problems.append("exactly one blank line goes between the `- ` lines and the 感谢 line")
+        if not CREDIT.search(lines[thanks[0]]):
+            problems.append("the 感谢 line names nobody (@name) and no issue (#n)")
+        while changes and not changes[-1].strip():
+            changes = changes[:-1]
+    if not changes:
+        problems.append("no `- ` line says what changed")
+    for number, line in enumerate(changes, 1):
+        if not re.match(r"- \S", line):
+            problems.append(f"line {number} isn't a `- ` line: {line[:30]!r}")
+        elif CREDIT.search(line):
+            problems.append(f"line {number} names an issue or a person: those go in the 感谢 line")
+    return problems
 
 
 def keep_project_notes(sha: str) -> None:
@@ -214,6 +251,11 @@ def cmd_start(argv: list[str]) -> int:
     gated = GATE_STAMP.read_text(encoding="utf-8").strip() if GATE_STAMP.exists() else ""
     if gated != sha:
         print(f"The local gate hasn't passed on {sha[:8]}: run `python scripts/gate.py` on that commit.")
+        return 1
+
+    wrong = notes_problems(git("show", f"{sha}:{NOTES}"))
+    if wrong:
+        print(f"{NOTES} isn't in the release's shape:\n" + "\n".join(f"  - {p}" for p in wrong))
         return 1
 
     recent = runs()

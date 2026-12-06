@@ -143,12 +143,7 @@ class _PortraitControlsState extends State<PortraitControls> {
   Widget _topRow() {
     return Row(
       children: [
-        ChromeTap(
-          key: const ValueKey('video-back'),
-          label: '返回',
-          onTap: _tap(_ui.onBack),
-          child: const BackGlyph(),
-        ),
+        ChromeTap(key: const ValueKey('video-back'), label: '返回', onTap: _tap(_ui.onBack), child: const BackGlyph()),
         const Spacer(),
         ChromeTap(
           key: const ValueKey('portrait-more'),
@@ -214,10 +209,7 @@ class _PortraitControlsState extends State<PortraitControls> {
               key: const ValueKey('portrait-fullscreen'),
               label: '全屏',
               onTap: _tap(_ui.orientation.enterLandscape),
-              child: const CustomPaint(
-                size: Size.square(BiliMetrics.fullScreenGlyph),
-                painter: FullScreenPainter(),
-              ),
+              child: const CustomPaint(size: Size.square(BiliMetrics.fullScreenGlyph), painter: FullScreenPainter()),
             ),
           ),
       ],
@@ -295,7 +287,10 @@ class _ChromeTapState extends State<ChromeTap> {
   @override
   Widget build(BuildContext context) {
     final child = widget.square
-        ? SizedBox.square(dimension: BiliMetrics.chromeButton, child: Center(child: widget.child))
+        ? SizedBox.square(
+            dimension: BiliMetrics.chromeButton,
+            child: Center(child: widget.child),
+          )
         : widget.child;
     // excludeSemantics drops the detector's own tap action, so the node carries it: VoiceOver, Voice Control and
     // the Windows test driver press buttons through it.
@@ -402,11 +397,7 @@ class MoreDots extends StatelessWidget {
       ),
       child: SizedBox.square(dimension: dot),
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: gap,
-      children: [circle, circle, circle],
-    );
+    return Column(mainAxisSize: MainAxisSize.min, spacing: gap, children: [circle, circle, circle]);
   }
 }
 
@@ -581,10 +572,7 @@ class PlayPausePainter extends CustomPainter {
   /// Pulls the outline in by half the rounding stroke so the glyph keeps its measured size.
   static List<Offset> _inset(List<Offset> points, Size size) {
     const half = BiliMetrics.playGlyphRounding / 2;
-    return [
-      for (final p in points)
-        Offset(p.dx.clamp(half, size.width - half), p.dy.clamp(half, size.height - half)),
-    ];
+    return [for (final p in points) Offset(p.dx.clamp(half, size.width - half), p.dy.clamp(half, size.height - half))];
   }
 
   @override

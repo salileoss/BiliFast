@@ -238,10 +238,10 @@ class _ChipNameState extends State<ChipName> with SingleTickerProviderStateMixin
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) => LinearGradient(
                 colors: [
-                  moving ? const Color(0x00000000) : const Color(0xFF000000),
-                  const Color(0xFF000000),
-                  const Color(0xFF000000),
-                  const Color(0x00000000),
+                  moving ? BiliColors.clear : BiliColors.maskKeep,
+                  BiliColors.maskKeep,
+                  BiliColors.maskKeep,
+                  BiliColors.clear,
                 ],
                 stops: [0, IntroListTheme.chipFade / bounds.width, 1 - IntroListTheme.chipFade / bounds.width, 1],
               ).createShader(bounds),

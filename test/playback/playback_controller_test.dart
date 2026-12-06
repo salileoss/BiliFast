@@ -187,8 +187,10 @@ void main() {
     expect(memory.hev1LabelsHoldHEV1, isTrue);
 
     await controller.setMode(PlaybackMode.direct);
-    expect(engine.prepared.map((request) => (request.mode, request.choice.video.codecid)),
-        [(PlaybackMode.btr, 12), (PlaybackMode.direct, 7)]);
+    expect(engine.prepared.map((request) => (request.mode, request.choice.video.codecid)), [
+      (PlaybackMode.btr, 12),
+      (PlaybackMode.direct, 7),
+    ]);
     expect(http.to(Canned.playUrlPath), hasLength(1));
     controller.dispose();
   });
@@ -318,8 +320,10 @@ void main() {
     await settle();
 
     expect(http.to(Canned.playUrlPath), hasLength(2));
-    expect(engine.replaced.map((entry) => (entry.token, entry.track)),
-        [('tok1', TrackKind.video), ('tok1', TrackKind.audio)]);
+    expect(engine.replaced.map((entry) => (entry.token, entry.track)), [
+      ('tok1', TrackKind.video),
+      ('tok1', TrackKind.audio),
+    ]);
     expect(engine.replaced.first.primary, contains('upsig=fresh'));
     expect(engine.replaced.first.backups.single, contains('mirrorali'));
     expect(loads(), 1, reason: 'BTR keeps playing on new URLs');
@@ -376,8 +380,11 @@ void main() {
     final controller = make();
     await controller.open(bv);
     player.emit(const StatusChanged(PlayerStatus.buffering));
-    expect(timers.active.where((timer) => timer.delay == const Duration(milliseconds: 750)), isEmpty,
-        reason: 'waiting before the first frame is startup');
+    expect(
+      timers.active.where((timer) => timer.delay == const Duration(milliseconds: 750)),
+      isEmpty,
+      reason: 'waiting before the first frame is startup',
+    );
 
     player.emit(const StatusChanged(PlayerStatus.playing));
     player.emit(const StatusChanged(PlayerStatus.buffering));
@@ -403,8 +410,11 @@ void main() {
 
     controller.userSeeked(60);
     player.emit(const StatusChanged(PlayerStatus.buffering));
-    expect(timers.active.where((timer) => timer.delay == const Duration(milliseconds: 750)), isEmpty,
-        reason: 'the wait of a timed seek is not a stall');
+    expect(
+      timers.active.where((timer) => timer.delay == const Duration(milliseconds: 750)),
+      isEmpty,
+      reason: 'the wait of a timed seek is not a stall',
+    );
     time.advance(400);
     player.emit(const StatusChanged(PlayerStatus.playing));
     expect(controller.stats.value.lastSeekMs, 400);
@@ -477,8 +487,9 @@ void main() {
     expect(player.calls.where((call) => call.startsWith('pip auto')), ['pip auto false']);
     controller.setAutoPictureInPicture(true);
     await settle();
-    expect(player.calls.where((call) => call.startsWith('pip auto')), ['pip auto false'],
-        reason: 'the player hears it at the next play');
+    expect(player.calls.where((call) => call.startsWith('pip auto')), [
+      'pip auto false',
+    ], reason: 'the player hears it at the next play');
     player.emit(const StatusChanged(PlayerStatus.paused));
     player.emit(const StatusChanged(PlayerStatus.playing));
     await settle();
@@ -583,8 +594,9 @@ void main() {
     http.routes[Canned.playUrlPath] = (
       200,
       Canned.playUrl(tag: 'fresh').replaceFirst(
-          '"accept_quality":[126,125,120,80],"accept_description":["杜比视界","真彩 HDR","超清 4K","高清 1080P"]',
-          '"accept_quality":[120,80],"accept_description":["超清 4K","高清 1080P"]'),
+        '"accept_quality":[126,125,120,80],"accept_description":["杜比视界","真彩 HDR","超清 4K","高清 1080P"]',
+        '"accept_quality":[120,80],"accept_description":["超清 4K","高清 1080P"]',
+      ),
     );
     timers.activeWith(const Duration(seconds: 700))!.fire();
     await settle();
@@ -669,8 +681,9 @@ void main() {
     test('a BTR source hears the playhead about four times a second, with the buffer ahead and the state', () async {
       final controller = make();
       await controller.open(bv);
-      expect(engine.playheads.map((update) => (update.token, update.seconds)), [('tok1', 0.0)],
-          reason: 'the load position, at once');
+      expect(engine.playheads.map((update) => (update.token, update.seconds)), [
+        ('tok1', 0.0),
+      ], reason: 'the load position, at once');
       expect(engine.buffers, isEmpty);
 
       player.emit(const StatusChanged(PlayerStatus.playing));
@@ -780,13 +793,19 @@ void main() {
     expect(http.to(Canned.playUrlPath), hasLength(2), reason: 'fresh URLs first');
     engine.fatalController.add(const FatalReport(token: 'tok1', message: 'pipelined request'));
     await settle();
-    expect(http.to(Canned.playUrlPath), hasLength(2), reason: 'a failure during the refresh says nothing of the new URLs');
+    expect(
+      http.to(Canned.playUrlPath),
+      hasLength(2),
+      reason: 'a failure during the refresh says nothing of the new URLs',
+    );
     expect(controller.fellBack, isFalse);
 
     gate.complete();
     await settle();
-    expect(engine.replaced.map((entry) => (entry.token, entry.track)),
-        [('tok1', TrackKind.video), ('tok1', TrackKind.audio)]);
+    expect(engine.replaced.map((entry) => (entry.token, entry.track)), [
+      ('tok1', TrackKind.video),
+      ('tok1', TrackKind.audio),
+    ]);
     expect(engine.replaced.first.primary, contains('upsig=fresh'));
     expect(loads(), 1, reason: 'BTR keeps playing on the new URLs');
 
@@ -827,17 +846,20 @@ void main() {
     controller.dispose();
   });
 
-  test('a video whose signed view was refused is not asked again when another part or a reopen hands its view', () async {
-    http.routes[Canned.signedViewPath] = (500, '');
-    final controller = make();
-    await controller.open(bv);
-    final view = controller.video!;
-    expect(controller.detail, isNull);
-    await controller.openVideo(view.bvid, view: view);
-    await settle();
-    expect(http.to(Canned.signedViewPath), hasLength(1), reason: 'only the refused resolve');
-    controller.dispose();
-  });
+  test(
+    'a video whose signed view was refused is not asked again when another part or a reopen hands its view',
+    () async {
+      http.routes[Canned.signedViewPath] = (500, '');
+      final controller = make();
+      await controller.open(bv);
+      final view = controller.video!;
+      expect(controller.detail, isNull);
+      await controller.openVideo(view.bvid, view: view);
+      await settle();
+      expect(http.to(Canned.signedViewPath), hasLength(1), reason: 'only the refused resolve');
+      controller.dispose();
+    },
+  );
 
   test('a BV link whose signed view times out fails as a network error, without asking the unsigned view', () async {
     http.errors[Canned.signedViewPath] = TimeoutException('no answer');
@@ -853,7 +875,7 @@ void main() {
     http.routes[Canned.signedViewPath] = (
       200,
       '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"番剧","owner":{"mid":1,"name":"UP"},'
-          '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages":[{"cid":1,"page":1,"part":"","duration":1420}]}}'
+          '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages":[{"cid":1,"page":1,"part":"","duration":1420}]}}',
     );
     final controller = make();
     await controller.open(bv);
@@ -878,8 +900,11 @@ void main() {
     await controller.open('av80433022');
     await settle();
     expect(http.to(Canned.viewPath).single.url.queryParameters['aid'], '80433022');
-    expect(http.to(Canned.signedViewPath).single.url.queryParameters['bvid'], 'BV1GJ411x7h7',
-        reason: 'only for the detail, once the unsigned view resolved it');
+    expect(
+      http.to(Canned.signedViewPath).single.url.queryParameters['bvid'],
+      'BV1GJ411x7h7',
+      reason: 'only for the detail, once the unsigned view resolved it',
+    );
 
     http.routes[Canned.viewPath] = (412, '');
     http.routes['/x/frontend/finger/spi'] = (200, '{"code":0,"message":"ok","data":{"b_3":"B3","b_4":"B4"}}');
@@ -926,20 +951,33 @@ void main() {
     });
 
     test('takes the preferred codec at the highest quality not above the ceiling', () {
-      final choice = PlaybackController.choose(dash,
-          quality: 120, codecOrder: CodecMemory.fallbackOrder, excluded: const {})!;
+      final choice = PlaybackController.choose(
+        dash,
+        quality: 120,
+        codecOrder: CodecMemory.fallbackOrder,
+        excluded: const {},
+      )!;
       expect((choice.video.id, choice.video.codecid), (120, 12));
     });
 
     test('leaves out excluded codec kinds and then unknown ones', () {
-      final choice = PlaybackController.choose(dash,
-          quality: 120, codecOrder: CodecMemory.fallbackOrder, excluded: const {'hevc'})!;
+      final choice = PlaybackController.choose(
+        dash,
+        quality: 120,
+        codecOrder: CodecMemory.fallbackOrder,
+        excluded: const {'hevc'},
+      )!;
       expect((choice.video.id, choice.video.codecid), (120, 7));
     });
 
     test('skips hev1 labels when direct mode cannot rename them', () {
-      final choice = PlaybackController.choose(dash,
-          quality: 120, codecOrder: CodecMemory.fallbackOrder, excluded: const {}, skipHEV1: true)!;
+      final choice = PlaybackController.choose(
+        dash,
+        quality: 120,
+        codecOrder: CodecMemory.fallbackOrder,
+        excluded: const {},
+        skipHEV1: true,
+      )!;
       expect(choice.video.codecid, 7);
     });
 
@@ -991,40 +1029,42 @@ void main() {
       controller.dispose();
     });
 
-    test('replay releases the source before the new engine starts, then plays from 0 s off the answer in hand',
-        () async {
-      final next = FakeEngine();
-      final controller = make();
-      await controller.open(bv);
-      time.advance(500);
-      player.emit(const StatusChanged(PlayerStatus.playing));
-      emitAfterSettle(42);
+    test(
+      'replay releases the source before the new engine starts, then plays from 0 s off the answer in hand',
+      () async {
+        final next = FakeEngine();
+        final controller = make();
+        await controller.open(bv);
+        time.advance(500);
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        emitAfterSettle(42);
 
-      final releasedAtStart = <String>[];
-      await controller.replay(
-        engine: () async {
-          releasedAtStart.addAll(engine.released);
-          return next;
-        },
-        quality: 80,
-      );
-      expect(releasedAtStart, ['tok1'], reason: 'the old source stops downloading first');
-      expect(engine.disposed, isTrue);
-      expect(controller.engine, same(next));
-      expect(controller.selectedQuality, 80);
-      expect(next.prepared.single.choice.video.id, 80);
-      expect(next.prepared.single.startSeconds, 0);
-      expect(player.loaded!.startSeconds, 0);
-      expect(http.to(Canned.playUrlPath), hasLength(1), reason: 'no new playurl call while the URLs are fresh');
-      final replay = logs.events.lastWhere((event) => event.msg == 'replay');
-      expect(replay.f['quality'], const LogInt(80));
-      expect(replay.f['engineReplaced'], const LogBool(true));
+        final releasedAtStart = <String>[];
+        await controller.replay(
+          engine: () async {
+            releasedAtStart.addAll(engine.released);
+            return next;
+          },
+          quality: 80,
+        );
+        expect(releasedAtStart, ['tok1'], reason: 'the old source stops downloading first');
+        expect(engine.disposed, isTrue);
+        expect(controller.engine, same(next));
+        expect(controller.selectedQuality, 80);
+        expect(next.prepared.single.choice.video.id, 80);
+        expect(next.prepared.single.startSeconds, 0);
+        expect(player.loaded!.startSeconds, 0);
+        expect(http.to(Canned.playUrlPath), hasLength(1), reason: 'no new playurl call while the URLs are fresh');
+        final replay = logs.events.lastWhere((event) => event.msg == 'replay');
+        expect(replay.f['quality'], const LogInt(80));
+        expect(replay.f['engineReplaced'], const LogBool(true));
 
-      time.advance(700);
-      player.emit(const StatusChanged(PlayerStatus.playing));
-      expect(controller.stats.value.firstFrameMs, 700, reason: 'timed from the replay');
-      controller.dispose();
-    });
+        time.advance(700);
+        player.emit(const StatusChanged(PlayerStatus.playing));
+        expect(controller.stats.value.firstFrameMs, 700, reason: 'timed from the replay');
+        controller.dispose();
+      },
+    );
 
     test('replay in another mode prepares once, in that mode, without setMode\'s reload', () async {
       final controller = make();

@@ -22,7 +22,14 @@ final class _Host extends PlayerHostApi {
   Future<bool> pictureInPictureSupported() async => true;
 
   @override
-  Future<void> load(int playerId, String url, Map<String, String> headers, double startSeconds, bool autoplay) async {
+  Future<void> load(
+    int playerId,
+    String url,
+    Map<String, String> headers,
+    double startSeconds,
+    bool autoplay,
+    bool holdFrame,
+  ) async {
     calls.add('load $playerId');
     await holdLoad?.future;
   }
@@ -72,13 +79,15 @@ void main() {
     });
 
     test('now playing hands over every field, and null takes it off', () async {
-      await player.setNowPlaying(const NowPlayingInfo(
-        title: '【4K】城市夜景',
-        artist: '某UP主',
-        artworkPath: '/caches/images/cover.jpg',
-        hasPrevious: true,
-        hasNext: false,
-      ));
+      await player.setNowPlaying(
+        const NowPlayingInfo(
+          title: '【4K】城市夜景',
+          artist: '某UP主',
+          artworkPath: '/caches/images/cover.jpg',
+          hasPrevious: true,
+          hasNext: false,
+        ),
+      );
       await player.setNowPlaying(const NowPlayingInfo(title: '第二个', artist: 'UP'));
       await player.setNowPlaying(null);
 
@@ -115,8 +124,10 @@ void main() {
         for (final command in NativeRemoteCommand.values) command.name,
       ]);
       expect(commands.firstWhere((event) => event.kind == RemoteCommandKind.seek).seconds, 93.5);
-      expect(commands.where((event) => event.kind != RemoteCommandKind.seek).map((event) => event.seconds),
-          everyElement(isNull));
+      expect(
+        commands.where((event) => event.kind != RemoteCommandKind.seek).map((event) => event.seconds),
+        everyElement(isNull),
+      );
     });
 
     test('an interruption arrives as it began and as it ended, with the hint to resume', () async {

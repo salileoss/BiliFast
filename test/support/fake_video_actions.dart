@@ -139,17 +139,14 @@ class FakeVideoActions extends ChangeNotifier implements VideoActions {
 
 /// [FavouriteFolders] over a settable list, recording calls.
 class FakeFavouriteFolders extends ChangeNotifier implements FavouriteFolders {
-  FakeFavouriteFolders({
-    List<FavFolder>? folders,
-    Set<int>? ticked,
-    this.loading = false,
-    this.error,
-  })  : folders = folders ??
-            const [
-              FavFolder(id: 11, title: '默认收藏夹', count: 0, isPrivate: false, contains: false, isDefault: true),
-              FavFolder(id: 12, title: '二乃', count: 8, isPrivate: true, contains: false, isDefault: false),
-            ],
-        ticked = ticked ?? {};
+  FakeFavouriteFolders({List<FavFolder>? folders, Set<int>? ticked, this.loading = false, this.error})
+    : folders =
+          folders ??
+          const [
+            FavFolder(id: 11, title: '默认收藏夹', count: 0, isPrivate: false, contains: false, isDefault: true),
+            FavFolder(id: 12, title: '二乃', count: 8, isPrivate: true, contains: false, isDefault: false),
+          ],
+      ticked = ticked ?? {};
 
   final calls = <String>[];
 

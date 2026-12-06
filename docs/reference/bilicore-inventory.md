@@ -1,4 +1,4 @@
-# BiliCore inventory (`D:\Repos\Apps\BiliNative\ios\Packages\BiliCore`) for the Dart port
+# BiliCore inventory (`BiliNative\ios\Packages\BiliCore`) for the Dart port
 
 Snapshot of BiliNative `main` at `a956b99` (2026-10-17), read-only. File tables give file names inside the folder named in their heading. Line counts come from `wc -l`, test counts from `grep -c 'func test'`.
 
@@ -6,7 +6,7 @@ Snapshot of BiliNative `main` at `a956b99` (2026-10-17), read-only. File tables 
 
 ## 1. Package layout
 
-**`D:\Repos\Apps\BiliNative\ios\Packages\BiliCore\Package.swift`**
+**`BiliNative\ios\Packages\BiliCore\Package.swift`**
 - `swift-tools-version:6.0`, `swiftLanguageModes: [.v5]`, platforms `.iOS("26.0")` and `.macOS("15.0")`. No third-party dependencies.
 - Products:
   - library `BiliCore`, made of targets `BiliShared, DevLog, BiliAPI, DashHLS, Ripper, LocalHTTP, AppLogic, Danmaku`.
@@ -67,7 +67,7 @@ Tests total 8,247 lines and 546 tests. Per-file detail is in section 7.
 ## 3. Every Bilibili HTTP endpoint the package calls
 
 ### How requests are built
-All in `D:\Repos\Apps\BiliNative\ios\Packages\BiliCore\Sources\BiliAPI\BiliClient.swift`.
+All in `BiliNative\ios\Packages\BiliCore\Sources\BiliAPI\BiliClient.swift`.
 
 - **Hosts**:
   - `api = https://api.bilibili.com`
@@ -144,7 +144,7 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
 | app `/x/v2/view/dislike` (不喜欢) | POST, cookie-less | `aid`, `dislike` (**`"0"` when dislike on, `"1"` to take it back**), `access_key` + appkey/ts/sign | A | `dislike(aid:on:accessToken:signer:)` | none |
 
 **Not in the package:**
-- Web login: `D:\Repos\Apps\BiliNative\ios\Sources\App\Account\LoginView.swift` loads `https://passport.bilibili.com/login` in a WKWebView and copies the bilibili.com cookies once `SESSDATA` appears. There is no QR-web-login API call.
+- Web login: `BiliNative\ios\Sources\App\Account\LoginView.swift` loads `https://passport.bilibili.com/login` in a WKWebView and copies the bilibili.com cookies once `SESSDATA` appears. There is no QR-web-login API call.
 - No separate 合集/season endpoint (it comes from `ugc_season` in `wbi/view`), no search, no buvid activation call beyond spi.
 
 **Related public types** (`TrackSelector.swift`):
@@ -155,7 +155,7 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
 
 ---
 
-## 4. The BTR engine (`D:\Repos\Apps\BiliNative\ios\Packages\BiliCore\Sources\Ripper\`)
+## 4. The BTR engine (`BiliNative\ios\Packages\BiliCore\Sources\Ripper\`)
 
 ### Transport
 - `Transport.swift` defines `protocol RangeTransport`:
@@ -367,12 +367,12 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
 - `HTTPRequestParser`: 16 KiB header cap; lowercased header names; path without the query.
 
 **App side** (not in the package)
-- `D:\Repos\Apps\BiliNative\ios\Sources\App\Playback\LocalServer.swift`
+- `BiliNative\ios\Sources\App\Playback\LocalServer.swift`
   - NWListener bound to `127.0.0.1` on port `.any`, so the OS picks an ephemeral port. URLs are `http://127.0.0.1:<port>/<token>/<name>`.
   - One request per connection, `Connection: close`.
   - A client close cancels the responder task, which drops the stream and cancels the engine read.
   - `answers()` probes over loopback, because iOS can take a suspended app's socket silently.
-- `D:\Repos\Apps\BiliNative\ios\Sources\App\Playback\PlaybackBuilder.swift`
+- `BiliNative\ios\Sources\App\Playback\PlaybackBuilder.swift`
   - File names: `master.m3u8`, `v.m3u8`, `a.m3u8`, `v.mp4`, `a.mp4`.
   - `ripperAssets` maps `v.mp4`/`a.mp4` to `MediaResource(totalSize, prefix: patched headers) { range in session.read(.video/.audio, range) }`.
   - The playlist `EXT-X-BYTERANGE`s are the SIDX segment ranges, so each AVPlayer segment request is one `RipperSession.read(track, range)`, which the engine splits into pieces.
@@ -411,7 +411,7 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
   - Events are removed after a successful post; `onAcknowledged(session, seq)` reports the watermark.
 - `AckStore` writes `ack.json`. `ReplayPlanner.unsent` resends unconfirmed events from session files, newest first, and `prepend`s them ahead of live events.
 
-**PC protocol** (`D:\Repos\Apps\BiliNative\tools\logserver.py`, run with `uv run`)
+**PC protocol** (`BiliNative\tools\logserver.py`, run with `uv run`)
 - `ThreadingHTTPServer` on `0.0.0.0:47321` (`--port`).
 - `POST /logs`: body split on `"\n"`, each line JSON (an unparsable line becomes a warn event). Reply `200 ok`, `Connection: close`.
 - `GET /health` → `ok`.
@@ -419,7 +419,7 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
 - Bonjour (`zeroconf`): type `_bilinative-log._tcp.local.`, name `BiliNative log on <hostname>`, property `path=/logs`. `--no-bonjour` and `--quiet` turn these off.
 
 **App side**
-- `D:\Repos\Apps\BiliNative\ios\Sources\App\DevTools\LogPoster.swift` sends one NWConnection per batch: `POST /logs HTTP/1.1`, `Host: bilinative-log`, `Content-Type: application/x-ndjson`, `Connection: close`. Connect timeout 3 s, whole exchange 10 s, success requires `" 200 "` in the status line.
+- `BiliNative\ios\Sources\App\DevTools\LogPoster.swift` sends one NWConnection per batch: `POST /logs HTTP/1.1`, `Host: bilinative-log`, `Content-Type: application/x-ndjson`, `Connection: close`. Connect timeout 3 s, whole exchange 10 s, success requires `" 200 "` in the status line.
 - The target is a Bonjour service name (`LogServerDiscovery.swift`, NWBrowser) or a manual `IP:port` (default port 47321).
 - `DevLogSetup.swift` wires it up and replays the backlog.
 
@@ -431,7 +431,7 @@ Signing column: **W** = WBI w_rid, **C** = csrf (bili_jct) form, **A** = app key
 
 ---
 
-## 7. Tests (`D:\Repos\Apps\BiliNative\ios\Packages\BiliCore\Tests\`)
+## 7. Tests (`BiliNative\ios\Packages\BiliCore\Tests\`)
 
 8,247 lines and 546 tests in total. Format per file: lines / tests.
 
@@ -522,7 +522,7 @@ Other test files also carry inline JSON.
 
 ---
 
-## 9. AppLogic (`D:\Repos\Apps\BiliNative\ios\Packages\BiliCore\Sources\AppLogic\`)
+## 9. AppLogic (`BiliNative\ios\Packages\BiliCore\Sources\AppLogic\`)
 
 - **QualityRules.swift**: `needsVip(qn) = qn >= 112`. `auto(offered:isVip:)` returns the highest allowed qn.
 - **QualityNames.swift**: the official app's full names (127 8K 超高清 … 16 360P 流畅) and short button names (8K, 杜比视界, HDR, 4K, 1080P60, 1080P+, 1080P, 720P60, 720P, 480P, 360P, 240P), falling back to the server text.

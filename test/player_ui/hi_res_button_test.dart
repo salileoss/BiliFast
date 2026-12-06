@@ -57,7 +57,10 @@ void main() {
     expect(
       speed.left - tester.getRect(_speed).left,
       closeTo(
-        tester.getRect(_hiRes).width + HiResButtonTheme.gap + HiResButtonTheme.qualityGap - BiliMetrics.chromeQualityGap,
+        tester.getRect(_hiRes).width +
+            HiResButtonTheme.gap +
+            HiResButtonTheme.qualityGap -
+            BiliMetrics.chromeQualityGap,
         0.01,
       ),
     );

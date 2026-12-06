@@ -300,3 +300,38 @@ Future<void> openSheet(WidgetTester tester, SheetRig rig, PlayerPanel panel) asy
   rig.panels.open(panel);
   await tester.pumpAndSettle();
 }
+
+/// The open sheet's vertical list.
+ScrollPosition sheetList(WidgetTester tester) => tester
+    .stateList<ScrollableState>(
+      find.descendant(of: find.byKey(const ValueKey('panel-frame')), matching: find.byType(Scrollable)),
+    )
+    .map((state) => state.position)
+    .firstWhere((position) => position.axis == Axis.vertical);
+
+/// Opens [panel] and checks its list's pull from [from]: a drag begun [down] into the list, at about 3000 pt/s, stops
+/// at the top and leaves the sheet; one begun at the top, at about 1500 pt/s, closes it.
+Future<void> expectPullAtTopOnly(
+  WidgetTester tester,
+  PanelController panels,
+  PlayerPanel panel,
+  Finder from, {
+  double down = 60,
+}) async {
+  panels.open(panel);
+  await tester.pumpAndSettle();
+  final top = tester.getTopLeft(find.byKey(const ValueKey('panel-frame'))).dy;
+  final list = sheetList(tester);
+  expect(list.maxScrollExtent, greaterThan(down), reason: 'a list long enough to begin down it');
+  list.jumpTo(down);
+  await tester.pump();
+  await tester.timedDragFrom(tester.getCenter(from), const Offset(0, 450), const Duration(milliseconds: 150));
+  await tester.pumpAndSettle();
+  expect(panels.value, panel, reason: 'a drag begun down the list moves no sheet');
+  expect(sheetList(tester).pixels, 0);
+  expect(tester.getTopLeft(find.byKey(const ValueKey('panel-frame'))).dy, top);
+
+  await tester.timedDragFrom(tester.getCenter(from), const Offset(0, 400), const Duration(milliseconds: 270));
+  await tester.pumpAndSettle();
+  expect(panels.value, isNull, reason: 'begun at the top, the pull closes it');
+}

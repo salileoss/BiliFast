@@ -49,7 +49,10 @@ SpaceProfile _profile({
   following: 18,
   likes: 2841000,
   banner: banner,
-  tagLines: const [SpaceTagLine(text: 'IP属地：广东'), SpaceTagLine(text: '某某大学', link: true)],
+  tagLines: const [
+    SpaceTagLine(text: 'IP属地：广东'),
+    SpaceTagLine(text: '某某大学', link: true),
+  ],
   entries: const [
     SpaceEntry(kind: SpaceEntryKind.shop, title: '小店', note: '1件商品'),
     SpaceEntry(kind: SpaceEntryKind.charge, title: '充电', note: '5人充电'),
@@ -180,7 +183,9 @@ void main() {
     unawaited(
       navigator.currentState!.push(
         SwipeBackPageRoute<void>(
-          builder: (_) => const SpacePage(uploader: UploaderRef(mid: _mid, name: '演示UP主', face: '')),
+          builder: (_) => const SpacePage(
+            uploader: UploaderRef(mid: _mid, name: '演示UP主', face: ''),
+          ),
         ),
       ),
     );
@@ -252,7 +257,10 @@ void main() {
     await frames(tester);
     expect(key('space-retry'), findsNothing);
     expect(key('space-header'), findsOneWidget);
-    expect(harness.spaceApi.calls.where((call) => call.startsWith('profile')), ['profile mid=$_mid', 'profile mid=$_mid']);
+    expect(harness.spaceApi.calls.where((call) => call.startsWith('profile')), [
+      'profile mid=$_mid',
+      'profile mid=$_mid',
+    ]);
   });
 
   testWidgets('a lost connection says so; 点击重试 answers an accessibility press', (tester) async {
@@ -263,7 +271,10 @@ void main() {
     await press(tester, '网络连接失败，请检查网络后重试，点击重试');
     await frames(tester);
     expect(key('space-header'), findsOneWidget);
-    expect(harness.spaceApi.calls.where((call) => call.startsWith('profile')), ['profile mid=$_mid', 'profile mid=$_mid']);
+    expect(harness.spaceApi.calls.where((call) => call.startsWith('profile')), [
+      'profile mid=$_mid',
+      'profile mid=$_mid',
+    ]);
   });
 
   testWidgets('an uploader who isn\'t there (-404) says so, with nothing to retry; 〈 still leaves', (tester) async {
@@ -431,7 +442,9 @@ void main() {
   testWidgets('a space whose tabs have no 投稿 shows one, selected', (tester) async {
     await show(
       tester,
-      profile: _profile(tabs: const [SpaceTab(kind: SpaceTabKind.home, title: '主页')]),
+      profile: _profile(
+        tabs: const [SpaceTab(kind: SpaceTabKind.home, title: '主页')],
+      ),
     );
     expect(find.descendant(of: key('space-tabs'), matching: find.text('投稿')), findsOneWidget);
     expect(tester.getSemantics(key('space-tab-contribute')), isSemantics(hasSelectedState: true, isSelected: true));
@@ -495,7 +508,11 @@ void main() {
     final harness = await show(tester);
     for (final label in ['私信', '搜索', '更多', '详情', '充电', '小店，1件商品', '充电，5人充电', '某某大学', '主页']) {
       await press(tester, label);
-      expect(find.descendant(of: key('toast'), matching: find.text('暂未开放')), findsOneWidget, reason: label);
+      expect(
+        find.descendant(of: key('toast'), matching: find.text('暂未开放')),
+        findsOneWidget,
+        reason: label,
+      );
       await expectToast(tester, '暂未开放');
     }
     await press(tester, '动态');
@@ -606,7 +623,11 @@ void main() {
     expect(harness.gate.requests, 1);
     expect(harness.cardCalls, 1);
     expect(key('space-followed'), findsOneWidget, reason: 'the account that logged in follows already');
-    expect(harness.pageApi.calls, isNot(contains('follow on=true')), reason: 'the tap that asked for the login is not replayed');
+    expect(
+      harness.pageApi.calls,
+      isNot(contains('follow on=true')),
+      reason: 'the tap that asked for the login is not replayed',
+    );
   });
 
   testWidgets('a login on the login page asks the 关注 state again, once', (tester) async {
@@ -654,7 +675,13 @@ void main() {
   testWidgets('动态 selects, pink over its bar, and lists the space\'s posts as cards with grey between', (tester) async {
     final harness = await show(
       tester,
-      dynamicApi: FakeDynamicApi(posts: [_post(1), _post(2, mid: _mid + 1), _post(3)]),
+      dynamicApi: FakeDynamicApi(
+        posts: [
+          _post(1),
+          _post(2, mid: _mid + 1),
+          _post(3),
+        ],
+      ),
     );
     expect(harness.dynamicApi.calls, isEmpty, reason: '动态 is asked when first shown');
 
@@ -865,19 +892,17 @@ void main() {
     expect(harness.dynamicApi.calls, isEmpty);
   });
 
-  testWidgets(
-    'on Windows the drawn status bar follows the page: light over a picture banner, dark under the bar',
-    (tester) async {
-      await show(tester, profile: _profile(banner: 'https://i0.hdslb.com/bfs/space/banner.png'), framed: true);
-      await frames(tester, 2);
-      expect(PhoneFrame.statusBarBrightness.value, Brightness.dark, reason: 'light content, as 72');
-      scroll(tester).jumpTo(scroll(tester).maxScrollExtent);
-      await tester.pumpAndSettle();
-      expect(PhoneFrame.statusBarBrightness.value, Brightness.light, reason: 'dark content over the white bar');
-      scroll(tester).jumpTo(0);
-      await tester.pumpAndSettle();
-      expect(PhoneFrame.statusBarBrightness.value, Brightness.dark);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('on Windows the drawn status bar follows the page: light over a picture banner, dark under the bar', (
+    tester,
+  ) async {
+    await show(tester, profile: _profile(banner: 'https://i0.hdslb.com/bfs/space/banner.png'), framed: true);
+    await frames(tester, 2);
+    expect(PhoneFrame.statusBarBrightness.value, Brightness.dark, reason: 'light content, as 72');
+    scroll(tester).jumpTo(scroll(tester).maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(PhoneFrame.statusBarBrightness.value, Brightness.light, reason: 'dark content over the white bar');
+    scroll(tester).jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(PhoneFrame.statusBarBrightness.value, Brightness.dark);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

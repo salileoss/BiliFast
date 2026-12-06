@@ -178,15 +178,14 @@ class _PadInlineControlsState extends State<PadInlineControls> {
     required double centre,
     double width = _button,
     required Widget child,
-  }) =>
-      Positioned(
-        left: fromLeft == null ? null : fromLeft - width / 2,
-        right: fromRight == null ? null : fromRight - width / 2,
-        top: centre - _button / 2,
-        width: width,
-        height: _button,
-        child: child,
-      );
+  }) => Positioned(
+    left: fromLeft == null ? null : fromLeft - width / 2,
+    right: fromRight == null ? null : fromRight - width / 2,
+    top: centre - _button / 2,
+    width: width,
+    height: _button,
+    child: child,
+  );
 
   Widget _topRow() {
     const centre = PadInlineControlsTheme.topCentre;

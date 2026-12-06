@@ -355,7 +355,7 @@ class _LiveSendInputState extends State<LiveSendInput> {
       shaderCallback: (rect) {
         final fade = rect.width <= 0 ? 0.0 : (LiveSendTheme.emoteFade / rect.width).clamp(0.0, 1.0);
         return LinearGradient(
-          colors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          colors: const [BiliColors.maskKeep, BiliColors.maskKeep, BiliColors.clear],
           stops: [0, 1 - fade, 1],
         ).createShader(rect);
       },

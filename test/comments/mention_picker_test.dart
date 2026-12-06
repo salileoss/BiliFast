@@ -298,11 +298,9 @@ void main() {
       final images = tester.widgetList<Image>(
         find.descendant(of: find.byKey(ValueKey('mention-$mid')), matching: find.byType(Image)),
       );
-      expect(
-        images.map((image) => image.image).whereType<AssetImage>().map((asset) => asset.assetName),
-        [DefaultAvatar.asset],
-        reason: 'row $mid',
-      );
+      expect(images.map((image) => image.image).whereType<AssetImage>().map((asset) => asset.assetName), [
+        DefaultAvatar.asset,
+      ], reason: 'row $mid');
     }
   });
 

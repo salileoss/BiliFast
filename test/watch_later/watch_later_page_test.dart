@@ -4,6 +4,7 @@ import 'package:bilifast/favourites/new_folder_page.dart';
 import 'package:bilifast/home/feed_model.dart' show requestFailureMessage;
 import 'package:bilifast/shared/loading_tv.dart';
 import 'package:bilifast/video/fake_page_api.dart';
+import 'package:bilifast/video/queue/play_queue.dart';
 import 'package:bilifast/video/video_route.dart';
 import 'package:bilifast/watch_later/fake_watch_later_api.dart';
 import 'package:bilifast/watch_later/watch_later_glyphs.dart';
@@ -81,11 +82,43 @@ void main() {
     expect(find.byType(EmptyTvArt), findsNothing);
   });
 
-  testWidgets('a row opens its video at its progress', (tester) async {
-    await show(tester, items: [laterItem(1, progress: 95)]);
+  testWidgets('a row opens its video at its progress, alone', (tester) async {
+    await show(tester, items: [laterItem(1, progress: 95), laterItem(2)]);
     await tap(tester, 'later-open-BV1test1');
     expect(opened.single.bvid, 'BV1test1');
     expect(opened.single.start, 95);
+    expect(opened.single.queue, isNull);
+  });
+
+  testWidgets('304: 播放全部 opens the first row at its progress with the rows shown as its queue', (tester) async {
+    await show(tester, items: [laterItem(1, progress: 95), laterItem(2, progress: -1), laterItem(3)]);
+    await tap(tester, 'later-play-all');
+    final route = opened.single;
+    expect(route.bvid, 'BV1test1');
+    expect(route.start, 95);
+    final queue = route.queue!;
+    expect(queue.kind, QueueKind.watchLater);
+    expect(queue.title, '稍后再看');
+    expect(queue.total, 3);
+    expect(queue.playing, 'BV1test1');
+    expect(queue.hasMore, isFalse);
+    expect([for (final item in queue.items) item.bvid], ['BV1test1', 'BV1test2', 'BV1test3']);
+    expect(queue.items[1].progress, -1);
+    expect(queue.items[1].cid, 142000002);
+  });
+
+  testWidgets('播放全部’s queue follows the chip and the order shown', (tester) async {
+    await show(tester, items: [laterItem(1, progress: -1), laterItem(2), laterItem(3)]);
+    await tap(tester, 'later-chip-unfinished');
+    await tap(tester, 'later-play-all');
+    expect(opened.last.bvid, 'BV1test2');
+    expect([for (final item in opened.last.queue!.items) item.bvid], ['BV1test2', 'BV1test3']);
+
+    await tap(tester, 'later-sort');
+    await tap(tester, 'later-play-all');
+    expect(opened.last.bvid, 'BV1test3');
+    expect([for (final item in opened.last.queue!.items) item.bvid], ['BV1test3', 'BV1test2']);
+    expect(opened.last.queue!.playing, 'BV1test3');
   });
 
   testWidgets('an empty list shows the TV and its words; 管理, the sort and 播放全部 do nothing', (tester) async {
@@ -253,6 +286,33 @@ void main() {
     expect(find.text(WatchLaterModel.copied), findsOneWidget);
     expect(find.text('测试视频 1'), findsOneWidget);
     await toastGone(tester);
+  });
+
+  testWidgets("复制到's list pulled down closes it only when the drag began at the list's top", (tester) async {
+    await show(tester);
+    api.folderList.addAll([
+      for (var id = 1; id <= 12; id++)
+        FavFolder(id: 9200 + id, title: '收藏夹$id', count: id, isPrivate: false, contains: false, isDefault: false),
+    ]);
+    await chooseFirst(tester);
+    await tap(tester, 'later-edit-copy');
+    final sheet = find.byKey(const ValueKey('later-folder-sheet-false'));
+    final top = tester.getRect(sheet).top;
+    final list = tester.state<ScrollableState>(find.descendant(of: sheet, matching: find.byType(Scrollable))).position;
+    expect(list.maxScrollExtent, greaterThan(60));
+    list.jumpTo(60);
+    await tester.pump();
+    await tester.timedDrag(find.text('收藏夹3'), const Offset(0, 400), const Duration(milliseconds: 130));
+    await settle(tester, 20);
+    expect(sheet, findsOneWidget, reason: 'a drag begun down the list moves no sheet');
+    expect(tester.getRect(sheet).top, top);
+    expect(list.pixels, 0);
+
+    await tester.timedDrag(find.text('收藏夹3'), const Offset(0, 300), const Duration(milliseconds: 200));
+    await settle(tester, 20);
+    expect(find.text('选择收藏夹'), findsNothing);
+    expect(api.calls.where((call) => call.startsWith('copy')), isEmpty);
+    expect(editing(tester), isTrue, reason: 'closed as the dim closes it');
   });
 
   testWidgets('移动到 moves the chosen videos out of 稍后再看', (tester) async {

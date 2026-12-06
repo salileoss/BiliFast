@@ -181,7 +181,9 @@ class _ResultMoreSheetState extends State<ResultMoreSheet> with SingleTickerProv
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: SearchResultTheme.grabberInk,
-                                  borderRadius: const BorderRadius.all(Radius.circular(SearchResultTheme.grabberHeight / 2)),
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(SearchResultTheme.grabberHeight / 2),
+                                  ),
                                 ),
                               ),
                             ),

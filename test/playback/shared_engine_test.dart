@@ -91,6 +91,44 @@ void main() {
     expect((b.engine as EngineLease).tokens, {'tok2'});
   });
 
+  test('a lease cancels only its own warmFast, while it is the engine\'s latest; letting go cancels it too', () async {
+    DashStream stream(int id) => DashStream.fromJson({
+      'id': id,
+      'baseUrl': '',
+      'SegmentBase': {'Initialization': '0-1', 'indexRange': '2-3'},
+    });
+    final request = PlaybackRequest(
+      choice: TrackChoice(video: stream(116), audio: stream(30280)),
+      mode: PlaybackMode.btr,
+      mediaHeaders: const {},
+      startSeconds: 0,
+    );
+    final a = await shared.lease();
+    final b = await shared.lease();
+    final engine = engines.single;
+    final gate = engine.warmGate = Completer<void>();
+    unawaited(a.warmFast(request).catchError((Object _) {}));
+    unawaited(b.warmFast(request).catchError((Object _) {}));
+    a.cancelWarmFast();
+    expect(engine.warmCancels, 0, reason: 'b\'s replaced it on the engine');
+    b.cancelWarmFast();
+    b.cancelWarmFast();
+    expect(engine.warmCancels, 1);
+
+    unawaited(a.warmFast(request).catchError((Object _) {}));
+    await b.dispose();
+    expect(engine.warmCancels, 1);
+    await a.dispose();
+    expect(engine.warmCancels, 2);
+
+    final c = await shared.lease();
+    gate.complete();
+    unawaited(c.warmFast(request));
+    await settle();
+    c.cancelWarmFast();
+    expect(engine.warmCancels, 2, reason: 'nothing left running to cancel');
+  });
+
   test('a controller that goes releases only its own source; the engine runs on for the other', () async {
     final a = await make();
     final b = await make();

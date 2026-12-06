@@ -13,6 +13,7 @@ import '../app/app_scope.dart';
 import '../dynamic/following/following_glyphs.dart' show FollowingBackPainter;
 import '../dynamic/following/following_page.dart' show FollowingBarLook, followingStyle;
 import '../search/search_glyphs.dart';
+import '../shared/sideways_pager.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
 import '../skin/skin.dart';
@@ -68,8 +69,7 @@ class _FriendsPageState extends State<FriendsPage> {
     if (_modelOrNull != null) return;
     final services = AppScope.of(context);
     final environment = _environment = services.environment..addListener(_accountChanged);
-    final api = _api =
-        widget.api ?? (environment.fake ? FakeFriendsApi.demo() : ClientFriendsApi(environment.client));
+    final api = _api = widget.api ?? (environment.fake ? FakeFriendsApi.demo() : ClientFriendsApi(environment.client));
     _modelOrNull = FriendsModel(
       api: api,
       mid: () => environment.mid,
@@ -163,7 +163,7 @@ class _FriendsPageState extends State<FriendsPage> {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pager.jumpToPage(tab.index);
     } else {
-      unawaited(_pager.animateToPage(tab.index, duration: FriendsTheme.tabMotion, curve: Curves.easeOutCubic));
+      unawaited(_pager.slideToPage(tab.index, duration: FriendsTheme.tabMotion, curve: Curves.easeOutCubic));
     }
   }
 
@@ -327,6 +327,7 @@ class _FriendsPageState extends State<FriendsPage> {
                         FriendsSheetLayer(
                           open: _groupSheet,
                           name: 'groups',
+                          pullable: true,
                           builder: (context, user, close) => GroupSheet(
                             api: _api!,
                             mid: user.mid,
@@ -371,8 +372,8 @@ class _FriendsPageState extends State<FriendsPage> {
     );
   }
 
-  Widget _tabs() => PageView(
-    key: const ValueKey('friends-pager'),
+  Widget _tabs() => SidewaysPager(
+    viewKey: const ValueKey('friends-pager'),
     controller: _pager,
     // No bounce past either tab, as the video page's pager.
     physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),

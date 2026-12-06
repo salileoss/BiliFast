@@ -335,10 +335,8 @@ String favTabsOutline(Object? json) {
   if (json == null) return 'no data';
   String shape(Object? node) => switch (node) {
     Map() => '{${[for (final MapEntry(:key, :value) in node.entries) '$key:${shape(value)}'].join(',')}}',
-    List() => '[${[
-      for (final value in node.take(_outlineItems)) shape(value),
-      if (node.length > _outlineItems) '…${node.length}',
-    ].join(',')}]',
+    List() =>
+      '[${[for (final value in node.take(_outlineItems)) shape(value), if (node.length > _outlineItems) '…${node.length}'].join(',')}]',
     String() when node.contains('://') => 'url',
     String() when node.length > 16 => '${node.substring(0, 16)}…',
     _ => '$node',

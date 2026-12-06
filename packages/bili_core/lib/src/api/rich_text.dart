@@ -182,7 +182,10 @@ abstract final class RichText {
     final merged = _merged(pieces);
     bool isNote(RichRun run) => run is LinkRun && run.note;
     if (!merged.any(isNote)) return merged;
-    return [...merged.where(isNote), ..._merged([for (final run in merged.where((run) => !isNote(run))) _piece(run)])];
+    return [
+      ...merged.where(isNote),
+      ..._merged([for (final run in merged.where((run) => !isNote(run))) _piece(run)]),
+    ];
   }
 
   static _Piece _piece(RichRun run) =>

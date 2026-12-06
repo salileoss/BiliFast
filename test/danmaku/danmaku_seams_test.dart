@@ -23,7 +23,10 @@ import '../support/fake_player_session.dart';
 final class Seam {
   Seam({List<BlockRule> serverRules = const []}) {
     api.blockRules = List.of(serverRules);
-    feed = DanmakuFeed(client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger), logger: logger);
+    feed = DanmakuFeed(
+      client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger),
+      logger: logger,
+    );
     rules = BlockRuleStore(api: api, isLoggedIn: () => true, logger: logger);
     session = DanmakuSession(
       feed: feed,
@@ -104,7 +107,13 @@ Future<void> showPanels(WidgetTester tester, PlayerUi ui) async {
   tester.view.physicalSize = const Size(956, 440);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: Stack(children: [Positioned.fill(child: PanelLayer(ui: ui))])));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Stack(
+        children: [Positioned.fill(child: PanelLayer(ui: ui))],
+      ),
+    ),
+  );
 }
 
 void main() {
@@ -148,14 +157,18 @@ void main() {
     });
 
     test("the server's rules, there when the page opens, apply to the first segment", () async {
-      seam = Seam(serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')]);
+      seam = Seam(
+        serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')],
+      );
       seam.load();
       await seam.settle();
       expect(seam.shown(), ['来了', 'abc']);
     });
 
     test('弹幕观看屏蔽词 off lets the blocked danmaku through', () async {
-      seam = Seam(serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')]);
+      seam = Seam(
+        serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')],
+      );
       seam.load();
       await seam.settle();
       expect(seam.shown(), ['来了', 'abc']);
@@ -166,7 +179,9 @@ void main() {
     });
 
     test('your own danmaku matching a rule still shows, boxed, through a filter change', () async {
-      seam = Seam(serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')]);
+      seam = Seam(
+        serverRules: [const BlockRule(id: 7, kind: BlockRuleKind.keyword, filter: '高能')],
+      );
       seam.load();
       await seam.settle();
       seam.position = 1.2;
@@ -176,7 +191,13 @@ void main() {
 
       seam.filter((filter) => filter.copyWith(blockScroll: true));
       await seam.settle();
-      expect([for (final item in seam.items()) if (item.isOwn) item.text], ['高能来了']);
+      expect(
+        [
+          for (final item in seam.items())
+            if (item.isOwn) item.text,
+        ],
+        ['高能来了'],
+      );
     });
   });
 

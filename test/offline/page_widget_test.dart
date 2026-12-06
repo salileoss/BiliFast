@@ -187,11 +187,9 @@ void main() {
     expect(find.byKey(const ValueKey('tab-intro')), findsNothing, reason: 'no 简介 or 评论');
     expect(ui(tester).details, isNull);
     expect(ui(tester).session.offline, isTrue);
-    expect(
-      ui(tester).session.episodes.map((episode) => episode.cid),
-      [7003],
-      reason: '选集 holds only the part\'s line, and this one stands alone',
-    );
+    expect(ui(tester).session.episodes.map((episode) => episode.cid), [
+      7003,
+    ], reason: '选集 holds only the part\'s line, and this one stands alone');
 
     await frames(tester, 40);
     expect(pageCalls(), isEmpty, reason: 'no view, playurl, related, 看点, comments or details');

@@ -48,12 +48,7 @@ Future<Rig> pumpSheet(
         data: MediaQueryData(size: size, viewInsets: viewInsets, padding: padding),
         child: Scaffold(
           resizeToAvoidBottomInset: resize,
-          body: FavouriteSheet(
-            folders: fake,
-            dark: dark,
-            onClose: () => fake.calls.add('close'),
-            padFrame: padFrame,
-          ),
+          body: FavouriteSheet(folders: fake, dark: dark, onClose: () => fake.calls.add('close'), padFrame: padFrame),
         ),
       ),
     ),
@@ -164,16 +159,82 @@ void main() {
       expect(rig.calls, ['close', 'close']);
     });
 
-    testWidgets('a drag down on the grabber past its threshold closes it; a short one springs back', (tester) async {
+    testWidgets('a slow drag down on the grabber past half the sheet closes it; short of half it springs back', (
+      tester,
+    ) async {
       final rig = await pumpSheet(tester);
       final grabber = find.byKey(const ValueKey('favourite-grabber'));
-      final top = tester.getTopLeft(find.byKey(const ValueKey('favourite-frame'))).dy;
-      await tester.drag(grabber, const Offset(0, 20));
+      final frame = find.byKey(const ValueKey('favourite-frame'));
+      final top = tester.getTopLeft(frame).dy;
+      final height = tester.getSize(find.byKey(const ValueKey('favourite-sheet'))).height;
+      await tester.timedDrag(grabber, Offset(0, height * 0.4), const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(rig.calls, isEmpty);
-      expect(tester.getTopLeft(find.byKey(const ValueKey('favourite-frame'))).dy, top);
-      await tester.drag(grabber, const Offset(0, 120));
+      expect(tester.getTopLeft(frame).dy, top);
+      await tester.timedDrag(grabber, Offset(0, height * 0.6), const Duration(seconds: 2));
       await tester.pumpAndSettle();
+      expect(rig.calls, ['close']);
+    });
+
+    testWidgets('a quick flick of the grabber closes it however short', (tester) async {
+      final rig = await pumpSheet(tester);
+      await tester.fling(find.byKey(const ValueKey('favourite-grabber')), const Offset(0, 50), 1500);
+      await tester.pumpAndSettle();
+      expect(rig.calls, ['close']);
+    });
+
+    testWidgets("its list pulled down closes it only when the drag began at the list's top", (tester) async {
+      final rig = await pumpSheet(
+        tester,
+        folders: FakeFavouriteFolders(
+          folders: [
+            for (var id = 1; id <= 20; id++)
+              FavFolder(id: id, title: '收藏夹 $id', count: id, isPrivate: false, contains: false, isDefault: id == 1),
+          ],
+        ),
+      );
+      final list = tester
+          .stateList<ScrollableState>(
+            find.descendant(of: find.byKey(const ValueKey('favourite-sheet')), matching: find.byType(Scrollable)),
+          )
+          .map((state) => state.position)
+          .firstWhere((position) => position.axis == Axis.vertical);
+      list.jumpTo(60);
+      await tester.pump();
+      await tester.timedDragFrom(
+        tester.getCenter(find.text('收藏夹 4')),
+        const Offset(0, 450),
+        const Duration(milliseconds: 150),
+      );
+      await tester.pumpAndSettle();
+      expect(rig.calls, isEmpty, reason: 'a drag begun down the list moves no sheet');
+      expect(list.pixels, 0);
+
+      await tester.timedDragFrom(
+        tester.getCenter(find.text('收藏夹 4')),
+        const Offset(0, 400),
+        const Duration(milliseconds: 270),
+      );
+      await tester.pumpAndSettle();
+      expect(rig.calls, ['close']);
+    });
+
+    testWidgets('a tap above it closes it with its list scrolled down', (tester) async {
+      final rig = await pumpSheet(
+        tester,
+        folders: FakeFavouriteFolders(
+          folders: [
+            for (var id = 1; id <= 20; id++)
+              FavFolder(id: id, title: '收藏夹 $id', count: id, isPrivate: false, contains: false, isDefault: id == 1),
+          ],
+        ),
+      );
+      final list = tester.state<ScrollableState>(
+        find.descendant(of: find.byKey(const ValueKey('favourite-sheet')), matching: find.byType(Scrollable)).first,
+      );
+      list.position.jumpTo(200);
+      await tester.pump();
+      await tester.tapAt(const Offset(220, 100));
       expect(rig.calls, ['close']);
     });
 

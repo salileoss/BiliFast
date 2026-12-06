@@ -39,7 +39,7 @@ what the phone runs (on 1.3.0 (5)).
 Everything under "Rules that bite" in `CLAUDE.md`, in particular:
 - Layout only from KaiC's official screenshots (`local/official-app-reference/iphone/`). A screen or state not in them is
   asked for, never filled from PiliPlus or the Swift app.
-- PiliPlus (`D:\Repos\Apps\PiliPlus`, GPL) for APIs and behaviour only; write our own code.
+- PiliPlus (GPL) for APIs and behaviour only; write our own code.
 - KaiC's account: few live calls, no loops, tests never touch the network. Each new endpoint is tried live once, by
   hand, before its slice ships, and its response shape is turned into a fixture with every id and name made up.
 - Every slice runs through `.claude/skills/running-a-slice`: a one-screen plan, KaiC's go, parallel agents.

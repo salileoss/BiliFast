@@ -53,12 +53,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        home: VideoPlayerArea(
-          presentation: presentation,
-          onBack: () {},
-          ui: ui,
-          video: session.player.buildView(),
-        ),
+        home: VideoPlayerArea(presentation: presentation, onBack: () {}, ui: ui, video: session.player.buildView()),
       ),
     );
   }

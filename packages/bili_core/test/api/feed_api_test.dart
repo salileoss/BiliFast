@@ -53,22 +53,24 @@ void main() {
     final cards = await client.recommendFeed(index: 1);
     expect(cards.map((card) => card.bvid), ['BV1AA411a1aA', 'BV1BB411b2bB', 'BV1CC411c3cC']);
     expect(
-        cards[0],
-        const FeedCard(
-            aid: 91000001,
-            bvid: 'BV1AA411a1aA',
-            cid: 138000001,
-            title: '推荐视频一',
-            cover: 'http://i0.hdslb.com/bfs/archive/feed-0001.jpg',
-            duration: 79,
-            views: 347398,
-            danmaku: 631,
-            ownerName: 'UP主甲',
-            ownerMid: 501,
-            reason: '2万点赞',
-            isVertical: false,
-            ownerFace: 'https://i0.hdslb.com/bfs/face/face-0501.jpg',
-            published: 1760000000));
+      cards[0],
+      const FeedCard(
+        aid: 91000001,
+        bvid: 'BV1AA411a1aA',
+        cid: 138000001,
+        title: '推荐视频一',
+        cover: 'http://i0.hdslb.com/bfs/archive/feed-0001.jpg',
+        duration: 79,
+        views: 347398,
+        danmaku: 631,
+        ownerName: 'UP主甲',
+        ownerMid: 501,
+        reason: '2万点赞',
+        isVertical: false,
+        ownerFace: 'https://i0.hdslb.com/bfs/face/face-0501.jpg',
+        published: 1760000000,
+      ),
+    );
     expect(cards[1].ownerFace, '', reason: 'a row without a face');
     expect(cards[0].trackId, isNull, reason: "the website's track id is not the official reports'");
     expect(cards[0].idx, isNull);
@@ -107,21 +109,23 @@ void main() {
     final first = await client.history();
     expect(first.items.map((item) => item.bvid), ['BV1HA411a1aA', 'BV1HB411b2bB', 'BV1HC411c3cC']);
     expect(
-        first.items[0],
-        const HistoryItem(
-            aid: 90000001,
-            bvid: 'BV1HA411a1aA',
-            cid: 137650101,
-            title: '历史视频一',
-            cover: 'https://i0.hdslb.com/bfs/archive/his-0001.jpg',
-            ownerName: 'UP主甲',
-            ownerMid: 511,
-            ownerFace: 'https://i0.hdslb.com/bfs/face/face-0511.jpg',
-            progress: 65,
-            duration: 212,
-            viewAt: 1760700000,
-            device: 1,
-            part: '第二集'));
+      first.items[0],
+      const HistoryItem(
+        aid: 90000001,
+        bvid: 'BV1HA411a1aA',
+        cid: 137650101,
+        title: '历史视频一',
+        cover: 'https://i0.hdslb.com/bfs/archive/his-0001.jpg',
+        ownerName: 'UP主甲',
+        ownerMid: 511,
+        ownerFace: 'https://i0.hdslb.com/bfs/face/face-0511.jpg',
+        progress: 65,
+        duration: 212,
+        viewAt: 1760700000,
+        device: 1,
+        part: '第二集',
+      ),
+    );
     expect(first.items[1].aid, 90000002, reason: 'without a kid, the aid comes from history.oid');
     expect(first.items[1].progress, -1);
     expect(first.items[1].part, isNull);
@@ -146,13 +150,18 @@ void main() {
   });
 
   test('an empty history page ends paging', () async {
-    fakeHTTP.routes[historyPath] =
-        (200, '{"code":0,"message":"0","ttl":1,"data":{"cursor":{"max":0,"view_at":0,"business":"","ps":20},"tab":[],"list":[]}}');
+    fakeHTTP.routes[historyPath] = (
+      200,
+      '{"code":0,"message":"0","ttl":1,"data":{"cursor":{"max":0,"view_at":0,"business":"","ps":20},"tab":[],"list":[]}}',
+    );
     final empty = await client.history(after: const HistoryCursor(max: 1, viewAt: 2));
     expect(empty.items, isEmpty);
     expect(empty.next, isNull);
 
-    fakeHTTP.routes[historyPath] = (200, '{"code":0,"message":"0","ttl":1,"data":{"cursor":{"max":5,"view_at":6},"list":null}}');
+    fakeHTTP.routes[historyPath] = (
+      200,
+      '{"code":0,"message":"0","ttl":1,"data":{"cursor":{"max":5,"view_at":6},"list":null}}',
+    );
     final nullList = await client.history();
     expect(nullList.items, isEmpty);
     expect(nullList.next, isNull);
@@ -160,7 +169,10 @@ void main() {
 
   test('a zero history cursor with rows ends paging instead of restarting', () async {
     // max=0 and view_at=0 means "from the top" to the server, so passing it back would loop forever.
-    final zero = firstHistoryPage.replaceAll('"cursor":{"max":90000003,"view_at":1760600000', '"cursor":{"max":0,"view_at":0');
+    final zero = firstHistoryPage.replaceAll(
+      '"cursor":{"max":90000003,"view_at":1760600000',
+      '"cursor":{"max":0,"view_at":0',
+    );
     fakeHTTP.routes[historyPath] = (200, zero);
     final page = await client.history();
     expect(page.items.length, 3);
@@ -188,7 +200,10 @@ void main() {
 
   test('history needs a login', () async {
     fakeHTTP.routes[historyPath] = (200, '{"code":-101,"message":"账号未登录","ttl":1}');
-    await expectLater(client.history(), throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)));
+    await expectLater(
+      client.history(),
+      throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)),
+    );
   });
 
   test('deleting a history row posts its archive kid with the csrf', () async {
@@ -200,7 +215,10 @@ void main() {
     expect(formFields(fakeHTTP.bodyText(request)), {'kid': 'archive_90000001', 'jsonp': 'jsonp', 'csrf': 'T'});
 
     fakeHTTP.routes[deletePath] = (200, '{"code":-111,"message":"csrf 校验失败","ttl":1}');
-    await expectLater(client.deleteHistory(aid: 1), throwsA(isA<BiliAPIError>().having((error) => error.code, 'code', -111)));
+    await expectLater(
+      client.deleteHistory(aid: 1),
+      throwsA(isA<BiliAPIError>().having((error) => error.code, 'code', -111)),
+    );
   });
 
   test('a history row without an aid fails before posting archive_0', () async {
@@ -212,18 +230,18 @@ void main() {
 
   test('device kind follows the dt code', () {
     HistoryDeviceKind kind(int dt) => HistoryItem(
-            aid: 1,
-            bvid: 'BV1',
-            cid: 0,
-            title: '',
-            cover: '',
-            ownerName: '',
-            progress: 0,
-            duration: 0,
-            viewAt: 0,
-            device: dt,
-            part: null)
-        .deviceKind;
+      aid: 1,
+      bvid: 'BV1',
+      cid: 0,
+      title: '',
+      cover: '',
+      ownerName: '',
+      progress: 0,
+      duration: 0,
+      viewAt: 0,
+      device: dt,
+      part: null,
+    ).deviceKind;
     expect([1, 3, 5, 7].map(kind), List.filled(4, HistoryDeviceKind.phone));
     expect([2, 33].map(kind), [HistoryDeviceKind.pc, HistoryDeviceKind.pc]);
     expect([0, 4, 6, 9, 100].map(kind), List.filled(5, HistoryDeviceKind.padOrTV));

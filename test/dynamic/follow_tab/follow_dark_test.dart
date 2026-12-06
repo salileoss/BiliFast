@@ -30,7 +30,12 @@ Future<Color> pixelAt(WidgetTester tester, Offset at) async {
 /// outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> openFollow(WidgetTester tester) async {
-    await showShell(tester, api: FakeDynamicApi(posts: posts(4), upList: faces), phone: true, dark: true);
+    await showShell(
+      tester,
+      api: FakeDynamicApi(posts: posts(4), upList: faces),
+      phone: true,
+      dark: true,
+    );
     await settle(tester, 20);
     final context = tester.element(find.byType(MainShell));
     await tester.runAsync(() async {

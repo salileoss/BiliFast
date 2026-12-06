@@ -63,14 +63,8 @@ void main() {
         uploader: const UploaderCard(mid: 0, name: '', face: '', fans: 0, videos: 0, isVip: false, following: false),
       ),
       spaceApi: FakeSpaceApi(
-        profileFor: (mid) => SpaceProfile(
-          mid: mid,
-          name: '枫泽雨畔',
-          face: '',
-          fans: 428000,
-          videoCount: 210,
-          likes: 11295000,
-        ),
+        profileFor: (mid) =>
+            SpaceProfile(mid: mid, name: '枫泽雨畔', face: '', fans: 428000, videoCount: 210, likes: 11295000),
         videoList: [
           for (var i = 0; i < titles.length; i++)
             SpaceVideo(

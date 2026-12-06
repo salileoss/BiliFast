@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import '../devlog/log_event.dart';
 import '../devlog/logger.dart';
+import '../engine/local_source.dart';
+import '../engine/playback_engine.dart';
+import '../engine/transport.dart';
 import 'http_request_parser.dart';
 import 'http_response_writer.dart';
 import 'playback_router.dart';
@@ -272,7 +275,11 @@ final class LocalServer {
       onError: (Object error) {
         Logger.shared.warn(LogCategory.server, 'body failed', {
           'file': _fileName(head),
-          'error': '$error',
+          // Another error's text can be a transport's, which carries the signed URL (cupertino_http's does).
+          'error': switch (error) {
+            PlaybackBodyError() || RipperError() || PlaybackError() || LocalReadError() => '$error',
+            _ => '${error.runtimeType}',
+          },
           'sent': sent,
         });
         finish();

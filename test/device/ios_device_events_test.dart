@@ -88,20 +88,23 @@ void main() {
         <String, Object?>{'wUs': 1760000000500000, 'turn': 2, 'action': 'cut', 'method': 'quietRequest'},
       ]);
       expect(logs.events.every((event) => event.cat == LogCategory.ui && event.level == LogLevel.info), isTrue);
-      expect([
-        for (final event in logs.events)
-          {'msg': event.msg, ...event.f.map((key, value) => MapEntry(key, value.toJson()))},
-      ], [
-        {
-          'msg': 'turn native begin',
-          'wUs': 1760000000000000,
-          'turn': 2,
-          'method': 'quietRequest',
-          'angle': 1.5707963,
-          'animated': false,
-        },
-        {'msg': 'turn native drawn', 'wUs': 1760000000500000, 'turn': 2, 'action': 'cut', 'method': 'quietRequest'},
-      ]);
+      expect(
+        [
+          for (final event in logs.events)
+            {'msg': event.msg, ...event.f.map((key, value) => MapEntry(key, value.toJson()))},
+        ],
+        [
+          {
+            'msg': 'turn native begin',
+            'wUs': 1760000000000000,
+            'turn': 2,
+            'method': 'quietRequest',
+            'angle': 1.5707963,
+            'animated': false,
+          },
+          {'msg': 'turn native drawn', 'wUs': 1760000000500000, 'turn': 2, 'action': 'cut', 'method': 'quietRequest'},
+        ],
+      );
     });
   });
 

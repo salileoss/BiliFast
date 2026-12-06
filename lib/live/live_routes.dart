@@ -10,9 +10,7 @@ import 'room/live_room_page.dart';
 Future<void> openLiveRoom(BuildContext context, LiveRoomEntry entry, {ZoomSource? source}) {
   Widget build(BuildContext _) => LiveRoomPage(entry: entry);
   return Navigator.of(context).push(
-    source == null
-        ? SwipeBackPageRoute<void>(builder: build)
-        : ZoomBackPageRoute<void>(builder: build, source: source),
+    source == null ? SwipeBackPageRoute<void>(builder: build) : ZoomBackPageRoute<void>(builder: build, source: source),
   );
 }
 

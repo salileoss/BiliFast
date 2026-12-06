@@ -17,15 +17,21 @@ RangeTransport createCupertinoTransport({int connectionsPerHost = 8}) {
   final headers = BiliClient.mediaHeaders;
   try {
     return _FallbackTransport(
-        CupertinoRangeTransport(headers: headers, maxConnectionsPerHost: connectionsPerHost), headers, connectionsPerHost);
+      CupertinoRangeTransport(headers: headers, maxConnectionsPerHost: connectionsPerHost),
+      headers,
+      connectionsPerHost,
+    );
   } catch (error) {
     _logFallback(error);
     return _FallbackTransport(null, headers, connectionsPerHost);
   }
 }
 
-void _logFallback(Object error) =>
-    Logger.shared.warn(LogCategory.engine, 'URLSession unusable in the engine isolate, using dart:io', {'error': '$error'});
+void _logFallback(Object error) => Logger.shared.warn(
+  LogCategory.engine,
+  'URLSession unusable in the engine isolate, using dart:io',
+  {'error': '$error'},
+);
 
 final class _FallbackTransport implements RangeTransport, WarmableTransport {
   _FallbackTransport(this._primary, this._headers, this._perHost);
@@ -86,7 +92,7 @@ final class _FallbackTransport implements RangeTransport, WarmableTransport {
 /// so a cancelled hedge copy gives its connection permit back immediately.
 final class CupertinoRangeTransport implements RangeTransport, WarmableTransport {
   CupertinoRangeTransport({this.headers = const {}, int maxConnectionsPerHost = 8})
-      : connectionsPerHost = maxConnectionsPerHost {
+    : connectionsPerHost = maxConnectionsPerHost {
     final configuration = URLSessionConfiguration.ephemeralSessionConfiguration()
       ..httpMaximumConnectionsPerHost = maxConnectionsPerHost
       ..requestCachePolicy = NSURLRequestCachePolicy.NSURLRequestReloadIgnoringLocalCacheData

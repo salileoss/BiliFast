@@ -342,7 +342,15 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    final api = FakeMessageApi(replyList: [reply(1, user: person(1, name: '演示甲'), text: '演示内容')]);
+    final api = FakeMessageApi(
+      replyList: [
+        reply(
+          1,
+          user: person(1, name: '演示甲'),
+          text: '演示内容',
+        ),
+      ],
+    );
     final page = await open(tester, api);
     expect(find.bySemanticsLabel(RegExp('^演示甲回复了我的评论：演示内容')), findsOneWidget);
     for (final label in ['演示甲', '回复', '点赞', '更多']) {

@@ -22,7 +22,8 @@ String playUrlSaved({required int seconds, required int cid}) => Canned.playUrl(
 );
 
 /// A view of [bv] in one part.
-const onePartView = '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
+const onePartView =
+    '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
     '"pages":[{"cid":137649199,"page":1,"part":"","duration":712}]}}';
 
 /// [onePartView] in a 合集 of one episode.
@@ -63,13 +64,13 @@ void main() {
   }
 
   Map<String, Object> fieldsOf(String msg) => {
-        for (final MapEntry(:key, :value) in logs.events.singleWhere((event) => event.msg == msg).f.entries)
-          key: switch (value) {
-            LogInt(:final value) => value,
-            LogString(:final value) => value,
-            _ => '$value',
-          },
-      };
+    for (final MapEntry(:key, :value) in logs.events.singleWhere((event) => event.msg == msg).f.entries)
+      key: switch (value) {
+        LogInt(:final value) => value,
+        LogString(:final value) => value,
+        _ => '$value',
+      },
+  };
 
   /// Playing at 45 s of 712.
   void playAt45() {
@@ -219,7 +220,10 @@ void main() {
     final controller = make();
     await controller.openVideo(bv);
     expect(controller.season?.sections.single.episodes.single.bvid, bv);
-    const view = VideoView(bvid: bv, pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)]);
+    const view = VideoView(
+      bvid: bv,
+      pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)],
+    );
     final gate = http.gates[Canned.signedViewPath] = Completer<void>();
     await controller.openVideo(bv, view: view);
     expect(controller.season, isNull);
@@ -229,8 +233,12 @@ void main() {
   });
 
   group('a video opened without its detail', () {
-    const view =
-        VideoView(bvid: bv, aid: 1, title: '单P', pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)]);
+    const view = VideoView(
+      bvid: bv,
+      aid: 1,
+      title: '单P',
+      pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)],
+    );
 
     test('plays at once, asks for the detail once, and tells its listeners when it lands', () async {
       http.routes[Canned.signedViewPath] = (200, seasonView);
@@ -303,10 +311,13 @@ void main() {
     test('another part opened while the detail is out waits on the same call', () async {
       final gate = http.gates[Canned.signedViewPath] = Completer<void>();
       final controller = make();
-      const parts = VideoView(bvid: bv, pages: [
-        VideoPage(cid: 137649199, page: 1, part: '', duration: 712),
-        VideoPage(cid: 137649200, page: 2, part: '', duration: 100),
-      ]);
+      const parts = VideoView(
+        bvid: bv,
+        pages: [
+          VideoPage(cid: 137649199, page: 1, part: '', duration: 712),
+          VideoPage(cid: 137649200, page: 2, part: '', duration: 100),
+        ],
+      );
       await controller.openVideo(bv, cid: 137649199, view: parts);
       await controller.openVideo(bv, cid: 137649200, view: parts);
       gate.complete();

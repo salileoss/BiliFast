@@ -10,12 +10,8 @@ import 'friends_api.dart';
 /// 设置分组 for one person (167): the account's 分组 (默认分组 left out: it is where nothing ticked goes), which of them
 /// hold the person, ticks changed on the sheet, and the save.
 class GroupSheetModel extends ChangeNotifier {
-  GroupSheetModel({
-    required this._api,
-    required this.mid,
-    required this._groups,
-    Logger? logger,
-  }) : _logger = logger ?? Logger.shared;
+  GroupSheetModel({required this._api, required this.mid, required this._groups, Logger? logger})
+    : _logger = logger ?? Logger.shared;
 
   final FriendsApi _api;
   final int mid;

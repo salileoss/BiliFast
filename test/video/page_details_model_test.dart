@@ -225,13 +225,7 @@ void main() {
   test('a video\'s detail brings its actions, the uploader\'s card and the relation, each applied as it lands', () {
     onFakeClock((async, rig) {
       final r = rig();
-      r.api.relationValue = const VideoRelation(
-        like: true,
-        dislike: false,
-        favorite: false,
-        attention: true,
-        coins: 1,
-      );
+      r.api.relationValue = const VideoRelation(like: true, dislike: false, favorite: false, attention: true, coins: 1);
       r.show(_detail(_bvA));
       expect(r.actions?.detail.bvid, _bvA);
       expect(r.notified, 1);
@@ -381,7 +375,13 @@ void main() {
         async.flushMicrotasks();
         expect(r.callsTo('relation'), hasLength(1));
         r.api.failures.remove('relation');
-        r.api.relationValue = const VideoRelation(like: true, dislike: false, favorite: false, attention: false, coins: 2);
+        r.api.relationValue = const VideoRelation(
+          like: true,
+          dislike: false,
+          favorite: false,
+          attention: false,
+          coins: 2,
+        );
         async.elapse(const Duration(minutes: 1));
         expect(r.callsTo('relation'), hasLength(1), reason: 'no retries on a timer');
 
@@ -426,7 +426,13 @@ void main() {
         unawaited(r.actions!.toggleLike());
         async.flushMicrotasks();
         r.api.failures.remove('relation');
-        r.api.relationValue = const VideoRelation(like: false, dislike: false, favorite: false, attention: false, coins: 1);
+        r.api.relationValue = const VideoRelation(
+          like: false,
+          dislike: false,
+          favorite: false,
+          attention: false,
+          coins: 1,
+        );
         r.model.active = false;
         r.model.active = true;
         async.flushMicrotasks();
@@ -788,29 +794,31 @@ void main() {
       });
     });
 
-    test('made from the page while covered asks once the page shows again; a gate answered logged out asks nothing',
-        () {
-      fakeAsync((async) {
-        final logins = ValueNotifier(0);
-        final r = _Rig(loggedIn: false, pageLogins: logins);
-        r.show(_detail(_bvA), cid: 11);
-        async.flushMicrotasks();
-        logins.value += 1;
-        async.flushMicrotasks();
-        expect(r.callsTo('relation'), isEmpty);
+    test(
+      'made from the page while covered asks once the page shows again; a gate answered logged out asks nothing',
+      () {
+        fakeAsync((async) {
+          final logins = ValueNotifier(0);
+          final r = _Rig(loggedIn: false, pageLogins: logins);
+          r.show(_detail(_bvA), cid: 11);
+          async.flushMicrotasks();
+          logins.value += 1;
+          async.flushMicrotasks();
+          expect(r.callsTo('relation'), isEmpty);
 
-        r.model.active = false;
-        r.loggedIn = true;
-        logins.value += 1;
-        async.flushMicrotasks();
-        expect(r.callsTo('relation'), isEmpty);
-        r.model.active = true;
-        async.flushMicrotasks();
-        expect(r.callsTo('relation'), hasLength(1));
-        r.dispose();
-        logins.dispose();
-      });
-    });
+          r.model.active = false;
+          r.loggedIn = true;
+          logins.value += 1;
+          async.flushMicrotasks();
+          expect(r.callsTo('relation'), isEmpty);
+          r.model.active = true;
+          async.flushMicrotasks();
+          expect(r.callsTo('relation'), hasLength(1));
+          r.dispose();
+          logins.dispose();
+        });
+      },
+    );
 
     test('whose relation failed asks again once the page shows again', () {
       fakeAsync((async) {
@@ -827,7 +835,13 @@ void main() {
         expect(r.toasts, isEmpty);
 
         r.api.failures.remove('relation');
-        r.api.relationValue = const VideoRelation(like: true, dislike: false, favorite: true, attention: false, coins: 0);
+        r.api.relationValue = const VideoRelation(
+          like: true,
+          dislike: false,
+          favorite: true,
+          attention: false,
+          coins: 0,
+        );
         r.model.active = false;
         r.model.active = true;
         async.flushMicrotasks();

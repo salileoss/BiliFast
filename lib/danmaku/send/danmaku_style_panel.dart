@@ -49,9 +49,7 @@ class DanmakuStylePanel extends StatelessWidget {
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _row('弹幕字号', [
-                for (final size in DanmakuSize.values) _sizeOption(size),
-              ]),
+              _row('弹幕字号', [for (final size in DanmakuSize.values) _sizeOption(size)]),
               _row('弹幕类型', [
                 for (final position in DanmakuPosition.values)
                   if (offerBottom || position != DanmakuPosition.bottom) _positionOption(position),
@@ -70,11 +68,7 @@ class DanmakuStylePanel extends StatelessWidget {
       title,
       maxLines: 1,
       softWrap: false,
-      style: TextStyle(
-        fontFamily: BiliFonts.family,
-        fontSize: DanmakuSendTheme.labelFont,
-        color: _secondary,
-      ),
+      style: TextStyle(fontFamily: BiliFonts.family, fontSize: DanmakuSendTheme.labelFont, color: _secondary),
     ),
   );
 
@@ -148,11 +142,7 @@ class DanmakuStylePanel extends StatelessWidget {
                 title,
                 maxLines: 1,
                 softWrap: false,
-                style: TextStyle(
-                  fontFamily: BiliFonts.family,
-                  fontSize: DanmakuSendTheme.optionFont,
-                  color: tint,
-                ),
+                style: TextStyle(fontFamily: BiliFonts.family, fontSize: DanmakuSendTheme.optionFont, color: tint),
               ),
             ],
           ),
@@ -174,7 +164,10 @@ class DanmakuStylePanel extends StatelessWidget {
       child: Row(
         children: [
           leading,
-          Transform.translate(offset: Offset(lead, 0), child: Row(children: cells)),
+          Transform.translate(
+            offset: Offset(lead, 0),
+            child: Row(children: cells),
+          ),
         ],
       ),
     );
@@ -182,14 +175,10 @@ class DanmakuStylePanel extends StatelessWidget {
     const split = DanmakuSendTheme.portraitSwatchesPerRow;
     return [
       line(_label('弹幕颜色'), swatches.sublist(0, split), DanmakuSendTheme.rowHeight),
-      line(
-        const SizedBox(width: DanmakuSendTheme.labelWidth),
-        [
-          for (var index = split - 1; index < DanmakuStyle.colors.length; index++)
-            _swatch(index, cell, DanmakuSendTheme.secondSwatchRow),
-        ],
-        DanmakuSendTheme.secondSwatchRow,
-      ),
+      line(const SizedBox(width: DanmakuSendTheme.labelWidth), [
+        for (var index = split - 1; index < DanmakuStyle.colors.length; index++)
+          _swatch(index, cell, DanmakuSendTheme.secondSwatchRow),
+      ], DanmakuSendTheme.secondSwatchRow),
     ];
   }
 
@@ -248,7 +237,8 @@ class DanmakuStylePanel extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: (DanmakuSendTheme.swatchWidth - DanmakuSendTheme.vipBadgeWidth) / 2 +
+            left:
+                (DanmakuSendTheme.swatchWidth - DanmakuSendTheme.vipBadgeWidth) / 2 +
                 DanmakuSendTheme.vipShift +
                 DanmakuSendTheme.vipBadgeX,
             top: (DanmakuSendTheme.swatchHeight - DanmakuSendTheme.vipBadgeHeight) / 2 + DanmakuSendTheme.vipBadgeY,
@@ -258,10 +248,7 @@ class DanmakuStylePanel extends StatelessWidget {
               decoration: ShapeDecoration(
                 color: _accent,
                 shape: const StadiumBorder(
-                  side: BorderSide(
-                    color: DanmakuSendTheme.vipBadgeBorder,
-                    width: DanmakuSendTheme.vipBadgeBorderWidth,
-                  ),
+                  side: BorderSide(color: DanmakuSendTheme.vipBadgeBorder, width: DanmakuSendTheme.vipBadgeBorderWidth),
                 ),
               ),
               child: Center(

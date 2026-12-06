@@ -164,7 +164,9 @@ void main() {
     // the engine's 5.5 s first-byte timeout.
     final clock = Stopwatch()..start();
     await expectLater(
-        transport.fetch(Uri.parse('http://127.0.0.1:$port/x.m4s'), range), throwsA(isA<SocketException>()));
+      transport.fetch(Uri.parse('http://127.0.0.1:$port/x.m4s'), range),
+      throwsA(isA<SocketException>()),
+    );
     expect(clock.elapsedMilliseconds, lessThan(4000));
   });
 }

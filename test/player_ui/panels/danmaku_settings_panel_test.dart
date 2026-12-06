@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../playback/fakes.dart';
 import '../../support/fake_player_session.dart';
+import 'sheet_rig.dart' show expectPullAtTopOnly;
 
 /// Everything the panel reaches, and what it asked for.
 class SettingsRig {
@@ -37,10 +38,12 @@ class SettingsRig {
   DanmakuSettings get settings => store.value;
 }
 
-/// The page under the panel layer, with 弹幕设置 open: landscape (07) or the small player's light sheet (40).
+/// The page under the panel layer, with 弹幕设置 open: landscape (292), the small player's light sheet (293) or
+/// 竖屏's (40).
 Future<SettingsRig> pumpSettings(
   WidgetTester tester, {
   required bool landscape,
+  bool vertical = false,
   DanmakuSettings settings = const DanmakuSettings(),
   bool loggedIn = true,
   double pixelRatio = 1,
@@ -61,6 +64,7 @@ Future<SettingsRig> pumpSettings(
   addTearDown(tester.view.reset);
   final orientation = OrientationController();
   if (landscape) orientation.enterLandscape();
+  if (vertical) orientation.enterVertical();
   final chrome = ChromeState();
   final panels = PanelController();
   final session = FakePlayerSession();
@@ -258,14 +262,16 @@ void main() {
       expect(tester.getRect(card).height, 4 * DanmakuPanelTheme.sliderRow);
     });
 
-    testWidgets('字体大小 runs 50% to 200%; 弹幕速度 snaps to 极慢 … 极快', (tester) async {
+    testWidgets("字体大小 runs 50% to 200%, full screen's own; 弹幕速度 snaps to 极慢 … 极快", (tester) async {
       final rig = await pumpSettings(tester, landscape: true);
       await tapKey(tester, 'danmaku-more');
       await tapSlider(tester, '字体大小', 1);
-      expect(rig.settings.scale, 2);
+      expect(rig.settings.scaleLandscape, 2);
       expect(find.text('200%'), findsOneWidget);
       await tapSlider(tester, '字体大小', 0);
-      expect(rig.settings.scale, 0.5);
+      expect(rig.settings.scaleLandscape, 0.5);
+      expect(rig.settings.scale, 1, reason: "the small player's stays");
+      expect(rig.settings.scaleVertical, 1);
       for (final (share, speed, name) in [(0.0, 0, '极慢'), (0.3, 1, '较慢'), (0.74, 3, '较快'), (1.0, 4, '极快')]) {
         await tapSlider(tester, '弹幕速度', share);
         expect(rig.settings.speed, speed);
@@ -280,7 +286,7 @@ void main() {
         await tester.ensureVisible(slider('字体大小'));
         await tester.pumpAndSettle();
         final stored = <double>[];
-        rig.store.addListener(() => stored.add(rig.settings.scale));
+        rig.store.addListener(() => stored.add(rig.settings.scaleLandscape));
         final box = tester.getRect(slider('字体大小'));
         const inset = DanmakuPanelTheme.sliderThumbInset;
         final at = Offset(box.left + inset + share * (box.width - 2 * inset), box.center.dy);
@@ -303,7 +309,7 @@ void main() {
         final (gesture, stored, box) = await press(tester, rig, 1 / 3);
         await slide(tester, gesture, box, 30);
         expect(stored, isEmpty, reason: 'the danmaku keep flying as they are');
-        expect(rig.settings.scale, 1);
+        expect(rig.settings.scaleLandscape, 1);
         final row = find.ancestor(of: slider('字体大小'), matching: find.byType(Stack)).first;
         final shown = find.descendant(of: row, matching: find.textContaining('%'));
         final value = tester.widget<Text>(shown).data!;
@@ -329,7 +335,7 @@ void main() {
         await gesture.up();
         await tester.pump();
         expect(stored, hasLength(1));
-        expect(rig.settings.scale, closeTo(1.3, 0.02));
+        expect(rig.settings.scaleLandscape, closeTo(1.3, 0.02));
         await tester.pumpAndSettle();
         expect(stored, hasLength(1));
       });
@@ -341,7 +347,7 @@ void main() {
         rig.panels.close();
         await tester.pumpAndSettle();
         expect(stored, hasLength(1));
-        expect(rig.settings.scale, closeTo(1.3, 0.02));
+        expect(rig.settings.scaleLandscape, closeTo(1.3, 0.02));
         await gesture.up();
       });
 
@@ -352,7 +358,7 @@ void main() {
         final node = tester.getSemantics(find.ancestor(of: slider('字体大小'), matching: find.byType(Semantics)).first);
         node.owner!.performAction(node.id, SemanticsAction.increase);
         await tester.pump();
-        expect(rig.settings.scale, closeTo(1.075, 0.006));
+        expect(rig.settings.scaleLandscape, closeTo(1.075, 0.006));
         handle.dispose();
       });
     });
@@ -501,7 +507,12 @@ void main() {
   });
 
   group('portrait', () {
-    testWidgets("the light sheet from the player down, on 40's grey, without the landscape-only rows", (tester) async {
+    testWidgets("pulled down by its list, it closes only when the drag began at the list's top", (tester) async {
+      final rig = await pumpSettings(tester, landscape: false, playerBottom: 459);
+      await expectPullAtTopOnly(tester, rig.panels, PlayerPanel.danmakuSettings, find.text('按弹幕类型屏蔽'), down: 20);
+    });
+
+    testWidgets("under the small player, 293's sheet: 显示区域 and 不透明度 folded under 查看更多 ⌄", (tester) async {
       await pumpSettings(tester, landscape: false, playerBottom: 459);
       expect(tester.getRect(panelFrame).top, 459);
       expect(tester.getRect(panelFrame).bottom, 956);
@@ -509,22 +520,65 @@ void main() {
         find.descendant(of: panelFrame, matching: find.byType(DecoratedBox)).first,
       );
       expect((sheet.decoration as BoxDecoration).color, DanmakuPanelTheme.lightBackground);
-      for (final title in ['弹幕设置', '不透明度', '字体大小', '弹幕速度', '按弹幕类型屏蔽', '重复弹幕隐藏', '人像防挡', '弹幕观看屏蔽词', '重置弹幕设置']) {
+      for (final title in [
+        '弹幕设置',
+        '查看更多',
+        '显示区域',
+        '不透明度',
+        '按弹幕类型屏蔽',
+        '重复弹幕隐藏',
+        '底部字幕区域防挡',
+        '人像防挡',
+        '弹幕观看屏蔽词',
+        '重置弹幕设置',
+      ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
-      for (final title in ['显示区域', '查看更多', '底部字幕区域防挡', '添加屏蔽词', '当前弹幕列表']) {
+      for (final title in ['字体大小', '弹幕速度', '添加屏蔽词', '当前弹幕列表']) {
         expect(find.text(title), findsNothing, reason: title);
       }
+      final more = tester.widget<Text>(find.text('查看更多'));
+      expect(more.style!.color, DanmakuPanelTheme.lightMore);
+      final card = find.ancestor(of: find.text('显示区域'), matching: find.byType(DecoratedBox)).first;
+      expect(tester.getRect(card).height, 2 * DanmakuPanelTheme.sliderRow);
+    });
+
+    testWidgets("查看更多 unfolds 字体大小 and 弹幕速度 as 295 and leaves the header bare until the sheet closes", (tester) async {
+      final rig = await pumpSettings(tester, landscape: false, playerBottom: 459);
+      final card = find.ancestor(of: find.text('显示区域'), matching: find.byType(DecoratedBox)).first;
+      await tapKey(tester, 'danmaku-more');
+      expect(find.text('查看更多'), findsNothing);
+      expect(find.byKey(const ValueKey('danmaku-more')), findsNothing);
+      expect(find.text('字体大小'), findsOneWidget);
+      expect(find.text('弹幕速度'), findsOneWidget);
+      expect(tester.getRect(card).height, closeTo(4 * DanmakuPanelTheme.sliderRow, 0.01));
+
+      await tapSlider(tester, '不透明度', 0.625);
+      expect(find.text('字体大小'), findsOneWidget, reason: 'a change keeps it open');
+
+      rig.panels.close();
+      await tester.pumpAndSettle();
+      rig.panels.open(PlayerPanel.danmakuSettings);
+      await tester.pumpAndSettle();
+      expect(find.text('查看更多'), findsOneWidget);
+      expect(find.text('字体大小'), findsNothing);
     });
 
     testWidgets('the sliders, squares and switches write the settings there too', (tester) async {
       final rig = await pumpSettings(tester, landscape: false, playerBottom: 459);
+      await tapSlider(tester, '显示区域', 0.25);
+      expect(rig.settings.area, 0.25);
       await tapSlider(tester, '不透明度', 0.625);
       expect(rig.settings.opacity, 0.7);
+      await tapKey(tester, 'danmaku-more');
       await tapSlider(tester, '字体大小', 1);
       expect(rig.settings.scale, 2);
+      expect(rig.settings.scaleLandscape, 1, reason: "full screen's stays");
+      expect(rig.settings.scaleVertical, 1);
       await tapSlider(tester, '弹幕速度', 0);
       expect(rig.settings.speed, 0);
+      await tapKey(tester, 'danmaku-toggle-底部字幕区域防挡');
+      expect(rig.settings.filter.hideBottom, isTrue);
       await tapKey(tester, 'danmaku-type-colored');
       expect(rig.settings.filter.blockColored, isTrue);
       await tapKey(tester, 'danmaku-toggle-重复弹幕隐藏');
@@ -550,6 +604,109 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('panel-confirm-ok')));
       await tester.pumpAndSettle();
       expect(rig.settings, const DanmakuSettings());
+    });
+  });
+
+  group('竖屏', () {
+    testWidgets("keeps 40 and 41's sheet: every slider but 显示区域 shown, no fold, no 底部字幕区域防挡", (tester) async {
+      await pumpSettings(tester, landscape: false, vertical: true);
+      for (final title in ['弹幕设置', '不透明度', '字体大小', '弹幕速度', '重复弹幕隐藏', '人像防挡', '弹幕观看屏蔽词']) {
+        expect(find.text(title), findsOneWidget, reason: title);
+      }
+      for (final title in ['显示区域', '查看更多', '底部字幕区域防挡', '添加屏蔽词', '当前弹幕列表']) {
+        expect(find.text(title), findsNothing, reason: title);
+      }
+    });
+
+    testWidgets("字体大小 there is 竖屏's own", (tester) async {
+      final rig = await pumpSettings(
+        tester,
+        landscape: false,
+        vertical: true,
+        settings: const DanmakuSettings(scale: 1.25, scaleLandscape: 1.5, scaleVertical: 0.5),
+      );
+      expect(find.text('50%'), findsOneWidget);
+      await tapSlider(tester, '字体大小', 1);
+      expect(rig.settings.scaleVertical, 2);
+      expect(rig.settings.scale, 1.25);
+      expect(rig.settings.scaleLandscape, 1.5);
+    });
+  });
+
+  group('字体大小 per presentation', () {
+    const sizes = DanmakuSettings(scale: 1.25, scaleLandscape: 1.5, scaleVertical: 0.5);
+
+    /// The value 字体大小's row shows.
+    String shown(WidgetTester tester) {
+      final row = find.ancestor(of: slider('字体大小'), matching: find.byType(Stack)).first;
+      return tester.widget<Text>(find.descendant(of: row, matching: find.textContaining('%'))).data!;
+    }
+
+    testWidgets('each sheet shows its own size', (tester) async {
+      await pumpSettings(tester, landscape: true, settings: sizes);
+      await tapKey(tester, 'danmaku-more');
+      expect(shown(tester), '150%');
+      await pumpSettings(tester, landscape: false, playerBottom: 459, settings: sizes);
+      await tapKey(tester, 'danmaku-more');
+      expect(shown(tester), '125%');
+      await pumpSettings(tester, landscape: false, vertical: true, settings: sizes);
+      expect(shown(tester), '50%');
+    });
+
+    testWidgets("turned with the panel open, it shows and writes the new presentation's", (tester) async {
+      final rig = await pumpSettings(tester, landscape: false, playerBottom: 459, settings: sizes);
+      await tapKey(tester, 'danmaku-more');
+      expect(shown(tester), '125%');
+
+      rig.ui.orientation.enterLandscape();
+      tester.view.physicalSize = const Size(956, 440);
+      await tester.pumpAndSettle();
+      expect(rig.panels.value, PlayerPanel.danmakuSettings);
+      expect(find.text('字体大小'), findsOneWidget, reason: 'still unfolded');
+      expect(shown(tester), '150%');
+      await tapSlider(tester, '字体大小', 0);
+      expect(rig.settings.scaleLandscape, 0.5);
+      expect(rig.settings.scale, 1.25);
+
+      rig.ui.orientation.exitToInline();
+      tester.view.physicalSize = const Size(440, 956);
+      await tester.pumpAndSettle();
+      expect(find.text('字体大小'), findsOneWidget, reason: 'still unfolded');
+      expect(shown(tester), '125%');
+    });
+
+    testWidgets('a drag under way when the phone turns is kept for the presentation it began in', (tester) async {
+      final rig = await pumpSettings(tester, landscape: false, playerBottom: 459, settings: sizes);
+      await tapKey(tester, 'danmaku-more');
+      await tester.ensureVisible(slider('字体大小'));
+      await tester.pumpAndSettle();
+      final box = tester.getRect(slider('字体大小'));
+      const inset = DanmakuPanelTheme.sliderThumbInset;
+      final travel = box.width - 2 * inset;
+      final gesture = await tester.startGesture(Offset(box.left + inset + (1.25 - 0.5) / 1.5 * travel, box.center.dy));
+      await gesture.moveBy(Offset(travel / 3, 0));
+      await tester.pump();
+      expect(rig.settings.scale, 1.25, reason: 'still under the finger');
+
+      rig.ui.orientation.enterLandscape();
+      tester.view.physicalSize = const Size(956, 440);
+      await tester.pumpAndSettle();
+      expect(rig.settings.scale, closeTo(1.75, 0.02));
+      expect(rig.settings.scaleLandscape, 1.5);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(rig.settings.scaleLandscape, 1.5);
+    });
+  });
+
+  group('the slider', () {
+    testWidgets("runs 16 in from the card, the thumb's edge reaching its ends (292, 293, 295)", (tester) async {
+      await pumpSettings(tester, landscape: false, playerBottom: 459, settings: const DanmakuSettings(area: 0.1));
+      final card = tester.getRect(find.ancestor(of: find.text('显示区域'), matching: find.byType(DecoratedBox)).first);
+      final track = tester.getRect(slider('显示区域'));
+      expect(track.left - card.left, 16);
+      expect(card.right - track.right, 16);
+      expect(DanmakuPanelTheme.sliderThumbInset, DanmakuPanelTheme.sliderThumb / 2);
     });
   });
 

@@ -20,7 +20,10 @@ final class PlayerDevice {
 
   factory PlayerDevice.inWindow() {
     final controls = NoDeviceControls();
-    return PlayerDevice(orientation: OrientationController(controls: controls), controls: controls);
+    return PlayerDevice(
+      orientation: OrientationController(controls: controls),
+      controls: controls,
+    );
   }
 
   /// DeviceChannel.swift and DeviceControls.swift; tests pass their own Pigeon ends.

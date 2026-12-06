@@ -56,25 +56,27 @@ void main() {
 
   int ms(int frames, [Duration step = frame]) => (step * frames).inMilliseconds;
 
-  testWidgets('a normal swipe up moves exactly one screen to the next video and lands it, 220-270 ms in all, no bounce',
-      (tester) async {
-    // The finger: about 100 pt in 0.1 s (185, 186).
-    await swipe(tester, -100, velocity: -1000);
-    expect(drag.offset, closeTo(-100, 1e-9), reason: 'one to one under the finger');
-    final offsets = await settle(tester);
-    expect(feed.moves, [1], reason: 'moved once, to the next');
-    expect(drag.offset, 0, reason: 'landed in the same frame it moved');
-    final settled = ms(offsets.length);
-    expect(settled, inInclusiveRange(120, 170));
-    expect(100 + settled, inInclusiveRange(220, 270));
-    final travel = offsets.sublist(0, offsets.length - 1);
-    expect(travel.first, lessThan(-100));
-    for (var i = 1; i < travel.length; i++) {
-      expect(travel[i], lessThan(travel[i - 1]), reason: 'always on towards the next');
-    }
-    expect(travel.last, greaterThanOrEqualTo(-screen), reason: 'never past one screen');
-    expect(travel.last, closeTo(-screen, StoryPagerTheme.landWithin * 2));
-  });
+  testWidgets(
+    'a normal swipe up moves exactly one screen to the next video and lands it, 220-270 ms in all, no bounce',
+    (tester) async {
+      // The finger: about 100 pt in 0.1 s (185, 186).
+      await swipe(tester, -100, velocity: -1000);
+      expect(drag.offset, closeTo(-100, 1e-9), reason: 'one to one under the finger');
+      final offsets = await settle(tester);
+      expect(feed.moves, [1], reason: 'moved once, to the next');
+      expect(drag.offset, 0, reason: 'landed in the same frame it moved');
+      final settled = ms(offsets.length);
+      expect(settled, inInclusiveRange(120, 170));
+      expect(100 + settled, inInclusiveRange(220, 270));
+      final travel = offsets.sublist(0, offsets.length - 1);
+      expect(travel.first, lessThan(-100));
+      for (var i = 1; i < travel.length; i++) {
+        expect(travel[i], lessThan(travel[i - 1]), reason: 'always on towards the next');
+      }
+      expect(travel.last, greaterThanOrEqualTo(-screen), reason: 'never past one screen');
+      expect(travel.last, closeTo(-screen, StoryPagerTheme.landWithin * 2));
+    },
+  );
 
   testWidgets('the settle halves the distance left every frame', (tester) async {
     await swipe(tester, -100, velocity: -1000);
@@ -273,8 +275,9 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('landing turns 清屏 off and holds the arrived still until the player shows its first frame',
-      (tester) async {
+  testWidgets('landing turns 清屏 off and holds the arrived still until the player shows its first frame', (
+    tester,
+  ) async {
     expect(pager.arrived, isNull);
     await swipe(tester, -100, velocity: -1000);
     await settle(tester);
@@ -327,28 +330,31 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          home: Stack(fit: StackFit.expand, children: [StoryNeighbours(pager: pager)]),
+          home: Stack(
+            fit: StackFit.expand,
+            children: [StoryNeighbours(pager: pager)],
+          ),
         ),
       );
     }
 
-    Finder pageOf(String bvid) => find.byWidgetPredicate(
-      (widget) => widget is VerticalChromePreview && widget.entry.bvid == bvid,
-    );
+    Finder pageOf(String bvid) =>
+        find.byWidgetPredicate((widget) => widget is VerticalChromePreview && widget.entry.bvid == bvid);
 
     Finder stillOf(String bvid) => find.byWidgetPredicate((widget) => widget is RemoteImage && widget.url == pic(bvid));
 
-    testWidgets('the next video waits one screen below, at the size its shape gives it, and follows the finger',
-        (tester) async {
-      final wide = FakeStoryFeed([
-        storyEntry('BV1'),
-        storyEntry('BV2', cover: pic('BV2'), width: 1920, height: 1080),
-      ]);
+    testWidgets('the next video waits one screen below, at the size its shape gives it, and follows the finger', (
+      tester,
+    ) async {
+      final wide = FakeStoryFeed([storyEntry('BV1'), storyEntry('BV2', cover: pic('BV2'), width: 1920, height: 1080)]);
       addTearDown(wide.dispose);
       pager.feed = wide;
       await show(tester);
       expect(pager.extent, screen);
-      expect(tester.getRect(stillOf('BV2')), const Rect.fromLTWH(0, screen + 956 * 0.415 - 440 * 9 / 16 / 2, 440, 247.5));
+      expect(
+        tester.getRect(stillOf('BV2')),
+        const Rect.fromLTWH(0, screen + 956 * 0.415 - 440 * 9 / 16 / 2, 440, 247.5),
+      );
       final image = tester.widget<RemoteImage>(stillOf('BV2'));
       expect((image.cover, image.preset, image.size), (true, CoverPreset.player, const Size(440, 247.5)));
 
@@ -364,8 +370,9 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets("an upright video's still is its own shape in the upright band, its first frame before its cover",
-        (tester) async {
+    testWidgets("an upright video's still is its own shape in the upright band, its first frame before its cover", (
+      tester,
+    ) async {
       final upright = FakeStoryFeed([
         storyEntry('BV1'),
         storyEntry('BV2', cover: pic('cover'), firstFrame: pic('BV2')),
@@ -419,7 +426,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       Widget neighbours(Rect? slide) => MaterialApp(
-        home: Stack(fit: StackFit.expand, children: [StoryNeighbours(pager: pager, slide: slide)]),
+        home: Stack(
+          fit: StackFit.expand,
+          children: [StoryNeighbours(pager: pager, slide: slide)],
+        ),
       );
       await tester.pumpWidget(neighbours(null));
       expect(pager.moveNext(), isTrue);
@@ -452,7 +462,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       Widget neighbours({required bool danmakuOn}) => MaterialApp(
-        home: Stack(fit: StackFit.expand, children: [StoryNeighbours(pager: pager, danmakuOn: danmakuOn)]),
+        home: Stack(
+          fit: StackFit.expand,
+          children: [StoryNeighbours(pager: pager, danmakuOn: danmakuOn)],
+        ),
       );
       await tester.pumpWidget(neighbours(danmakuOn: false));
       expect(tester.widget<VerticalChromePreview>(find.byType(VerticalChromePreview)).danmakuOn, isFalse);

@@ -152,7 +152,9 @@ class _FeedSheetLayerState extends State<FeedSheetLayer> with SingleTickerProvid
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: MessageFeedTheme.grabberInk,
-                                borderRadius: const BorderRadius.all(Radius.circular(MessageFeedTheme.grabberHeight / 2)),
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(MessageFeedTheme.grabberHeight / 2),
+                                ),
                               ),
                             ),
                           ),

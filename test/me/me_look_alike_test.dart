@@ -68,11 +68,7 @@ void main() {
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);
     BiliFonts.family = BiliFonts.system;
-    final harness = await showMe(
-      tester,
-      pixelRatio: 3,
-      theme: appTheme(),
-    );
+    final harness = await showMe(tester, pixelRatio: 3, theme: appTheme());
 
     final finger = await tester.startGesture(tester.getCenter(_list));
     // The bounce gives way less than the finger moves, so stepping by what is left closes in from above.
@@ -103,12 +99,7 @@ void main() {
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);
     BiliFonts.family = BiliFonts.system;
-    await showMe(
-      tester,
-      view: const MeLoggedOut(),
-      pixelRatio: 3,
-      theme: appTheme(),
-    );
+    await showMe(tester, view: const MeLoggedOut(), pixelRatio: 3, theme: appTheme());
 
     final head = tester.getRect(find.byKey(const ValueKey('me-avatar')));
     expect(head, const Rect.fromLTWH(15, 126, 64, 64));

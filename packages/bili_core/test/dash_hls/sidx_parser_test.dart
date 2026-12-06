@@ -14,7 +14,12 @@ void main() {
     final bytes = bytesOf([
       ...MP4Builder.box('free', []),
       ...MP4Builder.sidx(
-          version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(1000, 2000), (2000, 2000), (1500, 1000)]),
+        version: 0,
+        timescale: 1000,
+        earliest: 0,
+        firstOffset: 0,
+        refs: [(1000, 2000), (2000, 2000), (1500, 1000)],
+      ),
     ]);
     final segments = SidxParser.parse(bytes, absoluteStart: 500)!;
     // sidx is 68 bytes at offset 8, so media starts at 500 + 76.
@@ -25,8 +30,9 @@ void main() {
   });
 
   test('version 1 with earliest time and offset', () {
-    final bytes =
-        bytesOf(MP4Builder.sidx(version: 1, timescale: 90000, earliest: 90000, firstOffset: 10, refs: [(4000, 180000)]));
+    final bytes = bytesOf(
+      MP4Builder.sidx(version: 1, timescale: 90000, earliest: 90000, firstOffset: 10, refs: [(4000, 180000)]),
+    );
     final segment = SidxParser.parse(bytes, absoluteStart: 0)!.first;
     expect(segment.startTime, 1);
     expect(segment.duration, 2);
@@ -34,44 +40,68 @@ void main() {
   });
 
   test('a hierarchical reference rejects the whole index', () {
-    final bytes = bytesOf(MP4Builder.sidx(
-        version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(0x80000000 | 100, 10), (200, 10)]));
+    final bytes = bytesOf(
+      MP4Builder.sidx(
+        version: 0,
+        timescale: 1000,
+        earliest: 0,
+        firstOffset: 0,
+        refs: [(0x80000000 | 100, 10), (200, 10)],
+      ),
+    );
     expect(SidxParser.parse(bytes, absoluteStart: 0), isNull);
   });
 
   test('an unknown version and a zero-size reference are rejected', () {
     expect(
-        SidxParser.parse(bytesOf(MP4Builder.sidx(version: 2, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10)])),
-            absoluteStart: 0),
-        isNull);
+      SidxParser.parse(
+        bytesOf(MP4Builder.sidx(version: 2, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10)])),
+        absoluteStart: 0,
+      ),
+      isNull,
+    );
     expect(
-        SidxParser.parse(bytesOf(MP4Builder.sidx(version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(0, 10)])),
-            absoluteStart: 0),
-        isNull);
+      SidxParser.parse(
+        bytesOf(MP4Builder.sidx(version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(0, 10)])),
+        absoluteStart: 0,
+      ),
+      isNull,
+    );
   });
 
   test('rejects broken input', () {
     expect(SidxParser.parse(bytesOf([1, 2, 3]), absoluteStart: 0), isNull);
     expect(SidxParser.parse(bytesOf(MP4Builder.box('free', [0, 0])), absoluteStart: 0), isNull);
     expect(
-        SidxParser.parse(bytesOf(MP4Builder.sidx(version: 0, timescale: 0, earliest: 0, firstOffset: 0, refs: [(10, 10)])),
-            absoluteStart: 0),
-        isNull);
+      SidxParser.parse(
+        bytesOf(MP4Builder.sidx(version: 0, timescale: 0, earliest: 0, firstOffset: 0, refs: [(10, 10)])),
+        absoluteStart: 0,
+      ),
+      isNull,
+    );
   });
 
   test('BoxReader stops at a truncated box', () {
-    final bytes = bytesOf([...MP4Builder.box('ftyp', [1, 2, 3, 4]), ...MP4Builder.be32(100), ...ascii.encode('moov')]);
+    final bytes = bytesOf([
+      ...MP4Builder.box('ftyp', [1, 2, 3, 4]),
+      ...MP4Builder.be32(100),
+      ...ascii.encode('moov'),
+    ]);
     expect(BoxReader.boxes(bytes, from: 0, to: bytes.length).map((b) => b.type), ['ftyp']);
   });
 
   test('a truncated sidx returns null for both versions', () {
     for (final version in [0, 1]) {
       final full = bytesOf(
-          MP4Builder.sidx(version: version, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10), (10, 10)]));
+        MP4Builder.sidx(version: version, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10), (10, 10)]),
+      );
       expect(SidxParser.parse(full, absoluteStart: 0), isNotNull);
       for (var length = 0; length < full.length; length++) {
-        expect(SidxParser.parse(Uint8List.sublistView(full, 0, length), absoluteStart: 0), isNull,
-            reason: 'version $version, $length bytes');
+        expect(
+          SidxParser.parse(Uint8List.sublistView(full, 0, length), absoluteStart: 0),
+          isNull,
+          reason: 'version $version, $length bytes',
+        );
       }
     }
   });
@@ -84,9 +114,20 @@ void main() {
 
   test('a reference count larger than the available bytes is rejected', () {
     final payload = [
-      0, 0, 0, 0, ...MP4Builder.be32(1), ...MP4Builder.be32(1000), ...MP4Builder.be32(0), ...MP4Builder.be32(0),
-      0, 0, ...MP4Builder.be16(60000),
-      ...MP4Builder.be32(10), ...MP4Builder.be32(10), ...MP4Builder.be32(0),
+      0,
+      0,
+      0,
+      0,
+      ...MP4Builder.be32(1),
+      ...MP4Builder.be32(1000),
+      ...MP4Builder.be32(0),
+      ...MP4Builder.be32(0),
+      0,
+      0,
+      ...MP4Builder.be16(60000),
+      ...MP4Builder.be32(10),
+      ...MP4Builder.be32(10),
+      ...MP4Builder.be32(0),
     ];
     expect(SidxParser.parse(bytesOf(MP4Builder.box('sidx', payload)), absoluteStart: 0), isNull);
   });
@@ -103,13 +144,17 @@ void main() {
   });
 
   test('huge offsets and sizes do not overflow', () {
-    final hugeOffset =
-        bytesOf(MP4Builder.sidx(version: 1, timescale: 1000, earliest: -1, firstOffset: -1, refs: [(10, 10)]));
+    final hugeOffset = bytesOf(
+      MP4Builder.sidx(version: 1, timescale: 1000, earliest: -1, firstOffset: -1, refs: [(10, 10)]),
+    );
     expect(SidxParser.parse(hugeOffset, absoluteStart: 0), isNull);
-    final nearLimit = bytesOf(MP4Builder.sidx(
-        version: 1, timescale: 1000, earliest: 0, firstOffset: _int64Max - 10, refs: [(0x7fffffff, 10)]));
+    final nearLimit = bytesOf(
+      MP4Builder.sidx(version: 1, timescale: 1000, earliest: 0, firstOffset: _int64Max - 10, refs: [(0x7fffffff, 10)]),
+    );
     expect(SidxParser.parse(nearLimit, absoluteStart: 100), isNull);
-    final hugeStart = bytesOf(MP4Builder.sidx(version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10)]));
+    final hugeStart = bytesOf(
+      MP4Builder.sidx(version: 0, timescale: 1000, earliest: 0, firstOffset: 0, refs: [(10, 10)]),
+    );
     expect(SidxParser.parse(hugeStart, absoluteStart: _int64Max), isNull);
   });
 

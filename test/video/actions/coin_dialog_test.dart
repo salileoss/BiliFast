@@ -126,9 +126,7 @@ void main() {
     expect(rig.sent, ['coin 1 alsoLike=true']);
   });
 
-  testWidgets('the balance is asked three times, a second and then two apart, and says so if all fail', (
-    tester,
-  ) async {
+  testWidgets('the balance is asked three times, a second and then two apart, and says so if all fail', (tester) async {
     final sink = MemorySink();
     Logger.shared.add(sink);
     addTearDown(() => Logger.shared.remove(sink));
@@ -149,13 +147,10 @@ void main() {
     expect(rig.balanceAsks, 3);
     expect(find.text('硬币余额获取失败'), findsOneWidget);
     expect(find.text('硬币余额：--'), findsNothing);
-    expect(
-      [
-        for (final event in sink.events)
-          if (event.msg == 'coin balance failed') event.f['error'],
-      ],
-      List.filled(3, const LogString('Exception: offline')),
-    );
+    expect([
+      for (final event in sink.events)
+        if (event.msg == 'coin balance failed') event.f['error'],
+    ], List.filled(3, const LogString('Exception: offline')));
 
     // Unknown, both crates stay open as far as the coins still allowed.
     await tester.tap(find.bySemanticsLabel('投币'));

@@ -509,23 +509,26 @@ void main() {
       expect(model.badge, 0);
     });
 
-    test('一键已读 then asks the counts and the list again: Bilibili\'s say what is left past the first page of sessions', () async {
-      final model = make();
-      model.start();
-      await model.refresh();
-      final hold = api.holds['readAll'] = Completer<void>();
-      final reading = model.readAll();
-      await idle();
-      final counting = api.holds['unread'] = Completer<void>();
-      hold.complete();
-      await idle();
-      expect(model.badge, 0, reason: 'at once');
-      api.counts = const MessageUnread(chat: 2);
-      counting.complete();
-      await reading;
-      expect(api.calls.sublist(api.calls.indexOf('readAll')), unorderedEquals(['readAll', 'unread', 'sessions 0']));
-      expect(model.unread, const MessageUnread(chat: 2));
-    });
+    test(
+      '一键已读 then asks the counts and the list again: Bilibili\'s say what is left past the first page of sessions',
+      () async {
+        final model = make();
+        model.start();
+        await model.refresh();
+        final hold = api.holds['readAll'] = Completer<void>();
+        final reading = model.readAll();
+        await idle();
+        final counting = api.holds['unread'] = Completer<void>();
+        hold.complete();
+        await idle();
+        expect(model.badge, 0, reason: 'at once');
+        api.counts = const MessageUnread(chat: 2);
+        counting.complete();
+        await reading;
+        expect(api.calls.sublist(api.calls.indexOf('readAll')), unorderedEquals(['readAll', 'unread', 'sessions 0']));
+        expect(model.unread, const MessageUnread(chat: 2));
+      },
+    );
 
     test('a second 一键已读 while one is out sends nothing', () async {
       final model = make();

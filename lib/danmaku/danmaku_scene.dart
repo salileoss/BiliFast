@@ -171,6 +171,11 @@ final class DanmakuScene extends ChangeNotifier {
   /// The area the danmaku are laid out in; the layer sets it from its constraints.
   Size size = Size.zero;
 
+  /// The height 显示区域's share is taken of, when it isn't [size]'s; the lanes still never run past [size]'s bottom.
+  /// 竖屏 takes it of the room from under the top row to the safe area's bottom, as 291 shows 8 lanes at 25%. What the
+  /// official app draws past 25% is in no reference: larger shares here fill down to [size]'s bottom and stop.
+  double? shareOf;
+
   final LaneLayout _layout = LaneLayout(lanes: 0, width: 0, scrollDuration: 7);
   final List<_Item> _items = [];
   final _Travel _travel = _Travel();
@@ -186,10 +191,11 @@ final class DanmakuScene extends ChangeNotifier {
   Set<DisplayDanmaku> _waiting = const {};
   double _shownUntil = 0;
 
-  (Size, Presentation, double, double, FormFactor)? _geometry;
+  (Size, Presentation, double, double, FormFactor, double?)? _geometry;
   int _lanes = 0;
   double _laneHeight = 0;
   double _basePointSize = BiliMetrics.danmakuFont;
+  bool _pad = false;
   double? _lastTime;
   DanmakuTimeline? _timeline;
 
@@ -251,10 +257,16 @@ final class DanmakuScene extends ChangeNotifier {
     }
     var relay = jumped;
     var scaled = false;
-    final geometry = (size, options.presentation, options.area, options.scale, options.formFactor);
+    final geometry = (size, options.presentation, options.area, options.scale, options.formFactor, shareOf);
     if (geometry != _geometry) {
       final old = _geometry;
-      scaled = !jumped && old != null && old.$1 == size && old.$2 == options.presentation && old.$3 == options.area;
+      scaled =
+          !jumped &&
+          old != null &&
+          old.$1 == size &&
+          old.$2 == options.presentation &&
+          old.$3 == options.area &&
+          old.$6 == shareOf;
       _geometry = geometry;
       _configure(options);
       relay = true;
@@ -270,7 +282,10 @@ final class DanmakuScene extends ChangeNotifier {
         }
         _keep = Set<DisplayDanmaku>.identity()
           ..addAll(_keep ?? const [])
-          ..addAll([for (final item in _items) if (!item.gone) item.danmaku]);
+          ..addAll([
+            for (final item in _items)
+              if (!item.gone) item.danmaku,
+          ]);
       } else {
         _keep = null;
       }
@@ -316,31 +331,34 @@ final class DanmakuScene extends ChangeNotifier {
   }
 
   void _configure(DanmakuOptions options) {
-    final vertical = options.presentation == Presentation.vertical;
-    final pad = options.formFactor.isPad;
+    _pad = options.formFactor.isPad;
     _basePointSize =
         options.scale *
         switch (options.presentation) {
-          Presentation.inline when pad =>
+          Presentation.inline when _pad =>
             PadDanmakuTheme.fontFullScreen * math.min(size.width / PadDanmakuTheme.fullScreenWidth, 1.0),
-          Presentation.landscape when pad => PadDanmakuTheme.fontFullScreen,
+          Presentation.landscape when _pad => PadDanmakuTheme.fontFullScreen,
           Presentation.inline => BiliMetrics.danmakuFont,
           Presentation.landscape => BiliMetrics.danmakuFontFullScreen,
           // The iPad has no 竖屏.
           Presentation.vertical => BiliMetrics.danmakuFontVertical,
         };
-    // Tiny fonts: the outline and own box padding must still fit, or neighbouring lanes would touch. 竖屏's lanes are
-    // tighter than PingFang's line (118), as the iPad's are (25), so for those only the em plus outline and padding
-    // has to fit.
-    final fits = vertical || pad
-        ? _basePointSize + (BiliMetrics.danmakuOutline + BiliMetrics.danmakuOwnPadY) * 2
-        : sprites.lineHeight(_basePointSize).ceilToDouble() + BiliMetrics.danmakuOwnPadY * 2;
-    _laneHeight = math.max(
-      vertical ? options.scale * BiliMetrics.danmakuLaneVertical : _basePointSize * BiliMetrics.danmakuLaneHeight,
-      fits,
-    );
-    _lanes = _laneHeight > 0 ? math.max((size.height * options.area / _laneHeight).floor(), 0) : 0;
+    final pitch = _pad
+        ? _basePointSize * BiliMetrics.danmakuLaneHeight
+        : options.scale *
+              switch (options.presentation) {
+                Presentation.inline => BiliMetrics.danmakuLane,
+                Presentation.landscape => BiliMetrics.danmakuLaneFullScreen,
+                Presentation.vertical => BiliMetrics.danmakuLaneVertical,
+              };
+    // Tiny fonts: the outline and own box padding must still fit, or neighbouring lanes would touch. The lanes are
+    // tighter than PingFang's line everywhere (289-291, the iPad's 25), so only the em has to fit, not the line.
+    _laneHeight = math.max(pitch, _basePointSize + (_outline(_basePointSize) + BiliMetrics.danmakuOwnPadY) * 2);
+    final span = math.min((shareOf ?? size.height) * options.area, size.height);
+    _lanes = _laneHeight > 0 ? math.max((span / _laneHeight).floor(), 0) : 0;
   }
+
+  double _outline(double pointSize) => _pad ? BiliMetrics.danmakuOutline : pointSize * BiliMetrics.danmakuOutlineShare;
 
   void _clear() {
     _items.clear();
@@ -391,7 +409,8 @@ final class DanmakuScene extends ChangeNotifier {
 
   DanmakuSprite _spriteOf(DisplayDanmaku danmaku) {
     final fontSize = danmaku.elem.fontSize > 0 ? danmaku.elem.fontSize : 25;
-    return sprites.of(danmaku, pointSize: _basePointSize * fontSize / 25);
+    final pointSize = _basePointSize * fontSize / 25;
+    return sprites.of(danmaku, pointSize: pointSize, outline: _outline(pointSize));
   }
 
   bool _goneBy(double time, {required LaneKind kind, required double start, required double travel}) =>
@@ -437,17 +456,19 @@ final class DanmakuScene extends ChangeNotifier {
     if (placed == null || (gone && kind == LaneKind.scroll)) return;
     keep?.remove(danmaku);
     final top = kind == LaneKind.bottom ? size.height - (_lanes - placed) * _laneHeight : placed * _laneHeight;
-    _items.add(_Item(
-      sprite: sprite,
-      danmaku: danmaku,
-      kind: kind,
-      reverse: elem.mode == 6,
-      start: start,
-      travel: travel,
-      y: top + _laneHeight / 2,
-      x: (size.width - width) / 2,
-      gone: gone,
-    ));
+    _items.add(
+      _Item(
+        sprite: sprite,
+        danmaku: danmaku,
+        kind: kind,
+        reverse: elem.mode == 6,
+        start: start,
+        travel: travel,
+        y: top + _laneHeight / 2,
+        x: (size.width - width) / 2,
+        gone: gone,
+      ),
+    );
   }
 
   /// A danmaku that was showing before 字体大小 grew and has no lane now. It takes the first row past the area,

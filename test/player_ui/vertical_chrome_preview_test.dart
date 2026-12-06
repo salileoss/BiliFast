@@ -18,7 +18,10 @@ Future<void> mountPreview(WidgetTester tester, StoryEntry entry) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      home: ColoredBox(color: Colors.black, child: VerticalChromePreview(entry: entry)),
+      home: ColoredBox(
+        color: Colors.black,
+        child: VerticalChromePreview(entry: entry),
+      ),
     ),
   );
 }
@@ -67,9 +70,7 @@ void main() {
     expect(rectOf(tester, 'vertical-preview-title').left, 12);
   });
 
-  testWidgets('a wide neighbour shows the corners; one followed has no pill; a 合集 one reads 合集 · 第N集', (
-    tester,
-  ) async {
+  testWidgets('a wide neighbour shows the corners; one followed has no pill; a 合集 one reads 合集 · 第N集', (tester) async {
     const wide = StoryEntry(
       bvid: 'BV3',
       title: '标题',

@@ -314,7 +314,10 @@ abstract final class PlaybackBuilder {
         if (cancel.isCancelled) throw const CancelledException();
         refused += 1;
         // The logger shortens the signed URL to host, path and deadline.
-        Logger.shared.warn(LogCategory.player, 'direct headers failed', {'url': address, 'error': '$error'});
+        Logger.shared.warn(LogCategory.player, 'direct headers failed', {
+          'url': address,
+          'error': loggableError(error),
+        });
       }
     }
     Logger.shared.error(LogCategory.player, 'no direct source', {'refused': refused, 'candidates': candidates.length});

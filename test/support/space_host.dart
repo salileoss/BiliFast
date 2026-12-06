@@ -52,10 +52,8 @@ Future<void> pumpRoute(WidgetTester tester) async {
 }
 
 /// The uploader each open [SpacePage] shows, bottom first.
-List<UploaderRef> openSpaces(WidgetTester tester) => tester
-    .widgetList<SpacePage>(find.byType(SpacePage, skipOffstage: false))
-    .map((page) => page.uploader)
-    .toList();
+List<UploaderRef> openSpaces(WidgetTester tester) =>
+    tester.widgetList<SpacePage>(find.byType(SpacePage, skipOffstage: false)).map((page) => page.uploader).toList();
 
 /// Pops the space on top, back to [home].
 Future<void> closeSpace(WidgetTester tester) async {

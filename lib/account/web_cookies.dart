@@ -25,8 +25,7 @@ class ChannelWebCookies implements WebCookies {
   final MethodChannel _channel;
 
   @override
-  Future<Map<String, String>> bilibili() async =>
-      {...?await _channel.invokeMapMethod<String, String>('bilibili')};
+  Future<Map<String, String>> bilibili() async => {...?await _channel.invokeMapMethod<String, String>('bilibili')};
 
   @override
   Future<void> clearBilibili() => _channel.invokeMethod<void>('clearBilibili');

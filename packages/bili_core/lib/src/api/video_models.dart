@@ -385,7 +385,13 @@ final class Chapter {
 
 /// Where a part's 人像防挡 mask lives (`dm_mask`): a `.webmask` file (WebMaskIndex) on Bilibili's CDN.
 final class DanmakuMaskInfo {
-  const DanmakuMaskInfo({required this.cid, required this.plat, required this.fps, required this.time, required this.url});
+  const DanmakuMaskInfo({
+    required this.cid,
+    required this.plat,
+    required this.fps,
+    required this.time,
+    required this.url,
+  });
 
   /// Null when [json] is no mask, a field has the wrong type, or its address isn't one [isMaskUrl] allows; a
   /// protocol-relative address (`//host/...`) is read as https. Absent numbers read as 0.

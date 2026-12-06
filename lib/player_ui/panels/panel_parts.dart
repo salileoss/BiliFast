@@ -7,13 +7,7 @@ import 'panel_glyphs.dart';
 /// What the panel's frame tells its rows: whether it sits at the right of a landscape screen (false in the portrait
 /// sheet), and the open animation the rows reveal themselves along.
 class PanelScope extends InheritedWidget {
-  const PanelScope({
-    super.key,
-    required this.landscape,
-    required this.reveal,
-    this.pad = false,
-    required super.child,
-  });
+  const PanelScope({super.key, required this.landscape, required this.reveal, this.pad = false, required super.child});
 
   final bool landscape;
   final Animation<double> reveal;

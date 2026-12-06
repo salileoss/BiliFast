@@ -12,14 +12,15 @@ Future<void> _show(WidgetTester tester, Size size) async {
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
-    builder: (context, child) => PhoneFrame.wrap(context, child!),
-    home: const ColoredBox(color: Color(0xFF000000)),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => PhoneFrame.wrap(context, child!),
+      home: const ColoredBox(color: Color(0xFF000000)),
+    ),
+  );
 }
 
-EdgeInsets _padding(WidgetTester tester) =>
-    MediaQuery.paddingOf(tester.element(find.byType(ColoredBox).last));
+EdgeInsets _padding(WidgetTester tester) => MediaQuery.paddingOf(tester.element(find.byType(ColoredBox).last));
 
 Finder _bar<T>() => find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is T);
 
@@ -46,8 +47,10 @@ void main() {
     await _show(tester, PhoneFrame.portrait);
     expect(_padding(tester), PhoneFrame.portraitPadding);
     expect(_bar<PadStatusPainter>(), findsNothing);
-    expect(tester.getSize(find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter != null).last),
-        const Size(440, 62));
+    expect(
+      tester.getSize(find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter != null).last),
+      const Size(440, 62),
+    );
 
     await _show(tester, PhoneFrame.landscape);
     expect(_padding(tester), PhoneFrame.landscapePadding);
@@ -63,9 +66,9 @@ void main() {
     Logger.shared.add(logs);
     addTearDown(() => Logger.shared.remove(logs));
     List<String> failures() => [
-          for (final event in logs.events.where((event) => event.msg == 'window resize failed'))
-            '${event.f['error']?.toJson()}',
-        ];
+      for (final event in logs.events.where((event) => event.msg == 'window resize failed'))
+        '${event.f['error']?.toJson()}',
+    ];
 
     final orientation = OrientationController(controls: RecordingDeviceControls());
     addTearDown(orientation.dispose);

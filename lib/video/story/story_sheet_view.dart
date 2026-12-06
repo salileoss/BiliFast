@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/widgets.dart';
 
+import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import '../collapsing_player.dart' show PlayerReserve;
 import '../page_details.dart' show PageTab;
@@ -13,8 +14,8 @@ import 'story_sheet.dart';
 /// 竖屏's 简介/评论 sheet, placed over the whole page and drawn from [controller]'s position: the grabber, the tab
 /// row with 评论's count and the expand / collapse button, then [intro] or [comments].
 ///
-/// The header strip drags the sheet both ways. A tab's list, pulled down at its top, hands the drag to the sheet,
-/// which follows the finger and snaps on release; pushed up, the list only scrolls. Each tab scrolls with its own
+/// The header strip drags the sheet both ways. A tab's list, pulled down by a drag that began at its top, hands the
+/// drag to the sheet ([SheetPull]), which follows the finger and snaps on release; pushed up, the list only scrolls. Each tab scrolls with its own
 /// primary scroll controller under a [PlayerReserve] of its own. Once opened the sheet stays built, offstage while
 /// closed, so the tabs keep their places.
 class StorySheetView extends StatefulWidget {
@@ -40,21 +41,8 @@ class StorySheetView extends StatefulWidget {
 class _StorySheetViewState extends State<StorySheetView> {
   final _introScroll = ScrollController();
   final _commentsScroll = ScrollController();
-  final _pull = _ListPull();
-  late ScrollBehavior _lists;
   double _height = 0;
   bool _built = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final behavior = ScrollConfiguration.of(context);
-    // No glow or stretch either: a pull at the top is the sheet's.
-    _lists = behavior.copyWith(
-      physics: _SheetListPhysics(pull: _pull, parent: behavior.getScrollPhysics(context)),
-      overscroll: false,
-    );
-  }
 
   @override
   void dispose() {
@@ -64,35 +52,6 @@ class _StorySheetViewState extends State<StorySheetView> {
   }
 
   StorySheetController get _controller => widget.controller;
-
-  /// A list's drag: once it pulls down from the list's top, the sheet follows, and the list holds still until the
-  /// sheet is back where the drag found it.
-  bool _scrolled(ScrollNotification notification) {
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
-    final controller = _controller;
-    switch (notification) {
-      case OverscrollNotification(:final overscroll, dragDetails: _?):
-        if (!_pull.holding) {
-          if (overscroll >= 0) break;
-          if (!_pull.pulled) {
-            _pull.pulled = true;
-            controller.dragStart(raises: false);
-            _pull.from = controller.stop.index.toDouble();
-          }
-          _pull.holding = true;
-        }
-        controller.dragUpdate(-overscroll, _height);
-        if (controller.position.value >= _pull.from) _pull.holding = false;
-      case ScrollEndNotification(:final dragDetails):
-        if (_pull.pulled) controller.dragEnd(dragDetails?.primaryVelocity ?? 0, _height);
-        _pull
-          ..pulled = false
-          ..holding = false;
-      default:
-        break;
-    }
-    return false;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -214,59 +173,16 @@ class _StorySheetViewState extends State<StorySheetView> {
           automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
           child: PlayerReserve(
             height: reserve,
-            child: ScrollConfiguration(
-              behavior: _lists,
-              child: NotificationListener<ScrollNotification>(onNotification: _scrolled, child: child),
+            child: SheetPull(
+              onStart: () => _controller.dragStart(raises: false),
+              onUpdate: (delta) => _controller.dragUpdate(delta, _height),
+              onEnd: (velocity) => _controller.dragEnd(velocity, _height),
+              child: child,
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-/// Where a list's drag stands with the sheet.
-class _ListPull {
-  /// The drag has moved the sheet: its end lets the sheet go.
-  bool pulled = false;
-
-  /// The sheet is below where the drag found it, so the list holds still and every move is the sheet's.
-  bool holding = false;
-
-  /// The stop the drag found the sheet at, as a position.
-  double from = 0;
-}
-
-/// The tab lists' physics: a vertical list never bounces at its top, so a pull there reaches the sheet as overscroll,
-/// it holds still while the sheet follows the finger, and it doesn't fling after a drag that moved the sheet. Always
-/// scrollable, so a short list still hands its pulls over. The rest is the platform's.
-class _SheetListPhysics extends ScrollPhysics {
-  const _SheetListPhysics({required this.pull, super.parent});
-
-  final _ListPull pull;
-
-  @override
-  _SheetListPhysics applyTo(ScrollPhysics? ancestor) => _SheetListPhysics(pull: pull, parent: buildParent(ancestor));
-
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) =>
-      position.axis == Axis.vertical || super.shouldAcceptUserOffset(position);
-
-  @override
-  double applyBoundaryConditions(ScrollMetrics position, double value) {
-    if (position.axis != Axis.vertical) return super.applyBoundaryConditions(position, value);
-    if (pull.holding) return value - position.pixels;
-    if (value < position.pixels && position.pixels <= position.minScrollExtent) return value - position.pixels;
-    if (value < position.minScrollExtent && position.minScrollExtent < position.pixels) {
-      return value - position.minScrollExtent;
-    }
-    return super.applyBoundaryConditions(position, value);
-  }
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    if (position.axis == Axis.vertical && pull.pulled) return null;
-    return super.createBallisticSimulation(position, velocity);
   }
 }
 

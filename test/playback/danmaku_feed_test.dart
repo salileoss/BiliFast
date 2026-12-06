@@ -65,8 +65,7 @@ List<DisplayDanmaku> walk(DanmakuTimeline timeline, int ms) {
   return items;
 }
 
-List<String> texts(DanmakuTimeline? timeline, [int ms = 360000]) =>
-    [for (final item in walk(timeline!, ms)) item.text];
+List<String> texts(DanmakuTimeline? timeline, [int ms = 360000]) => [for (final item in walk(timeline!, ms)) item.text];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,15 +76,18 @@ void main() {
   setUp(() {
     http = Canned.http();
     final logger = Logger(session: 'test');
-    feed = DanmakuFeed(client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger), logger: logger);
+    feed = DanmakuFeed(
+      client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger),
+      logger: logger,
+    );
   });
 
   tearDown(() => feed.dispose());
 
   List<String> asked() => [
-        for (final request in http.to(Canned.segmentPath))
-          '${request.url.queryParameters['oid']}#${request.url.queryParameters['segment_index']}',
-      ];
+    for (final request in http.to(Canned.segmentPath))
+      '${request.url.queryParameters['oid']}#${request.url.queryParameters['segment_index']}',
+  ];
 
   test('asks for the segment under the playhead and adds it to the timeline', () async {
     feed.load(cid: 42, durationMs: 700000);
@@ -178,15 +180,15 @@ void main() {
   }
 
   DanmakuDraft draft(String text, {int progressMs = 1400, bool gradient = false}) => DanmakuDraft(
-        cid: 42,
-        bvid: 'BV1GJ411x7h7',
-        text: text,
-        mode: 1,
-        fontSize: 25,
-        color: 0xFFFFFF,
-        gradient: gradient,
-        progressMs: progressMs,
-      );
+    cid: 42,
+    bvid: 'BV1GJ411x7h7',
+    text: text,
+    mode: 1,
+    fontSize: 25,
+    color: 0xFFFFFF,
+    gradient: gradient,
+    progressMs: progressMs,
+  );
 
   group('filtering', () {
     final elems = [
@@ -220,7 +222,9 @@ void main() {
       await feed.settle();
       expect(texts(feed.timeline), ['前方高能', '彩色']);
 
-      feed.setFilter(const DanmakuFilterOptions(), const [BlockRule(id: 2, kind: BlockRuleKind.regex, filter: '/^前方/')]);
+      feed.setFilter(const DanmakuFilterOptions(), const [
+        BlockRule(id: 2, kind: BlockRuleKind.regex, filter: '/^前方/'),
+      ]);
       await feed.settle();
       expect(texts(feed.timeline), ['来了', '彩色']);
     });
@@ -304,7 +308,10 @@ void main() {
       await feed.settle();
       expect(runs, 1);
 
-      http.dataRoutes[Canned.segmentPath] = (200, segmentOf(const [DanmakuElem(id: 4, progressMs: 361000, content: '下一段')]));
+      http.dataRoutes[Canned.segmentPath] = (
+        200,
+        segmentOf(const [DanmakuElem(id: 4, progressMs: 361000, content: '下一段')]),
+      );
       feed.update(positionMs: 340000, playing: true);
       await feed.settle();
       expect(runs, 2);
@@ -330,10 +337,13 @@ void main() {
           await refilter.future;
         }
       };
-      http.dataRoutes[Canned.segmentPath] = (200, segmentOf(const [
-        DanmakuElem(id: 4, progressMs: 361000, content: '下一段'),
-        DanmakuElem(id: 5, progressMs: 362000, content: '彩色二', color: 0xFF0000),
-      ]));
+      http.dataRoutes[Canned.segmentPath] = (
+        200,
+        segmentOf(const [
+          DanmakuElem(id: 4, progressMs: 361000, content: '下一段'),
+          DanmakuElem(id: 5, progressMs: 362000, content: '彩色二', color: 0xFF0000),
+        ]),
+      );
       feed.update(positionMs: 340000, playing: true);
       await decodeHeld.future;
       feed.setFilter(const DanmakuFilterOptions(blockColored: true), const []);
@@ -440,11 +450,7 @@ void main() {
     feed.update(positionMs: 5500, playing: true);
     feed.addOwn(draft('我发的', progressMs: 5400), dmid: 99);
 
-    expect([for (final elem in feed.recent(6000)) elem.content], [
-      for (var i = 1; i <= 5; i++) '第$i条',
-      '我发的',
-      '第6条',
-    ]);
+    expect([for (final elem in feed.recent(6000)) elem.content], [for (var i = 1; i <= 5; i++) '第$i条', '我发的', '第6条']);
     expect([for (final elem in feed.recent(6000, limit: 3)) elem.content], ['第5条', '我发的', '第6条']);
     expect(feed.recent(500), isEmpty);
 

@@ -273,9 +273,7 @@ class _StoryPage extends StatelessWidget {
             return CustomSingleChildLayout(
               delegate: VideoSurfaceLayout(heightFactor: heightFactor, slid: box),
               // Asked at the band's size and scaled into a box that moves, so a moving box asks no new picture.
-              child: FittedBox(
-                child: _still(Size(constraints.maxWidth, constraints.maxHeight * heightFactor)),
-              ),
+              child: FittedBox(child: _still(Size(constraints.maxWidth, constraints.maxHeight * heightFactor))),
             );
           },
         ),

@@ -226,8 +226,9 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('> "$RUNNER_TEMP/source.json"', self.step("release", "Write the source")["run"])
         publish = live(self.step("release", "Publish")["run"])
         self.assertIn('gh release create "v$BUILD_NAME-$BUILD_NUMBER" "$1" "$RUNNER_TEMP/source.json"', publish)
-        self.assertIn("/releases/latest/download/source.json", publish)
-        # The app adds and checks the source by this address, so the asset's name is the contract.
+        # The app adds and checks the source by this address, so the asset's name is the contract; the release page
+        # sends people to the README for it.
+        self.assertIn("/releases/latest/download/source.json", (ROOT / "README.md").read_text(encoding="utf-8"))
         links = (ROOT / "lib/sideload/sideload_links.dart").read_text(encoding="utf-8")
         url = re.search(r"const sourceUrl = '([^']+)'", links).group(1)
         self.assertEqual("https://github.com/KaiC5504/BiliFast/releases/latest/download/source.json", url)
@@ -281,10 +282,28 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('cp docs/release-notes.md "$RUNNER_TEMP/release-notes.md"', take)
         self.assertTrue((ROOT / "docs/release-notes.md").read_text(encoding="utf-8").strip())
         publish = live(self.step("release", "Publish")["run"])
-        self.assertLess(publish.index("cat ipa/release-notes.md"), publish.index("未签名的 IPA"))
+        self.assertLess(publish.index("cat ipa/release-notes.md"), publish.index("[README]("))
         source = self.step("release", "Write the source")["run"]
-        self.assertIn("--rawfile notes ipa/release-notes.md", source)
         self.assertIn('localizedDescription: "\\($notes', source_program(source))
+
+    def test_the_thanks_line_shows_on_the_release_page_only(self):
+        # @names and #issues link on GitHub and are noise inside SideStore, AltStore and the app's update alert.
+        take = live(self.step("sideload", "Take the release notes")["run"])
+        self.assertIn("grep -q '^- ' docs/release-notes.md", take)
+        self.assertIn("grep -vE '^(- .*|感谢 .*|[[:space:]]*)$' docs/release-notes.md", take)
+        source = live(self.step("release", "Write the source")["run"])
+        self.assertIn("grep '^- ' ipa/release-notes.md | sed 's/^- /• /' > \"$RUNNER_TEMP/app-notes.md\"", source)
+        self.assertIn('--rawfile notes "$RUNNER_TEMP/app-notes.md"', source)
+        self.assertNotIn("--rawfile notes ipa/release-notes.md", source)
+        publish = live(self.step("release", "Publish")["run"])
+        self.assertIn("cat ipa/release-notes.md", publish, "the page shows the whole file, 感谢 included")
+
+    def test_the_release_page_leaves_installing_to_the_readme(self):
+        publish = self.step("release", "Publish")["run"]
+        self.assertNotIn("## 安装", publish)
+        self.assertNotIn("未签名的 IPA", publish)
+        self.assertIn("[README]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY#-%E5%AE%89%E8%A3%85)", publish)
+        self.assertIn("## 📦 安装", (ROOT / "README.md").read_text(encoding="utf-8"), "the anchor's heading")
 
     def test_release_note_addresses_end_before_the_chinese(self):
         # GitHub's autolinker runs a bare address on into the full-width comma after it, and a tap on the link 404s.
@@ -528,7 +547,7 @@ class UsageDescriptionCheckTest(unittest.TestCase):
 class OtherWorkflowsTest(unittest.TestCase):
     def test_only_known_workflows(self):
         names = sorted(p.name for p in WORKFLOW.parent.glob("*.y*ml"))
-        self.assertEqual([WORKFLOW.name, "upstream-sync-ci.yml", "upstream-sync.yml"], names)
+        self.assertEqual(["check.yml", WORKFLOW.name, "upstream-sync-ci.yml", "upstream-sync.yml"], names)
 
     def test_only_this_workflow_can_sign_or_upload(self):
         # Environment secrets reach any job on main that names the environment,

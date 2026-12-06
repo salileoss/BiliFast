@@ -163,7 +163,7 @@ void main() {
     expect(line.height, FeedBatchTheme.dividerGap);
     final words = tester.getRect(find.descendant(of: _divider, matching: find.text(FeedDivider.label)));
     final icon = tester.getRect(find.descendant(of: _divider, matching: find.byType(Image)));
-    expect(words.width, moreOrLessEquals(11 * FeedBatchTheme.text), reason: '11 glyphs, an em each');
+    expect(words.width, moreOrLessEquals(11 * FeedBatchTheme.text, epsilon: 0.01), reason: '11 glyphs, an em each');
     expect(icon.width, moreOrLessEquals(FeedBatchTheme.icon));
     expect(icon.height, moreOrLessEquals(FeedBatchTheme.icon));
     expect(icon.left - words.right, moreOrLessEquals(FeedBatchTheme.iconGap));

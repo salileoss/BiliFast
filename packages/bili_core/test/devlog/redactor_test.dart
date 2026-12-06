@@ -10,7 +10,8 @@ void main() {
   });
 
   test('signed URL keeps host, path and deadline', () {
-    const url = 'https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/12/34/567/567-1-100050.m4s?e=ig8euxZM&uipk=5'
+    const url =
+        'https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/12/34/567/567-1-100050.m4s?e=ig8euxZM&uipk=5'
         '&deadline=1760000000&gen=playurlv2&os=cosovbv&upsig=deadbeef&mid=99887766';
     expect(
       Redactor.text('GET $url done'),
@@ -169,7 +170,8 @@ void main() {
   });
 
   test('protocol-relative signed URL keeps host, path and deadline', () {
-    const url = '//upos-sz-mirrorcos.bilivideo.com/upgcxcode/12/34/567/567-1-100050.m4s?e=ig8euxZM&uipk=5'
+    const url =
+        '//upos-sz-mirrorcos.bilivideo.com/upgcxcode/12/34/567/567-1-100050.m4s?e=ig8euxZM&uipk=5'
         '&deadline=1760000000&gen=playurlv2&os=cosbv&auth_key=1760000000-0-0-deadbeef&mid=99887766';
     const kept = '//upos-sz-mirrorcos.bilivideo.com/upgcxcode/12/34/567/567-1-100050.m4s?deadline=1760000000';
     expect(Redactor.text('GET $url done'), 'GET $kept done');

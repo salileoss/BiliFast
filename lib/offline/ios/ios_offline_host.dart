@@ -36,19 +36,19 @@ class IosOfflineHost implements OfflineHost {
   @override
   Future<void> handOff(List<BackgroundRange> ranges, {int connections = OfflineHost.defaultConnections}) =>
       _api.handOff([
-    for (final range in ranges)
-      NativeBackgroundRange(
-        id: range.id,
-        video: range.video,
-        url: range.url,
-        headers: range.headers,
-        partPath: range.partPath,
-        backgroundRangesPath: range.backgroundRangesPath,
-        start: range.start,
-        end: range.end,
-        total: range.total,
-      ),
-  ], connections);
+        for (final range in ranges)
+          NativeBackgroundRange(
+            id: range.id,
+            video: range.video,
+            url: range.url,
+            headers: range.headers,
+            partPath: range.partPath,
+            backgroundRangesPath: range.backgroundRangesPath,
+            start: range.start,
+            end: range.end,
+            total: range.total,
+          ),
+      ], connections);
 
   @override
   Future<List<BackgroundRangeResult>> takeBack() async => [for (final result in await _api.takeBack()) _result(result)];

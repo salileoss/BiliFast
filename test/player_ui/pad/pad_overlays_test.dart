@@ -55,7 +55,10 @@ void main() {
 
   testWidgets("the phone's pill keeps its own arrows", (tester) async {
     await mountHud(tester, pad: false);
-    expect(arrowsOf(tester), const Size(BiliMetrics.hudArrowStep + BiliMetrics.hudArrowWidth, BiliMetrics.hudArrowHeight));
+    expect(
+      arrowsOf(tester),
+      const Size(BiliMetrics.hudArrowStep + BiliMetrics.hudArrowWidth, BiliMetrics.hudArrowHeight),
+    );
   });
 
   testWidgets('18, 19: 正在缓冲... with the speed, the TV on the screen\'s middle, as 18 and 19 place it', (tester) async {
@@ -80,10 +83,7 @@ void main() {
     showAsPad(tester, landscape: true);
     final session = FakePlayerSession()
       ..duration.value = 254
-      ..chapters = const [
-        Chapter(from: 0, to: 20.1, title: '开场'),
-        Chapter(from: 20.1, to: 92.3, title: '寻找好位置'),
-      ]
+      ..chapters = const [Chapter(from: 0, to: 20.1, title: '开场'), Chapter(from: 20.1, to: 92.3, title: '寻找好位置')]
       ..seekFrames.value = shot;
     session.scrubbing.value = at;
     addTearDown(session.dispose);

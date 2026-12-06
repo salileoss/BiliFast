@@ -13,7 +13,8 @@ import 'support/fixture_server.dart';
 Future<void> main() async {
   // Frames as in the app: media_kit's VideoController only starts after a frame, and the contract's plain tests
   // pump none.
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
+      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   final server = await FixtureServer.start();
   tearDownAll(server.close);
   setUp(server.requests.clear);
@@ -23,22 +24,28 @@ Future<void> main() async {
   Future<WindowsPlayer> mounted(WidgetTester tester, {MpvSource source = MpvSource.auto}) async {
     final player = await WindowsPlayer.create(source: source, muted: true);
     addTearDown(player.dispose);
-    await tester.pumpWidget(Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(child: SizedBox(width: 320, height: 180, child: player.buildView())),
-    ));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: SizedBox(width: 320, height: 180, child: player.buildView())),
+      ),
+    );
     return player;
   }
 
-  PlayerSource fixture({String session = 'hls', double startSeconds = 0, bool autoplay = true, Map<String, String> headers = const {}}) =>
-      PlayerSource(
-        master: server.uri('master.m3u8', session: session),
-        video: server.uri('v.mp4', session: session),
-        audio: server.uri('a.mp4', session: session),
-        startSeconds: startSeconds,
-        autoplay: autoplay,
-        headers: headers,
-      );
+  PlayerSource fixture({
+    String session = 'hls',
+    double startSeconds = 0,
+    bool autoplay = true,
+    Map<String, String> headers = const {},
+  }) => PlayerSource(
+    master: server.uri('master.m3u8', session: session),
+    video: server.uri('v.mp4', session: session),
+    audio: server.uri('a.mp4', session: session),
+    startSeconds: startSeconds,
+    autoplay: autoplay,
+    headers: headers,
+  );
 
   testWidgets('plays the two files: events, pause, precise seek, rate and the end', (tester) async {
     final player = await mounted(tester);
@@ -56,7 +63,9 @@ Future<void> main() async {
 
     final readings = seen.of<PositionChanged>().where((reading) => reading.seconds > 0.1).toList();
     expect(readings.length, greaterThanOrEqualTo(5));
-    final gaps = [for (var index = 1; index < readings.length; index++) readings[index].hostMs - readings[index - 1].hostMs];
+    final gaps = [
+      for (var index = 1; index < readings.length; index++) readings[index].hostMs - readings[index - 1].hostMs,
+    ];
     expect(gaps.every((gap) => gap > 0), isTrue);
     expect(median(gaps), inInclusiveRange(80, 200));
     final first = readings.first, last = readings.last;
@@ -88,8 +97,11 @@ Future<void> main() async {
     expect(seen.position, closeTo(3, 0.25));
 
     await player.seek(1);
-    await until(tester, 'a loose seek back from the end',
-        () => seen.status == PlayerStatus.paused && seen.position! < 2.5);
+    await until(
+      tester,
+      'a loose seek back from the end',
+      () => seen.status == PlayerStatus.paused && seen.position! < 2.5,
+    );
     // A loose seek lands on the keyframe at or before the target.
     expect(seen.position, lessThanOrEqualTo(1.05));
     expect(seen.of<PlayerFailed>(), isEmpty);
@@ -147,10 +159,14 @@ Future<void> main() async {
 
     final names = server.requests.map((request) => request.name).toSet();
     expect(names, containsAll(['master.m3u8', 'v.m3u8', 'a.m3u8', 'v.mp4', 'a.mp4']));
-    final ranges = server.requests.where((request) => request.name.endsWith('.mp4')).map((request) => request.range).toSet();
+    final ranges = server.requests
+        .where((request) => request.name.endsWith('.mp4'))
+        .map((request) => request.range)
+        .toSet();
     expect(ranges, containsAll([...playlistRanges('v.m3u8'), ...playlistRanges('a.m3u8')]));
-    expect(server.requests.map((request) => (request.userAgent, request.referer)).toSet(),
-        {('BiliFastTest/1.0', 'https://www.bilibili.com/')});
+    expect(server.requests.map((request) => (request.userAgent, request.referer)).toSet(), {
+      ('BiliFastTest/1.0', 'https://www.bilibili.com/'),
+    });
     expect(seen.of<PlayerFailed>(), isEmpty);
   }, timeout: _timeout);
 
@@ -159,9 +175,9 @@ Future<void> main() async {
     final seen = Recorder(player);
     const headers = {'User-Agent': 'BiliFastTest/1.0', 'Referer': 'https://www.bilibili.com/'};
     Set<(String?, String?)> sent(String session) => {
-          for (final request in server.requests)
-            if (request.session == session) (request.userAgent, request.referer),
-        };
+      for (final request in server.requests)
+        if (request.session == session) (request.userAgent, request.referer),
+    };
 
     await player.load(fixture(session: 'direct', headers: headers, autoplay: false));
     await until(tester, 'ready', () => seen.status == PlayerStatus.paused && sent('direct').isNotEmpty);
@@ -177,7 +193,9 @@ Future<void> main() async {
   testWidgets('falls back to the HLS master when the files do not open', (tester) async {
     final player = await mounted(tester);
     final seen = Recorder(player);
-    await player.load(PlayerSource(master: server.master, video: server.missing('v.mp4'), audio: server.missing('a.mp4')));
+    await player.load(
+      PlayerSource(master: server.master, video: server.missing('v.mp4'), audio: server.missing('a.mp4')),
+    );
     await until(tester, 'playback past 1 s', () => (seen.position ?? 0) > 1, timeout: const Duration(seconds: 15));
     expect(seen.opened, ['edl', 'hls']);
     expect(seen.of<PlayerLog>().where((log) => log.kind == 'fallback'), hasLength(1));
@@ -217,11 +235,18 @@ final class Recorder {
 
   double? get position => of<PositionChanged>().lastOrNull?.seconds;
 
-  List<Object?> get opened => [for (final log in of<PlayerLog>()) if (log.kind == 'open') log.fields['mode']];
+  List<Object?> get opened => [
+    for (final log in of<PlayerLog>())
+      if (log.kind == 'open') log.fields['mode'],
+  ];
 }
 
-Future<void> until(WidgetTester tester, String what, bool Function() done,
-    {Duration timeout = const Duration(seconds: 10)}) async {
+Future<void> until(
+  WidgetTester tester,
+  String what,
+  bool Function() done, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
   final watch = Stopwatch()..start();
   while (!done()) {
     if (watch.elapsed > timeout) fail('timed out waiting for $what');

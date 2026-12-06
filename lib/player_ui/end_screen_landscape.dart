@@ -273,9 +273,7 @@ class _Uploader extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: BiliColors.onVideo, width: BiliMetrics.landscapeEndAvatarRing),
         ),
-        child: ClipOval(
-          child: RemoteImage.avatar(owner.face, size: const Size.square(BiliMetrics.landscapeEndAvatar)),
-        ),
+        child: ClipOval(child: RemoteImage.avatar(owner.face, size: const Size.square(BiliMetrics.landscapeEndAvatar))),
       ),
       const SizedBox(width: BiliMetrics.landscapeEndAvatarGap),
       Expanded(

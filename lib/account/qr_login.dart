@@ -316,10 +316,7 @@ class _QrLoginState extends State<QrLogin> {
           backgroundColor: LoginTheme.qrBackground,
           errorCorrectionLevel: QrErrorCorrectLevel.M,
           eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: LoginTheme.qrModule),
-          dataModuleStyle: QrDataModuleStyle(
-            dataModuleShape: QrDataModuleShape.square,
-            color: LoginTheme.qrModule,
-          ),
+          dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: LoginTheme.qrModule),
           semanticsLabel: '登录二维码',
         ),
       ),

@@ -5,22 +5,33 @@ import '../shared/theme.dart';
 import 'favourite_rows.dart';
 import 'favourites_glyphs.dart';
 
-/// The official icon font's glyphs 275 draws (assets/README.md), white at 3× for tinting; 缓存全部 takes the 缓存
-/// sheet's.
+/// The official icon font's glyphs 275 draws, and 播放全部's from the same font (assets/README.md), white at 3× for
+/// tinting; 缓存全部 takes the 缓存 sheet's.
 abstract final class FolderMoreArt {
   static const top = 'assets/images/favourites/folder_more_top.png';
   static const clear = 'assets/images/favourites/folder_more_clear.png';
+  static const play = 'assets/images/favourites/folder_more_play.png';
   static const edit = 'assets/images/favourites/folder_more_edit.png';
   static const delete = 'assets/images/favourites/folder_more_delete.png';
   static const cache = SheetArt.download;
 }
 
-/// A folder's ⋮ (275): the page dims and a sheet rises with 置顶收藏夹, 清除所有失效视频, 缓存全部 (ours), 编辑信息 and
-/// 删除收藏夹. An in-page layer, not a route: [open] true shows it; a tap on the dim, a row or back sets it false.
+/// A folder's ⋮ (275): the page dims and a sheet rises with 置顶收藏夹, 清除所有失效视频, 播放全部 and 缓存全部 (ours),
+/// 编辑信息 and 删除收藏夹. An in-page layer, not a route: [open] true shows it; a tap on the dim, a row or back sets it
+/// false.
 class FolderMoreSheet extends StatefulWidget {
-  const FolderMoreSheet({super.key, required this.open, required this.onCacheAll, required this.onSoon});
+  const FolderMoreSheet({
+    super.key,
+    required this.open,
+    required this.onPlayAll,
+    required this.onCacheAll,
+    required this.onSoon,
+  });
 
   final ValueNotifier<bool> open;
+
+  /// 播放全部; the sheet closes first.
+  final VoidCallback onPlayAll;
 
   /// 缓存全部; the sheet closes first.
   final VoidCallback onCacheAll;
@@ -131,7 +142,11 @@ class _FolderMoreSheetState extends State<FolderMoreSheet> with SingleTickerProv
                 bottom: 0,
                 child: SlideTransition(
                   position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(_curve),
-                  child: _Sheet(onSoon: _closeThen(widget.onSoon), onCacheAll: _closeThen(widget.onCacheAll)),
+                  child: _Sheet(
+                    onSoon: _closeThen(widget.onSoon),
+                    onPlayAll: _closeThen(widget.onPlayAll),
+                    onCacheAll: _closeThen(widget.onCacheAll),
+                  ),
                 ),
               ),
             ],
@@ -143,9 +158,10 @@ class _FolderMoreSheetState extends State<FolderMoreSheet> with SingleTickerProv
 }
 
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.onSoon, required this.onCacheAll});
+  const _Sheet({required this.onSoon, required this.onPlayAll, required this.onCacheAll});
 
   final VoidCallback onSoon;
+  final VoidCallback onPlayAll;
   final VoidCallback onCacheAll;
 
   @override
@@ -165,6 +181,14 @@ class _Sheet extends StatelessWidget {
         iconWidth: FavouritesTheme.moreClearIcon,
         onTap: onSoon,
         tapKey: 'fav-more-clear',
+      ),
+      _Row(
+        name: '播放全部',
+        icon: FolderMoreArt.play,
+        // No reference draws this row: the circle takes 编辑信息's ink width, the nearest shape in the sheet.
+        iconWidth: FavouritesTheme.moreEditIcon,
+        onTap: onPlayAll,
+        tapKey: 'fav-more-play',
       ),
       _Row(
         name: '缓存全部',

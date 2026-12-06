@@ -59,7 +59,10 @@ class PostTabs extends StatelessWidget {
                             right: 0,
                             bottom: DynamicPostTheme.tabHairline,
                             height: DynamicPostTheme.tabUnderline,
-                            child: ColoredBox(key: const ValueKey('post-tab-underline'), color: DynamicPostTheme.tabChosen),
+                            child: ColoredBox(
+                              key: const ValueKey('post-tab-underline'),
+                              color: DynamicPostTheme.tabChosen,
+                            ),
                           ),
                         ],
                       ),

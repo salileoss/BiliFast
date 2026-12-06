@@ -69,12 +69,7 @@ class NativeNotifyRoute {
 
 /// One background check, for the phone log at the next launch. No ids, names or text.
 class NativeNotifyTrip {
-  NativeNotifyTrip({
-    required this.atMs,
-    required this.outcome,
-    required this.calls,
-    required this.posted,
-  });
+  NativeNotifyTrip({required this.atMs, required this.outcome, required this.calls, required this.posted});
 
   int atMs;
 

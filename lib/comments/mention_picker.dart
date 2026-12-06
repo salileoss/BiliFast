@@ -191,11 +191,7 @@ class _MentionPickerState extends State<MentionPicker> {
                           width: MentionTheme.clearSize,
                           height: MentionTheme.clearSize,
                           decoration: BoxDecoration(color: MentionTheme.clearFill, shape: BoxShape.circle),
-                          child: Icon(
-                            Icons.close,
-                            size: MentionTheme.clearGlyph,
-                            color: MentionTheme.clearGlyphColor,
-                          ),
+                          child: Icon(Icons.close, size: MentionTheme.clearGlyph, color: MentionTheme.clearGlyphColor),
                         ),
                       ),
                     ),

@@ -288,19 +288,47 @@ void main() {
       expect(sheetTop(tester), StorySheetTheme.halfTop);
     });
 
-    sheetTest('scrolled down, a pull first brings the list to its top, then takes the sheet', (tester) async {
+    sheetTest('scrolled down, a pull brings the list to its top and stops there: the sheet waits for the next drag', (
+      tester,
+    ) async {
       await host(tester);
       await openAt(tester, SheetStop.half);
       listOf(tester, 'comments').jumpTo(80);
       await tester.pump();
-      final gesture = await tester.startGesture(const Offset(220, 600));
+      var gesture = await tester.startGesture(const Offset(220, 600));
       await move(tester, gesture, 250);
       expect(listOf(tester, 'comments').pixels, 0);
-      expect(sheetTop(tester) - StorySheetTheme.halfTop, moreOrLessEquals(250 - 80, epsilon: 1));
-      await tester.pump(const Duration(milliseconds: 200));
+      expect(sheetTop(tester), StorySheetTheme.halfTop);
       await gesture.up();
       await settle(tester);
       expect(sheet.stop, SheetStop.half);
+
+      // A drag begun mid-list at 3000 px/s, let go at speed: still nothing.
+      listOf(tester, 'comments').jumpTo(80);
+      await tester.pump();
+      await tester.timedDrag(find.text('comments 3'), const Offset(0, 300), const Duration(milliseconds: 100));
+      await settle(tester);
+      expect(sheet.stop, SheetStop.half);
+      expect(listOf(tester, 'comments').pixels, 0);
+
+      // The next drag, begun at the top, takes the sheet.
+      gesture = await tester.startGesture(const Offset(220, 600));
+      await move(tester, gesture, 150);
+      expect(sheetTop(tester) - StorySheetTheme.halfTop, greaterThan(100));
+      await gesture.up();
+      await settle(tester);
+    });
+
+    sheetTest('a fling from mid-list that lands at the top leaves the sheet', (tester) async {
+      await host(tester);
+      await openAt(tester, SheetStop.half);
+      listOf(tester, 'comments').jumpTo(300);
+      await tester.pump();
+      await tester.fling(find.text('comments 8'), const Offset(0, 100), 3000);
+      await settle(tester);
+      expect(listOf(tester, 'comments').pixels, 0);
+      expect(sheet.stop, SheetStop.half);
+      expect(sheetTop(tester), StorySheetTheme.halfTop);
     });
 
     sheetTest('简介\'s list hands over the same way', (tester) async {

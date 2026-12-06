@@ -117,8 +117,11 @@ void main() {
     expect(clock.handle(PositionChanged(seconds: 300.05, hostMs: time.clock.nowMs(), rate: 1)), isTrue);
     expect(clock.seconds, closeTo(300.05, 1e-9));
     time.advance(100);
-    expect(clock.handle(PositionChanged(seconds: 0, hostMs: time.clock.nowMs(), rate: 1)), isTrue,
-        reason: 'once a reading landed, the filter is off');
+    expect(
+      clock.handle(PositionChanged(seconds: 0, hostMs: time.clock.nowMs(), rate: 1)),
+      isTrue,
+      reason: 'once a reading landed, the filter is off',
+    );
   });
 
   test('a new item takes any reading after the settle time', () {

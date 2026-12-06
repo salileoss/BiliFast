@@ -460,7 +460,12 @@ TextSpan apartFromHan(String text, double gap) {
     if ((latin(a) && han(b)) || (han(a) && latin(b))) {
       spans
         ..add(TextSpan(text: text.substring(start, i)))
-        ..add(TextSpan(text: text[i], style: TextStyle(letterSpacing: gap)));
+        ..add(
+          TextSpan(
+            text: text[i],
+            style: TextStyle(letterSpacing: gap),
+          ),
+        );
       start = i + 1;
     }
   }

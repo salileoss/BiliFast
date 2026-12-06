@@ -140,7 +140,9 @@ class VerticalChrome extends StatelessWidget {
                     child: _topRow(context, clean: clean, counter: feed?.counter),
                   ),
                 ),
-                Positioned.fill(child: SeekPreview(session: ui.session, shown: shown && held, upright: true)),
+                Positioned.fill(
+                  child: SeekPreview(session: ui.session, shown: shown && held, upright: true),
+                ),
               ],
             ),
           ),
@@ -297,7 +299,12 @@ class VerticalChrome extends StatelessWidget {
           ),
         },
       ),
-      room: clean ? _GiveWay(shown: !barOnly, child: _CleanPlay(ui: ui, touch: _touch)) : null,
+      room: clean
+          ? _GiveWay(
+              shown: !barOnly,
+              child: _CleanPlay(ui: ui, touch: _touch),
+            )
+          : null,
       bar: FullScreenSeekBar(
         key: const ValueKey('vertical-bar'),
         ui: ui,
@@ -404,7 +411,10 @@ class VerticalChromePreview extends StatelessWidget {
                 onToggle: _nothing,
                 keyed: false,
               ),
-              detail: const SizedBox.square(dimension: BiliMetrics.chromeButton, child: Center(child: _DetailGlyph())),
+              detail: const SizedBox.square(
+                dimension: BiliMetrics.chromeButton,
+                child: Center(child: _DetailGlyph()),
+              ),
               last: SizedBox.square(
                 dimension: BiliMetrics.chromeButton,
                 child: Center(
@@ -485,10 +495,7 @@ Widget _titleLine({required Key key, required String title, int? views, int? epi
           alignment: PlaceholderAlignment.middle,
           // Centred on the line, so the top padding drops it by half as much.
           child: Padding(
-            padding: EdgeInsets.only(
-              left: BiliMetrics.verticalChevronGap,
-              top: BiliMetrics.verticalChevronTop,
-            ),
+            padding: EdgeInsets.only(left: BiliMetrics.verticalChevronGap, top: BiliMetrics.verticalChevronTop),
             child: CustomPaint(
               size: Size(BiliMetrics.verticalChevronWidth, BiliMetrics.verticalChevronHeight),
               painter: _ChevronDownPainter(),
@@ -514,13 +521,13 @@ List<InlineSpan> _collection(int episode) => [
         left: VerticalActionTheme.collectionGlyphLead,
         right: VerticalActionTheme.collectionGlyphGap,
       ),
-      child: CustomPaint(
-        size: Size.square(VerticalActionTheme.collectionGlyph),
-        painter: _LayersPainter(),
-      ),
+      child: CustomPaint(size: Size.square(VerticalActionTheme.collectionGlyph), painter: _LayersPainter()),
     ),
   ),
-  const TextSpan(text: '合集', style: TextStyle(fontWeight: FontWeight.w600)),
+  const TextSpan(
+    text: '合集',
+    style: TextStyle(fontWeight: FontWeight.w600),
+  ),
   const WidgetSpan(
     alignment: PlaceholderAlignment.middle,
     child: SizedBox(
@@ -528,12 +535,17 @@ List<InlineSpan> _collection(int episode) => [
       child: Center(
         child: SizedBox.square(
           dimension: VerticalActionTheme.collectionDot,
-          child: DecoratedBox(decoration: ShapeDecoration(color: BiliColors.onVideo, shape: CircleBorder())),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(color: BiliColors.onVideo, shape: CircleBorder()),
+          ),
         ),
       ),
     ),
   ),
-  TextSpan(text: '第$episode集', style: const TextStyle(fontWeight: FontWeight.w600)),
+  TextSpan(
+    text: '第$episode集',
+    style: const TextStyle(fontWeight: FontWeight.w600),
+  ),
   const WidgetSpan(
     alignment: PlaceholderAlignment.middle,
     child: Padding(
@@ -959,10 +971,12 @@ class _Uploader extends StatelessWidget {
     face: detail.owner.face,
     name: detail.owner.name,
     vip: uploader?.isVip ?? entry?.ownerVip ?? false,
-    fans: uploader?.fans ?? switch (entry?.ownerFans) {
-      final fans? when fans > 0 => fans,
-      _ => null,
-    },
+    fans:
+        uploader?.fans ??
+        switch (entry?.ownerFans) {
+          final fans? when fans > 0 => fans,
+          _ => null,
+        },
     following: actions?.following,
     onFollow: actions == null ? null : touch(actions.tapFollow),
     onOpen: onOpen,
@@ -1187,10 +1201,7 @@ class _FollowPill extends StatelessWidget {
         duration: still ? Duration.zero : const Duration(milliseconds: 220),
         curve: Curves.easeOut,
         height: VerticalActionTheme.followHeight,
-        padding: const EdgeInsets.only(
-          left: VerticalActionTheme.followLead,
-          right: VerticalActionTheme.followTrailing,
-        ),
+        padding: const EdgeInsets.only(left: VerticalActionTheme.followLead, right: VerticalActionTheme.followTrailing),
         decoration: ShapeDecoration(
           color: following ? VerticalActionTheme.followingFill : BiliColors.videoPink,
           shape: const StadiumBorder(),
@@ -1205,10 +1216,7 @@ class _FollowPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!following) ...[
-                  const CustomPaint(
-                    size: Size.square(VerticalActionTheme.followPlus),
-                    painter: _PlusPainter(),
-                  ),
+                  const CustomPaint(size: Size.square(VerticalActionTheme.followPlus), painter: _PlusPainter()),
                   const SizedBox(width: VerticalActionTheme.followPlusGap),
                 ],
                 Text(
@@ -1276,12 +1284,7 @@ class _Online extends StatelessWidget {
                     painter: const _ViewersPainter(),
                   ),
                   SizedBox(width: clean ? VerticalCleanTheme.onlineGap : VerticalActionTheme.onlineGap),
-                  Text(
-                    '$count人正在看',
-                    maxLines: 1,
-                    style: _style(clean),
-                    strutStyle: fullScreenStrut(_style(clean)),
-                  ),
+                  Text('$count人正在看', maxLines: 1, style: _style(clean), strutStyle: fullScreenStrut(_style(clean))),
                 ],
               ),
             ),
@@ -1356,7 +1359,6 @@ class _ViewersPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ViewersPainter oldDelegate) => false;
 }
-
 
 /// 点赞 评论 投币 收藏 分享 down the right, solid white with their counts, pink once given; once the actions exist.
 class _ActionColumn extends StatelessWidget {

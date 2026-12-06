@@ -739,10 +739,7 @@ void main() {
     test('code 0 with a word in message is a dropped danmaku: f and k say 被屏蔽, others its words', () async {
       for (final word in ['f', 'k']) {
         http.routes['POST $_sendPath'] = (200, '{"code":0,"data":{},"message":"$word","msg":"$word"}');
-        await expectLater(
-          client.liveSend(5001, '秘密弹幕'),
-          throwsA(const BiliError.api(code: 0, message: '您发送的弹幕被屏蔽了')),
-        );
+        await expectLater(client.liveSend(5001, '秘密弹幕'), throwsA(const BiliError.api(code: 0, message: '您发送的弹幕被屏蔽了')));
       }
       http.routes['POST $_sendPath'] = (200, '{"code":0,"data":{},"message":"超出限制长度","msg":""}');
       await expectLater(

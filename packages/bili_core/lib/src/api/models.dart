@@ -364,13 +364,7 @@ final class DashStream {
 }
 
 final class Dash {
-  const Dash({
-    required this.duration,
-    required this.video,
-    required this.audio,
-    this.flac,
-    this.flacMalformed = false,
-  });
+  const Dash({required this.duration, required this.video, required this.audio, this.flac, this.flacMalformed = false});
 
   factory Dash.fromJson(Object? json) {
     final object = JsonObject.from(json);

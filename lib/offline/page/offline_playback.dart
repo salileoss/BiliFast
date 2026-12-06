@@ -18,22 +18,23 @@ import '../pages/offline_shelf.dart';
 
 /// The session of an offline page opened on part [cid]: the page's own, over the finished parts of that part's line
 /// in 离线缓存 ([OfflinePlaylist]).
-PageSessionFactory offlinePageSession(int cid) => ({
-  required PlaybackController controller,
-  required AppServices services,
-  required SessionOpen open,
-  required void Function(double seconds) onSeeked,
-  required VoidCallback requestLogin,
-  required VoidCallback willPlay,
-}) => createPageSession(
-  controller: controller,
-  services: services,
-  open: open,
-  onSeeked: onSeeked,
-  requestLogin: requestLogin,
-  willPlay: willPlay,
-  playlist: OfflinePlaylist(services.offline, cid: cid, playing: controller),
-);
+PageSessionFactory offlinePageSession(int cid) =>
+    ({
+      required PlaybackController controller,
+      required AppServices services,
+      required SessionOpen open,
+      required void Function(double seconds) onSeeked,
+      required VoidCallback requestLogin,
+      required VoidCallback willPlay,
+    }) => createPageSession(
+      controller: controller,
+      services: services,
+      open: open,
+      onSeeked: onSeeked,
+      requestLogin: requestLogin,
+      willPlay: willPlay,
+      playlist: OfflinePlaylist(services.offline, cid: cid, playing: controller),
+    );
 
 /// What the controller plays of a finished part: the page shows the title, uploader and part it was cached with.
 LocalVideo localVideoOf(OfflinePlayback playback) {

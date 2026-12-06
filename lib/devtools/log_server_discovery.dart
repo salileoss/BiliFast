@@ -44,9 +44,9 @@ final class BonjourLogServerDiscovery implements LogServerDiscovery {
   Stream<List<LogServerEndpoint>> browse() => channel.receiveBroadcastStream().map(parse);
 
   static List<LogServerEndpoint> parse(Object? event) => [
-        if (event is List<Object?>)
-          for (final entry in event)
-            if (entry case {'name': final String name, 'host': final String host, 'port': final int port})
-              LogServerEndpoint(name: name, host: host, port: port),
-      ];
+    if (event is List<Object?>)
+      for (final entry in event)
+        if (entry case {'name': final String name, 'host': final String host, 'port': final int port})
+          LogServerEndpoint(name: name, host: host, port: port),
+  ];
 }

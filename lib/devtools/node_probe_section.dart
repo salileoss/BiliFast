@@ -205,7 +205,9 @@ class NodeProbeModel extends ChangeNotifier {
       _phase = NodeProbePhase.stopped;
     } catch (error) {
       // A transport's error text can carry the signed address; Bilibili's own errors don't.
-      _logger.warn(LogCategory.app, 'node probe failed', {'error': error is BiliError ? '$error' : '${error.runtimeType}'});
+      _logger.warn(LogCategory.app, 'node probe failed', {
+        'error': error is BiliError ? '$error' : '${error.runtimeType}',
+      });
       _fail(error is BiliError ? error.userMessage : '取视频地址失败');
     } finally {
       probe?.transport.close();
@@ -404,7 +406,10 @@ class _Body extends StatelessWidget {
           if (results.any((result) => result.group == group))
             _GroupTable(
               group: group,
-              results: [for (final result in results) if (result.group == group) result],
+              results: [
+                for (final result in results)
+                  if (result.group == group) result,
+              ],
               summary: summary,
             ),
         if (fastest != null)

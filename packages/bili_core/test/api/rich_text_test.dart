@@ -8,13 +8,16 @@ List<RichRun> runs(
   Map<String, EmoteRef> emotes = const {},
   Map<String, int> mentions = const {},
   Map<String, LinkRef> links = const {},
-}) =>
-    RichText.runs(message, emotes: emotes, mentions: mentions, links: links);
+}) => RichText.runs(message, emotes: emotes, mentions: mentions, links: links);
 
 void main() {
   test('runs split emotes, mentions, links, videos and timestamps', () {
-    final found = RichText.runs('看[doge]@小明 BV1GJ411x7h7 在03:15这里',
-        emotes: {'[doge]': const EmoteRef(url: 'u', size: 1)}, mentions: {'小明': 42}, links: {});
+    final found = RichText.runs(
+      '看[doge]@小明 BV1GJ411x7h7 在03:15这里',
+      emotes: {'[doge]': const EmoteRef(url: 'u', size: 1)},
+      mentions: {'小明': 42},
+      links: {},
+    );
     expect(found, const [
       RichRun.text('看'),
       RichRun.emote(token: '[doge]', url: 'u', size: 1),
@@ -29,13 +32,18 @@ void main() {
 
   test('runs keep emoji and unknown tokens', () {
     expect(
-        RichText.runs('😀[未知]😀[doge][doge]',
-            emotes: {'[doge]': const EmoteRef(url: 'u', size: 1)}, mentions: {}, links: {}),
-        const [
-          RichRun.text('😀[未知]😀'),
-          RichRun.emote(token: '[doge]', url: 'u', size: 1),
-          RichRun.emote(token: '[doge]', url: 'u', size: 1),
-        ]);
+      RichText.runs(
+        '😀[未知]😀[doge][doge]',
+        emotes: {'[doge]': const EmoteRef(url: 'u', size: 1)},
+        mentions: {},
+        links: {},
+      ),
+      const [
+        RichRun.text('😀[未知]😀'),
+        RichRun.emote(token: '[doge]', url: 'u', size: 1),
+        RichRun.emote(token: '[doge]', url: 'u', size: 1),
+      ],
+    );
   });
 
   test('plain and empty messages', () {
@@ -45,8 +53,9 @@ void main() {
   });
 
   test('emote size is carried', () {
-    expect(runs('[大]', emotes: {'[大]': const EmoteRef(url: 'big', size: 2)}),
-        const [RichRun.emote(token: '[大]', url: 'big', size: 2)]);
+    expect(runs('[大]', emotes: {'[大]': const EmoteRef(url: 'big', size: 2)}), const [
+      RichRun.emote(token: '[大]', url: 'big', size: 2),
+    ]);
   });
 
   test('the longest mention wins at one position', () {
@@ -94,8 +103,14 @@ void main() {
       RichRun.text(' 和 '),
       RichRun.video(id: 'BV1AB411c7mD'),
     ]);
-    expect(runs('[doge]', emotes: {'[doge]': doge}, links: {'[doge]': const LinkRef(title: 't', url: 'x')}),
-        const [RichRun.emote(token: '[doge]', url: 'u', size: 1)]);
+    expect(
+      runs(
+        '[doge]',
+        emotes: {'[doge]': doge},
+        links: {'[doge]': const LinkRef(title: 't', url: 'x')},
+      ),
+      const [RichRun.emote(token: '[doge]', url: 'u', size: 1)],
+    );
   });
 
   test('video ids', () {
@@ -133,12 +148,17 @@ void main() {
 
   test('splitting never cuts a character', () {
     // 1️⃣ is a digit plus two combining scalars, so it is one character that is not the digit 1.
-    expect(runs('1\u{FE0F}\u{20E3}2:30'),
-        const [RichRun.text('1\u{FE0F}\u{20E3}'), RichRun.timestamp(label: '2:30', seconds: 150)]);
+    expect(runs('1\u{FE0F}\u{20E3}2:30'), const [
+      RichRun.text('1\u{FE0F}\u{20E3}'),
+      RichRun.timestamp(label: '2:30', seconds: 150),
+    ]);
     // A combining accent after the closing bracket makes the last character something other than "]".
     const accented = '[doge]\u{301}';
     expect(runs(accented, emotes: {'[doge]': doge}), const [RichRun.text(accented)]);
-    expect(runs('👨‍👩‍👧@小明', mentions: {'小明': 1}), const [RichRun.text('👨‍👩‍👧'), RichRun.mention(name: '小明', mid: 1)]);
+    expect(runs('👨‍👩‍👧@小明', mentions: {'小明': 1}), const [
+      RichRun.text('👨‍👩‍👧'),
+      RichRun.mention(name: '小明', mid: 1),
+    ]);
   });
 
   test('text around every kind is merged when nothing matches between', () {

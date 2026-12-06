@@ -33,17 +33,23 @@ void main() {
       pageApi: FakePageApi(),
     );
     addTearDown(services.playback.dispose);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(services: services, child: child!),
-      home: Builder(builder: (context) {
-        host = context;
-        return const SizedBox.expand();
-      }),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(services: services, child: child!),
+        home: Builder(
+          builder: (context) {
+            host = context;
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    );
     return environment;
   }
 
-  testWidgets('reading logged in (Bilibili said the login is gone mid-session), it still shows the page', (tester) async {
+  testWidgets('reading logged in (Bilibili said the login is gone mid-session), it still shows the page', (
+    tester,
+  ) async {
     final environment = await mount(tester);
     environment.useFakeAccount();
     final answer = LoginPageGate(environment).request(host);

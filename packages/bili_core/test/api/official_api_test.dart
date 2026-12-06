@@ -5,12 +5,7 @@ import 'app_signer_test.dart' show fields, makeClient;
 import 'fake_http.dart';
 
 const likePath = '/x/v2/view/like';
-final token = AppToken(
-  accessToken: 'ACCESS',
-  refreshToken: 'REFRESH',
-  mid: 7,
-  expiresAt: DateTime.utc(2027, 4, 1),
-);
+final token = AppToken(accessToken: 'ACCESS', refreshToken: 'REFRESH', mid: 7, expiresAt: DateTime.utc(2027, 4, 1));
 
 void main() {
   group('AppToken', () {
@@ -30,10 +25,12 @@ void main() {
     });
 
     test('an issued token counts expires_in from now', () {
-      final issued = AppToken.issued(
-        {'access_token': 'A', 'refresh_token': 'R', 'mid': 7, 'expires_in': 86400},
-        now: DateTime.utc(2026, 10, 22),
-      );
+      final issued = AppToken.issued({
+        'access_token': 'A',
+        'refresh_token': 'R',
+        'mid': 7,
+        'expires_in': 86400,
+      }, now: DateTime.utc(2026, 10, 22));
       expect(issued.expiresAt, DateTime.utc(2026, 10, 23));
     });
 
@@ -85,7 +82,10 @@ void main() {
       final client = makeClient(http)
         ..appToken = token
         ..onAppTokenRejected = rejected.add;
-      await expectLater(client.officialLike(aid: 1, on: true), throwsA(const BiliError.api(code: -101, message: '账号未登录')));
+      await expectLater(
+        client.officialLike(aid: 1, on: true),
+        throwsA(const BiliError.api(code: -101, message: '账号未登录')),
+      );
       expect(rejected, ['ACCESS']);
     });
 

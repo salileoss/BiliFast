@@ -85,7 +85,12 @@ void main() {
 
   test('60-120 and 120+ both ask for over 60 minutes', () async {
     for (final length in [FilterLength.from60to120, FilterLength.over120]) {
-      await api.videos('猫', page: 1, filters: SearchFilters(length: length), asOf: now);
+      await api.videos(
+        '猫',
+        page: 1,
+        filters: SearchFilters(length: length),
+        asOf: now,
+      );
       expect(client.videoQuery?.duration, SearchDuration.over60);
     }
   });
@@ -96,7 +101,12 @@ void main() {
       (FilterPublished.week, const Duration(days: 7)),
       (FilterPublished.halfYear, const Duration(days: 182)),
     ]) {
-      await api.videos('猫', page: 3, filters: SearchFilters(published: published), asOf: now);
+      await api.videos(
+        '猫',
+        page: 3,
+        filters: SearchFilters(published: published),
+        asOf: now,
+      );
       expect(client.videoQuery, (
         order: SearchOrder.totalrank,
         duration: SearchDuration.any,

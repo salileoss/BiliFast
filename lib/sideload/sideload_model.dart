@@ -19,11 +19,15 @@ class SignatureInfo {
 /// The newest published release, as GitHub names it (`v1.3.0-8`).
 @immutable
 class ReleaseInfo {
-  const ReleaseInfo({required this.version, required this.build, required this.page});
+  const ReleaseInfo({required this.version, required this.build, required this.page, this.notes = const []});
 
   final String version;
   final int build;
   final Uri page;
+
+  /// What it changed, a line each, for the change list the release banner opens; empty when its page says nothing we
+  /// can read.
+  final List<String> notes;
 }
 
 /// Reads this install's signature; null when it isn't sideloaded or the profile can't be read.
@@ -50,8 +54,9 @@ abstract interface class ReminderHost {
   Future<void> cancel();
 }
 
-/// What 设置's 签名 section and the launch alerts show for a sideloaded install. Not sideloaded (TestFlight, the
-/// App Store, Windows without `--fake-sideload`), it stays empty and shows nothing.
+/// What 设置's 签名 section, the launch's reminder question and 首页's two banners (the expiry, else a newer release)
+/// show for a sideloaded install. Nothing about it pops up uninvited but the reminder question, once. Not sideloaded
+/// (TestFlight, the App Store, Windows without `--fake-sideload`), it stays empty and shows nothing.
 class SideloadModel extends ChangeNotifier {
   /// An install that isn't sideloaded: everything empty, nothing asked.
   SideloadModel.none()
@@ -77,12 +82,13 @@ class SideloadModel extends ChangeNotifier {
        _logger = logger ?? Logger.shared;
 
   static const reminderTitle = 'BiliFast 签名明天到期';
-  static const reminderBody = '记得在 SideStore 或电脑上重新签名，过期后会打不开。已经续签过可以忽略。';
+  static const reminderBody = '记得重新签名，已续签可忽略。';
 
-  static const reminderLead = Duration(hours: 24);
+  /// How long before the expiry the day-before notification goes out and 首页's banner starts showing.
+  static const expiryLead = Duration(hours: 24);
 
-  /// From this many days left, the launch alert warns and 签名到期 turns red.
-  static const warnDays = 2;
+  /// From this many days left 签名到期 turns red.
+  static const warnDays = 1;
 
   final SignatureSource _source;
   final ReleaseFeed _feed;
@@ -97,6 +103,7 @@ class SideloadModel extends ChangeNotifier {
   ReleaseInfo? _latest;
   CheckOutcome? _lastCheck;
   bool _settled = false;
+  bool _notesAsked = false;
   Future<void>? _starting;
   Future<void>? _asking;
 
@@ -136,7 +143,7 @@ class SideloadModel extends ChangeNotifier {
   CheckOutcome? get lastCheck => _lastCheck;
 
   /// Whether the launch has found all it will: the signature read and, when sideloaded, a release check ended. The
-  /// launch alert waits for it before choosing between a release and the reminder question.
+  /// reminder question waits for it.
   bool get settled => _settled;
 
   /// Whether the 到期前一天提醒 is on (the user said 好 and iOS allowed it), or being turned on.
@@ -158,7 +165,7 @@ class SideloadModel extends ChangeNotifier {
       return;
     }
     _changed();
-    // Started first: the launch alert waits for the check, and iOS may take its time over the reminder.
+    // Started first: the reminder question waits for the check, and iOS may take its time over the reminder.
     final checked = _ask('launch');
     // Every re-sign moves the expiry, so the reminder is set again from this launch's profile.
     if (_store.reminderOn) await _scheduleReminder();
@@ -249,7 +256,7 @@ class SideloadModel extends ChangeNotifier {
   Future<bool> _scheduleReminder() async {
     final expires = _signature?.expires;
     if (expires == null) return true;
-    final at = expires.subtract(reminderLead);
+    final at = expires.subtract(expiryLead);
     if (!at.isAfter(_now())) return true;
     var allowed = true;
     try {
@@ -277,29 +284,54 @@ class SideloadModel extends ChangeNotifier {
   void _hostFailed(String call, Object error) =>
       _logger.warn(LogCategory.app, 'sideload reminder failed', {'call': call, 'error': '${error.runtimeType}'});
 
-  /// [warnDays] or less left, and not warned yet today.
-  bool get shouldWarnExpiry {
-    final days = daysLeft;
-    return days != null && days <= warnDays && _store.warnedOn != _today();
+  /// Within [expiryLead] of the expiry, or past it, until its ✕ closes it for this signature: a re-sign moves the
+  /// expiry, so it gets a banner of its own. Read again by the banner whenever it builds or the app comes back.
+  bool get showsExpiryBanner {
+    final expires = _signature?.expires;
+    if (expires == null || _store.warnedFor == _signing()) return false;
+    return !expires.subtract(expiryLead).isAfter(_now());
   }
 
-  void expiryWarned() {
+  /// The banner's words, by the expiry's calendar day.
+  String get expiryBannerTitle => daysLeft == 0 ? '签名今天到期' : '签名明天到期';
+
+  void expiryBannerClosed() {
     if (!sideloaded) return;
-    _store.warnedOn = _today();
+    _store.warnedFor = _signing();
     _changed();
   }
 
-  /// [newer] exists and its alert hasn't been dismissed for that release.
+  /// [newer] exists and its banner's ✕ hasn't closed it for that release.
   bool get shouldAnnounceRelease {
     final release = newer;
     return release != null && _store.announced != _key(release);
   }
 
+  /// The release banner's ✕: closed for [newer] for good, while a later release gets a banner of its own.
   void releaseAnnounced() {
     final release = newer;
     if (release == null) return;
     _store.announced = _key(release);
     _changed();
+  }
+
+  /// 首页's release banner, one banner at a time: the expiry banner has the deadline, so it goes first and this one
+  /// takes its place once it has gone.
+  bool get showsReleaseBanner => shouldAnnounceRelease && !showsExpiryBanner;
+
+  /// The release banner's tap, for `SideloadPrompts` over the shell to draw the change list: taken once by
+  /// [takeReleaseNotesRequest]. A banner tapped when it is no longer due (the clock moved to the expiry banner's day
+  /// with nothing to tell it) asks for nothing, and hears that it should go.
+  void requestReleaseNotes() {
+    _notesAsked = showsReleaseBanner;
+    _changed();
+  }
+
+  /// Whether the change list was asked for since the last take.
+  bool takeReleaseNotesRequest() {
+    final asked = _notesAsked;
+    _notesAsked = false;
+    return asked;
   }
 
   /// Whether [release] is above [version] and [build]: the version's dotted numbers first, then the build. An unknown
@@ -328,11 +360,7 @@ class SideloadModel extends ChangeNotifier {
 
   static String _key(ReleaseInfo release) => '${release.version}-${release.build}';
 
-  String _today() {
-    final day = _now().toLocal();
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${day.year}-${two(day.month)}-${two(day.day)}';
-  }
+  String? _signing() => _signature?.expires.toUtc().toIso8601String();
 
   void _changed() {
     if (!_disposed) notifyListeners();

@@ -128,7 +128,15 @@ void main() {
       expect(model.following, isFalse);
 
       loggedIn = true;
-      api.uploader = const UploaderCard(mid: _owner, name: '', face: '', fans: 0, videos: 0, isVip: false, following: true);
+      api.uploader = const UploaderCard(
+        mid: _owner,
+        name: '',
+        face: '',
+        fans: 0,
+        videos: 0,
+        isVip: false,
+        following: true,
+      );
       final hold = api.holds['uploaderCard'] = Completer<void>();
       final reload = model.reload();
       expect(model.following, isNull, reason: 'what logged out said is no longer known');

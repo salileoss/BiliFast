@@ -237,11 +237,7 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
         labelled('互动通知', [kept(PushKind.likes), kept(PushKind.replies), kept(PushKind.mentions, height: long)]),
         labelled('私信通知', [kept(PushKind.messages)], end: SettingsListTheme.pushGroupEnd),
         labelled('关注通知', [kept(PushKind.uploads)]),
-        labelled('内容推荐', [
-          drawn('recommend', '推荐可能感兴趣的内容'),
-          drawn('hot', '热点'),
-          drawn('events', '活动', height: long),
-        ]),
+        labelled('内容推荐', [drawn('recommend', '推荐可能感兴趣的内容'), drawn('hot', '热点'), drawn('events', '活动', height: long)]),
         labelled('订阅/预约通知', [
           drawn('bangumi', '追番追剧更新提醒'),
           drawn('live', '直播提醒', height: long),
@@ -250,10 +246,7 @@ class _PushSettingsPageState extends State<PushSettingsPage> {
           drawn('reserve', '其他订阅/预约提醒', height: long),
         ]),
         labelled('UP主小助手', [drawn('creator', '投稿服务通知')], end: SettingsListTheme.pushGroupEnd),
-        labelled('服务通知', [
-          drawn('orders', '物流与订单通知'),
-          drawn('vip', '增值服务通知'),
-        ], end: SettingsListTheme.pushGroupEnd),
+        labelled('服务通知', [drawn('orders', '物流与订单通知'), drawn('vip', '增值服务通知')], end: SettingsListTheme.pushGroupEnd),
         labelled('其他通知', [drawn('security', '账号安全通知'), drawn('other', '其他通知')]),
         labelled('APP内通知横幅', [drawn('banner', '应用内顶部横幅提醒', subtitle: '开启后，应用使用期间会收到推送通知')]),
       ],

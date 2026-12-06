@@ -85,7 +85,8 @@ void main() {
 
   List<Map<String, Object?>> held() => [
     for (final event in logs.events)
-      if (event.msg == 'inline autoplay held') {for (final MapEntry(:key, :value) in event.f.entries) key: value.toJson()},
+      if (event.msg == 'inline autoplay held')
+        {for (final MapEntry(:key, :value) in event.f.entries) key: value.toJson()},
   ];
 
   void choose(PlayerPrefs prefs, InlineAutoplay rule, AutoplayChoice choice) {
@@ -101,14 +102,21 @@ void main() {
       for (final cellular in [false, true]) {
         final plays = choice == AutoplayChoice.always || (choice == AutoplayChoice.wifiOnly && !cellular);
         final network = cellular ? 'mobile data' : 'Wi-Fi';
-        testWidgets('${rule.logName}: ${choice.name} on $network ${plays ? 'plays' : 'holds'} the card', (tester) async {
+        testWidgets('${rule.logName}: ${choice.name} on $network ${plays ? 'plays' : 'holds'} the card', (
+          tester,
+        ) async {
           choose(autoplayRules(cellular: cellular), rule, choice);
           final (inline, card) = await host(tester, rule);
           expect(inline.playing, plays ? same(card) : isNull);
           expect(card.plays, plays ? 1 : 0);
-          expect(held(), plays ? isEmpty : [
-            {'list': rule.logName, 'reason': choice.name},
-          ]);
+          expect(
+            held(),
+            plays
+                ? isEmpty
+                : [
+                    {'list': rule.logName, 'reason': choice.name},
+                  ],
+          );
         });
       }
     }

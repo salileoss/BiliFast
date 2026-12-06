@@ -48,8 +48,10 @@ class _PadEndInlineState extends State<PadEndInline> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Animation<double> _stage(double from, double to) =>
-      CurvedAnimation(parent: _entrance, curve: Interval(from, to, curve: Curves.easeOutCubic));
+  Animation<double> _stage(double from, double to) => CurvedAnimation(
+    parent: _entrance,
+    curve: Interval(from, to, curve: Curves.easeOutCubic),
+  );
 
   VoidCallback _tap(VoidCallback action) => () {
     _ui.chrome.show();
@@ -70,7 +72,10 @@ class _PadEndInlineState extends State<PadEndInline> with SingleTickerProviderSt
               fit: StackFit.expand,
               children: [
                 if (chapters.isNotEmpty) PadChapterStrip(chapters: chapters, duration: _session.duration),
-                FadeTransition(opacity: _stage(0, 0.45), child: const ColoredBox(color: BiliColors.endDim)),
+                FadeTransition(
+                  opacity: _stage(0, 0.45),
+                  child: const ColoredBox(color: BiliColors.endDim),
+                ),
                 Positioned(
                   left: 0,
                   right: 0,

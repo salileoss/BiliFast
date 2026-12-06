@@ -13,6 +13,7 @@ import '../../app/form_factor.dart';
 import '../../player_ui/panels/episodes_panel.dart' show EpisodesSheetHeader;
 import '../../player_ui/panels/panel_layer.dart' show PadSheetDim, PadSheetFrame, panelBackdrop;
 import '../../player_ui/panels/panel_parts.dart';
+import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import 'video_actions.dart';
@@ -87,13 +88,14 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
   var _private = false;
   var _creating = false;
 
-  /// A grabber drag pulling the sheet down, and the spring back when it lets go short of closing.
+  /// A drag pulling the sheet down, by its grabber or its list from the list's top, and the spring back when it lets
+  /// go short of closing.
   final _drag = ValueNotifier<double>(0);
-  late final AnimationController _dragBack = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-  );
+  late final AnimationController _dragBack = AnimationController(vsync: this, duration: SheetPullTheme.springBack);
   double _dragFrom = 0;
+
+  /// The portrait sheet's height as last laid out, for its release rule.
+  double _sheetHeight = 0;
 
   @override
   void initState() {
@@ -204,6 +206,7 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
     final playerBottom = pad?.player.bottom ?? insets.top + screen.width / BiliMetrics.videoAspect;
     final full = (screen.height - playerBottom).clamp(0.0, screen.height);
     final height = math.max(0.0, math.min(full, size.height - keyboard - insets.top));
+    _sheetHeight = height;
     final hidden = height + keyboard;
     final motion = Listenable.merge([widget.motion, _drag]);
     final dim = AnimatedBuilder(
@@ -216,7 +219,9 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
     );
     return Stack(
       children: [
-        Positioned.fill(child: pad == null ? dim : PadSheetDim(player: pad.player, child: dim)),
+        Positioned.fill(
+          child: pad == null ? dim : PadSheetDim(player: pad.player, child: dim),
+        ),
         Positioned(
           key: const ValueKey('favourite-sheet'),
           left: 0,
@@ -258,10 +263,15 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
                       ),
                     ),
                     Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [_newFolder(), _content()],
+                      child: SheetPull(
+                        onStart: _dragBack.stop,
+                        onUpdate: _dragBy,
+                        onEnd: _dragEnded,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [_newFolder(), _content()],
+                          ),
                         ),
                       ),
                     ),
@@ -284,20 +294,23 @@ class _FavouriteSheetState extends State<FavouriteSheet> with SingleTickerProvid
     );
   }
 
+  void _dragBy(double delta) => _drag.value = math.max(0, _drag.value + delta);
+
+  void _dragEnded(double velocity) {
+    if (sheetPullCloses(pulled: _drag.value, height: _sheetHeight, velocity: velocity)) {
+      widget.onClose();
+    } else {
+      _dragFrom = _drag.value;
+      _dragBack.forward(from: 0);
+    }
+  }
+
   Widget _grabber({required Widget child}) => GestureDetector(
     key: const ValueKey('favourite-grabber'),
     behavior: HitTestBehavior.opaque,
     onVerticalDragStart: (_) => _dragBack.stop(),
-    onVerticalDragUpdate: (details) => _drag.value = math.max(0, _drag.value + details.delta.dy),
-    onVerticalDragEnd: (details) {
-      if (_drag.value > BiliMetrics.panelDismissDrag ||
-          (details.primaryVelocity ?? 0) > BiliMetrics.panelDismissVelocity) {
-        widget.onClose();
-      } else {
-        _dragFrom = _drag.value;
-        _dragBack.forward(from: 0);
-      }
-    },
+    onVerticalDragUpdate: (details) => _dragBy(details.delta.dy),
+    onVerticalDragEnd: (details) => _dragEnded(details.primaryVelocity ?? 0),
     child: child,
   );
 

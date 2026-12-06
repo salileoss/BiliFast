@@ -11,7 +11,8 @@ import '../../shared/remote_image.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../../video/actions/video_actions.dart';
-import '../end_screen_portrait.dart' show CountGlyph, CountPainter, ReplayPainter, ShareLink, SharePainter, shareThroughSystem;
+import '../end_screen_portrait.dart'
+    show CountGlyph, CountPainter, ReplayPainter, ShareLink, SharePainter, shareThroughSystem;
 import '../landscape_chrome.dart';
 import '../player_ui.dart';
 import '../portrait_controls.dart';
@@ -114,7 +115,9 @@ class _PadEndFullScreenState extends State<PadEndFullScreen> with SingleTickerPr
                   height: PadFullScreenTheme.endAvatar,
                   child: Row(
                     children: [
-                      Expanded(child: owner == null ? const SizedBox.shrink() : _Uploader(owner: owner, ui: ui)),
+                      Expanded(
+                        child: owner == null ? const SizedBox.shrink() : _Uploader(owner: owner, ui: ui),
+                      ),
                       _actions(context),
                       const SizedBox(width: PadFullScreenTheme.endActionsRight),
                     ],
@@ -142,10 +145,7 @@ class _PadEndFullScreenState extends State<PadEndFullScreen> with SingleTickerPr
                   const SizedBox(height: PadFullScreenTheme.endGridTop - PadFullScreenTheme.endHeaderText / 2),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: PadFullScreenTheme.endInset),
-                    child: AnimatedBuilder(
-                      animation: _entrance,
-                      builder: (context, _) => _grid(related),
-                    ),
+                    child: AnimatedBuilder(animation: _entrance, builder: (context, _) => _grid(related)),
                   ),
                 ],
               ],
@@ -301,9 +301,7 @@ class _Uploader extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: BiliColors.onVideo, width: PadFullScreenTheme.endAvatarRing),
           ),
-          child: ClipOval(
-            child: RemoteImage.avatar(owner.face, size: const Size.square(PadFullScreenTheme.endAvatar)),
-          ),
+          child: ClipOval(child: RemoteImage.avatar(owner.face, size: const Size.square(PadFullScreenTheme.endAvatar))),
         ),
         const SizedBox(
           width: PadFullScreenTheme.endNameLeft - PadFullScreenTheme.endInset - PadFullScreenTheme.endAvatar,
@@ -428,7 +426,12 @@ class _Glyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Transform.translate(
     offset: Offset(0, glyph == ActionGlyph.dislike ? -PadFullScreenTheme.dislikeLift : 0),
-    child: ActionPop(glyph, active: active, size: PadFullScreenTheme.endActionIcon, stroke: PadFullScreenTheme.actionStroke),
+    child: ActionPop(
+      glyph,
+      active: active,
+      size: PadFullScreenTheme.endActionIcon,
+      stroke: PadFullScreenTheme.actionStroke,
+    ),
   );
 }
 

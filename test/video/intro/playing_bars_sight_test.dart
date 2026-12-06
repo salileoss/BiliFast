@@ -21,7 +21,8 @@ class _CountingPainter extends CustomPainter {
   bool shouldRepaint(_CountingPainter oldDelegate) => false;
 }
 
-bool _ticking(WidgetTester tester) => TickerMode.valuesOf(tester.element(find.byType(RawLottie, skipOffstage: false))).enabled;
+bool _ticking(WidgetTester tester) =>
+    TickerMode.valuesOf(tester.element(find.byType(RawLottie, skipOffstage: false))).enabled;
 
 double _progress(WidgetTester tester) => tester.widget<RawLottie>(find.byType(RawLottie, skipOffstage: false)).progress;
 
@@ -205,10 +206,7 @@ void main() {
           child: Align(
             alignment: Alignment.topCenter,
             child: PartStrip(
-              parts: [
-                for (var i = 0; i < 12; i++)
-                  Episode(bvid: 'BVp', cid: i, title: 'P${i + 1}', current: i == 0),
-              ],
+              parts: [for (var i = 0; i < 12; i++) Episode(bvid: 'BVp', cid: i, title: 'P${i + 1}', current: i == 0)],
               onChoose: (_) {},
               onOpenList: () {},
             ),

@@ -75,7 +75,10 @@ void main() {
 
   Future<void> loadEnvironment({bool checkAccount = true}) async {
     environment = await AppEnvironment.load(
-        keychain: FakeKeychain(const StoredCookies(Canned.cookies)), http: http, logger: Logger(session: 'test'));
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
+      http: http,
+      logger: Logger(session: 'test'),
+    );
     if (checkAccount) await environment.refreshAccount();
   }
 
@@ -154,8 +157,9 @@ void main() {
     expect([for (final event in logged('player created')) event.f['live']], [const LogInt(1), const LogInt(2)]);
   });
 
-  testWidgets('release frees the page\'s player and source, not the engine, and the count goes back to 0',
-      (tester) async {
+  testWidgets('release frees the page\'s player and source, not the engine, and the count goes back to 0', (
+    tester,
+  ) async {
     await loadEnvironment();
     final playback = appPlayback();
     final a = await playback.create();
@@ -180,8 +184,9 @@ void main() {
     expect([for (final event in logged('player released')) event.f['live']], [const LogInt(1), const LogInt(0)]);
   });
 
-  testWidgets("iOS's memory warning drops the engine's cache once, every page marks it, and the footprint is logged",
-      (tester) async {
+  testWidgets("iOS's memory warning drops the engine's cache once, every page marks it, and the footprint is logged", (
+    tester,
+  ) async {
     await loadEnvironment();
     final playback = appPlayback();
     final a = await playback.create();
@@ -215,8 +220,9 @@ void main() {
   });
 
   testWidgets("leaving the app: Flutter's notice, which comes between inactive and hidden, keeps the prefetch of the "
-      "video playing and of one paused on its page, and drops a covered page's; nothing counts as a memory warning",
-      (tester) async {
+      "video playing and of one paused on its page, and drops a covered page's; nothing counts as a memory warning", (
+    tester,
+  ) async {
     await loadEnvironment();
     final playback = appPlayback();
     final playing = await playback.create();
@@ -282,8 +288,9 @@ void main() {
     expect(warnings.controller.hasListener, isFalse);
   });
 
-  testWidgets('coming back probes the server once; after a restart every page with a source prepares again',
-      (tester) async {
+  testWidgets('coming back probes the server once; after a restart every page with a source prepares again', (
+    tester,
+  ) async {
     await loadEnvironment();
     final playback = appPlayback();
     final a = await playback.create();
@@ -333,8 +340,10 @@ void main() {
     network.controller.add(false);
     await tester.pump();
     expect(engines.single.networkChanges, [true, false]);
-    expect([for (final event in logged('network changed')) event.f['interfaceChanged']],
-        [const LogBool(true), const LogBool(false)]);
+    expect(
+      [for (final event in logged('network changed')) event.f['interfaceChanged']],
+      [const LogBool(true), const LogBool(false)],
+    );
   });
 
   testWidgets('--mute mutes every player made', (tester) async {

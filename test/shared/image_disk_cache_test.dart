@@ -114,9 +114,9 @@ final class _Response extends Stream<List<int>> implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream.fromFuture(
-    Future<List<int>>.delayed(_delay, () => _body),
-  ).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+  }) =>
+      Stream.fromFuture(Future<List<int>>.delayed(_delay, () => _body))
+          .listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -896,18 +896,20 @@ void main() {
       expect(session.open, isFalse);
     });
 
-    test('past its timeout the request is cancelled too, as URLSession only gives up on a wait between chunks',
-        () async {
-      transport.hold = Completer<void>().future;
-      var cancelled = false;
-      final download = session.download(Uri.parse(_a), null, timeout: const Duration(milliseconds: 200));
-      unawaited(transport.sent.single.abort!.then((_) => cancelled = true));
-      await pumpEventQueue();
-      expect(cancelled, isFalse);
-      await expectLater(download, throwsA(isA<TimeoutException>()));
-      await pumpEventQueue();
-      expect(cancelled, isTrue);
-    });
+    test(
+      'past its timeout the request is cancelled too, as URLSession only gives up on a wait between chunks',
+      () async {
+        transport.hold = Completer<void>().future;
+        var cancelled = false;
+        final download = session.download(Uri.parse(_a), null, timeout: const Duration(milliseconds: 200));
+        unawaited(transport.sent.single.abort!.then((_) => cancelled = true));
+        await pumpEventQueue();
+        expect(cancelled, isFalse);
+        await expectLater(download, throwsA(isA<TimeoutException>()));
+        await pumpEventQueue();
+        expect(cancelled, isTrue);
+      },
+    );
 
     test("a failure on the way is a network failure whose text leaves the address out", () async {
       transport.error = _AddressedError(Uri.parse(_a));
@@ -1009,7 +1011,10 @@ void main() {
         await session.warm(picture: cover);
         await session.warm(picture: cover);
         final warnings = logged('picture warm failed').toList();
-        expect([for (final warning in warnings) warning.f['reason']?.toJson()], ['_AddressedError', 'TimeoutException']);
+        expect(
+          [for (final warning in warnings) warning.f['reason']?.toJson()],
+          ['_AddressedError', 'TimeoutException'],
+        );
         expect(warnings.map((warning) => (warning.level, warning.cat)), everyElement((LogLevel.warn, LogCategory.api)));
         expect(warnings.map((warning) => warning.f.keys.toList()), everyElement(['reason']));
       });

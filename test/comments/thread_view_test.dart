@@ -172,7 +172,10 @@ void main() {
       final decoration =
           tester
                   .widget<DecoratedBox>(
-                    find.descendant(of: find.byKey(const ValueKey('thread-header')), matching: find.byType(DecoratedBox)),
+                    find.descendant(
+                      of: find.byKey(const ValueKey('thread-header')),
+                      matching: find.byType(DecoratedBox),
+                    ),
                   )
                   .decoration
               as BoxDecoration;

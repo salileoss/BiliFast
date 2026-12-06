@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../home/feed_model.dart' show requestFailureMessage;
 import '../shared/loading_tv.dart';
+import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
 import 'watch_later_api.dart';
 import 'watch_later_glyphs.dart';
@@ -106,6 +107,8 @@ class _SheetLayerState extends State<SheetLayer> with SingleTickerProviderStateM
         setState(() => _shown = null);
         return;
       }
+      // Builds the sheet as closing, so one pulled away and opened again starts from its place.
+      setState(() {});
       unawaited(
         _motion.reverse().then((_) {
           if (mounted && widget.sheet.value == null) setState(() => _shown = null);
@@ -133,12 +136,16 @@ class _SheetLayerState extends State<SheetLayer> with SingleTickerProviderStateM
         key: const ValueKey('later-row-sheet'),
         rows: [_Action(SheetGlyph.trash, '删除', () => widget.onRemove(item))],
       ),
-      FolderSheet() => _FolderPanel(
-        key: ValueKey('later-folder-sheet-${shown.move}'),
-        sheet: shown,
-        api: widget.api,
-        onSend: widget.onSend,
-        onNewFolder: widget.onNewFolder,
+      FolderSheet() => SheetPullDown(
+        open: widget.sheet.value != null,
+        onClose: _close,
+        child: _FolderPanel(
+          key: ValueKey('later-folder-sheet-${shown.move}'),
+          sheet: shown,
+          api: widget.api,
+          onSend: widget.onSend,
+          onNewFolder: widget.onNewFolder,
+        ),
       ),
     };
     return Stack(

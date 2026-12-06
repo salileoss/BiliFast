@@ -6,19 +6,19 @@ import 'package:bilifast/playback/seek_timer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DashStream stream({int id = 80, String codecs = 'avc1.640032', int codecid = 7, int bandwidth = 2000000}) => DashStream(
-      id: id,
-      baseURL: 'https://upos-sz-mirrorcos.bilivideo.com/v.m4s',
-      backupURLs: const [],
-      bandwidth: bandwidth,
-      mimeType: 'video/mp4',
-      codecs: codecs,
-      codecid: codecid,
-      width: 1920,
-      height: 1080,
-      frameRate: null,
-      initialization: ByteRange(0, 900),
-      indexRange: ByteRange(901, 1500),
-    );
+  id: id,
+  baseURL: 'https://upos-sz-mirrorcos.bilivideo.com/v.m4s',
+  backupURLs: const [],
+  bandwidth: bandwidth,
+  mimeType: 'video/mp4',
+  codecs: codecs,
+  codecid: codecid,
+  width: 1920,
+  height: 1080,
+  frameRate: null,
+  initialization: ByteRange(0, 900),
+  indexRange: ByteRange(901, 1500),
+);
 
 void main() {
   group('CodecMemory', () {
@@ -99,8 +99,11 @@ void main() {
 
   group('PlayingStream', () {
     test('quality, codec and rate in one line', () {
-      expect(PlayingStream(stream(id: 120, codecs: 'hev1.1.6.L153.90', codecid: 12, bandwidth: 12345678))
-          .line(qualityName: '4K 超高清'), '4K 超高清 · HEVC · 12.3 Mbps');
+      expect(
+        PlayingStream(stream(id: 120, codecs: 'hev1.1.6.L153.90', codecid: 12, bandwidth: 12345678))
+            .line(qualityName: '4K 超高清'),
+        '4K 超高清 · HEVC · 12.3 Mbps',
+      );
       expect(PlayingStream(stream(bandwidth: 800000)).line(), '80 · H.264 · 800 kbps');
     });
 

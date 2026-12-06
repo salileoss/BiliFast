@@ -101,13 +101,7 @@ extension BiliClientDynamic on BiliClient {
   /// 我的关注, page [page] from 1.
   Future<FollowingPage> followingList({required int mid, required FollowingOrder order, required int page}) => get(
     '/x/relation/followings',
-    query: {
-      'vmid': '$mid',
-      'pn': '$page',
-      'ps': '$_followingPageSize',
-      'order': 'desc',
-      'order_type': order.rawValue,
-    },
+    query: {'vmid': '$mid', 'pn': '$page', 'ps': '$_followingPageSize', 'order': 'desc', 'order_type': order.rawValue},
     signed: false,
     decode: (json) => DynamicDecode.followings(json, page: page, pageSize: _followingPageSize),
   );

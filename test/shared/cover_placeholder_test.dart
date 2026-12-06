@@ -6,9 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets("the official grey with the 小电视 tinted faint, the asset's 117 × 109 px at 3×, in the middle of the "
       'cover', (tester) async {
-    await tester.pumpWidget(
-      const Center(child: SizedBox(width: 211, height: 158.25, child: CoverPlaceholder())),
-    );
+    await tester.pumpWidget(const Center(child: SizedBox(width: 211, height: 158.25, child: CoverPlaceholder())));
     final box = tester.getRect(find.byType(CoverPlaceholder));
     expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color, CoverPlaceholderTheme.fill);
     final tv = tester.widget<Image>(find.byType(Image));

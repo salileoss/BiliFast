@@ -26,9 +26,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the top row: back, 点赞 with its count, 不喜欢, 投币, 收藏, 充电, 分享 and ⋮ each do their thing', (
-    tester,
-  ) async {
+  testWidgets('the top row: back, 点赞 with its count, 不喜欢, 投币, 收藏, 充电, 分享 and ⋮ each do their thing', (tester) async {
     final rig = await mount(tester);
     final actions = actionsOf(rig);
     expect(find.text('3959'), findsOneWidget);
@@ -249,10 +247,7 @@ void main() {
     expect(rig.chrome.barHeld, isTrue);
     expect(rig.session.calls, contains('wantSeekFrames'));
     expect(tester.widget<IgnorePointer>(find.byKey(const ValueKey('pad-chrome'))).ignoring, isFalse);
-    expect(
-      tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('seek-preview'))).opacity,
-      1,
-    );
+    expect(tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('seek-preview'))).opacity, 1);
     expect(find.byKey(const ValueKey('seek-preview-time')), findsOneWidget);
     expect(find.byKey(const ValueKey('seek-preview-chapter')), findsOneWidget);
     await gesture.up();

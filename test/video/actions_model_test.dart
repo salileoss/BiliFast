@@ -770,8 +770,7 @@ void main() {
   });
 
   group('不喜欢', () {
-    test('shows at once, goes out for this video, and says 感谢反馈 (88); again takes it back with 取消不喜欢 (89)',
-        () async {
+    test('shows at once, goes out for this video, and says 感谢反馈 (88); again takes it back with 取消不喜欢 (89)', () async {
       final r = rig();
       final gate = r.hold('dislike');
       final pending = r.model.toggleDislike();
@@ -870,24 +869,26 @@ void main() {
       expect(r.notified, 0);
     });
 
-    test('a token Bilibili turns down rolls back and asks for the token, not the web login, without replaying',
-        () async {
-      for (final refusal in [
-        const BiliError.api(code: -101, message: '账号未登录'),
-        const BiliError.api(code: -2, message: 'Access Key错误'),
-        BiliError.noAppToken,
-      ]) {
-        final r = rig(relation: _relation(like: true));
-        r.api.failures['dislike'] = refusal;
-        await r.model.toggleDislike();
-        expect(r.model.disliked, isFalse, reason: '$refusal');
-        expect(r.model.liked, isTrue, reason: '$refusal');
-        expect(r.authAsks, 1, reason: '$refusal');
-        expect(r.logins, 0, reason: '$refusal');
-        expect(r.toasts, isEmpty, reason: '$refusal');
-        expect(r.api.calls, ['dislike on=true'], reason: '$refusal');
-      }
-    });
+    test(
+      'a token Bilibili turns down rolls back and asks for the token, not the web login, without replaying',
+      () async {
+        for (final refusal in [
+          const BiliError.api(code: -101, message: '账号未登录'),
+          const BiliError.api(code: -2, message: 'Access Key错误'),
+          BiliError.noAppToken,
+        ]) {
+          final r = rig(relation: _relation(like: true));
+          r.api.failures['dislike'] = refusal;
+          await r.model.toggleDislike();
+          expect(r.model.disliked, isFalse, reason: '$refusal');
+          expect(r.model.liked, isTrue, reason: '$refusal');
+          expect(r.authAsks, 1, reason: '$refusal');
+          expect(r.logins, 0, reason: '$refusal');
+          expect(r.toasts, isEmpty, reason: '$refusal');
+          expect(r.api.calls, ['dislike on=true'], reason: '$refusal');
+        }
+      },
+    );
 
     test('三连 and 投币 with 点赞 turn it off', () async {
       final r = rig(relation: _relation(dislike: true));

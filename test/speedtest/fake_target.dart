@@ -21,7 +21,11 @@ const smallPlan = <String, Object?>{
   'qualities': [120],
   'variants': [
     {'name': 'A', 'config': <String, Object?>{}, 'connectionsPerHost': 8},
-    {'name': 'B', 'config': {'peakBandwidth': true}, 'connectionsPerHost': 4},
+    {
+      'name': 'B',
+      'config': {'peakBandwidth': true},
+      'connectionsPerHost': 4,
+    },
   ],
   'order': 'ABBA',
   'seeks': 2,
@@ -236,15 +240,15 @@ final class FakeHooks {
   LogServerEndpoint? askedServer;
 
   SpeedTestHooks get hooks => SpeedTestHooks(
-        choosePlan: (server) async {
-          askedServer = server;
-          final error = planError;
-          if (error != null) throw error;
-          return PlanChoice(plan: plan, source: source, note: '没有连接电脑');
-        },
-        startEngine: (variant) async => _start(variant.name),
-        appEngine: () async => _start('app'),
-      );
+    choosePlan: (server) async {
+      askedServer = server;
+      final error = planError;
+      if (error != null) throw error;
+      return PlanChoice(plan: plan, source: source, note: '没有连接电脑');
+    },
+    startEngine: (variant) async => _start(variant.name),
+    appEngine: () async => _start('app'),
+  );
 
   FakeEngine _start(String name) {
     engines.add(name);

@@ -30,6 +30,9 @@ enum PanelGlyphKind {
   views(Size(BiliMetrics.sheetCountGlyphWidth, BiliMetrics.sheetCountGlyphHeight)),
   danmaku(Size(BiliMetrics.sheetCountGlyphWidth, BiliMetrics.sheetCountGlyphHeight)),
   order(Size(BiliMetrics.sheetOrderGlyphWidth, BiliMetrics.sheetOrderGlyphHeight)),
+
+  /// 倒序 (304): [order]'s lines with its arrow turned up.
+  reverseOrder(Size(BiliMetrics.sheetOrderGlyphWidth, BiliMetrics.sheetOrderGlyphHeight)),
   playing(Size(BiliMetrics.sheetPlayingGlyphWidth, BiliMetrics.sheetPlayingGlyphHeight)),
 
   /// The portrait ⋮ sheet's own rows (42, 43); the APK's icons for them aren't the iPhone's.
@@ -100,16 +103,17 @@ class _GlyphPainter extends CustomPainter {
           canvas.drawLine(Offset(dot, y), Offset(dot, y), paint);
           canvas.drawLine(Offset(from, y), Offset(to, y), paint);
         }
-      case PanelGlyphKind.order:
+      case PanelGlyphKind.order || PanelGlyphKind.reverseOrder:
         final paint = _line(0.9);
         canvas.drawLine(const Offset(0.5, 1.6), const Offset(11.6, 1.6), paint);
         canvas.drawLine(const Offset(0.5, 5.6), const Offset(7.6, 5.6), paint);
         canvas.drawLine(const Offset(0.5, 9.6), const Offset(7.6, 9.6), paint);
+        final up = kind == PanelGlyphKind.reverseOrder;
         canvas.drawPath(
           Path()
-            ..moveTo(9.7, 3.9)
-            ..lineTo(9.7, 9.9)
-            ..lineTo(12.1, 7.9),
+            ..moveTo(9.7, up ? 9.9 : 3.9)
+            ..lineTo(9.7, up ? 3.9 : 9.9)
+            ..lineTo(12.1, up ? 5.9 : 7.9),
           paint,
         );
       case PanelGlyphKind.playing:

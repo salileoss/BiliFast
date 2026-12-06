@@ -13,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'follow_fixtures.dart';
 
 /// Posts by mids 1, 2, 1, 3, 2, 3, … : every other one by 2's neighbours, so each author's posts are spread out.
-List<DynamicItem> _mixed(int count) => [for (var i = 0; i < count; i++) post(i, mid: const [1, 2, 1, 3][i % 4])];
+List<DynamicItem> _mixed(int count) => [
+  for (var i = 0; i < count; i++) post(i, mid: const [1, 2, 1, 3][i % 4]),
+];
 
 DynamicItem _withMenu(DynamicItem item) => DynamicItem(
   id: item.id,
@@ -31,7 +33,10 @@ void main() {
   Finder shown(String id) => find.text('post $id', skipOffstage: false);
 
   Future<ShellRig> open(WidgetTester tester, {FakeDynamicApi? api}) async {
-    final rig = await showShell(tester, api: api ?? FakeDynamicApi(posts: _mixed(12), upList: faces));
+    final rig = await showShell(
+      tester,
+      api: api ?? FakeDynamicApi(posts: _mixed(12), upList: faces),
+    );
     await tester.tap(find.byKey(ValueKey('home-tab-${HomeTab.follow.name}')));
     await settle(tester);
     return rig;
@@ -116,7 +121,10 @@ void main() {
   });
 
   testWidgets('when every post was theirs, the list says it is empty once the last has faded', (tester) async {
-    final rig = await open(tester, api: FakeDynamicApi(posts: posts(2, mid: 5), upList: faces));
+    final rig = await open(
+      tester,
+      api: FakeDynamicApi(posts: posts(2, mid: 5), upList: faces),
+    );
     rig.services.follows.changed(5, following: false);
     await tester.pump(const Duration(milliseconds: 100));
     expect(shown('p0'), findsOneWidget);
@@ -175,7 +183,10 @@ void main() {
 
   testWidgets('posts above the screen go at once and what shows stays put, drawn or not', (tester) async {
     FollowPosts.cardOverride = (item, inline) => SizedBox(height: 120, child: Text('post ${item.id}'));
-    final rig = await open(tester, api: FakeDynamicApi(posts: _mixed(24), upList: faces, pageSize: 30));
+    final rig = await open(
+      tester,
+      api: FakeDynamicApi(posts: _mixed(24), upList: faces, pageSize: 30),
+    );
     final list = tester.getRect(find.byKey(const ValueKey('follow-list')));
     final scroll = listScroll(tester);
     scroll.jumpTo(scroll.pixels + tester.getRect(shown('p6')).top - list.top + 10);
@@ -184,7 +195,9 @@ void main() {
     expect(shown('p1'), findsNothing);
     expect(tester.getRect(shown('p4')).bottom, lessThan(list.top));
     expect(tester.getRect(shown('p5')).bottom, lessThan(list.top));
-    final at = {for (final id in ['p6', 'p7', 'p8']) id: tester.getRect(shown(id))};
+    final at = {
+      for (final id in ['p6', 'p7', 'p8']) id: tester.getRect(shown(id)),
+    };
 
     rig.services.follows.changed(2, following: false);
     for (var frame = 0; frame < 3; frame++) {
@@ -206,7 +219,10 @@ void main() {
       'as it is scrolled, and starts under the top', (tester) async {
     FollowPosts.cardOverride = (item, inline) => SizedBox(height: 120, child: Text('post ${item.id}'));
     // Long enough that the list's end stays far below the screen.
-    final rig = await open(tester, api: FakeDynamicApi(posts: _mixed(40), upList: faces, pageSize: 40));
+    final rig = await open(
+      tester,
+      api: FakeDynamicApi(posts: _mixed(40), upList: faces, pageSize: 40),
+    );
     final list = tester.getRect(find.byKey(const ValueKey('follow-list')));
     final scroll = listScroll(tester);
     scroll.jumpTo(284 + 120 * 16 - list.top);
@@ -262,7 +278,10 @@ void main() {
 
   test("a list's generation moves when it starts over, not when posts leave or a page is added", () async {
     final api = FakeDynamicApi(posts: _mixed(30));
-    final feed = FollowFeed(name: 'all', load: (offset) => api.feed(DynamicFeedType.all, offset: offset));
+    final feed = FollowFeed(
+      name: 'all',
+      load: (offset) => api.feed(DynamicFeedType.all, offset: offset),
+    );
     addTearDown(feed.dispose);
     await feed.start();
     final first = feed.generation;
@@ -282,7 +301,10 @@ void main() {
 
     void make(List<DynamicItem> list) {
       api = FakeDynamicApi(posts: list);
-      feed = FollowFeed(name: 'all', load: (offset) => api.feed(DynamicFeedType.all, offset: offset));
+      feed = FollowFeed(
+        name: 'all',
+        load: (offset) => api.feed(DynamicFeedType.all, offset: offset),
+      );
       addTearDown(feed.dispose);
     }
 

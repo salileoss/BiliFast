@@ -85,16 +85,15 @@ String withoutQueries(String text) =>
 /// The stream played but its format or codec was refused, so another codec may play.
 bool looksLikeFormatError(String text) {
   final lower = text.toLowerCase();
-  return const ['decoder', 'codec', 'unsupported', 'recognize file format', 'no video or audio']
-      .any(lower.contains);
+  return const ['decoder', 'codec', 'unsupported', 'recognize file format', 'no video or audio'].any(lower.contains);
 }
 
 /// The Video widget's fit and forced aspect ratio for each mode; the ratio modes letterbox a frame of that shape
 /// and stretch the picture into it, as `PlayerHostView.swift` does.
 ({BoxFit fit, double? aspectRatio}) videoFit(FitMode mode) => switch (mode) {
-      FitMode.fit => (fit: BoxFit.contain, aspectRatio: null),
-      FitMode.fill => (fit: BoxFit.cover, aspectRatio: null),
-      FitMode.stretch => (fit: BoxFit.fill, aspectRatio: null),
-      FitMode.ratio16x9 => (fit: BoxFit.contain, aspectRatio: 16 / 9),
-      FitMode.ratio4x3 => (fit: BoxFit.contain, aspectRatio: 4 / 3),
-    };
+  FitMode.fit => (fit: BoxFit.contain, aspectRatio: null),
+  FitMode.fill => (fit: BoxFit.cover, aspectRatio: null),
+  FitMode.stretch => (fit: BoxFit.fill, aspectRatio: null),
+  FitMode.ratio16x9 => (fit: BoxFit.contain, aspectRatio: 16 / 9),
+  FitMode.ratio4x3 => (fit: BoxFit.contain, aspectRatio: 4 / 3),
+};

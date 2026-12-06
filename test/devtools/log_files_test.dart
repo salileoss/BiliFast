@@ -40,9 +40,9 @@ void main() {
   }
 
   List<String> warnings() => [
-        for (final event in seen.events)
-          if (event.level == LogLevel.warn) event.msg,
-      ];
+    for (final event in seen.events)
+      if (event.level == LogLevel.warn) event.msg,
+  ];
 
   test('keeps the last 20 MB, as the Swift app did', () {
     expect(FileLogFiles.maxBytes, 20 * 1024 * 1024);
@@ -142,8 +142,7 @@ void main() {
   });
 
   group('concatenateLogFiles', () {
-    File write(String name, String text) =>
-        File('${root.path}${Platform.pathSeparator}$name')..writeAsStringSync(text);
+    File write(String name, String text) => File('${root.path}${Platform.pathSeparator}$name')..writeAsStringSync(text);
 
     test('takes whole lines up to each file\'s length and skips files that are gone', () {
       final first = write('a.jsonl', 'a1\na2\n');

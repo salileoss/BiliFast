@@ -79,7 +79,11 @@ void main() {
     test('trims to 5 s behind and 10 s ahead of the playhead at once', () async {
       final sink = MemorySink();
       final logger = Logger(session: 'test')..add(sink);
-      final session = _session(SimCDN(size: _size), config: _config.copyWith(prefetchVideoBytes: 0), logger: logger);
+      final session = _session(
+        SimCDN(size: _size),
+        config: _config.copyWith(prefetchVideoBytes: 0),
+        logger: logger,
+      );
       addTearDown(session.close);
       for (var index = 0; index < 15; index++) {
         session.updatePlayhead(seconds: index * 2.0, rate: 1);
@@ -143,10 +147,16 @@ void main() {
   group('EngineBudget', () {
     test('sheds idle sessions least recently played first and leaves the rest', () async {
       final sink = MemorySink();
-      final budget = EngineBudget(bytes: 13 * _segment, logger: Logger(session: 'test')..add(sink));
+      final budget = EngineBudget(
+        bytes: 13 * _segment,
+        logger: Logger(session: 'test')..add(sink),
+      );
       final older = _session(SimCDN(size: _size));
       final newer = _session(SimCDN(size: _size));
-      final playing = _session(SimCDN(size: _size), config: _config.copyWith(prefetchVideoBytes: 2 * _segment));
+      final playing = _session(
+        SimCDN(size: _size),
+        config: _config.copyWith(prefetchVideoBytes: 2 * _segment),
+      );
       addTearDown(older.close);
       addTearDown(newer.close);
       addTearDown(playing.close);
@@ -167,7 +177,10 @@ void main() {
 
     test('never touches a playing session\'s prefetch, and logs one line while it stays over', () async {
       final sink = MemorySink();
-      final budget = EngineBudget(bytes: 8 * _segment, logger: Logger(session: 'test')..add(sink));
+      final budget = EngineBudget(
+        bytes: 8 * _segment,
+        logger: Logger(session: 'test')..add(sink),
+      );
       final session = _session(SimCDN(size: _size));
       addTearDown(session.close);
       for (var index = 0; index < 10; index++) {
@@ -198,7 +211,10 @@ void main() {
 
     test('under the budget it sheds nothing, and a later shed logs again', () async {
       final sink = MemorySink();
-      final budget = EngineBudget(bytes: 8 * _segment, logger: Logger(session: 'test')..add(sink));
+      final budget = EngineBudget(
+        bytes: 8 * _segment,
+        logger: Logger(session: 'test')..add(sink),
+      );
       final idle = _session(SimCDN(size: _size));
       addTearDown(idle.close);
       await _read(idle, 0);
@@ -226,29 +242,34 @@ void main() {
       expect(sink.events.where((event) => event.msg == 'engine budget shed'), hasLength(2));
     });
 
-    test("a warm session's unread prime counts as in use and stays; an idle session over the budget goes whole",
-        () async {
-      // Under one segment, so the budget stays over even once the idle session is gone.
-      final budget = EngineBudget(bytes: _segment ~/ 2, logger: Logger(session: 'test'));
-      final warm = _session(SimCDN(size: _size), warm: true);
-      addTearDown(warm.close);
-      warm.prime(TrackKind.video, seconds: 0);
-      expect(await eventually(() => warm.isCached(TrackKind.video, _segments[0].range)), isTrue);
-      await _settle(warm);
+    test(
+      "a warm session's unread prime counts as in use and stays; an idle session over the budget goes whole",
+      () async {
+        // Under one segment, so the budget stays over even once the idle session is gone.
+        final budget = EngineBudget(
+          bytes: _segment ~/ 2,
+          logger: Logger(session: 'test'),
+        );
+        final warm = _session(SimCDN(size: _size), warm: true);
+        addTearDown(warm.close);
+        warm.prime(TrackKind.video, seconds: 0);
+        expect(await eventually(() => warm.isCached(TrackKind.video, _segments[0].range)), isTrue);
+        await _settle(warm);
 
-      final idle = _session(SimCDN(size: _size));
-      addTearDown(idle.close);
-      await _read(idle, 0);
-      await _settle(idle);
-      idle.setIdle(true);
-      expect([warm.heldBytes, idle.heldBytes], [_segment, 6 * _segment]);
-      expect(warm.lastPlayed, lessThan(idle.lastPlayed), reason: 'the warm one would go first if it counted as idle');
+        final idle = _session(SimCDN(size: _size));
+        addTearDown(idle.close);
+        await _read(idle, 0);
+        await _settle(idle);
+        idle.setIdle(true);
+        expect([warm.heldBytes, idle.heldBytes], [_segment, 6 * _segment]);
+        expect(warm.lastPlayed, lessThan(idle.lastPlayed), reason: 'the warm one would go first if it counted as idle');
 
-      expect(budget.check([warm, idle]), 6 * _segment);
-      expect(idle.heldBytes, 0);
-      expect(warm.idle, isFalse);
-      expect(warm.heldBytes, _segment, reason: 'the prime the player has not read yet stays');
-      expect(warm.isCached(TrackKind.video, _segments[0].range), isTrue);
-    });
+        expect(budget.check([warm, idle]), 6 * _segment);
+        expect(idle.heldBytes, 0);
+        expect(warm.idle, isFalse);
+        expect(warm.heldBytes, _segment, reason: 'the prime the player has not read yet stays');
+        expect(warm.isCached(TrackKind.video, _segments[0].range), isTrue);
+      },
+    );
   });
 }

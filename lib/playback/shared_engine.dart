@@ -23,6 +23,11 @@ final class SharedEngine {
   bool _lost = false;
   bool _disposed = false;
 
+  /// The lease whose [EngineLease.warmFast] is the engine's latest, and that call: a newer one replaces it on the
+  /// engine, so only its lease may cancel it.
+  ({EngineLease lease, int call})? _warming;
+  int _warmCalls = 0;
+
   /// The engine running now; null before the first start finished and once it is gone.
   PlaybackEngine? get running => _engine;
 
@@ -210,6 +215,50 @@ final class EngineLease implements PlaybackEngine {
     return _call(() => engine.release(token));
   }
 
+  /// A token released while its file is made (a new part, the page gone, this lease let go) answers as closed: that is
+  /// the token's end, not the engine's, so the other pages' playback isn't torn down for it.
+  @override
+  Future<Uri> prepareFast(String token) async {
+    if (_released) throw const RipperError(RipperErrorKind.closed);
+    try {
+      return await engine.prepareFast(token);
+    } on RipperError catch (error) {
+      if (error.kind == RipperErrorKind.closed && !_released && _tokens.contains(token)) _shared._gone(engine);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> warmFast(PlaybackRequest request) async {
+    if (_released) throw const RipperError(RipperErrorKind.closed);
+    final call = ++_shared._warmCalls;
+    _shared._warming = (lease: this, call: call);
+    try {
+      await engine.warmFast(request);
+    } finally {
+      if (_shared._warming?.call == call) _shared._warming = null;
+    }
+  }
+
+  /// Only this lease's own warm, still the engine's latest: another page's that replaced it is left running.
+  @override
+  void cancelWarmFast() {
+    if (_released || !identical(_shared._warming?.lease, this)) return;
+    _shared._warming = null;
+    engine.cancelWarmFast();
+  }
+
+  @override
+  Future<void> primed(String token) async {
+    if (_released) throw const RipperError(RipperErrorKind.closed);
+    try {
+      await engine.primed(token);
+    } on RipperError catch (error) {
+      if (error.kind == RipperErrorKind.closed && !_released && _tokens.contains(token)) _shared._gone(engine);
+      rethrow;
+    }
+  }
+
   @override
   Future<void> replaceUrls(String token, TrackKind track, {required String primary, required List<String> backups}) =>
       _call(() => engine.replaceUrls(token, track, primary: primary, backups: backups));
@@ -282,6 +331,7 @@ final class EngineLease implements PlaybackEngine {
   @override
   Future<void> dispose() async {
     if (_released) return;
+    cancelWarmFast();
     _released = true;
     final tokens = List.of(_tokens);
     _tokens.clear();

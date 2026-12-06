@@ -8,6 +8,7 @@ import '../collapsing_player.dart';
 import '../pad/pad_body.dart';
 import '../page_details.dart';
 import '../player_session.dart';
+import '../queue/queue_sheet.dart' show QueueBarRoom;
 import 'action_row.dart';
 import 'collection_row.dart';
 import 'part_strip.dart';
@@ -134,6 +135,9 @@ class IntroTab extends StatelessWidget {
               hasScrollBody: false,
               child: Center(child: IntroRetryLine(onRetry: content.onRetryDetail!)),
             ),
+          SliverToBoxAdapter(
+            child: Builder(builder: (context) => SizedBox(height: QueueBarRoom.of(context))),
+          ),
           SliverToBoxAdapter(child: SizedBox(height: bottom)),
           const ReserveRoom(),
         ],

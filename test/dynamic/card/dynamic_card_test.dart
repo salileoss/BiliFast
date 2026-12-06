@@ -258,8 +258,12 @@ void main() {
         tester,
         Column(
           children: [
-            DynamicCard(item: post('1', kind: DynamicKind.live, nodes: const [DynamicTextNode(long)])),
-            DynamicCard(item: post('2', kind: DynamicKind.pgc, nodes: const [DynamicTextNode(long)])),
+            DynamicCard(
+              item: post('1', kind: DynamicKind.live, nodes: const [DynamicTextNode(long)]),
+            ),
+            DynamicCard(
+              item: post('2', kind: DynamicKind.pgc, nodes: const [DynamicTextNode(long)]),
+            ),
           ],
         ),
       );
@@ -436,7 +440,9 @@ void main() {
         ),
       );
       final numbers = find.byKey(const ValueKey('dynamic-decoration-number'));
-      final cards = [for (final id in ['1', '2']) tester.getRect(find.byKey(ValueKey('dynamic-card-$id')))];
+      final cards = [
+        for (final id in ['1', '2']) tester.getRect(find.byKey(ValueKey('dynamic-card-$id'))),
+      ];
       final first = tester.getRect(numbers.first), second = tester.getRect(numbers.last);
       expect(first.right, closeTo(cards[0].right - 42 - DynamicCardTheme.decorationNumberRight, 0.01));
       expect(second.right, closeTo(first.right, 0.01));
@@ -475,7 +481,8 @@ void main() {
       );
       Rect within(String id, Finder finder) {
         final card = tester.getRect(find.byKey(ValueKey('dynamic-card-$id')));
-        return tester.getRect(find.descendant(of: find.byKey(ValueKey('dynamic-card-$id')), matching: finder))
+        return tester
+            .getRect(find.descendant(of: find.byKey(ValueKey('dynamic-card-$id')), matching: finder))
             .shift(-card.topLeft);
       }
 

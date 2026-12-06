@@ -112,7 +112,10 @@ class FakeFriendsApi implements FriendsApi {
   Future<RelationPage> searchFollowings(int mid, String name, {required int page}) => _answer(
     'searchFollowings',
     'searchFollowings page=$page',
-    () => _page([for (final user in _followedUsers) if (user.user.name.contains(name)) user], page),
+    () => _page([
+      for (final user in _followedUsers)
+        if (user.user.name.contains(name)) user,
+    ], page),
   );
 
   @override
@@ -147,8 +150,9 @@ class FakeFriendsApi implements FriendsApi {
   Future<Set<int>> tagsOf(int mid) => _answer('tagsOf', 'tagsOf $mid', () => {...?memberships[mid]});
 
   @override
-  Future<void> setTags(int mid, Set<int> tags) => _answer('setTags', 'setTags $mid ${(tags.toList()..sort()).join(',')}', () {
-    saved.add((mid: mid, tags: {...tags}));
-    memberships[mid] = {...tags};
-  });
+  Future<void> setTags(int mid, Set<int> tags) =>
+      _answer('setTags', 'setTags $mid ${(tags.toList()..sort()).join(',')}', () {
+        saved.add((mid: mid, tags: {...tags}));
+        memberships[mid] = {...tags};
+      });
 }

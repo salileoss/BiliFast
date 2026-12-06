@@ -61,9 +61,7 @@ Future<PadRig> pumpPad(
     size = const Size(956, 440);
   } else {
     showAsPad(tester, landscape: held == Held.sideways);
-    size = held == Held.sideways
-        ? const Size(1194, 834)
-        : const Size(834, 1194);
+    size = held == Held.sideways ? const Size(1194, 834) : const Size(834, 1194);
   }
   final orientation = OrientationController();
   if (fullScreen) orientation.enterLandscape();
@@ -76,11 +74,7 @@ Future<PadRig> pumpPad(
   final api = FakePageApi();
   final logger = Logger(session: 'test');
   final feed = DanmakuFeed(
-    client: BiliClient(
-      transport: Canned.http(),
-      cookies: CookieJar(Canned.cookies),
-      logger: logger,
-    ),
+    client: BiliClient(transport: Canned.http(), cookies: CookieJar(Canned.cookies), logger: logger),
     logger: logger,
   );
   final rules = BlockRuleStore(api: api, isLoggedIn: () => true);
@@ -111,15 +105,9 @@ Future<PadRig> pumpPad(
         key: const ValueKey('screen'),
         child: Stack(
           children: [
-            const Positioned.fill(
-              child: ColoredBox(color: BiliColors.videoBackground),
-            ),
+            const Positioned.fill(child: ColoredBox(color: BiliColors.videoBackground)),
             Positioned.fill(
-              child: PanelLayer(
-                ui: ui,
-                playerBottom: playerBottom,
-                padFrame: padFrame,
-              ),
+              child: PanelLayer(ui: ui, playerBottom: playerBottom, padFrame: padFrame),
             ),
           ],
         ),
@@ -139,11 +127,7 @@ Future<PadRig> pumpPad(
   return PadRig(session, ui, size);
 }
 
-Future<void> openPanel(
-  WidgetTester tester,
-  PadRig rig,
-  PlayerPanel panel,
-) async {
+Future<void> openPanel(WidgetTester tester, PadRig rig, PlayerPanel panel) async {
   rig.panels.open(panel);
   await tester.pumpAndSettle();
 }
@@ -151,21 +135,13 @@ Future<void> openPanel(
 Finder get frame => find.byKey(const ValueKey('panel-frame'));
 
 Color? textColor(WidgetTester tester, String text) => tester
-    .widget<RichText>(
-      find
-          .descendant(of: find.text(text), matching: find.byType(RichText))
-          .first,
-    )
+    .widget<RichText>(find.descendant(of: find.text(text), matching: find.byType(RichText)).first)
     .text
     .style
     ?.color;
 
 double? fontSize(WidgetTester tester, String text) => tester
-    .widget<RichText>(
-      find
-          .descendant(of: find.text(text), matching: find.byType(RichText))
-          .first,
-    )
+    .widget<RichText>(find.descendant(of: find.text(text), matching: find.byType(RichText)).first)
     .text
     .style
     ?.fontSize;
@@ -190,15 +166,12 @@ void main() {
     };
     for (final held in Held.values) {
       for (final MapEntry(key: panel, value: width) in widths.entries) {
-        testWidgets(
-          '${panel.name} is $width pt wide at the right, full height, held ${held.name}',
-          (tester) async {
-            final rig = await pumpPad(tester, held: held);
-            await openPanel(tester, rig, panel);
-            expect(tester.getSize(frame), Size(width, rig.size.height));
-            expect(tester.getTopRight(frame), Offset(rig.size.width, 0));
-          },
-        );
+        testWidgets('${panel.name} is $width pt wide at the right, full height, held ${held.name}', (tester) async {
+          final rig = await pumpPad(tester, held: held);
+          await openPanel(tester, rig, panel);
+          expect(tester.getSize(frame), Size(width, rig.size.height));
+          expect(tester.getTopRight(frame), Offset(rig.size.width, 0));
+        });
       }
     }
 
@@ -208,236 +181,144 @@ void main() {
       expect(tester.getSize(frame), rig.size);
     });
 
-    testWidgets(
-      'every strip has a hard edge in its measured shade, with no ramp into the video',
-      (tester) async {
-        final shades = {
-          PlayerPanel.quality: PadPanelTheme.shade,
-          PlayerPanel.more: PadPanelTheme.shade,
-          PlayerPanel.speed: PadPanelTheme.darkShade,
-          PlayerPanel.danmakuSettings: PadPanelTheme.darkShade,
-        };
-        final rig = await pumpPad(tester);
-        for (final MapEntry(key: panel, value: shade) in shades.entries) {
-          await openPanel(tester, rig, panel);
-          final fill = find.byWidgetPredicate(
-            (widget) => widget is ColoredBox && widget.color == shade,
-          );
-          expect(fill, findsOneWidget, reason: panel.name);
-          expect(
-            tester.getRect(fill),
-            tester.getRect(frame),
-            reason: panel.name,
-          );
-          rig.panels.close();
-          await tester.pumpAndSettle();
-        }
-      },
-    );
-
-    testWidgets(
-      "清晰度: the phone's rows in its order as 10's plain rows, the playing one pink, 大会员 tagged",
-      (tester) async {
-        final rig = await pumpPad(tester);
-        await openPanel(tester, rig, PlayerPanel.quality);
-        final titles = [
-          '自动',
-          '4K 超高清',
-          '1080P 高码率',
-          '1080P 高清',
-          '720P 准高清',
-          '480P 标清',
-          '360P 流畅',
-        ];
-        final tops = [
-          for (final title in titles) tester.getCenter(find.text(title)).dy,
-        ];
-        for (var i = 1; i < tops.length; i++) {
-          expect(
-            tops[i] - tops[i - 1],
-            closeTo(PadPanelTheme.qualityRow, 0.01),
-          );
-        }
-        final middle = (tops.first + tops.last) / 2;
-        expect(
-          middle,
-          closeTo(rig.size.height / 2 - PadPanelTheme.qualityLift, 0.5),
-        );
-        expect(
-          tester.getTopLeft(find.text('4K 超高清')).dx,
-          rig.size.width -
-              PadPanelTheme.narrowWidth +
-              PadPanelTheme.qualityLead,
-        );
-        expect(fontSize(tester, '4K 超高清'), PadPanelTheme.qualityText);
-        expect(textColor(tester, '1080P 高码率'), PadPanelTheme.qualitySelected);
-        expect(textColor(tester, '1080P 高清'), BiliColors.panelText);
-        expect(find.text('大会员'), findsNWidgets(2));
-        final badge = find
-            .ancestor(
-              of: find.text('大会员').first,
-              matching: find.byType(Container),
-            )
-            .first;
-        expect(tester.getSize(badge).height, PadPanelTheme.badgeHeight);
-        expect(
-          tester.getTopRight(badge).dx,
-          rig.size.width - PadPanelTheme.qualityTrailing,
-        );
-        // The phone's header stays, so 高级设置 is still reachable.
-        expect(find.text('清晰度'), findsOneWidget);
-        expect(find.byKey(const ValueKey('quality-advanced')), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      '清晰度: a pick sets it and closes; 大会员 without the membership toasts and stays',
-      (tester) async {
-        final rig = await pumpPad(tester);
-        await openPanel(tester, rig, PlayerPanel.quality);
-        await tapText(tester, '4K 超高清');
-        expect(rig.session.calls, isEmpty);
-        expect(rig.panels.value, PlayerPanel.quality);
-        await tester.pump(const Duration(seconds: 4));
+    testWidgets('every strip has a hard edge in its measured shade, with no ramp into the video', (tester) async {
+      final shades = {
+        PlayerPanel.quality: PadPanelTheme.shade,
+        PlayerPanel.more: PadPanelTheme.shade,
+        PlayerPanel.speed: PadPanelTheme.darkShade,
+        PlayerPanel.danmakuSettings: PadPanelTheme.darkShade,
+      };
+      final rig = await pumpPad(tester);
+      for (final MapEntry(key: panel, value: shade) in shades.entries) {
+        await openPanel(tester, rig, panel);
+        final fill = find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == shade);
+        expect(fill, findsOneWidget, reason: panel.name);
+        expect(tester.getRect(fill), tester.getRect(frame), reason: panel.name);
+        rig.panels.close();
         await tester.pumpAndSettle();
-        await tapText(tester, '720P 准高清');
-        expect(rig.session.calls, ['setQuality 64']);
-        expect(rig.panels.value, isNull);
+      }
+    });
 
-        await openPanel(tester, rig, PlayerPanel.quality);
-        await tapText(tester, '自动');
-        expect(rig.session.calls.last, 'setAutoQuality');
-        expect(rig.panels.value, isNull);
-      },
-    );
-
-    testWidgets(
-      '高级设置 opens 编码 in the same strip, a pick sets it and closes, the arrow goes back',
-      (tester) async {
-        final rig = await pumpPad(tester);
-        await openPanel(tester, rig, PlayerPanel.quality);
-        final before = tester.getRect(frame);
-        await tester.tap(find.byKey(const ValueKey('quality-advanced')));
-        await tester.pumpAndSettle();
-        expect(rig.panels.value, PlayerPanel.codec);
-        expect(tester.getRect(frame), before);
-        expect(textColor(tester, 'HEVC'), PadPanelTheme.qualitySelected);
-        await tester.tap(find.byKey(const ValueKey('panel-back')));
-        await tester.pumpAndSettle();
-        expect(rig.panels.value, PlayerPanel.quality);
-        rig.panels.open(PlayerPanel.codec);
-        await tester.pumpAndSettle();
-        await tapText(tester, 'AV1');
-        expect(rig.session.calls, ['setCodec av1']);
-        expect(rig.panels.value, isNull);
-      },
-    );
-
-    testWidgets(
-      "倍速: the phone's seven values 58 pt apart, centred in the strip and on the screen",
-      (tester) async {
-        final rig = await pumpPad(tester);
-        await openPanel(tester, rig, PlayerPanel.speed);
-        final labels = [
-          '3.0X',
-          '2.0X',
-          '1.5X',
-          '1.25X',
-          '1.0X',
-          '0.75X',
-          '0.5X',
-        ];
-        final centres = [
-          for (final label in labels) tester.getCenter(find.text(label)),
-        ];
-        for (var i = 1; i < centres.length; i++) {
-          expect(
-            centres[i].dy - centres[i - 1].dy,
-            closeTo(PadPanelTheme.speedRow, 0.01),
-          );
-        }
-        expect(centres[3].dy, closeTo(rig.size.height / 2, 0.5));
-        expect(
-          centres[3].dx,
-          closeTo(rig.size.width - PadPanelTheme.narrowWidth / 2, 0.5),
-        );
-        expect(fontSize(tester, '1.0X'), PadPanelTheme.speedText);
-        expect(textColor(tester, '1.0X'), PadPanelTheme.speedSelected);
-        await tapText(tester, '1.5X');
-        expect(rig.session.calls, ['setRate 1.5']);
-        expect(rig.panels.value, isNull);
-      },
-    );
-
-    testWidgets("⋮: the phone's rows fit the strip, and still act", (
+    testWidgets("清晰度: the phone's rows in its order as 10's plain rows, the playing one pink, 大会员 tagged", (
       tester,
     ) async {
       final rig = await pumpPad(tester);
+      await openPanel(tester, rig, PlayerPanel.quality);
+      final titles = ['自动', '4K 超高清', '1080P 高码率', '1080P 高清', '720P 准高清', '480P 标清', '360P 流畅'];
+      final tops = [for (final title in titles) tester.getCenter(find.text(title)).dy];
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i] - tops[i - 1], closeTo(PadPanelTheme.qualityRow, 0.01));
+      }
+      final middle = (tops.first + tops.last) / 2;
+      expect(middle, closeTo(rig.size.height / 2 - PadPanelTheme.qualityLift, 0.5));
+      expect(
+        tester.getTopLeft(find.text('4K 超高清')).dx,
+        rig.size.width - PadPanelTheme.narrowWidth + PadPanelTheme.qualityLead,
+      );
+      expect(fontSize(tester, '4K 超高清'), PadPanelTheme.qualityText);
+      expect(textColor(tester, '1080P 高码率'), PadPanelTheme.qualitySelected);
+      expect(textColor(tester, '1080P 高清'), BiliColors.panelText);
+      expect(find.text('大会员'), findsNWidgets(2));
+      final badge = find.ancestor(of: find.text('大会员').first, matching: find.byType(Container)).first;
+      expect(tester.getSize(badge).height, PadPanelTheme.badgeHeight);
+      expect(tester.getTopRight(badge).dx, rig.size.width - PadPanelTheme.qualityTrailing);
+      // The phone's header stays, so 高级设置 is still reachable.
+      expect(find.text('清晰度'), findsOneWidget);
+      expect(find.byKey(const ValueKey('quality-advanced')), findsOneWidget);
+    });
+
+    testWidgets('清晰度: a pick sets it and closes; 大会员 without the membership toasts and stays', (tester) async {
+      final rig = await pumpPad(tester);
+      await openPanel(tester, rig, PlayerPanel.quality);
+      await tapText(tester, '4K 超高清');
+      expect(rig.session.calls, isEmpty);
+      expect(rig.panels.value, PlayerPanel.quality);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      await tapText(tester, '720P 准高清');
+      expect(rig.session.calls, ['setQuality 64']);
+      expect(rig.panels.value, isNull);
+
+      await openPanel(tester, rig, PlayerPanel.quality);
+      await tapText(tester, '自动');
+      expect(rig.session.calls.last, 'setAutoQuality');
+      expect(rig.panels.value, isNull);
+    });
+
+    testWidgets('高级设置 opens 编码 in the same strip, a pick sets it and closes, the arrow goes back', (tester) async {
+      final rig = await pumpPad(tester);
+      await openPanel(tester, rig, PlayerPanel.quality);
+      final before = tester.getRect(frame);
+      await tester.tap(find.byKey(const ValueKey('quality-advanced')));
+      await tester.pumpAndSettle();
+      expect(rig.panels.value, PlayerPanel.codec);
+      expect(tester.getRect(frame), before);
+      expect(textColor(tester, 'HEVC'), PadPanelTheme.qualitySelected);
+      await tester.tap(find.byKey(const ValueKey('panel-back')));
+      await tester.pumpAndSettle();
+      expect(rig.panels.value, PlayerPanel.quality);
+      rig.panels.open(PlayerPanel.codec);
+      await tester.pumpAndSettle();
+      await tapText(tester, 'AV1');
+      expect(rig.session.calls, ['setCodec av1']);
+      expect(rig.panels.value, isNull);
+    });
+
+    testWidgets("倍速: the phone's seven values 58 pt apart, centred in the strip and on the screen", (tester) async {
+      final rig = await pumpPad(tester);
+      await openPanel(tester, rig, PlayerPanel.speed);
+      final labels = ['3.0X', '2.0X', '1.5X', '1.25X', '1.0X', '0.75X', '0.5X'];
+      final centres = [for (final label in labels) tester.getCenter(find.text(label))];
+      for (var i = 1; i < centres.length; i++) {
+        expect(centres[i].dy - centres[i - 1].dy, closeTo(PadPanelTheme.speedRow, 0.01));
+      }
+      expect(centres[3].dy, closeTo(rig.size.height / 2, 0.5));
+      expect(centres[3].dx, closeTo(rig.size.width - PadPanelTheme.narrowWidth / 2, 0.5));
+      expect(fontSize(tester, '1.0X'), PadPanelTheme.speedText);
+      expect(textColor(tester, '1.0X'), PadPanelTheme.speedSelected);
+      await tapText(tester, '1.5X');
+      expect(rig.session.calls, ['setRate 1.5']);
+      expect(rig.panels.value, isNull);
+    });
+
+    testWidgets("⋮: the phone's rows fit the strip, and still act", (tester) async {
+      final rig = await pumpPad(tester);
       await openPanel(tester, rig, PlayerPanel.more);
       expect(tester.takeException(), isNull);
-      final left =
-          rig.size.width - PadPanelTheme.wideWidth + PadPanelTheme.moreInset;
+      final left = rig.size.width - PadPanelTheme.wideWidth + PadPanelTheme.moreInset;
       expect(tester.getTopLeft(find.text('定时关闭')).dx, left);
       final pip = find.bySemanticsLabel('小窗播放');
-      expect(
-        tester.getRect(pip).right,
-        lessThanOrEqualTo(rig.size.width - PadPanelTheme.moreInset),
-      );
+      expect(tester.getRect(pip).right, lessThanOrEqualTo(rig.size.width - PadPanelTheme.moreInset));
       await tapText(tester, '自动连播');
       await tapText(tester, '30:00');
       await tapText(tester, '镜像翻转');
-      expect(rig.session.calls, [
-        'setAutoplayNext false',
-        'setSleepTimer 30',
-        'setMirrored true',
-      ]);
+      expect(rig.session.calls, ['setAutoplayNext false', 'setSleepTimer 30', 'setMirrored true']);
       await tester.tap(find.byKey(const ValueKey('more-fit')));
       await tester.pumpAndSettle();
       await tapText(tester, '填充');
       expect(rig.session.calls.last, 'setFit fill');
     });
 
-    testWidgets(
-      '弹幕设置: its cards 288 pt wide, 16 from either edge, the first 80 pt down as in 12',
-      (tester) async {
-        final rig = await pumpPad(tester);
-        await openPanel(tester, rig, PlayerPanel.danmakuSettings);
-        final card = find
-            .ancestor(
-              of: find.text('显示区域'),
-              matching: find.byType(DecoratedBox),
-            )
-            .first;
-        final rect = tester.getRect(card);
-        expect(
-          rect.width,
-          PadPanelTheme.wideWidth - 2 * DanmakuPanelTheme.inset,
-        );
-        expect(rect.right, rig.size.width - PadPanelTheme.trailing);
-        expect(
-          rect.top,
-          24 + PadPanelTheme.danmakuTop + DanmakuPanelTheme.headerHeight,
-        );
-        final before = rig.ui.danmaku!.settings.value.filter.blockFixed;
-        await tester.tap(find.byKey(const ValueKey('danmaku-type-fixed')));
-        await tester.pumpAndSettle();
-        expect(rig.ui.danmaku!.settings.value.filter.blockFixed, !before);
-        await tester.tap(find.byKey(const ValueKey('danmaku-toggle-重复弹幕隐藏')));
-        await tester.pumpAndSettle();
-        expect(rig.ui.danmaku!.settings.value.filter.dedupe, isTrue);
-      },
-    );
-
-    testWidgets('a tap outside closes every strip; a tap inside does not', (
-      tester,
-    ) async {
+    testWidgets('弹幕设置: its cards 288 pt wide, 16 from either edge, the first 80 pt down as in 12', (tester) async {
       final rig = await pumpPad(tester);
-      for (final panel in [
-        PlayerPanel.quality,
-        PlayerPanel.speed,
-        PlayerPanel.more,
-        PlayerPanel.danmakuSettings,
-      ]) {
+      await openPanel(tester, rig, PlayerPanel.danmakuSettings);
+      final card = find.ancestor(of: find.text('显示区域'), matching: find.byType(DecoratedBox)).first;
+      final rect = tester.getRect(card);
+      expect(rect.width, PadPanelTheme.wideWidth - 2 * DanmakuPanelTheme.inset);
+      expect(rect.right, rig.size.width - PadPanelTheme.trailing);
+      expect(rect.top, 24 + PadPanelTheme.danmakuTop + DanmakuPanelTheme.headerHeight);
+      final before = rig.ui.danmaku!.settings.value.filter.blockFixed;
+      await tester.tap(find.byKey(const ValueKey('danmaku-type-fixed')));
+      await tester.pumpAndSettle();
+      expect(rig.ui.danmaku!.settings.value.filter.blockFixed, !before);
+      await tester.tap(find.byKey(const ValueKey('danmaku-toggle-重复弹幕隐藏')));
+      await tester.pumpAndSettle();
+      expect(rig.ui.danmaku!.settings.value.filter.dedupe, isTrue);
+    });
+
+    testWidgets('a tap outside closes every strip; a tap inside does not', (tester) async {
+      final rig = await pumpPad(tester);
+      for (final panel in [PlayerPanel.quality, PlayerPanel.speed, PlayerPanel.more, PlayerPanel.danmakuSettings]) {
         await openPanel(tester, rig, panel);
         await tester.tapAt(Offset(rig.size.width - 4, 4));
         await tester.pumpAndSettle();
@@ -449,9 +330,7 @@ void main() {
       }
     });
 
-    testWidgets('closing from outside (the system back) slides the strip out', (
-      tester,
-    ) async {
+    testWidgets('closing from outside (the system back) slides the strip out', (tester) async {
       final rig = await pumpPad(tester);
       await openPanel(tester, rig, PlayerPanel.more);
       rig.panels.close();
@@ -460,56 +339,41 @@ void main() {
     });
   });
 
-  testWidgets(
-    "the iPhone's landscape keeps its shares of the width, the ramps and the cards",
-    (tester) async {
-      final rig = await pumpPad(tester, phone: true);
-      final shares = {
-        PlayerPanel.quality: BiliMetrics.panelQualityWidth,
-        PlayerPanel.speed: BiliMetrics.panelSpeedWidth,
-        PlayerPanel.more: BiliMetrics.panelMoreWidth,
-        PlayerPanel.danmakuSettings: DanmakuPanelTheme.width,
-      };
-      for (final MapEntry(key: panel, value: share) in shares.entries) {
-        await openPanel(tester, rig, panel);
-        expect(
-          tester.getSize(frame),
-          Size(rig.size.width * share, rig.size.height),
-          reason: panel.name,
-        );
-        rig.panels.close();
-        await tester.pumpAndSettle();
-      }
-      await openPanel(tester, rig, PlayerPanel.quality);
-      expect(fontSize(tester, '自动'), BiliMetrics.panelTitleText);
-      expect(textColor(tester, '1080P 高码率'), BiliColors.pink);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is ColoredBox && widget.color == PadPanelTheme.shade,
-        ),
-        findsNothing,
-      );
-      await openPanel(tester, rig, PlayerPanel.speed);
-      expect(
-        tester.getCenter(find.text('1.5X')).dy -
-            tester.getCenter(find.text('2.0X')).dy,
-        closeTo(BiliMetrics.panelSpeedRow, 0.01),
-      );
-    },
-  );
+  testWidgets("the iPhone's landscape keeps its shares of the width, the ramps and the cards", (tester) async {
+    final rig = await pumpPad(tester, phone: true);
+    final shares = {
+      PlayerPanel.quality: BiliMetrics.panelQualityWidth,
+      PlayerPanel.speed: BiliMetrics.panelSpeedWidth,
+      PlayerPanel.more: BiliMetrics.panelMoreWidth,
+      PlayerPanel.danmakuSettings: DanmakuPanelTheme.width,
+    };
+    for (final MapEntry(key: panel, value: share) in shares.entries) {
+      await openPanel(tester, rig, panel);
+      expect(tester.getSize(frame), Size(rig.size.width * share, rig.size.height), reason: panel.name);
+      rig.panels.close();
+      await tester.pumpAndSettle();
+    }
+    await openPanel(tester, rig, PlayerPanel.quality);
+    expect(fontSize(tester, '自动'), BiliMetrics.panelTitleText);
+    expect(textColor(tester, '1080P 高码率'), BiliColors.pink);
+    expect(
+      find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == PadPanelTheme.shade),
+      findsNothing,
+    );
+    await openPanel(tester, rig, PlayerPanel.speed);
+    expect(
+      tester.getCenter(find.text('1.5X')).dy - tester.getCenter(find.text('2.0X')).dy,
+      closeTo(BiliMetrics.panelSpeedRow, 0.01),
+    );
+  });
 
   group('on the iPad page', () {
     const band = PadPageTheme.statusBand;
-    PadSheetFrame frameOf(double column, double playerBottom) => PadSheetFrame(
-      player: Rect.fromLTRB(0, band, column, playerBottom),
-      column: column,
-    );
+    PadSheetFrame frameOf(double column, double playerBottom) =>
+        PadSheetFrame(player: Rect.fromLTRB(0, band, column, playerBottom), column: column);
     Finder dim() => find.byType(PadSheetDim);
     bool dims(WidgetTester tester, Offset at) {
-      final clip = tester.widget<ClipPath>(
-        find.descendant(of: dim(), matching: find.byType(ClipPath)),
-      );
+      final clip = tester.widget<ClipPath>(find.descendant(of: dim(), matching: find.byType(ClipPath)));
       return clip.clipper!.getClip(tester.getSize(dim())).contains(at);
     }
 
@@ -529,13 +393,7 @@ void main() {
         expect(rect.left, 0);
         expect(rect.width, column);
         expect(rect.bottom, rig.size.height);
-        expect(
-          rect.height,
-          closeTo(
-            BiliMetrics.panelSpeedSheetHeight * PadPanelTheme.phoneHeight,
-            0.01,
-          ),
-        );
+        expect(rect.height, closeTo(BiliMetrics.panelSpeedSheetHeight * PadPanelTheme.phoneHeight, 0.01));
         expect(dims(tester, const Offset(column + 100, 200)), isTrue, reason: 'the related column beside the player');
         expect(dims(tester, const Offset(400, band / 2)), isTrue, reason: 'the band');
         expect(dims(tester, const Offset(400, 200)), isFalse, reason: 'the player');
@@ -552,33 +410,27 @@ void main() {
       },
     );
 
-    testWidgets(
-      "upright, the light sheets hang from the player the screen's width; a tap on the band closes them",
-      (tester) async {
-        const playerBottom = 493.0;
-        final rig = await pumpPad(
-          tester,
-          held: Held.upright,
-          fullScreen: false,
-          playerBottom: playerBottom,
-          padFrame: frameOf(834, playerBottom),
-        );
-        await openPanel(tester, rig, PlayerPanel.danmakuSettings);
-        expect(
-          tester.getRect(frame),
-          Rect.fromLTRB(0, playerBottom, 834, rig.size.height),
-        );
-        expect(dims(tester, const Offset(400, band / 2)), isTrue);
-        expect(dims(tester, const Offset(400, 200)), isFalse);
-        await tester.tapAt(const Offset(400, band / 2));
-        await tester.pumpAndSettle();
-        expect(rig.panels.value, isNull);
-      },
-    );
-
-    testWidgets('in full screen the strips stay at the right with no page dim', (
+    testWidgets("upright, the light sheets hang from the player the screen's width; a tap on the band closes them", (
       tester,
     ) async {
+      const playerBottom = 493.0;
+      final rig = await pumpPad(
+        tester,
+        held: Held.upright,
+        fullScreen: false,
+        playerBottom: playerBottom,
+        padFrame: frameOf(834, playerBottom),
+      );
+      await openPanel(tester, rig, PlayerPanel.danmakuSettings);
+      expect(tester.getRect(frame), Rect.fromLTRB(0, playerBottom, 834, rig.size.height));
+      expect(dims(tester, const Offset(400, band / 2)), isTrue);
+      expect(dims(tester, const Offset(400, 200)), isFalse);
+      await tester.tapAt(const Offset(400, band / 2));
+      await tester.pumpAndSettle();
+      expect(rig.panels.value, isNull);
+    });
+
+    testWidgets('in full screen the strips stay at the right with no page dim', (tester) async {
       final rig = await pumpPad(tester);
       await openPanel(tester, rig, PlayerPanel.more);
       expect(tester.getRect(frame).right, rig.size.width);
@@ -596,9 +448,7 @@ void main() {
       PlayerPanel.more: 'pad-13-more',
     };
     for (final MapEntry(key: panel, value: name) in shots.entries) {
-      testWidgets('$name renders under the system font without overflowing', (
-        tester,
-      ) async {
+      testWidgets('$name renders under the system font without overflowing', (tester) async {
         final saved = BiliFonts.family;
         addTearDown(() => BiliFonts.family = saved);
         await tester.runAsync(loadSystemFontStandIns);
@@ -608,12 +458,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final folder = Platform.environment['BILIFAST_SHOTS'];
         if (folder != null) {
-          await saveShot(
-            tester,
-            find.byKey(const ValueKey('screen')),
-            '$folder/$name.png',
-            pixelRatio: 2,
-          );
+          await saveShot(tester, find.byKey(const ValueKey('screen')), '$folder/$name.png', pixelRatio: 2);
         }
       });
     }

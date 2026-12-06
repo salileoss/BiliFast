@@ -457,7 +457,10 @@ int _rgb(Object? value) {
       if (stream.text('protocol_name') == 'http_hls') stream,
   ];
   final candidates = <({JsonObject codec, Uri url})>[];
-  for (final (format, codecs) in const [('fmp4', ['hevc', 'avc']), ('ts', ['avc'])]) {
+  for (final (format, codecs) in const [
+    ('fmp4', ['hevc', 'avc']),
+    ('ts', ['avc']),
+  ]) {
     for (final codecName in codecs) {
       for (final stream in hls) {
         for (final entry in stream.lenientList('format', _object)) {
@@ -656,7 +659,9 @@ LiveSuperChat _superChat(Object? json) {
   final chat = JsonObject.from(json, 'super chat');
   final id = _int(chat.map['id']) ?? (throw const DecodeError('super chat: missing id'));
   final start =
-      _int(chat.map['start_time']) ?? _int(chat.map['ts']) ?? (throw const DecodeError('super chat: missing start_time'));
+      _int(chat.map['start_time']) ??
+      _int(chat.map['ts']) ??
+      (throw const DecodeError('super chat: missing start_time'));
   final info = chat.nested('user_info');
   final medal = _medal(chat.nested('medal_info'));
   final user = _user(

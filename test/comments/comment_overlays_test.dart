@@ -186,6 +186,12 @@ Future<void> openThread(WidgetTester tester, TestComments model, [int rpid = 1])
 
 double threadTopNow(WidgetTester tester) => tester.getTopLeft(find.byType(ThreadView)).dy;
 
+/// The open thread's own list.
+ScrollPosition threadList(WidgetTester tester) => tester
+    .stateList<ScrollableState>(find.descendant(of: find.byType(ThreadView), matching: find.byType(Scrollable)))
+    .map((state) => state.position)
+    .firstWhere((position) => position.axis == Axis.vertical);
+
 const frame = Duration(milliseconds: 16);
 
 void main() {
@@ -477,23 +483,91 @@ void main() {
       expect(rig.scroll.offset, 0);
     });
 
-    testWidgets('vertical drags still scroll, from the edge and from the middle, and leave the thread in place', (
+    testWidgets("its list pulled down from the top lowers it with the finger and closes it; let go slowly short of "
+        'half, it springs back', (tester) async {
+      final model = testComments();
+      await pumpOverlays(tester, model);
+      model.show(
+        ThreadState(
+          root: comment(1),
+          replies: [for (var n = 2; n < 32; n++) comment(n)],
+          page: 1,
+          isEnd: true,
+          total: 30,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(const Offset(220, 600));
+      for (var i = 0; i < 8; i++) {
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump(frame);
+      }
+      final lowered = threadTopNow(tester) - threadTop;
+      expect(lowered, greaterThan(100));
+      expect(threadList(tester).pixels, 0);
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(threadTopNow(tester), threadTop);
+      expect(model.calls, isEmpty);
+
+      await tester.timedDragFrom(const Offset(220, 600), const Offset(0, 300), const Duration(milliseconds: 200));
+      expect(model.calls, ['closeThread']);
+      await tester.pumpAndSettle();
+      expect(find.byType(ThreadView), findsNothing);
+    });
+
+    testWidgets("a drag begun down the thread's list stops at its top and leaves the thread, however fast", (
+      tester,
+    ) async {
+      final model = testComments();
+      await pumpOverlays(tester, model);
+      model.show(
+        ThreadState(
+          root: comment(1),
+          replies: [for (var n = 2; n < 32; n++) comment(n)],
+          page: 1,
+          isEnd: true,
+          total: 30,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = threadList(tester);
+      list.jumpTo(100);
+      await tester.pump();
+      await tester.timedDragFrom(const Offset(220, 600), const Offset(0, 450), const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(list.pixels, 0);
+      expect(threadTopNow(tester), threadTop);
+      expect(model.calls, isEmpty);
+    });
+
+    testWidgets("vertical drags scroll the thread's list, from the edge and from the middle, and leave it in place", (
       tester,
     ) async {
       final model = testComments();
       final rig = await pumpOverlays(tester, model);
-      await openThread(tester, model);
-      // The thread scrolls with the page here, so it stays in place when it sits threadTop below the page's top.
+      model.show(
+        ThreadState(
+          root: comment(1),
+          replies: [for (var n = 2; n < 32; n++) comment(n)],
+          page: 1,
+          isEnd: true,
+          total: 30,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = threadList(tester);
       for (final start in [const Offset(5, 800), const Offset(220, 800)]) {
-        rig.scroll.jumpTo(0);
+        list.jumpTo(0);
         await tester.pump();
         await tester.timedDragFrom(start, const Offset(0, -300), const Duration(milliseconds: 200));
-        expect(rig.scroll.offset, greaterThan(0), reason: 'from $start');
-        expect(threadTopNow(tester), moreOrLessEquals(threadTop - rig.scroll.offset), reason: 'from $start');
+        expect(list.pixels, greaterThan(0), reason: 'from $start');
+        expect(threadTopNow(tester), threadTop, reason: 'from $start');
         await tester.pumpAndSettle();
       }
       // A mostly vertical drag with a sideways drift from the edge scrolls too.
-      rig.scroll.jumpTo(0);
+      list.jumpTo(0);
       await tester.pump();
       final gesture = await tester.startGesture(const Offset(5, 800));
       var time = Duration.zero;
@@ -501,11 +575,12 @@ void main() {
         time += frame;
         await gesture.moveBy(Offset(i.isEven ? 7 : -2, -25), timeStamp: time);
         await tester.pump();
-        expect(threadTopNow(tester), moreOrLessEquals(threadTop - rig.scroll.offset), reason: 'move $i');
+        expect(threadTopNow(tester), threadTop, reason: 'move $i');
       }
       await gesture.up(timeStamp: time + frame);
       await tester.pumpAndSettle();
-      expect(rig.scroll.offset, greaterThan(0));
+      expect(list.pixels, greaterThan(0));
+      expect(rig.scroll.offset, 0);
       expect(model.calls, isEmpty);
     });
 

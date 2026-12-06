@@ -1,5 +1,15 @@
 import 'package:bili_core/api.dart'
-    show Chapter, DanmakuMaskInfo, Dash, QualityOption, VideoCard, VideoCodec, VideoDetail, VideoPage, VideoShot, VideoView;
+    show
+        Chapter,
+        DanmakuMaskInfo,
+        Dash,
+        QualityOption,
+        VideoCard,
+        VideoCodec,
+        VideoDetail,
+        VideoPage,
+        VideoShot,
+        VideoView;
 import 'package:bilifast/playback/overlay_stats.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/player/playback_clock.dart';
@@ -7,6 +17,7 @@ import 'package:bilifast/player_ui/player_notes.dart';
 import 'package:bilifast/player_ui/player_readout.dart';
 import 'package:bilifast/shared/theme.dart' show LivePlayerTheme;
 import 'package:bilifast/video/player_session.dart';
+import 'package:bilifast/video/queue/play_queue.dart';
 import 'package:flutter/foundation.dart';
 
 import 'fake_player.dart';
@@ -14,7 +25,9 @@ import 'fake_player.dart';
 /// A [PlayerSession] for widget tests: fields the test sets, and [calls] recording what the controls asked for.
 /// Change a field, then [changed] to notify.
 class FakePlayerSession extends ChangeNotifier implements PlayerSession {
-  FakePlayerSession({FakePlayer? player, PlaybackClock? clock}) : player = player ?? FakePlayer(), clock = clock ?? PlaybackClock() {
+  FakePlayerSession({FakePlayer? player, PlaybackClock? clock})
+    : player = player ?? FakePlayer(),
+      clock = clock ?? PlaybackClock() {
     readout = PlayerReadout(clock: this.clock, events: this.player.events);
   }
 
@@ -337,6 +350,18 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
 
   @override
   void playEpisode(Episode episode) => calls.add('playEpisode ${episode.bvid} ${episode.cid}');
+
+  @override
+  PlayQueue? queue;
+
+  @override
+  void playQueued(QueueItem item) => calls.add('playQueued ${item.bvid}');
+
+  @override
+  bool nextOnLaterPage = false;
+
+  @override
+  void playNextQueued() => calls.add('playNextQueued');
 
   @override
   void playRelated(VideoCard card) => calls.add('playRelated ${card.bvid}');

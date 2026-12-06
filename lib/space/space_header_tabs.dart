@@ -21,7 +21,10 @@ class SpaceTabRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hairline = SizedBox(height: SpaceTheme.tabsHairline, child: ColoredBox(color: SpaceTheme.tabsHairlineInk));
+    final hairline = SizedBox(
+      height: SpaceTheme.tabsHairline,
+      child: ColoredBox(color: SpaceTheme.tabsHairlineInk),
+    );
     return ColoredBox(
       key: const ValueKey('space-tabs'),
       color: SpaceTheme.page,
@@ -83,7 +86,11 @@ class _Tab extends StatelessWidget {
           children: [
             spaceLine(
               tab.title,
-              spaceStyle(SpaceTheme.tabText, shown ? SpaceTheme.tabSelected : SpaceTheme.tabInk, line: SpaceTheme.tabLine),
+              spaceStyle(
+                SpaceTheme.tabText,
+                shown ? SpaceTheme.tabSelected : SpaceTheme.tabInk,
+                line: SpaceTheme.tabLine,
+              ),
             ),
             if (shown)
               Positioned(

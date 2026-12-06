@@ -1,6 +1,7 @@
 export 'src/engine/auto_concurrency.dart';
 export 'src/engine/cancel.dart';
 export 'src/engine/engine_isolate.dart' show EngineOptions, IsolatePlaybackEngine;
+export 'src/engine/flat_source.dart' show FlatFormat, FlatSlice;
 export 'src/engine/io_transport.dart';
 export 'src/engine/log_forwarding.dart';
 export 'src/engine/node_catalog.dart';

@@ -36,6 +36,7 @@ class DanmakuLayer extends StatefulWidget {
     this.mask,
     this.picture,
     this.mirrored = false,
+    this.shareOf,
   });
 
   final PlaybackClock clock;
@@ -64,12 +65,15 @@ class DanmakuLayer extends StatefulWidget {
   /// 镜像: the picture is drawn flipped, so the mask is too.
   final bool mirrored;
 
+  /// The height 显示区域's share is taken of, when it isn't the layer's own ([DanmakuScene.shareOf]).
+  final double? shareOf;
+
   @override
   State<DanmakuLayer> createState() => DanmakuLayerState();
 }
 
 class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderStateMixin {
-  late final DanmakuScene _scene = DanmakuScene(sprites: widget.sprites);
+  late final DanmakuScene _scene = DanmakuScene(sprites: widget.sprites)..shareOf = widget.shareOf;
   late final Ticker _ticker = createTicker(_tick);
   final _pace = DanmakuPace();
   final _clip = _MaskClip();
@@ -133,15 +137,14 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
       _maskChanged();
     }
     _clip.place(widget.picture, mirrored: widget.mirrored);
+    _scene.shareOf = widget.shareOf;
     final options = _resolve();
-    final changed = options != _options;
+    final changed = options != _options || oldWidget.shareOf != widget.shareOf;
     _options = options;
     if (!_active) {
       _ticker.stop();
       _scene.reset();
-    } else if (oldWidget.timeline != widget.timeline ||
-        oldWidget.enabled != widget.enabled ||
-        changed) {
+    } else if (oldWidget.timeline != widget.timeline || oldWidget.enabled != widget.enabled || changed) {
       _wake();
     }
   }
@@ -240,7 +243,11 @@ class DanmakuLayerState extends State<DanmakuLayer> with SingleTickerProviderSta
   Widget build(BuildContext context) {
     if (!widget.enabled) return const SizedBox.expand();
     // Always there, even at 1, so a 不透明度 change only sets the layer's alpha: nothing is laid out or repainted.
-    return IgnorePointer(child: RepaintBoundary(child: Opacity(opacity: _options.opacity, child: _layer)));
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: Opacity(opacity: _options.opacity, child: _layer),
+      ),
+    );
   }
 }
 

@@ -442,12 +442,7 @@ class _Details extends StatelessWidget {
                 const CustomPaint(size: Size.square(IntroTheme.forbiddenIcon), painter: _ForbiddenPainter()),
                 const SizedBox(width: IntroTheme.forbiddenTextGap),
                 Flexible(
-                  child: Text(
-                    '未经作者授权禁止转载',
-                    style: meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text('未经作者授权禁止转载', style: meta, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ],
             ],

@@ -324,17 +324,19 @@ void main() {
     expect(find.byKey(const ValueKey('home')), findsOneWidget);
   });
 
-  testWidgets('a tap reached from a post-frame callback, as the login page\'s retry is, opens with no other frame due',
-      (tester) async {
-    taps().start();
-    await mount(tester);
-    await tester.pumpAndSettle();
-    tester.binding.addPostFrameCallback((_) => host.tap(const NotifyLikes()));
-    tester.binding.scheduleFrame();
-    await tester.pumpAndSettle();
-    expect(pages.likes, 1);
-    expect(find.byKey(const ValueKey('likes')), findsOneWidget);
-  });
+  testWidgets(
+    'a tap reached from a post-frame callback, as the login page\'s retry is, opens with no other frame due',
+    (tester) async {
+      taps().start();
+      await mount(tester);
+      await tester.pumpAndSettle();
+      tester.binding.addPostFrameCallback((_) => host.tap(const NotifyLikes()));
+      tester.binding.scheduleFrame();
+      await tester.pumpAndSettle();
+      expect(pages.likes, 1);
+      expect(find.byKey(const ValueKey('likes')), findsOneWidget);
+    },
+  );
 
   /// The small window's restore button: its kept page pushed back in place, as PagePlayback does on a return.
   void restoreKeptPage() => unawaited(

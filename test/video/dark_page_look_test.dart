@@ -70,15 +70,7 @@ final _detail = VideoDetail(
   descParts: const [DescPart(text: '@解说奶爸', mentionMid: 7)],
   copyright: 1,
   owner: const VideoOwner(mid: 1, name: '学院派野路子', face: ''),
-  stat: const VideoStat(
-    view: 463000,
-    danmaku: 157,
-    reply: 1419,
-    favorite: 443,
-    coin: 61,
-    share: 613,
-    like: 4533,
-  ),
+  stat: const VideoStat(view: 463000, danmaku: 157, reply: 1419, favorite: 443, coin: 61, share: 613, like: 4533),
   pages: const [],
   season: const UgcSeason(id: 1, title: '奶爸短评晋升赛', intro: '', sections: []),
   staff: const [],
@@ -136,9 +128,7 @@ void main() {
     );
     await environment.refreshAccount();
     final player = FakePlayer();
-    final now = DateTime.fromMillisecondsSinceEpoch(
-      (Canned.deadline - 1000) * 1000,
-    );
+    final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     final controller = PlaybackController(
       client: environment.client,
       engine: FakeEngine(),
@@ -182,8 +172,7 @@ void main() {
           theme: appTheme(),
           navigatorKey: nav,
           navigatorObservers: [pageRoutes],
-          builder: (context, child) =>
-              AppScope(services: services, child: child!),
+          builder: (context, child) => AppScope(services: services, child: child!),
           home: const SizedBox(),
         ),
       ),
@@ -195,54 +184,36 @@ void main() {
             route: const VideoRoute(bvid: _bv, cid: 12, start: 0),
             createSession: makeSession,
             createDetails:
-                ({
-                  required session,
-                  required services,
-                  required toast,
-                  required requestLogin,
-                  required logins,
-                }) => FakePageDetails(
-                  actions: FakeVideoActions(
-                    likeCount: 4533,
-                    coinCount: 61,
-                    favCount: 443,
-                    shareCount: 613,
-                  ),
-                  uploader: const UploaderCard(
-                    mid: 1,
-                    name: '学院派野路子',
-                    face: '',
-                    fans: 171,
-                    videos: 93,
-                    isVip: false,
-                    following: false,
-                    official: OfficialKind.none,
-                  ),
-                  tags: [
-                    const VideoTag(
-                      id: 1,
-                      name: '2026VCTCN晋升赛',
-                      kind: VideoTagKind.topic,
-                    ),
-                    for (final (i, name) in [
-                      '康康',
-                      'EDG',
-                      '电子竞技',
-                      'FPS',
-                      '无畏契约',
-                      'zmjjkk',
-                      '解说奶爸',
-                      '冠军',
-                      '瓦',
-                    ].indexed)
-                      VideoTag(
-                        id: 10 + i,
-                        name: name,
-                        kind: VideoTagKind.normal,
+                ({required session, required services, required toast, required requestLogin, required logins}) =>
+                    FakePageDetails(
+                      actions: FakeVideoActions(likeCount: 4533, coinCount: 61, favCount: 443, shareCount: 613),
+                      uploader: const UploaderCard(
+                        mid: 1,
+                        name: '学院派野路子',
+                        face: '',
+                        fans: 171,
+                        videos: 93,
+                        isVip: false,
+                        following: false,
+                        official: OfficialKind.none,
                       ),
-                  ],
-                  online: '6',
-                ),
+                      tags: [
+                        const VideoTag(id: 1, name: '2026VCTCN晋升赛', kind: VideoTagKind.topic),
+                        for (final (i, name) in [
+                          '康康',
+                          'EDG',
+                          '电子竞技',
+                          'FPS',
+                          '无畏契约',
+                          'zmjjkk',
+                          '解说奶爸',
+                          '冠军',
+                          '瓦',
+                        ].indexed)
+                          VideoTag(id: 10 + i, name: name, kind: VideoTagKind.normal),
+                      ],
+                      online: '6',
+                    ),
           ),
         ),
       ),
@@ -253,19 +224,14 @@ void main() {
       ..detail = _detail
       ..episodes = _episodes
       ..episodesAreParts = false
-      ..related = [
-        _card(1, '为爱而聚：EDG《为爱而聚》十周年纪录片'),
-        _card(2, '【XLG ZMJJKK】最终还是来了！'),
-      ]
+      ..related = [_card(1, '为爱而聚：EDG《为爱而聚》十周年纪录片'), _card(2, '【XLG ZMJJKK】最终还是来了！')]
       ..changed();
     await frames(tester, 20);
   }
 
   /// The page as drawn, one pixel a point, for reading colours.
   Future<Color Function(Offset at)> pixels(WidgetTester tester) async {
-    final render = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(screen),
-    );
+    final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(screen));
     late ByteData bytes;
     late int width;
     await tester.runAsync(() async {
@@ -276,12 +242,7 @@ void main() {
     });
     return (Offset at) {
       final i = (at.dy.floor() * width + at.dx.floor()) * 4;
-      return Color.fromARGB(
-        bytes.getUint8(i + 3),
-        bytes.getUint8(i),
-        bytes.getUint8(i + 1),
-        bytes.getUint8(i + 2),
-      );
+      return Color.fromARGB(bytes.getUint8(i + 3), bytes.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
     };
   }
 
@@ -295,168 +256,111 @@ void main() {
     await frames(tester, 20);
   }
 
-  testWidgets(
-    '简介 at night (240): the card surface, chips in Ga0_s, the @ in Lb6 and the text in the night greys',
-    (tester) async {
-      await open(tester);
-      await tester.tap(find.textContaining('奶爸爆料').first);
-      await frames(tester, 10);
-      await shot(tester, '240-ours.png');
+  testWidgets('简介 at night (240): the card surface, chips in Ga0_s, the @ in Lb6 and the text in the night greys', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.textContaining('奶爸爆料').first);
+    await frames(tester, 10);
+    await shot(tester, '240-ours.png');
 
-      final at = await pixels(tester);
-      final tabs = tester.getRect(find.byType(PageTabRow));
-      expect(
-        at(tabs.topLeft + const Offset(4, 4)),
-        const Color(0xFF17181A),
-        reason: 'the tab row on the card',
-      );
-      final capsule = tester.getRect(
-        find.byKey(const ValueKey('danmaku-send')),
-      );
-      expect(
-        at(Offset(capsule.left + 10, capsule.center.dy)),
-        const Color(0xFF1E2022),
-        reason: '点我发弹幕 in Ga0_s',
-      );
+    final at = await pixels(tester);
+    final tabs = tester.getRect(find.byType(PageTabRow));
+    expect(at(tabs.topLeft + const Offset(4, 4)), const Color(0xFF17181A), reason: 'the tab row on the card');
+    final capsule = tester.getRect(find.byKey(const ValueKey('danmaku-send')));
+    expect(at(Offset(capsule.left + 10, capsule.center.dy)), const Color(0xFF1E2022), reason: '点我发弹幕 in Ga0_s');
 
-      final tag = tester.getRect(find.text('康康'));
-      expect(
-        at(Offset(tag.left - 4, tag.center.dy)),
-        const Color(0xFF1E2022),
-        reason: 'a tag chip in Ga0_s, as 240',
-      );
-      expect(
-        tester.widget<Text>(find.text('康康')).style?.color,
-        IntroTheme.tagInk,
-      );
-      expect(IntroTheme.tagInk, const Color(0xFFA2A7AE));
+    final tag = tester.getRect(find.text('康康'));
+    expect(at(Offset(tag.left - 4, tag.center.dy)), const Color(0xFF1E2022), reason: 'a tag chip in Ga0_s, as 240');
+    expect(tester.widget<Text>(find.text('康康')).style?.color, IntroTheme.tagInk);
+    expect(IntroTheme.tagInk, const Color(0xFFA2A7AE));
 
-      final collection = tester.getRect(find.textContaining('奶爸短评晋升赛'));
-      expect(
-        at(Offset(collection.left - 6, collection.center.dy)),
-        const Color(0xFF1E2022),
-        reason: '合集 in Ga0_s',
-      );
+    final collection = tester.getRect(find.textContaining('奶爸短评晋升赛'));
+    expect(at(Offset(collection.left - 6, collection.center.dy)), const Color(0xFF1E2022), reason: '合集 in Ga0_s');
 
-      final mention = tester.widget<RichText>(
-        find.descendant(
-          of: find.byType(DescriptionText),
-          matching: find.byType(RichText),
-        ),
-      );
-      final spans = <TextSpan>[];
-      mention.text.visitChildren((span) {
-        if (span is TextSpan && span.text == '@解说奶爸') spans.add(span);
-        return true;
-      });
-      expect(spans.single.style?.color, const Color(0xFF2C9CC8));
+    final mention = tester.widget<RichText>(
+      find.descendant(of: find.byType(DescriptionText), matching: find.byType(RichText)),
+    );
+    final spans = <TextSpan>[];
+    mention.text.visitChildren((span) {
+      if (span is TextSpan && span.text == '@解说奶爸') spans.add(span);
+      return true;
+    });
+    expect(spans.single.style?.color, const Color(0xFF2C9CC8));
 
-      final below = tester.getRect(find.textContaining('最终还是来了'));
-      expect(
-        at(Offset(4, below.bottom + 4)),
-        const Color(0xFF17181A),
-        reason: 'the body under the related rows',
-      );
-      await close(tester);
-    },
-  );
+    final below = tester.getRect(find.textContaining('最终还是来了'));
+    expect(at(Offset(4, below.bottom + 4)), const Color(0xFF17181A), reason: 'the body under the related rows');
+    await close(tester);
+  });
 
-  testWidgets(
-    '评论 at night (241): replies box in Ga0, the write bar\'s pill in Ga1_s, the 大 keeping its day pink',
-    (tester) async {
-      await open(tester);
-      await tester.tap(find.byKey(const ValueKey('tab-comments')));
-      await frames(tester, 20);
-      expect(find.byType(CommentsTab), findsOneWidget);
-      await shot(tester, '241-ours.png');
+  testWidgets('评论 at night (241): replies box in Ga0, the write bar\'s pill in Ga1_s, the 大 keeping its day pink', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-comments')));
+    await frames(tester, 20);
+    expect(find.byType(CommentsTab), findsOneWidget);
+    await shot(tester, '241-ours.png');
 
-      final at = await pixels(tester);
-      final bar = tester.getRect(find.byKey(const ValueKey('comment-bar')));
-      expect(
-        at(Offset(bar.left + 4, bar.top + 3)),
-        const Color(0xFF17181A),
-        reason: 'the bar on the card',
-      );
-      final field = tester.getRect(find.byKey(const ValueKey('comment-field')));
-      expect(
-        at(Offset(field.left + 20, field.top + 3)),
-        const Color(0xFF232527),
-      );
-      expect(
-        CommentRowTheme.box,
-        const Color(0xFF101011),
-        reason: "241's replies box is 101010",
-      );
-      expect(CommentRowTheme.vipMarkFill, const Color(0xFFFF6699));
-      expect(CommentRowTheme.vipName, const Color(0xFFFB7299));
-      expect(CommentRowTheme.levelInk, const Color(0xFFFFFFFF));
-      await close(tester);
-    },
-  );
+    final at = await pixels(tester);
+    final bar = tester.getRect(find.byKey(const ValueKey('comment-bar')));
+    expect(at(Offset(bar.left + 4, bar.top + 3)), const Color(0xFF17181A), reason: 'the bar on the card');
+    final field = tester.getRect(find.byKey(const ValueKey('comment-field')));
+    expect(at(Offset(field.left + 20, field.top + 3)), const Color(0xFF232527));
+    expect(CommentRowTheme.box, const Color(0xFF101011), reason: "241's replies box is 101010");
+    expect(CommentRowTheme.vipMarkFill, const Color(0xFFFF6699));
+    expect(CommentRowTheme.vipName, const Color(0xFFFB7299));
+    expect(CommentRowTheme.levelInk, const Color(0xFFFFFFFF));
+    await close(tester);
+  });
 
-  testWidgets(
-    'the composer at night (257): Ga11 sheet over the same dim as by day, the dark keyboard, the faded 发布',
-    (tester) async {
-      await open(tester);
-      await tester.tap(find.byKey(const ValueKey('tab-comments')));
-      await frames(tester, 20);
-      await tester.tap(find.byKey(const ValueKey('comment-field')));
-      await frames(tester, 10);
-      await shot(tester, '257-ours.png');
+  testWidgets('the composer at night (257): Ga11 sheet over the same dim as by day, the dark keyboard, the faded 发布', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-comments')));
+    await frames(tester, 20);
+    await tester.tap(find.byKey(const ValueKey('comment-field')));
+    await frames(tester, 10);
+    await shot(tester, '257-ours.png');
 
-      final field = tester.widget<TextField>(
-        find.byKey(const ValueKey('composer-field')),
-      );
-      expect(field.keyboardAppearance, Brightness.dark);
-      final at = await pixels(tester);
-      final sheet = tester.getRect(
-        find.byKey(const ValueKey('composer-sheet')),
-      );
-      expect(at(sheet.topLeft + const Offset(4, 40)), const Color(0xFF242628));
-      final dimmed = at(const Offset(4, 400));
-      expect(
-        dimmed.r,
-        lessThan(BiliColors.card.r),
-        reason: 'the page under the dim',
-      );
-      expect(
-        tester.widget<Text>(find.text('发布')).style?.color,
-        const Color(0xFF686868),
-      );
-      await close(tester);
-    },
-  );
+    final field = tester.widget<TextField>(find.byKey(const ValueKey('composer-field')));
+    expect(field.keyboardAppearance, Brightness.dark);
+    final at = await pixels(tester);
+    final sheet = tester.getRect(find.byKey(const ValueKey('composer-sheet')));
+    expect(at(sheet.topLeft + const Offset(4, 40)), const Color(0xFF242628));
+    final dimmed = at(const Offset(4, 400));
+    expect(dimmed.r, lessThan(BiliColors.card.r), reason: 'the page under the dim');
+    expect(tester.widget<Text>(find.text('发布')).style?.color, const Color(0xFF686868));
+    await close(tester);
+  });
 
-  testWidgets(
-    'back to day mode, every colour on the page is the light one again, the cached link spans included',
-    (tester) async {
-      await open(tester);
-      await tester.tap(find.textContaining('奶爸爆料').first);
-      await frames(tester, 10);
-      BiliTheme.dark = false;
-      redrawAll(tester.element(find.byType(VideoPage)));
-      await frames(tester, 2);
+  testWidgets('back to day mode, every colour on the page is the light one again, the cached link spans included', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.textContaining('奶爸爆料').first);
+    await frames(tester, 10);
+    BiliTheme.dark = false;
+    redrawAll(tester.element(find.byType(VideoPage)));
+    await frames(tester, 2);
 
-      final at = await pixels(tester);
-      final tabs = tester.getRect(find.byType(PageTabRow));
-      expect(at(tabs.topLeft + const Offset(4, 4)), const Color(0xFFFFFFFF));
-      final tag = tester.getRect(find.text('康康'));
-      expect(at(Offset(tag.left - 4, tag.center.dy)), const Color(0xFFF6F7F8));
-      final mention = tester.widget<RichText>(
-        find.descendant(
-          of: find.byType(DescriptionText),
-          matching: find.byType(RichText),
-        ),
-      );
-      final colours = <Color?>[];
-      mention.text.visitChildren((span) {
-        if (span is TextSpan && span.text == '@解说奶爸') colours.add(span.style?.color);
-        return true;
-      });
-      expect(colours, [const Color(0xFF00699D)]);
-      await close(tester);
-    },
-  );
+    final at = await pixels(tester);
+    final tabs = tester.getRect(find.byType(PageTabRow));
+    expect(at(tabs.topLeft + const Offset(4, 4)), const Color(0xFFFFFFFF));
+    final tag = tester.getRect(find.text('康康'));
+    expect(at(Offset(tag.left - 4, tag.center.dy)), const Color(0xFFF6F7F8));
+    final mention = tester.widget<RichText>(
+      find.descendant(of: find.byType(DescriptionText), matching: find.byType(RichText)),
+    );
+    final colours = <Color?>[];
+    mention.text.visitChildren((span) {
+      if (span is TextSpan && span.text == '@解说奶爸') colours.add(span.style?.color);
+      return true;
+    });
+    expect(colours, [const Color(0xFF00699D)]);
+    await close(tester);
+  });
 
   test('day values are those the page had before 深色模式', () {
     BiliTheme.dark = false;

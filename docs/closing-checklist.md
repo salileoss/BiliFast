@@ -96,7 +96,8 @@ official app. Also:
 9. *(Changed in 1.3.0 (1).)* Drag up or down on the video's left half: brightness, with full screen's level pill in
    the box; the right half: volume. Outside the video the page scrolls.
 10. *(Changed in (23).)* Touch the bar's TV: it takes hold where the video is, without jumping to the finger; a drag
-    moves it by how far you drag; a tap on the bar seeks nowhere. While held the bar is 4 pt and the TV's eyes look
+    moves it by how far you drag. A touch on the bar away from the TV jumps the TV and the time to the finger, a
+    drag moves on from there, and the lift seeks (a paused video stays paused). While held the bar is 4 pt and the TV's eyes look
     the way you drag, then blink after you let go (30). With 看点 the ticks show and the chapter title shows while
     dragging.
 
@@ -138,7 +139,7 @@ official app. Also:
 ### Ends and autoplay
 
 23. A few seconds before the end of a 合集 video with 自动连播 on: the next episode plays on the same page.
-24. 自动连播 off, let a video end: the small player's end screen (推荐视频 with 立即播放, 重播, 分享; the box shrinks
+24. 自动连播 off, let a video end (one not opened from a 收藏夹 or 稍后再看's 播放全部): the small player's end screen (推荐视频 with 立即播放, 重播, 分享; the box shrinks
     to 16:9 for an upright video and grows back on 重播) and full screen's (the uploader, 重播, related). 分享 opens
     iOS's sheet with the link.
 25. A multi-part video: 选集 in full screen, another part plays.
@@ -149,7 +150,7 @@ official app. Also:
     them up.
 27. 弹 turns them off and on.
 28. 弹幕设置 (the strip in landscape, the light sheet upright): 显示区域, 不透明度, and under 查看更多 字体大小 and
-    弹幕速度, each live. Each 按弹幕类型屏蔽 square, 重复弹幕隐藏, 底部字幕区域防挡. ↻ 重置弹幕设置 puts them back.
+    弹幕速度, each live. 字体大小 is kept apart for the small player, landscape and 竖屏. Each 按弹幕类型屏蔽 square, 重复弹幕隐藏, 底部字幕区域防挡. ↻ 重置弹幕设置 puts them back.
 29. In landscape, 添加屏蔽词 with a word that shows: those danmaku go. It is in the official app's 弹幕屏蔽; delete it
     here and it is gone there too.
 30. Send one from full screen's field: it shows at once in a white box. A, another colour, size and top or bottom;
@@ -199,7 +200,8 @@ the second video over the space over the first.)*
 
 ### The video page
 
-47. 简介 and 评论, sideways swipes switch them. The uploader row: face, name, fans, videos, 关注.
+47. 简介 and 评论, sideways swipes switch them: only a clearly sideways one, a slanted swipe up scrolls, also while
+    the page is still sliding. The uploader row: face, name, fans, videos, 关注.
 48. The title's ⌄: the BV id, description and tags. A time in the description seeks; a web address opens Safari; an
     @name opens the space.
 49. A 合集 row's sheet with the playing one pink, another plays. A multi-part video's 选集 chips and full list switch.
@@ -285,8 +287,10 @@ looks wrong beside the official app.
 
 ### C3. 我的收藏 and 稍后再看 (20-22)
 
-1. 我的收藏: folders as cards and as a list, a folder's videos, 视频 (the videos tab), 取消收藏, 创建 with a cover.
-2. 稍后再看: 全部 / 未看完, the sort, 播放全部, 删除, 一键清除, 批量管理 with 复制到 / 移动到.
+1. 我的收藏: folders as cards and as a list, a folder's videos, 视频 (the videos tab), 取消收藏, 创建 with a cover. A
+   folder's row opens its video with the folder as the queue (the sheet under the player, 正序 / 倒序 / 随机, ⌄ or a
+   pull down folds it to the bar, the next video plays when one ends, the last one stops); ⋮ → 播放全部.
+2. 稍后再看: 全部 / 未看完, the sort, 播放全部 (the first row opens with 稍后再看 (N个视频) as the queue), 删除, 一键清除, 批量管理 with 复制到 / 移动到.
 3. Both show what the official app shows.
 
 ### C4. 我的, 装扮 and pictures (25-33)

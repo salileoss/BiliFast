@@ -16,10 +16,10 @@ final class LaunchFormFactor {
   final Object? error;
 
   Map<String, Object> get logFields => {
-        'kind': kind.name,
-        'via': via,
-        if (error != null) 'error': '${error.runtimeType}',
-      };
+    'kind': kind.name,
+    'via': via,
+    if (error != null) 'error': '${error.runtimeType}',
+  };
 }
 
 /// On iOS UIKit's idiom decides, the same answer DeviceChannel.swift's masks go by; a size can't, since the view may

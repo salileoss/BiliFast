@@ -118,7 +118,7 @@ void main() {
       expect(none.newer, isNull);
       expect(none.reminderOn, isFalse);
       expect(none.shouldAskReminder, isFalse);
-      expect(none.shouldWarnExpiry, isFalse);
+      expect(none.showsExpiryBanner, isFalse);
       expect(none.shouldAnnounceRelease, isFalse);
     });
 
@@ -359,7 +359,7 @@ void main() {
       final scheduled = host.schedules.single;
       expect(scheduled.at, sideload.signature!.expires.subtract(const Duration(hours: 24)));
       expect(scheduled.title, 'BiliFast 签名明天到期');
-      expect(scheduled.body, '记得在 SideStore 或电脑上重新签名，过期后会打不开。已经续签过可以忽略。');
+      expect(scheduled.body, '记得重新签名，已续签可忽略。');
 
       await sideload.answerReminder(true);
       expect(host.permissionAsks, 1, reason: 'never asked again');
@@ -529,30 +529,69 @@ void main() {
     });
   });
 
-  group('the expiry alert', () {
-    test('two days or less, once a calendar day', () async {
-      final far = model(left: const Duration(days: 3, hours: 1));
-      await far.start();
-      expect(far.shouldWarnExpiry, isFalse);
-
-      final near = model(left: const Duration(days: 2, hours: 14));
+  group('the expiry banner', () {
+    test('from 24 hours before the expiry, not a minute sooner', () async {
+      final near = model(left: const Duration(hours: 24, minutes: 1));
       await near.start();
-      expect(near.daysLeft, SideloadModel.warnDays);
-      expect(near.shouldWarnExpiry, isTrue);
-      near.expiryWarned();
-      expect(near.shouldWarnExpiry, isFalse);
+      expect(near.showsExpiryBanner, isFalse);
 
-      now = DateTime(2026, 11, 4, 23, 59);
-      expect(near.shouldWarnExpiry, isFalse);
-      now = DateTime(2026, 11, 5, 0, 1);
-      expect(near.shouldWarnExpiry, isTrue);
+      now = now.add(const Duration(minutes: 1));
+      expect(near.showsExpiryBanner, isTrue);
+      expect(SideloadModel.expiryLead, const Duration(hours: 24), reason: "the day-before notification's lead too");
     });
 
-    test('an expired signature is still warned about', () async {
+    test('closed, gone for this signature, on this launch and the next', () async {
+      final last = model(left: const Duration(hours: 5));
+      await last.start();
+      expect(last.showsExpiryBanner, isTrue);
+      var notified = 0;
+      last.addListener(() => notified++);
+      last.expiryBannerClosed();
+      expect(last.showsExpiryBanner, isFalse);
+      expect(notified, 1);
+      expect(store.warnedFor, last.signature!.expires.toUtc().toIso8601String());
+
+      final relaunched = model(left: const Duration(hours: 5));
+      await relaunched.start();
+      expect(relaunched.showsExpiryBanner, isFalse);
+    });
+
+    test('a re-sign gets a banner of its own, in its own window', () async {
+      final first = model(left: const Duration(hours: 5));
+      await first.start();
+      first.expiryBannerClosed();
+
+      now = DateTime(2026, 11, 10, 9);
+      final resigned = model(left: const Duration(days: 7));
+      await resigned.start();
+      expect(resigned.showsExpiryBanner, isFalse);
+      now = DateTime(2026, 11, 16, 9);
+      expect(resigned.showsExpiryBanner, isTrue);
+    });
+
+    test('a lapsed signature shows it, 签名今天到期', () async {
       final lapsed = model(left: const Duration(hours: -3));
       await lapsed.start();
-      expect(lapsed.daysLeft, 0);
-      expect(lapsed.shouldWarnExpiry, isTrue);
+      expect(lapsed.showsExpiryBanner, isTrue);
+      expect(lapsed.expiryBannerTitle, '签名今天到期');
+    });
+
+    test('not sideloaded, never, and closing it keeps nothing', () async {
+      final unsigned = model(left: null);
+      await unsigned.start();
+      expect(unsigned.showsExpiryBanner, isFalse);
+      unsigned.expiryBannerClosed();
+      expect(store.warnedFor, isNull);
+    });
+
+    test('its words by the calendar day: 明天 the evening before, 今天 from midnight', () async {
+      now = DateTime(2026, 11, 4, 21);
+      final evening = model(left: const Duration(hours: 23));
+      await evening.start();
+      expect(evening.showsExpiryBanner, isTrue);
+      expect(evening.expiryBannerTitle, '签名明天到期');
+      now = DateTime(2026, 11, 5, 0, 1);
+      expect(evening.expiryBannerTitle, '签名今天到期');
     });
   });
 
@@ -585,6 +624,78 @@ void main() {
     });
   });
 
+  group('the release banner', () {
+    test('shows for a newer release until its ✕, and again for a later one', () async {
+      final feed = HeldFeed();
+      final sideload = model(feed: feed);
+      final started = sideload.start();
+      await pumpEventQueue();
+      expect(sideload.showsReleaseBanner, isFalse, reason: 'no answer yet');
+      feed.answer(release('1.3.0', 8));
+      await started;
+      expect(sideload.showsReleaseBanner, isTrue);
+      sideload.releaseAnnounced();
+      expect(sideload.showsReleaseBanner, isFalse);
+      expect(store.announced, '1.3.0-8');
+
+      final again = sideload.checkNow();
+      await pumpEventQueue();
+      feed.answer(release('1.3.1', 1));
+      await again;
+      expect(sideload.showsReleaseBanner, isTrue);
+    });
+
+    test('never for this build or an older one, nor when not sideloaded', () async {
+      for (final offered in [release('1.3.0', 7), release('1.2.9', 50)]) {
+        final sideload = model(feed: FixedReleaseFeed(offered));
+        await sideload.start();
+        expect(sideload.showsReleaseBanner, isFalse, reason: '${offered.version} (${offered.build})');
+      }
+      final unsigned = model(left: null, feed: FixedReleaseFeed(release('9.0.0', 1)));
+      await unsigned.start();
+      expect(unsigned.showsReleaseBanner, isFalse);
+      expect(SideloadModel.none().showsReleaseBanner, isFalse);
+    });
+
+    test('closed by an earlier run, it stays closed for that release', () async {
+      store.announced = '1.3.0-8';
+      final sideload = model(feed: FixedReleaseFeed(release('1.3.0', 8)));
+      await sideload.start();
+      expect(sideload.shouldAnnounceRelease, isFalse);
+      expect(sideload.showsReleaseBanner, isFalse);
+    });
+
+    test('the expiry banner goes first, and its ✕ hands the place over', () async {
+      final sideload = model(left: const Duration(hours: 5), feed: FixedReleaseFeed(release('1.3.0', 8)));
+      await sideload.start();
+      expect(sideload.showsExpiryBanner, isTrue);
+      expect(sideload.shouldAnnounceRelease, isTrue);
+      expect(sideload.showsReleaseBanner, isFalse);
+      var heard = 0;
+      sideload.addListener(() => heard++);
+      sideload.expiryBannerClosed();
+      expect(heard, 1);
+      expect(sideload.showsReleaseBanner, isTrue);
+    });
+
+    test("its tap is a request taken once, and only while it shows", () async {
+      final sideload = model(feed: FixedReleaseFeed(release('1.3.0', 8)));
+      await sideload.start();
+      var heard = 0;
+      sideload.addListener(() => heard++);
+      sideload.requestReleaseNotes();
+      expect(heard, 1);
+      expect(sideload.takeReleaseNotesRequest(), isTrue);
+      expect(sideload.takeReleaseNotesRequest(), isFalse);
+
+      sideload.releaseAnnounced();
+      heard = 0;
+      sideload.requestReleaseNotes();
+      expect(heard, 1, reason: 'a banner still drawn hears that it should go');
+      expect(sideload.takeReleaseNotesRequest(), isFalse);
+    });
+  });
+
   test('a model disposed while it reads stays quiet', () async {
     final feed = HeldFeed();
     final sideload = model(feed: feed);
@@ -596,22 +707,26 @@ void main() {
   });
 
   group('fakeSideloadModel', () {
-    test('lapses tomorrow with a newer release, asks the reminder and grants it, touching nothing real', () async {
+    test('lapses in five hours with a newer release, asks the reminder and grants it, touching nothing real', () async {
       final fakeHost = FakeReminderHost();
       final fake = fakeSideloadModel(reminders: fakeHost, now: () => now);
       await fake.start();
       expect(fake.sideloaded, isTrue);
-      expect(fake.daysLeft, 1);
-      expect(fake.shouldWarnExpiry, isTrue);
+      expect(fake.daysLeft, 0);
+      expect(fake.showsExpiryBanner, isTrue);
+      expect(fake.showsReleaseBanner, isFalse, reason: 'the expiry banner first');
       expect(fake.newer?.version, '1.3.0');
       expect(fake.newer?.build, 99);
       expect(fake.newer?.page, Uri.parse(releasesPage));
       expect(fake.shouldAnnounceRelease, isTrue);
       expect(fake.shouldAskReminder, isTrue);
+      fake.expiryBannerClosed();
+      expect(fake.showsReleaseBanner, isTrue, reason: 'then the release banner, on Windows too');
 
       await fake.answerReminder(true);
       expect(fake.reminderOn, isTrue);
-      expect(fakeHost.schedules.single.at, now.add(const Duration(hours: 5)));
+      // The day before has already passed, so there is nothing to schedule.
+      expect(fakeHost.schedules, isEmpty);
 
       await fake.checkNow();
       expect(fake.checking, isFalse);

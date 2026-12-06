@@ -419,11 +419,7 @@ final class BiliClient {
         domain: ns?[1],
         code: ns == null ? null : int.parse(ns[2]!),
       );
-      _logger.error(LogCategory.api, path, {
-        'error': failure.type,
-        'domain': ?failure.domain,
-        'code': ?failure.code,
-      });
+      _logger.error(LogCategory.api, path, {'error': failure.type, 'domain': ?failure.domain, 'code': ?failure.code});
       Error.throwWithStackTrace(failure, stack);
     }
   }

@@ -431,25 +431,27 @@ void main() {
 
   // With no height a line takes each font's own ascent and descent, and PingFang's both exceed SF's, so a mixed line
   // already sits on the Chinese one and the sprites need no strut.
-  testWidgets('sprites: under the system font a danmaku mixing Latin and Chinese is a Chinese one\'s height and baseline', (
-    tester,
-  ) async {
-    await useSystemFont(tester);
-    expect(BiliFonts.strut(DanmakuSprites.textStyle(17, Paint())), isNull);
-    double baseline(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: DanmakuSprites.textStyle(17, Paint())),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      addTearDown(painter.dispose);
-      return painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    }
+  testWidgets(
+    'sprites: under the system font a danmaku mixing Latin and Chinese is a Chinese one\'s height and baseline',
+    (tester) async {
+      await useSystemFont(tester);
+      expect(BiliFonts.strut(DanmakuSprites.textStyle(17, Paint())), isNull);
+      double baseline(String text) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: DanmakuSprites.textStyle(17, Paint())),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        addTearDown(painter.dispose);
+        return painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+      }
 
-    final sprites = DanmakuSprites();
-    final chinese = sprites.of(item('弹幕弹幕', 0), pointSize: 17);
-    final mixed = sprites.of(item('KaiC 1080P 弹幕', 0), pointSize: 17);
-    expect(mixed.size.height, chinese.size.height);
-    expect(chinese.size.height, sprites.lineHeight(17).ceilToDouble() + 2 * BiliMetrics.danmakuPad);
-    expect(baseline('KaiC 1080P 弹幕'), closeTo(baseline('弹幕弹幕'), 0.01));
-  });
+      final sprites = DanmakuSprites();
+      final chinese = sprites.of(item('弹幕弹幕', 0), pointSize: 17);
+      final mixed = sprites.of(item('KaiC 1080P 弹幕', 0), pointSize: 17);
+      expect(mixed.size.height, chinese.size.height);
+      // PingFang's line is 1.4 of the size.
+      expect(chinese.size.height, (17 * 1.4).ceilToDouble() + 2 * BiliMetrics.danmakuPad);
+      expect(baseline('KaiC 1080P 弹幕'), closeTo(baseline('弹幕弹幕'), 0.01));
+    },
+  );
 }

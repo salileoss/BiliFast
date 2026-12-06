@@ -217,31 +217,33 @@ void main() {
     expect(calls.where((call) => call == 'end a'), hasLength(5), reason: 'given up, it is not sent again');
   });
 
-  test('what strikes a play: an HTTP error status, an answer that does not decode, a StateError, a passing code',
-      () async {
-    for (final fault in <Object>[
-      const BiliHTTPError(502),
-      const BiliDecodingError('not JSON'),
-      StateError('watch reports are only known for the iPhone identity'),
-      for (final code in [-500, -503, -509, -799]) BiliAPIError(code: code, message: '服务调用失败'),
-    ]) {
-      outbox = HistoryOutbox.memory(logger: logger, now: () => now);
-      calls.clear();
-      failures.clear();
-      over(play('a'));
-      over(play('b'));
-      failures['history a'] = fault;
-      await flush();
-      expect(calls, ['end a', 'history a', 'end b', 'history b'], reason: '$fault');
-      expect(outbox.plays.single.strikes, 1, reason: '$fault');
-      expect(outbox.plays.single.reported, isTrue, reason: 'its end report is not sent again');
+  test(
+    'what strikes a play: an HTTP error status, an answer that does not decode, a StateError, a passing code',
+    () async {
+      for (final fault in <Object>[
+        const BiliHTTPError(502),
+        const BiliDecodingError('not JSON'),
+        StateError('watch reports are only known for the iPhone identity'),
+        for (final code in [-500, -503, -509, -799]) BiliAPIError(code: code, message: '服务调用失败'),
+      ]) {
+        outbox = HistoryOutbox.memory(logger: logger, now: () => now);
+        calls.clear();
+        failures.clear();
+        over(play('a'));
+        over(play('b'));
+        failures['history a'] = fault;
+        await flush();
+        expect(calls, ['end a', 'history a', 'end b', 'history b'], reason: '$fault');
+        expect(outbox.plays.single.strikes, 1, reason: '$fault');
+        expect(outbox.plays.single.reported, isTrue, reason: 'its end report is not sent again');
 
-      failures.clear();
-      await flush();
-      expect(calls.skip(4), ['history a'], reason: '$fault');
-      expect(waiting(), isEmpty, reason: '$fault');
-    }
-  });
+        failures.clear();
+        await flush();
+        expect(calls.skip(4), ['history a'], reason: '$fault');
+        expect(waiting(), isEmpty, reason: '$fault');
+      }
+    },
+  );
 
   test('what holds the whole queue costs a play no strike, however often', () async {
     over(play('a'));
@@ -256,18 +258,20 @@ void main() {
     expect(reportEvents(), isEmpty);
   });
 
-  test('the summary counts as sent only a play Bilibili took, a refused one as dropped, a struck one as failed',
-      () async {
-    over(play('a'));
-    over(play('b'));
-    over(play('c'));
-    failures['end a'] = const BiliAPIError(code: -400, message: '请求错误');
-    failures['end c'] = const BiliHTTPError(500);
-    await flush();
-    expect(calls, ['end a', 'history a', 'end b', 'history b', 'end c']);
-    expect(waiting(), ['c']);
-    expect(outboxLines().last, {'sent': 1, 'dropped': 1, 'stale': 0, 'failed': 1, 'held': 1});
-  });
+  test(
+    'the summary counts as sent only a play Bilibili took, a refused one as dropped, a struck one as failed',
+    () async {
+      over(play('a'));
+      over(play('b'));
+      over(play('c'));
+      failures['end a'] = const BiliAPIError(code: -400, message: '请求错误');
+      failures['end c'] = const BiliHTTPError(500);
+      await flush();
+      expect(calls, ['end a', 'history a', 'end b', 'history b', 'end c']);
+      expect(waiting(), ['c']);
+      expect(outboxLines().last, {'sent': 1, 'dropped': 1, 'stale': 0, 'failed': 1, 'held': 1});
+    },
+  );
 
   test('a pass sends 5 plays at most, oldest first; the rest wait for the next flush', () async {
     final sessions = [for (var i = 0; i < 12; i++) 'p${i.toString().padLeft(2, '0')}'];
@@ -275,13 +279,17 @@ void main() {
       over(play(session));
     }
     await flush();
-    expect(calls, [for (final session in sessions.take(5)) ...['end $session', 'history $session']]);
+    expect(calls, [
+      for (final session in sessions.take(5)) ...['end $session', 'history $session'],
+    ]);
     expect(waiting(), sessions.skip(5));
     expect(outboxLines().last, {'sent': 5, 'dropped': 0, 'stale': 0, 'failed': 0, 'held': 7});
 
     calls.clear();
     await flush();
-    expect(calls, [for (final session in sessions.skip(5).take(5)) ...['end $session', 'history $session']]);
+    expect(calls, [
+      for (final session in sessions.skip(5).take(5)) ...['end $session', 'history $session'],
+    ]);
     expect(outboxLines().last, {'sent': 5, 'dropped': 0, 'stale': 0, 'failed': 0, 'held': 2});
 
     calls.clear();

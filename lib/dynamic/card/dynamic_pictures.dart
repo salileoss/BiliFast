@@ -258,17 +258,16 @@ class _PictureViewerRoute extends PopupRoute<void> {
   }
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      Material(
-        key: const ValueKey('dynamic-picture-viewer'),
-        type: MaterialType.transparency,
-        child: PictureViewer(
-          pictures: [
-            for (final picture in pictures)
-              CommentPicture(url: picture.url, width: picture.width.toDouble(), height: picture.height.toDouble()),
-          ],
-          initialIndex: index,
-          onClose: _close,
-        ),
-      );
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => Material(
+    key: const ValueKey('dynamic-picture-viewer'),
+    type: MaterialType.transparency,
+    child: PictureViewer(
+      pictures: [
+        for (final picture in pictures)
+          CommentPicture(url: picture.url, width: picture.width.toDouble(), height: picture.height.toDouble()),
+      ],
+      initialIndex: index,
+      onClose: _close,
+    ),
+  );
 }

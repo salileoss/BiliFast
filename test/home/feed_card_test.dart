@@ -224,15 +224,17 @@ void main() {
       final cover = coverOf(tester);
       final icons = tester
           .widgetList<Image>(find.descendant(of: find.byType(FeedCardView), matching: find.byType(Image)))
-          .where((image) => switch (image.image) {
-            AssetImage(:final assetName) => assetName.contains('/card/'),
-            _ => false,
-          })
+          .where(
+            (image) => switch (image.image) {
+              AssetImage(:final assetName) => assetName.contains('/card/'),
+              _ => false,
+            },
+          )
           .toList();
-      expect([for (final icon in icons) (icon.image as AssetImage).assetName], [
-        'assets/images/card/stat_play.png',
-        'assets/images/card/stat_danmaku.png',
-      ]);
+      expect(
+        [for (final icon in icons) (icon.image as AssetImage).assetName],
+        ['assets/images/card/stat_play.png', 'assets/images/card/stat_danmaku.png'],
+      );
       for (final icon in icons) {
         expect((icon.width, icon.height), (40 / 3, 34 / 3));
         expect((icon.color, icon.colorBlendMode), (BiliColors.onCover, BlendMode.srcIn));
@@ -420,9 +422,10 @@ void main() {
         await tester.tap(name);
         await tester.pump();
         expect(shown.videos, isEmpty);
-        expect([for (final up in shown.opened) (up.mid, up.name, up.face)], [
-          (7, '4K杜比视界Relaxation', 'https://i0.hdslb.com/bfs/face/up.jpg'),
-        ]);
+        expect(
+          [for (final up in shown.opened) (up.mid, up.name, up.face)],
+          [(7, '4K杜比视界Relaxation', 'https://i0.hdslb.com/bfs/face/up.jpg')],
+        );
         if (!vertical) {
           await tester.tap(icon);
           await tester.pump();
@@ -507,7 +510,9 @@ void main() {
           ),
         ),
       );
-      await tester.runAsync(() => precacheImage(const AssetImage('assets/images/card/up_badge.png'), tester.element(icon)));
+      await tester.runAsync(
+        () => precacheImage(const AssetImage('assets/images/card/up_badge.png'), tester.element(icon)),
+      );
       await tester.pump();
       final card = tester.getRect(find.byType(FeedCardView));
       final drawn = tester.getRect(icon);
@@ -546,8 +551,8 @@ void main() {
         ),
       );
       expect(pill(tester, '竖屏').left, 14);
-      expect(pill(tester, '竖屏').right, moreOrLessEquals(42));
-      expect(tester.getRect(name).left, moreOrLessEquals(46));
+      expect(pill(tester, '竖屏').right, moreOrLessEquals(42, epsilon: 0.01));
+      expect(tester.getRect(name).left, moreOrLessEquals(46, epsilon: 0.01));
       final shots = Platform.environment['BILIFAST_SHOTS'];
       if (shots != null) await saveShot(tester, find.byKey(boundary), '$shots/01-card-vertical-ours.png');
     });

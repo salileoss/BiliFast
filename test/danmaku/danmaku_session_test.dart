@@ -56,7 +56,10 @@ final class Rig {
     DanmakuSettings initial = const DanmakuSettings(),
   }) : settings = DanmakuSettingsStore.memory(initial) {
     final logger = Logger(session: 'test')..add(logs);
-    feed = DanmakuFeed(client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger), logger: logger);
+    feed = DanmakuFeed(
+      client: BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: logger),
+      logger: logger,
+    );
     rules = Rules(api, [...?ruleAnswers]);
     session = DanmakuSession(
       feed: feed,
@@ -81,10 +84,7 @@ final class Rig {
   final account = _Account();
 
   final http = Canned.http()
-    ..dataRoutes[Canned.segmentPath] = (
-      200,
-      danmakuSegmentBytes([(1000, '前方高能'), (2000, '来了')]),
-    );
+    ..dataRoutes[Canned.segmentPath] = (200, danmakuSegmentBytes([(1000, '前方高能'), (2000, '来了')]));
   final api = FakePageApi();
   final DanmakuSettingsStore settings;
   final logs = MemorySink();
@@ -255,7 +255,10 @@ void main() {
       rig = Rig();
       await rig.load();
       rig.feed.update(positionMs: 1600, playing: true);
-      final result = await rig.session.send('  你好  ', const DanmakuStyle(size: DanmakuSize.small, position: DanmakuPosition.top, color: 0xD42D25));
+      final result = await rig.session.send(
+        '  你好  ',
+        const DanmakuStyle(size: DanmakuSize.small, position: DanmakuPosition.top, color: 0xD42D25),
+      );
       expect(result, isNull);
 
       final draft = rig.api.postedDanmaku.single;

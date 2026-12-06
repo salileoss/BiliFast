@@ -318,21 +318,24 @@ void main() {
       ]);
     });
 
-    test('the default tab: video, contribute and archive are 投稿; home, dynamic and bangumi stay; anything else is 投稿', () {
-      SpaceTabKind opening(String? tab) => SpaceProfile.fromJson({
-        'card': {'mid': 1, 'name': 'x'},
-        'default_tab': ?tab,
-      }).defaultTab;
+    test(
+      'the default tab: video, contribute and archive are 投稿; home, dynamic and bangumi stay; anything else is 投稿',
+      () {
+        SpaceTabKind opening(String? tab) => SpaceProfile.fromJson({
+          'card': {'mid': 1, 'name': 'x'},
+          'default_tab': ?tab,
+        }).defaultTab;
 
-      expect(opening('video'), SpaceTabKind.contribute);
-      expect(opening('contribute'), SpaceTabKind.contribute);
-      expect(opening('archive'), SpaceTabKind.contribute);
-      expect(opening('home'), SpaceTabKind.home);
-      expect(opening('dynamic'), SpaceTabKind.dynamic);
-      expect(opening('bangumi'), SpaceTabKind.bangumi);
-      expect(opening('comic'), SpaceTabKind.contribute);
-      expect(opening(null), SpaceTabKind.contribute);
-    });
+        expect(opening('video'), SpaceTabKind.contribute);
+        expect(opening('contribute'), SpaceTabKind.contribute);
+        expect(opening('archive'), SpaceTabKind.contribute);
+        expect(opening('home'), SpaceTabKind.home);
+        expect(opening('dynamic'), SpaceTabKind.dynamic);
+        expect(opening('bangumi'), SpaceTabKind.bangumi);
+        expect(opening('comic'), SpaceTabKind.contribute);
+        expect(opening(null), SpaceTabKind.contribute);
+      },
+    );
   });
 
   test("投稿's chips: 视频, 图文 from opus or article, 合集 and 系列 with their ids, the rest as other", () async {

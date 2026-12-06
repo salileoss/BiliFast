@@ -64,7 +64,10 @@ void main() {
     expect(centreOf(tester, 'pad-end-share').dx, closeTo(1121, 1));
     expect(centreOf(tester, 'pad-end-like').dx, closeTo(841, 1));
     expect(centreOf(tester, 'pad-end-replay').dx, closeTo(726, 1));
-    expect(tester.getTopLeft(find.byKey(const ValueKey('pad-end-follow'))), within(distance: 1, from: const Offset(98.2, 112.2)));
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('pad-end-follow'))),
+      within(distance: 1, from: const Offset(98.2, 112.2)),
+    );
     // The duration keeps its leading zero, as 16's covers do.
     expect(find.text('04:15'), findsWidgets);
   });

@@ -56,7 +56,10 @@ void main() {
       MaterialApp(
         theme: appTheme(),
         builder: (context, child) => RepaintBoundary(key: const ValueKey('screen'), child: child!),
-        home: ColoredBox(color: BiliColors.videoBackground, child: LandscapeChrome(ui: playerUi)),
+        home: ColoredBox(
+          color: BiliColors.videoBackground,
+          child: LandscapeChrome(ui: playerUi),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -160,8 +163,14 @@ final class _Shot {
   /// The white screen's pixel bounds around [centre], edges inclusive.
   Rect screen(Offset centre) {
     final cx = centre.dx.round(), cy = centre.dy.round();
-    final xs = [for (var x = cx - 30; x <= cx + 30; x++) if (_white(x, cy + 10)) x];
-    final ys = [for (var y = cy - 30; y <= cy + 30; y++) if (_white(xs.first + 3, y)) y];
+    final xs = [
+      for (var x = cx - 30; x <= cx + 30; x++)
+        if (_white(x, cy + 10)) x,
+    ];
+    final ys = [
+      for (var y = cy - 30; y <= cy + 30; y++)
+        if (_white(xs.first + 3, y)) y,
+    ];
     return Rect.fromLTRB(xs.first.toDouble(), ys.first.toDouble(), xs.last.toDouble(), ys.last.toDouble());
   }
 

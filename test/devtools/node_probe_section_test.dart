@@ -166,7 +166,9 @@ void main() {
       );
     }
 
-    testWidgets('a run: every node in turn, the groups\' medians, the fastest node and 设置\'s choice to make', (tester) async {
+    testWidgets('a run: every node in turn, the groups\' medians, the fastest node and 设置\'s choice to make', (
+      tester,
+    ) async {
       await show(tester);
       expect(find.text('同一段视频（前 4 MB）依次向每个节点要一遍'), findsOneWidget);
       expect(find.byKey(const ValueKey('node-probe-start')), findsOneWidget);
@@ -209,13 +211,18 @@ void main() {
         ...NodeCatalog.mainland.take(7),
         ...NodeCatalog.overseas,
       ]);
-      expect(lines.expand((line) => line.f.values).whereType<LogString>().any((value) => value.value.contains('upsig')),
-          isFalse);
+      expect(
+        lines.expand((line) => line.f.values).whereType<LogString>().any((value) => value.value.contains('upsig')),
+        isFalse,
+      );
     });
 
     testWidgets('the faster group already chosen says so; no group answering gives no advice', (tester) async {
       PlayerPrefs.shared.node = NodeChoice.overseas;
-      await show(tester, nodes: {for (final name in script.keys) name: script[name]!.hang ? const _Node(mbps: 0.2) : script[name]!});
+      await show(
+        tester,
+        nodes: {for (final name in script.keys) name: script[name]!.hang ? const _Node(mbps: 0.2) : script[name]!},
+      );
       await tester.tap(find.byKey(const ValueKey('node-probe-start')));
       await tester.pump();
       await tester.pump();
@@ -252,12 +259,18 @@ void main() {
     });
 
     testWidgets('the last run is still there when the card comes back, for the same services only', (tester) async {
-      await show(tester, nodes: {for (final name in script.keys) name: script[name]!.hang ? const _Node(mbps: 0.2) : script[name]!});
+      await show(
+        tester,
+        nodes: {for (final name in script.keys) name: script[name]!.hang ? const _Node(mbps: 0.2) : script[name]!},
+      );
       await tester.tap(find.byKey(const ValueKey('node-probe-start')));
       await tester.pump();
       await tester.pump();
       expect(_text(tester, 'node-probe-status'), '测完 12 个节点');
-      final backend = NodeProbeBackend(load: (_) async => _source, probe: () => NodeProbe(transport: transport));
+      final backend = NodeProbeBackend(
+        load: (_) async => _source,
+        probe: () => NodeProbe(transport: transport),
+      );
 
       await tester.pumpWidget(const SizedBox());
       await pumpCard(tester, backend);
@@ -310,25 +323,29 @@ void main() {
       }
 
       await show(tester);
-      await run(NodeProbeBackend(
-        load: (_) async => const NodeProbeSource(
-          bvid: 'BV1',
-          title: '视频',
-          fromRecents: true,
-          quality: 80,
-          codec: 'avc',
-          primary: 'http://example.com/v.m4s',
-          backups: [],
+      await run(
+        NodeProbeBackend(
+          load: (_) async => const NodeProbeSource(
+            bvid: 'BV1',
+            title: '视频',
+            fromRecents: true,
+            quality: 80,
+            codec: 'avc',
+            primary: 'http://example.com/v.m4s',
+            backups: [],
+          ),
+          probe: () => NodeProbe(transport: transport),
         ),
-        probe: () => NodeProbe(transport: transport),
-      ));
+      );
       expect(_text(tester, 'node-probe-status'), '这个视频没有可测的地址');
       expect(transport.closed, isTrue);
 
-      await run(NodeProbeBackend(
-        load: (_) async => throw const BiliError.api(code: -404, message: '啥都木有'),
-        probe: () => NodeProbe(transport: transport),
-      ));
+      await run(
+        NodeProbeBackend(
+          load: (_) async => throw const BiliError.api(code: -404, message: '啥都木有'),
+          probe: () => NodeProbe(transport: transport),
+        ),
+      );
       expect(_text(tester, 'node-probe-status'), '视频不存在或已被删除');
       expect(transport.asked, isEmpty);
     });
@@ -353,7 +370,9 @@ void main() {
       return (services, http);
     }
 
-    testWidgets('the newest of 最近打开: one playurl call for its part at 1080P, and the AVC stream of what came', (tester) async {
+    testWidgets('the newest of 最近打开: one playurl call for its part at 1080P, and the AVC stream of what came', (
+      tester,
+    ) async {
       final (services, http) = await servicesWith(
         recent: const RecentVideo(bvid: 'BV1xx411c7mD', cid: 42, title: '最近看的', part: '', page: 1, pageCount: 1),
       );
@@ -361,8 +380,10 @@ void main() {
       expect(http.to(Canned.viewPath), isEmpty);
       final asked = http.to(Canned.playUrlPath).single.url.queryParameters;
       expect((asked['bvid'], asked['cid'], asked['qn']), ('BV1xx411c7mD', '42', '80'));
-      expect((source.bvid, source.title, source.fromRecents, source.quality, source.codec),
-          ('BV1xx411c7mD', '最近看的', true, 120, 'avc'));
+      expect(
+        (source.bvid, source.title, source.fromRecents, source.quality, source.codec),
+        ('BV1xx411c7mD', '最近看的', true, 120, 'avc'),
+      );
       expect(source.primary, contains('/v/120-avc.m4s'));
       expect(source.backups, isEmpty);
     });

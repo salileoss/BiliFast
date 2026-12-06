@@ -47,6 +47,7 @@ FavVideo favVideo(
   int play = 8040,
   int danmaku = 0,
   String cover = '',
+  bool invalid = false,
 }) => FavVideo(
   aid: 7000 + i,
   bvid: bvidOf(7000 + i),
@@ -58,6 +59,7 @@ FavVideo favVideo(
   play: play,
   danmaku: danmaku,
   favTime: 1760000000 - i,
+  invalid: invalid,
 );
 
 FavFolder favFolder(int id, String title, {int count = 0, bool private = false, bool isDefault = false}) =>

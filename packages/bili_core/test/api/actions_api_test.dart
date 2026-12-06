@@ -27,7 +27,7 @@ void main() {
     const path = '/x/web-interface/archive/relation';
     http.routes[path] = (
       200,
-      '{"code":0,"message":"0","ttl":1,"data":{"attention":true,"favorite":false,"season_fav":false,"like":true,"dislike":false,"coin":2}}'
+      '{"code":0,"message":"0","ttl":1,"data":{"attention":true,"favorite":false,"season_fav":false,"like":true,"dislike":false,"coin":2}}',
     );
     final relation = await client.relation(aid: aid, bvid: bvid);
     expect(relation, const VideoRelation(like: true, dislike: false, favorite: false, attention: true, coins: 2));
@@ -53,29 +53,35 @@ void main() {
     http.routes[path] = (
       200,
       r'''
-{"code":0,"message":"0","ttl":1,"data":{"card":{"mid":"4242","name":"UP主","face":"https://i0.hdslb.com/bfs/face/face-0001.jpg","fans":1,"attention":9,"vip":{"type":2,"status":1,"label":{"text":"年度大会员"}}},"following":true,"archive_count":321,"article_count":0,"follower":123456,"like_num":99}}'''
+{"code":0,"message":"0","ttl":1,"data":{"card":{"mid":"4242","name":"UP主","face":"https://i0.hdslb.com/bfs/face/face-0001.jpg","fans":1,"attention":9,"vip":{"type":2,"status":1,"label":{"text":"年度大会员"}}},"following":true,"archive_count":321,"article_count":0,"follower":123456,"like_num":99}}''',
     );
     final card = await client.uploaderCard(mid: 4242);
     expect(
-        card,
-        const UploaderCard(
-            mid: 4242,
-            name: 'UP主',
-            face: 'https://i0.hdslb.com/bfs/face/face-0001.jpg',
-            fans: 123456,
-            videos: 321,
-            isVip: true,
-            following: true));
+      card,
+      const UploaderCard(
+        mid: 4242,
+        name: 'UP主',
+        face: 'https://i0.hdslb.com/bfs/face/face-0001.jpg',
+        fans: 123456,
+        videos: 321,
+        isVip: true,
+        following: true,
+      ),
+    );
     final request = sent(path);
     expect(request.method, 'GET');
     expect(http.query(request), {'mid': '4242', 'photo': 'false'});
   });
 
   test('uploader card reads the verification kind', () async {
-    for (final (type, kind) in [('0', OfficialKind.person), ('1', OfficialKind.organisation), ('-1', OfficialKind.none)]) {
+    for (final (type, kind) in [
+      ('0', OfficialKind.person),
+      ('1', OfficialKind.organisation),
+      ('-1', OfficialKind.none),
+    ]) {
       http.routes['/x/web-interface/card'] = (
         200,
-        '{"code":0,"data":{"card":{"mid":7,"name":"n","face":"f","Official":{"role":0,"title":"","desc":"","type":$type}}}}'
+        '{"code":0,"data":{"card":{"mid":7,"name":"n","face":"f","Official":{"role":0,"title":"","desc":"","type":$type}}}}',
       );
       expect((await client.uploaderCard(mid: 7)).official, kind);
     }
@@ -84,7 +90,7 @@ void main() {
   test('uploader card without vip or following reads as false', () async {
     http.routes['/x/web-interface/card'] = (
       200,
-      '{"code":0,"data":{"card":{"mid":7,"name":"普通UP","face":"f","vip":{"type":0,"status":0}},"archive_count":0,"follower":0}}'
+      '{"code":0,"data":{"card":{"mid":7,"name":"普通UP","face":"f","vip":{"type":0,"status":0}},"archive_count":0,"follower":0}}',
     );
     final card = await client.uploaderCard(mid: 7);
     expect(card.mid, 7);
@@ -117,22 +123,27 @@ void main() {
 
   test('triple sends the web form and decodes', () async {
     const path = '/x/web-interface/archive/like/triple';
-    http.routes[path] =
-        (200, '{"code":0,"message":"0","ttl":1,"data":{"like":true,"coin":true,"fav":true,"multiply":2,"prompt":false}}');
+    http.routes[path] = (
+      200,
+      '{"code":0,"message":"0","ttl":1,"data":{"like":true,"coin":true,"fav":true,"multiply":2,"prompt":false}}',
+    );
     final result = await client.triple(aid: aid, bvid: bvid);
     expect(result, const TripleResult(like: true, coin: true, favorite: true, multiply: 2));
     final request = sent(path);
     expect(request.method, 'POST');
     expect(
-        http.bodyText(request),
-        'aid=80433022&csrf=TOKEN&eab_x=2&ga=1&ramval=0&source=web_normal&spmid=333.788.0.0'
-        '&statistics=%7B%22appId%22%3A100%2C%22platform%22%3A5%7D');
+      http.bodyText(request),
+      'aid=80433022&csrf=TOKEN&eab_x=2&ga=1&ramval=0&source=web_normal&spmid=333.788.0.0'
+      '&statistics=%7B%22appId%22%3A100%2C%22platform%22%3A5%7D',
+    );
     expect(request.headers['Referer'], videoReferer);
   });
 
   test('a partly done triple keeps each flag', () async {
-    http.routes['/x/web-interface/archive/like/triple'] =
-        (200, '{"code":0,"data":{"like":true,"coin":false,"fav":true,"multiply":0}}');
+    http.routes['/x/web-interface/archive/like/triple'] = (
+      200,
+      '{"code":0,"data":{"like":true,"coin":false,"fav":true,"multiply":0}}',
+    );
     final result = await client.triple(aid: aid, bvid: bvid);
     expect(result, const TripleResult(like: true, coin: false, favorite: true, multiply: 0));
   });
@@ -156,8 +167,10 @@ void main() {
 
   test('coin error keeps the server message', () async {
     http.routes['/x/web-interface/coin/add'] = (200, '{"code":34005,"message":"超过投币上限啦~","ttl":1}');
-    await expectLater(client.coin(aid: aid, bvid: bvid, multiply: 2, alsoLike: false),
-        throwsA(const BiliError.api(code: 34005, message: '超过投币上限啦~')));
+    await expectLater(
+      client.coin(aid: aid, bvid: bvid, multiply: 2, alsoLike: false),
+      throwsA(const BiliError.api(code: 34005, message: '超过投币上限啦~')),
+    );
   });
 
   test('coin balance reads money from the account host', () async {
@@ -185,7 +198,7 @@ void main() {
       r'''
 {"code":0,"message":"0","ttl":1,"data":{"count":2,"list":[
 {"id":1001,"fid":10,"mid":4242,"attr":2,"title":"默认收藏夹","fav_state":1,"media_count":12},
-{"id":1002,"fid":11,"mid":4242,"attr":3,"title":"私密夹","fav_state":0,"media_count":0}],"season":null}}'''
+{"id":1002,"fid":11,"mid":4242,"attr":3,"title":"私密夹","fav_state":0,"media_count":0}],"season":null}}''',
     );
     final folders = await client.favouriteFolders(mid: 4242, aid: aid);
     expect(folders, const [
@@ -205,7 +218,7 @@ void main() {
 {"id":1,"attr":0,"title":"a","fav_state":0,"media_count":1},
 {"id":2,"attr":1,"title":"b","fav_state":1,"media_count":2},
 {"id":3,"attr":2,"title":"c","fav_state":0,"media_count":3},
-{"id":4,"attr":3,"title":"d","fav_state":1,"media_count":4}]}}'''
+{"id":4,"attr":3,"title":"d","fav_state":1,"media_count":4}]}}''',
     );
     final folders = await client.favouriteFolders(mid: 4242, aid: aid);
     expect(folders.map((folder) => folder.isPrivate), [false, true, false, true]);
@@ -217,8 +230,10 @@ void main() {
   test('favourite folders tolerate no list and a broken folder', () async {
     http.routes['/x/v3/fav/folder/created/list-all'] = (200, '{"code":0,"data":{"count":0,"list":null}}');
     expect(await client.favouriteFolders(mid: 1, aid: aid), isEmpty);
-    http.routes['/x/v3/fav/folder/created/list-all'] =
-        (200, '{"code":0,"data":{"list":[{"title":"没有编号"},{"id":5,"title":"好的"}]}}');
+    http.routes['/x/v3/fav/folder/created/list-all'] = (
+      200,
+      '{"code":0,"data":{"list":[{"title":"没有编号"},{"id":5,"title":"好的"}]}}',
+    );
     final folders = await client.favouriteFolders(mid: 1, aid: aid);
     expect(folders.map((folder) => folder.id), [5]);
     expect(folders.first.contains, isFalse);
@@ -230,27 +245,33 @@ void main() {
     await client.updateFavourites(aid: aid, add: [1001, 1003], remove: [1002]);
     final request = sent(path);
     expect(request.method, 'POST');
-    expect(http.bodyText(request),
-        'add_media_ids=1001%2C1003&csrf=TOKEN&del_media_ids=1002&resources=80433022%3A2&rid=80433022&type=2');
+    expect(
+      http.bodyText(request),
+      'add_media_ids=1001%2C1003&csrf=TOKEN&del_media_ids=1002&resources=80433022%3A2&rid=80433022&type=2',
+    );
   });
 
   test('updateFavourites with an empty side sends an empty field', () async {
     const path = '/x/v3/fav/resource/batch-deal';
     http.routes[path] = (200, okEmpty);
     await client.updateFavourites(aid: aid, add: [], remove: [7]);
-    expect(http.bodyText(sent(path)),
-        'add_media_ids=&csrf=TOKEN&del_media_ids=7&resources=80433022%3A2&rid=80433022&type=2');
+    expect(
+      http.bodyText(sent(path)),
+      'add_media_ids=&csrf=TOKEN&del_media_ids=7&resources=80433022%3A2&rid=80433022&type=2',
+    );
   });
 
   test('createFolder sends privacy and returns the new folder', () async {
     const path = '/x/v3/fav/folder/add';
     http.routes[path] = (
       200,
-      '{"code":0,"message":"0","ttl":1,"data":{"id":2001,"fid":20,"mid":4242,"attr":1,"title":"新夹 & 子","media_count":0,"fav_state":0}}'
+      '{"code":0,"message":"0","ttl":1,"data":{"id":2001,"fid":20,"mid":4242,"attr":1,"title":"新夹 & 子","media_count":0,"fav_state":0}}',
     );
     final folder = await client.createFolder(title: '新夹 & 子', isPrivate: true);
-    expect(folder,
-        const FavFolder(id: 2001, title: '新夹 & 子', count: 0, isPrivate: true, contains: false, isDefault: true));
+    expect(
+      folder,
+      const FavFolder(id: 2001, title: '新夹 & 子', count: 0, isPrivate: true, contains: false, isDefault: true),
+    );
     final request = sent(path);
     expect(request.method, 'POST');
     expect(http.bodyText(request), 'csrf=TOKEN&privacy=1&title=%E6%96%B0%E5%A4%B9%20%26%20%E5%AD%90');
@@ -293,10 +314,7 @@ void main() {
 
   test('season fav refusal throws the server message', () async {
     http.routes['/x/v3/fav/season/fav'] = (200, '{"code":11010,"message":"内容不存在"}');
-    await expectLater(
-      client.favSeason(seasonId: 1, on: true),
-      throwsA(isA<BiliError>()),
-    );
+    await expectLater(client.favSeason(seasonId: 1, on: true), throwsA(isA<BiliError>()));
   });
 
   test('unfollow sends act=2', () async {
@@ -315,7 +333,7 @@ void main() {
 {"tag_id":111,"tag_name":"测试标签","music_id":"","tag_type":"old_channel","jump_url":""},
 {"tag_id":222,"tag_name":"测试话题","music_id":"","tag_type":"topic","jump_url":""},
 {"tag_id":333,"tag_name":"发现《测试曲》","music_id":"MA1","tag_type":"bgm","jump_url":""},
-{"tag_id":444,"tag_name":"没有类型"}]}'''
+{"tag_id":444,"tag_name":"没有类型"}]}''',
     );
     final tags = await client.tags(bvid: bvid, cid: 137649199);
     expect(tags, const [
@@ -336,8 +354,10 @@ void main() {
 
   test('writes without a csrf cookie ask for login without sending', () async {
     final anonymous = makeTestClient(http, cookies: {'buvid3': 'b3', 'buvid4': 'b4'});
-    await expectLater(anonymous.like(aid: aid, bvid: bvid, on: true),
-        throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)));
+    await expectLater(
+      anonymous.like(aid: aid, bvid: bvid, on: true),
+      throwsA(isA<BiliError>().having((error) => error.needsLogin, 'needsLogin', isTrue)),
+    );
     expect(http.requests, isEmpty);
   });
 }

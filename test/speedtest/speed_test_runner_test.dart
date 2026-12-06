@@ -24,92 +24,112 @@ void main() {
   });
 
   SpeedTestRunner make({int Function()? seed, int Function()? rss}) => SpeedTestRunner(
-        target: target,
-        hooks: hooks.hooks,
-        logger: Logger(session: 'test')..add(logs),
-        newSeed: seed,
-        rss: rss ?? () => 100 * 1024 * 1024,
-      );
+    target: target,
+    hooks: hooks.hooks,
+    logger: Logger(session: 'test')..add(logs),
+    newSeed: seed,
+    rss: rss ?? () => 100 * 1024 * 1024,
+  );
 
   List<LogEvent> events(String msg) => logs.events.where((event) => event.msg == msg).toList();
 
   Object? field(LogEvent event, String name) => switch (event.f[name]) {
-        LogInt(:final value) => value,
-        LogDouble(:final value) => value,
-        LogString(:final value) => value,
-        LogBool(:final value) => value,
-        null => null,
-      };
+    LogInt(:final value) => value,
+    LogDouble(:final value) => value,
+    LogString(:final value) => value,
+    LogBool(:final value) => value,
+    null => null,
+  };
 
   /// Runs [body] on a fake clock with the target's timeline on it.
   void onFakeClock(void Function(FakeAsync async) body) => fakeAsync((async) {
-        target.now = () => async.elapsed;
-        body(async);
-      });
-
-  test('ABBA: one open as a warm-up, then a cold replay on each pass\'s engine, the same steps each time, all logged', () {
-    onFakeClock((async) {
-      final runner = make();
-      var finished = false;
-      runner.start(links: [video]).then((_) => finished = true);
-      async.elapse(const Duration(minutes: 5));
-      expect(finished, isTrue);
-      expect(runner.running, isFalse);
-      expect(runner.step, '完成');
-
-      expect(hooks.engines, ['A', 'A', 'B', 'B', 'A', 'app'],
-          reason: 'the warm-up open, a fresh engine every pass, then the app\'s own');
-      expect(target.calls.where((call) => call.startsWith('open')), ['open $video']);
-      expect(target.calls.where((call) => call.startsWith('replay')), List.filled(4, 'replay 120'),
-          reason: 'the first pass replays too, so no first frame carries the playurl call');
-      expect(target.playurlCalls, 1);
-      expect(target.calls.take(4), ['muted true', 'awake true', 'useEngine', 'quality 120']);
-      expect(target.calls.reversed.take(5).toList().reversed,
-          ['muted false', 'awake false', 'rate 1.0', 'useEngine', 'quality 120']);
-      expect(target.calls.where((call) => call == 'rate 2.0'), hasLength(4));
-
-      final results = runner.results;
-      expect(results.map((pass) => pass.variant), ['A', 'B', 'B', 'A']);
-      for (final pass in results) {
-        expect(pass.counts, isTrue);
-        expect(pass.firstFrameMs, 800);
-        expect(pass.msOf(StepKind.tap), [300, 300]);
-        expect(pass.msOf(StepKind.hint), [300]);
-        expect(pass.msOf(StepKind.back), [300]);
-        expect(pass.quality, 120);
-        expect(pass.codec, 'HEVC');
-      }
-      final groups = GroupSummary.of(results);
-      expect(groups.map((group) => (group.variant, group.quality, group.cold, group.passes)),
-          [('A', 120, true, 1), ('A', 120, false, 1), ('B', 120, false, 2)]);
-
-      final start = events('speedtest start').single;
-      expect(field(start, 'plan'), 'test-1');
-      expect(field(start, 'source'), 'builtin');
-      expect(field(start, 'passes'), 4);
-      expect(field(start, 'videos'), 1);
-      final passes = events('speedtest pass');
-      expect(passes.map((event) => field(event, 'variant')), ['A', 'B', 'B', 'A']);
-      expect(passes.map((event) => field(event, 'cold')), [true, false, false, false]);
-      expect(field(passes[1], 'connectionsPerHost'), 4);
-      expect(field(passes[1], 'overrides'), '{"peakBandwidth":true}');
-      expect(field(passes[0], 'overrides'), '{}');
-      expect(passes.every((event) => field(event, 'bvid') == video && field(event, 'seed') is int), isTrue);
-      expect(events('speedtest step'), hasLength(4 * 5));
-      expect(events('speedtest step').first.cat, LogCategory.app);
-      final done = events('speedtest pass done');
-      expect(done, hasLength(4));
-      expect(field(done.first, 'firstFrameMs'), 800);
-      expect(field(done.first, 'seekMedianMs'), 300);
-      expect(field(done.first, 'seekP90Ms'), 300);
-      expect(field(done.first, 'seekMaxMs'), 300);
-      expect(field(done.first, 'backMedianMs'), 300);
-      expect(field(done.first, 'rssMaxMB'), 100);
-      expect(field(done.first, 'skipped'), isFalse);
-      expect(field(events('speedtest done').single, 'passes'), 4);
-      expect(field(events('speedtest done').single, 'cancelled'), isFalse);
-    });
+    target.now = () => async.elapsed;
+    body(async);
   });
+
+  test(
+    'ABBA: one open as a warm-up, then a cold replay on each pass\'s engine, the same steps each time, all logged',
+    () {
+      onFakeClock((async) {
+        final runner = make();
+        var finished = false;
+        runner.start(links: [video]).then((_) => finished = true);
+        async.elapse(const Duration(minutes: 5));
+        expect(finished, isTrue);
+        expect(runner.running, isFalse);
+        expect(runner.step, '完成');
+
+        expect(hooks.engines, [
+          'A',
+          'A',
+          'B',
+          'B',
+          'A',
+          'app',
+        ], reason: 'the warm-up open, a fresh engine every pass, then the app\'s own');
+        expect(target.calls.where((call) => call.startsWith('open')), ['open $video']);
+        expect(
+          target.calls.where((call) => call.startsWith('replay')),
+          List.filled(4, 'replay 120'),
+          reason: 'the first pass replays too, so no first frame carries the playurl call',
+        );
+        expect(target.playurlCalls, 1);
+        expect(target.calls.take(4), ['muted true', 'awake true', 'useEngine', 'quality 120']);
+        expect(target.calls.reversed.take(5).toList().reversed, [
+          'muted false',
+          'awake false',
+          'rate 1.0',
+          'useEngine',
+          'quality 120',
+        ]);
+        expect(target.calls.where((call) => call == 'rate 2.0'), hasLength(4));
+
+        final results = runner.results;
+        expect(results.map((pass) => pass.variant), ['A', 'B', 'B', 'A']);
+        for (final pass in results) {
+          expect(pass.counts, isTrue);
+          expect(pass.firstFrameMs, 800);
+          expect(pass.msOf(StepKind.tap), [300, 300]);
+          expect(pass.msOf(StepKind.hint), [300]);
+          expect(pass.msOf(StepKind.back), [300]);
+          expect(pass.quality, 120);
+          expect(pass.codec, 'HEVC');
+        }
+        final groups = GroupSummary.of(results);
+        expect(groups.map((group) => (group.variant, group.quality, group.cold, group.passes)), [
+          ('A', 120, true, 1),
+          ('A', 120, false, 1),
+          ('B', 120, false, 2),
+        ]);
+
+        final start = events('speedtest start').single;
+        expect(field(start, 'plan'), 'test-1');
+        expect(field(start, 'source'), 'builtin');
+        expect(field(start, 'passes'), 4);
+        expect(field(start, 'videos'), 1);
+        final passes = events('speedtest pass');
+        expect(passes.map((event) => field(event, 'variant')), ['A', 'B', 'B', 'A']);
+        expect(passes.map((event) => field(event, 'cold')), [true, false, false, false]);
+        expect(field(passes[1], 'connectionsPerHost'), 4);
+        expect(field(passes[1], 'overrides'), '{"peakBandwidth":true}');
+        expect(field(passes[0], 'overrides'), '{}');
+        expect(passes.every((event) => field(event, 'bvid') == video && field(event, 'seed') is int), isTrue);
+        expect(events('speedtest step'), hasLength(4 * 5));
+        expect(events('speedtest step').first.cat, LogCategory.app);
+        final done = events('speedtest pass done');
+        expect(done, hasLength(4));
+        expect(field(done.first, 'firstFrameMs'), 800);
+        expect(field(done.first, 'seekMedianMs'), 300);
+        expect(field(done.first, 'seekP90Ms'), 300);
+        expect(field(done.first, 'seekMaxMs'), 300);
+        expect(field(done.first, 'backMedianMs'), 300);
+        expect(field(done.first, 'rssMaxMB'), 100);
+        expect(field(done.first, 'skipped'), isFalse);
+        expect(field(events('speedtest done').single, 'passes'), 4);
+        expect(field(events('speedtest done').single, 'cancelled'), isFalse);
+      });
+    },
+  );
 
   test('a direct variant replays its passes in 直连, each video still opens in BTR, and the mode is put back', () {
     onFakeClock((async) {
@@ -126,17 +146,24 @@ void main() {
       runner.start(links: [video, 'BV1xx411c7mD']);
       async.elapse(const Duration(minutes: 10));
 
-      expect(runner.results.map((pass) => (pass.variant, pass.counts)),
-          [('A', true), ('Z', true), ('Z', true), ('A', true)]);
-      expect(target.calls.where((call) => call.startsWith('replay') || call.startsWith('mode') || call.startsWith('open')), [
-        'open $video',
-        'replay 120',
-        'replay 120 direct',
-        'mode btr',
-        'open BV1xx411c7mD',
-        'replay 120 direct',
-        'replay 120',
+      expect(runner.results.map((pass) => (pass.variant, pass.counts)), [
+        ('A', true),
+        ('Z', true),
+        ('Z', true),
+        ('A', true),
       ]);
+      expect(
+        target.calls.where((call) => call.startsWith('replay') || call.startsWith('mode') || call.startsWith('open')),
+        [
+          'open $video',
+          'replay 120',
+          'replay 120 direct',
+          'mode btr',
+          'open BV1xx411c7mD',
+          'replay 120 direct',
+          'replay 120',
+        ],
+      );
       expect(target.mode, PlaybackMode.btr);
       expect(events('speedtest pass').map((event) => field(event, 'mode')), ['btr', 'direct', 'direct', 'btr']);
     });
@@ -158,8 +185,12 @@ void main() {
       runner.start(links: [video]);
       async.elapse(const Duration(minutes: 10));
 
-      expect(runner.results.map((pass) => (pass.variant, pass.counts)),
-          [('H', true), ('G', true), ('A', true), ('Z', true)]);
+      expect(runner.results.map((pass) => (pass.variant, pass.counts)), [
+        ('H', true),
+        ('G', true),
+        ('A', true),
+        ('Z', true),
+      ]);
       expect(hooks.engines, ['H', 'H', 'G', 'A', 'Z', 'app'], reason: 'the warm-up open, then one engine a pass');
       expect(hooks.started.map((engine) => engine.nodeModes), [
         [NodeMode.overseas],
@@ -207,8 +238,11 @@ void main() {
       final runner = make();
       runner.start(links: [video]);
       async.elapse(const Duration(minutes: 5));
-      expect(target.calls.where((call) => call.startsWith('codec') || call.startsWith('open')),
-          ['codec avc', 'open $video', 'codec hevc']);
+      expect(target.calls.where((call) => call.startsWith('codec') || call.startsWith('open')), [
+        'codec avc',
+        'open $video',
+        'codec hevc',
+      ]);
       expect(target.codec, VideoCodec.hevc);
       expect(field(events('speedtest start').single, 'codec'), 'avc');
     });
@@ -326,9 +360,11 @@ void main() {
       expect(runner.results.first.failed, isTrue, reason: 'seen well within the 15 s seek timeout');
       async.elapse(const Duration(minutes: 5));
       expect(runner.results.map((pass) => pass.failed), [true, false]);
-      expect(events('speedtest step').where((event) => field(event, 'pass') == 1).map((event) => field(event, 'kind')),
-          ['first'],
-          reason: 'the failed seek is not logged as a timeout');
+      expect(
+        events('speedtest step').where((event) => field(event, 'pass') == 1).map((event) => field(event, 'kind')),
+        ['first'],
+        reason: 'the failed seek is not logged as a timeout',
+      );
     });
   });
 
@@ -340,8 +376,12 @@ void main() {
       runner.start(links: ['BVbroken', video]);
       async.elapse(const Duration(minutes: 5));
       expect(runner.results.map((pass) => pass.failed), [true, true, false, false]);
-      expect(target.calls.where((call) => call.startsWith('open') || call.startsWith('replay')),
-          ['open BVbroken', 'open $video', 'replay 120', 'replay 120']);
+      expect(target.calls.where((call) => call.startsWith('open') || call.startsWith('replay')), [
+        'open BVbroken',
+        'open $video',
+        'replay 120',
+        'replay 120',
+      ]);
     });
   });
 
@@ -408,7 +448,10 @@ void main() {
   test('a quality the video lacks plays the next one down once per variant; its repeat is skipped', () {
     onFakeClock((async) {
       target.maxQuality = 120;
-      hooks.plan = planWith({'qualities': [127, 120], 'order': 'AB'});
+      hooks.plan = planWith({
+        'qualities': [127, 120],
+        'order': 'AB',
+      });
       final runner = make();
       runner.start(links: [video]);
       async.elapse(const Duration(minutes: 5));
@@ -457,8 +500,13 @@ void main() {
       expect(runner.cancelled, isTrue);
       expect(runner.step, '已停止');
       expect(runner.results, isEmpty);
-      expect(target.calls.reversed.take(5).toList().reversed,
-          ['muted false', 'awake false', 'rate 1.0', 'useEngine', 'quality 120']);
+      expect(target.calls.reversed.take(5).toList().reversed, [
+        'muted false',
+        'awake false',
+        'rate 1.0',
+        'useEngine',
+        'quality 120',
+      ]);
       expect(events('speedtest pass done'), isEmpty);
       final done = events('speedtest done').single;
       expect(field(done, 'cancelled'), isTrue);
@@ -493,7 +541,10 @@ void main() {
 
   test('without links the plan\'s videos are used, then the video that is open', () {
     onFakeClock((async) {
-      hooks.plan = planWith({'order': 'A', 'videos': ['BVfromplan']});
+      hooks.plan = planWith({
+        'order': 'A',
+        'videos': ['BVfromplan'],
+      });
       make().start(links: const []);
       async.elapse(const Duration(minutes: 1));
       expect(target.calls, contains('open BVfromplan'));

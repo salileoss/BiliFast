@@ -25,11 +25,12 @@ class FakeFavouritesApi implements FavouritesApi {
        _covers = {...covers};
 
   /// The PC's `--fake-account` run: the default folder empty, a private one with 45 videos (two pages and the end), a
-  /// public one with 2, and one with exactly 3. Covers are empty so nothing is fetched.
+  /// public one with 2, and one with exactly 3. Covers are empty so nothing is fetched. The private folder's first
+  /// rows open [demoOpens], so a queue started there plays on; the rest are made up, and their pages fail.
   factory FakeFavouritesApi.demo() {
     FavVideo video(int i, {int? duration}) => FavVideo(
-      aid: 9000 + i,
-      bvid: bvidOf(9000 + i),
+      aid: i < demoOpens.length ? demoOpens[i].aid : 9000 + i,
+      bvid: i < demoOpens.length ? demoOpens[i].bvid : bvidOf(9000 + i),
       title: i.isEven ? '演示收藏 第${i + 1}个' : '演示收藏 第${i + 1}个：一个长一点的标题，好看看两行之后怎么截断',
       duration: duration ?? 8 + i * 41,
       ownerMid: 500 + i % 4,
@@ -54,6 +55,16 @@ class FakeFavouritesApi implements FavouritesApi {
       },
     );
   }
+
+  /// Real, public videos, so their pages open on the PC: the node probe's, av170001, 热门's first demo open, and those
+  /// the engine notes and the phone rig use. Titles and counts stay made up.
+  static const demoOpens = [
+    (bvid: 'BV17x411w7KC', aid: 170001),
+    (bvid: 'BV13as367Ebh', aid: 117614407850785),
+    (bvid: 'BV1bXsh6vE1m', aid: 117642509818637),
+    (bvid: 'BV1bmpt6WEom', aid: 117411504195383),
+    (bvid: 'BV1jt421t7XH', aid: 1801290672),
+  ];
 
   final List<FavFolder> _folders;
   final Map<int, List<FavVideo>> _contents;

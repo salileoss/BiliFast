@@ -166,12 +166,12 @@ void main() {
   Rect area(WidgetTester tester) => tester.getRect(find.byType(VideoPlayerArea));
   Rect box(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('page-player')));
   Rect tabRow(WidgetTester tester) => tester.getRect(find.byType(PageTabRow));
-  Color background(WidgetTester tester) =>
-      tester.widget<Scaffold>(find.ancestor(of: find.byType(VideoPlayerArea), matching: find.byType(Scaffold))).backgroundColor!;
+  Color background(WidgetTester tester) => tester
+      .widget<Scaffold>(find.ancestor(of: find.byType(VideoPlayerArea), matching: find.byType(Scaffold)))
+      .backgroundColor!;
   Finder backdrop() => find.byKey(const ValueKey('page-turn-backdrop'));
 
-  Offset centre(WidgetTester tester) =>
-      (tester.view.physicalSize / tester.view.devicePixelRatio).center(Offset.zero);
+  Offset centre(WidgetTester tester) => (tester.view.physicalSize / tester.view.devicePixelRatio).center(Offset.zero);
 
   /// The box about the screen's centre: where it is on the glass, whichever size iOS has handed over.
   Rect onGlass(WidgetTester tester) => box(tester).shift(-centre(tester));
@@ -327,8 +327,9 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('with Reduce Motion nothing grows: the small player until the screen is landscape, then full screen',
-      (tester) async {
+  testWidgets('with Reduce Motion nothing grows: the small player until the screen is landscape, then full screen', (
+    tester,
+  ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await openPage(tester);
@@ -516,9 +517,11 @@ void main() {
     /// Where [rect] on the screen of size [from] is on the glass once the screen is [to] and the page is drawn turned
     /// by [by] about its centre.
     Rect onTurned(Rect rect, {required Size from, required Size to, required double by}) => MatrixUtils.transformRect(
-      Matrix4.translationValues(to.width / 2, to.height / 2, 0)
-          .multiplied(Matrix4.rotationZ(by))
-          .multiplied(Matrix4.translationValues(-from.width / 2, -from.height / 2, 0)),
+      Matrix4.translationValues(
+        to.width / 2,
+        to.height / 2,
+        0,
+      ).multiplied(Matrix4.rotationZ(by)).multiplied(Matrix4.translationValues(-from.width / 2, -from.height / 2, 0)),
       rect,
     );
 
@@ -557,8 +560,16 @@ void main() {
       host.startTurn(pi / 2);
       await tester.pump();
       expect(angle(tester), closeTo(-pi / 2, 1e-9));
-      expectRect(box(tester), onTurned(box0, from: portrait, to: landscape, by: -pi / 2), reason: 'the box');
-      expectRect(tabRow(tester), onTurned(row0, from: portrait, to: landscape, by: -pi / 2), reason: 'the tab row');
+      expectRect(
+        box(tester),
+        onTurned(box0, from: portrait, to: landscape, by: -pi / 2),
+        reason: 'the box',
+      );
+      expectRect(
+        tabRow(tester),
+        onTurned(row0, from: portrait, to: landscape, by: -pi / 2),
+        reason: 'the tab row',
+      );
       expect(tester.getSize(find.byType(PageTabRow)), row0.size, reason: 'the body keeps its upright size');
       expect(backdrop(), findsOneWidget);
       expect(host.drawn, 0, reason: 'not before the frame is on the screen');
@@ -604,9 +615,16 @@ void main() {
       host.startTurn(-pi / 2);
       await tester.pump();
       expect(angle(tester), closeTo(pi / 2, 1e-9));
-      expectRect(box(tester), onTurned(full, from: landscape, to: portrait, by: pi / 2), reason: 'the box');
-      expect(tester.getRect(find.byType(PageTabRow)).intersect(Offset.zero & portrait).isEmpty, isTrue,
-          reason: 'the body is off the glass, beside the full-screen player');
+      expectRect(
+        box(tester),
+        onTurned(full, from: landscape, to: portrait, by: pi / 2),
+        reason: 'the box',
+      );
+      expect(
+        tester.getRect(find.byType(PageTabRow)).intersect(Offset.zero & portrait).isEmpty,
+        isTrue,
+        reason: 'the body is off the glass, beside the full-screen player',
+      );
       expectBodyRides(tester, drawn: true, reason: 'the first frame back');
       await frame(tester);
       expect(host.drawn, 2);
@@ -713,7 +731,9 @@ void main() {
     });
 
     testWidgets('with Reduce Motion the turn jumps, and is still reported drawn', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await openTakenOver(tester);
       await turnToLandscape(tester);
@@ -816,9 +836,17 @@ void main() {
       host.startTurn(pi / 2);
       await tester.pump();
       expect(angle(tester), closeTo(-pi / 2, 1e-9));
-      expectRect(box(tester), onTurned(upright, from: portrait, to: landscape, by: -pi / 2), reason: 'the box');
+      expectRect(
+        box(tester),
+        onTurned(upright, from: portrait, to: landscape, by: -pi / 2),
+        reason: 'the box',
+      );
       expectRect(box(tester), full, reason: 'turned, the upright box covers the whole glass, as 竖屏 did');
-      expectRect(video(tester), onTurned(video0, from: portrait, to: landscape, by: -pi / 2), reason: 'the video');
+      expectRect(
+        video(tester),
+        onTurned(video0, from: portrait, to: landscape, by: -pi / 2),
+        reason: 'the video',
+      );
       expect(find.byType(PageTabRow), findsNothing);
       await frame(tester);
       expect(host.drawn, 1);
@@ -852,8 +880,16 @@ void main() {
       host.startTurn(-pi / 2);
       await tester.pump();
       expect(angle(tester), closeTo(pi / 2, 1e-9));
-      expectRect(box(tester), onTurned(full, from: landscape, to: portrait, by: pi / 2), reason: 'the box');
-      expectRect(video(tester), onTurned(full, from: landscape, to: portrait, by: pi / 2), reason: 'the video');
+      expectRect(
+        box(tester),
+        onTurned(full, from: landscape, to: portrait, by: pi / 2),
+        reason: 'the box',
+      );
+      expectRect(
+        video(tester),
+        onTurned(full, from: landscape, to: portrait, by: pi / 2),
+        reason: 'the video',
+      );
       await tester.pump(RotationTheme.grow);
       await frame(tester);
       expect(angle(tester), 0);
@@ -892,8 +928,9 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('a turn the page did not ask for, whose size a frame was already built at, is reported drawn at once',
-        (tester) async {
+    testWidgets('a turn the page did not ask for, whose size a frame was already built at, is reported drawn at once', (
+      tester,
+    ) async {
       await openTakenOver(tester);
       screen(tester, landscape, landscapeInsets);
       await tester.pump();
@@ -932,9 +969,12 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('with Reduce Motion the chrome stays through a change of presentation: there is no turn to wait for',
-        (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    testWidgets('with Reduce Motion the chrome stays through a change of presentation: there is no turn to wait for', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await openTakenOver(tester);
       ui(tester).chrome.show();
@@ -985,8 +1025,9 @@ void main() {
     });
   });
 
-  testWidgets("竖屏 → 横屏全屏 turned by the system stays 竖屏 until the screen is landscape, then is full screen at once",
-      (tester) async {
+  testWidgets("竖屏 → 横屏全屏 turned by the system stays 竖屏 until the screen is landscape, then is full screen at once", (
+    tester,
+  ) async {
     await openPage(tester);
     orientation.enterVertical();
     await tester.pump();

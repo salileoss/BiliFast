@@ -74,7 +74,11 @@ void main() {
       native.refusal = 'unavailable: BGTaskSchedulerErrorDomain 3';
       final notPermitted = IosOfflineHost();
       await notPermitted.beginContinued(title: '离线缓存', subtitle: '测试视频');
-      expect(notPermitted.continuedProcessing, isFalse, reason: "iOS's not permitted holds for the rest of the run too");
+      expect(
+        notPermitted.continuedProcessing,
+        isFalse,
+        reason: "iOS's not permitted holds for the rest of the run too",
+      );
     });
 
     test('a passing refusal, a taken request and a failed call leave it on', () async {

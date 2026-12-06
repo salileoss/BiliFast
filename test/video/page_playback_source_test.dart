@@ -220,7 +220,11 @@ void main() {
     expect(http.to(webPath), isEmpty);
 
     unawaited(
-      navigator.push(SwipeBackPageRoute<void>(builder: (_) => page(const VideoRoute(bvid: bv, cid: p1, start: 0)))),
+      navigator.push(
+        SwipeBackPageRoute<void>(
+          builder: (_) => page(const VideoRoute(bvid: bv, cid: p1, start: 0)),
+        ),
+      ),
     );
     await frames(tester, 20);
     await plays(tester, players.last, 8);
@@ -251,7 +255,9 @@ void main() {
     final inline = card.handOver()!;
     unawaited(
       navigator.push(
-        SwipeBackPageRoute<void>(builder: (_) => page(VideoRoute(bvid: bv, playback: inline, source: recommended))),
+        SwipeBackPageRoute<void>(
+          builder: (_) => page(VideoRoute(bvid: bv, playback: inline, source: recommended)),
+        ),
       ),
     );
     await frames(tester, 20);
@@ -552,38 +558,41 @@ void main() {
       await frames(tester, 4);
     });
 
-    testWidgets("the next video's details asked ahead save its open the view call, on the entry's part, and its arrival "
-        'says so', (tester) async {
-      await host(tester);
-      final logs = MemorySink();
-      Logger.shared.add(logs);
-      addTearDown(() => Logger.shared.remove(logs));
-      http.routes[relatedPath] = (200, related.replaceFirst('"cid":0', '"cid":$p2'));
-      final playback = started();
-      await frames(tester, 10);
-      final player = players.single;
-      await plays(tester, player, 3);
-      int views() => http.to(Canned.signedViewPath).length + http.to(Canned.viewPath).length;
-      final before = views();
-      serves(otherView);
-      final story = playback.beginStory();
-      await frames(tester, 4);
-      expect(story.next?.bvid, other);
-      expect(views(), before + 1, reason: 'asked once, ahead');
+    testWidgets(
+      "the next video's details asked ahead save its open the view call, on the entry's part, and its arrival "
+      'says so',
+      (tester) async {
+        await host(tester);
+        final logs = MemorySink();
+        Logger.shared.add(logs);
+        addTearDown(() => Logger.shared.remove(logs));
+        http.routes[relatedPath] = (200, related.replaceFirst('"cid":0', '"cid":$p2'));
+        final playback = started();
+        await frames(tester, 10);
+        final player = players.single;
+        await plays(tester, player, 3);
+        int views() => http.to(Canned.signedViewPath).length + http.to(Canned.viewPath).length;
+        final before = views();
+        serves(otherView);
+        final story = playback.beginStory();
+        await frames(tester, 4);
+        expect(story.next?.bvid, other);
+        expect(views(), before + 1, reason: 'asked once, ahead');
 
-      expect(story.moveNext(), isTrue);
-      await frames(tester, 10);
-      expect(views(), before + 1, reason: 'the open asked no view of its own');
-      final controller = playback.controller!;
-      expect(controller.detail?.bvid, other);
-      expect(controller.page?.cid, p2, reason: "the entry's part, not the first");
-      await plays(tester, player, 3);
-      expect(starts().last['aid'], '80433023');
-      final arrival = logs.events.where((event) => event.msg == 'story arrival').single;
-      expect(arrival.f['prefetched']?.toJson(), isTrue);
-      playback.close();
-      await frames(tester, 4);
-    });
+        expect(story.moveNext(), isTrue);
+        await frames(tester, 10);
+        expect(views(), before + 1, reason: 'the open asked no view of its own');
+        final controller = playback.controller!;
+        expect(controller.detail?.bvid, other);
+        expect(controller.page?.cid, p2, reason: "the entry's part, not the first");
+        await plays(tester, player, 3);
+        expect(starts().last['aid'], '80433023');
+        final arrival = logs.events.where((event) => event.msg == 'story arrival').single;
+        expect(arrival.f['prefetched']?.toJson(), isTrue);
+        playback.close();
+        await frames(tester, 4);
+      },
+    );
 
     /// The video playing holds 17 s ahead of its playhead at 3 s.
     Future<void> comfortable(WidgetTester tester, FakePlayer player) async {

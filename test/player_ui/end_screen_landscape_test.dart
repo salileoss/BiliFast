@@ -67,10 +67,13 @@ final class Rig {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: EndScreenLandscape(ui: ui, share: (link) async {
-          shared.add(link);
-          return true;
-        }),
+        home: EndScreenLandscape(
+          ui: ui,
+          share: (link) async {
+            shared.add(link);
+            return true;
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -292,9 +295,7 @@ void main() {
     }
   });
 
-  testWidgets('点赞 likes, 投币 and 收藏 ask for their sheets, 分享 goes through the actions so it is counted', (
-    tester,
-  ) async {
+  testWidgets('点赞 likes, 投币 and 收藏 ask for their sheets, 分享 goes through the actions so it is counted', (tester) async {
     final actions = FakeVideoActions();
     final rig = Rig(details: FakePageDetails(actions: actions))..session.detail = detail;
     await rig.mount(tester);
@@ -348,7 +349,9 @@ void main() {
     expect(border.top.width, 1);
     expect(tester.widget<Text>(find.text('充电')).style!.color, BiliColors.pink);
     expect(tester.widget<Text>(find.text('充电')).style!.fontSize, 14);
-    final fill = tester.widget<AnimatedContainer>(find.descendant(of: follow, matching: find.byType(AnimatedContainer)));
+    final fill = tester.widget<AnimatedContainer>(
+      find.descendant(of: follow, matching: find.byType(AnimatedContainer)),
+    );
     expect((fill.decoration! as BoxDecoration).color, BiliColors.pink);
     expect(tester.widget<Text>(find.text('关注')).style!.color, BiliColors.onPink);
     expect(tester.getCenter(find.text('关注')).dx, closeTo(293.3, 1.5));
@@ -379,7 +382,9 @@ void main() {
     final follow = find.byKey(const ValueKey('end-follow'));
     expect(find.descendant(of: follow, matching: find.text('已关注')), findsOneWidget);
     expect(find.text('关注'), findsNothing);
-    final fill = tester.widget<AnimatedContainer>(find.descendant(of: follow, matching: find.byType(AnimatedContainer)));
+    final fill = tester.widget<AnimatedContainer>(
+      find.descendant(of: follow, matching: find.byType(AnimatedContainer)),
+    );
     expect((fill.decoration! as BoxDecoration).color, LandscapeActionTheme.followedPill);
     expect(tester.widget<Text>(find.text('已关注')).style!.color, LandscapeActionTheme.followed);
     expect(tester.getRect(follow), rectMoreOrLessEquals(const Rect.fromLTRB(242, 93, 330, 123), epsilon: 0.5));
@@ -478,25 +483,27 @@ void main() {
     expect(tester.widget<RemoteImage>(avatar).url, 'https://i0.hdslb.com/bfs/face/up.jpg');
   });
 
-  testWidgets('the actions and the pills press through accessibility too, as VoiceOver and the Windows test driver do',
-      (tester) async {
-    final semantics = tester.ensureSemantics();
-    final actions = FakeVideoActions();
-    final rig = Rig(details: FakePageDetails(actions: actions))..session.detail = detail;
-    await rig.mount(tester);
+  testWidgets(
+    'the actions and the pills press through accessibility too, as VoiceOver and the Windows test driver do',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final actions = FakeVideoActions();
+      final rig = Rig(details: FakePageDetails(actions: actions))..session.detail = detail;
+      await rig.mount(tester);
 
-    for (final label in ['点赞', '投币', '收藏', '分享', '关注']) {
-      tester.semantics.tap(find.semantics.byLabel(label));
-    }
-    expect(actions.calls, ['toggleLike', 'ask coin', 'ask favourites', 'ask share', 'tapFollow']);
-    tester.semantics.tap(find.semantics.byLabel('充电'));
-    await tester.pump();
-    expect(find.text('暂不支持充电'), findsOneWidget);
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    semantics.dispose();
-  });
+      for (final label in ['点赞', '投币', '收藏', '分享', '关注']) {
+        tester.semantics.tap(find.semantics.byLabel(label));
+      }
+      expect(actions.calls, ['toggleLike', 'ask coin', 'ask favourites', 'ask share', 'tapFollow']);
+      tester.semantics.tap(find.semantics.byLabel('充电'));
+      await tester.pump();
+      expect(find.text('暂不支持充电'), findsOneWidget);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      semantics.dispose();
+    },
+  );
 }
 
 final detail = VideoDetail.fromJson({

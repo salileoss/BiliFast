@@ -19,14 +19,20 @@ Map<String, String> fields(HTTPRequest request, FakeHTTP http) {
   final result = <String, String>{};
   for (final pair in http.bodyText(request).split('&')) {
     final equals = pair.indexOf('=');
-    result.putIfAbsent(equals < 0 ? pair : pair.substring(0, equals), () => equals < 0 ? '' : pair.substring(equals + 1));
+    result.putIfAbsent(
+      equals < 0 ? pair : pair.substring(0, equals),
+      () => equals < 0 ? '' : pair.substring(equals + 1),
+    );
   }
   return result;
 }
 
 /// [signer]'s signature over [sent] without its own sign, so a test sees the sign covers what was sent.
 String signedBy(AppSigner signer, Map<String, String> sent) {
-  final unsigned = Map.of(sent)..remove('sign')..remove('appkey')..remove('ts');
+  final unsigned = Map.of(sent)
+    ..remove('sign')
+    ..remove('appkey')
+    ..remove('ts');
   return signer.signed(unsigned, ts: int.parse(sent['ts']!))['sign']!;
 }
 
@@ -65,7 +71,7 @@ void main() {
     final http = FakeHTTP();
     http.routes[authCodePath] = (
       200,
-      '{"code":0,"message":"0","ttl":1,"data":{"url":"https://passport.bilibili.com/h5-app/passport/auth/scan?qrcode_id=QR1","auth_code":"AUTH1"}}'
+      '{"code":0,"message":"0","ttl":1,"data":{"url":"https://passport.bilibili.com/h5-app/passport/auth/scan?qrcode_id=QR1","auth_code":"AUTH1"}}',
     );
     final code = await makeClient(http).tvAuthCode();
     expect(code.url, 'https://passport.bilibili.com/h5-app/passport/auth/scan?qrcode_id=QR1');

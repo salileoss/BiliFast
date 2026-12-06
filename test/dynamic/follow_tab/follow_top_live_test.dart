@@ -165,10 +165,9 @@ void main() {
       ],
     );
     await tester.tap(find.byKey(const ValueKey('follow-live-201')));
-    expect(
-      top.rooms.map((entry) => (entry.roomId, entry.uid, entry.anchorName, entry.anchorFace)),
-      [(30001, 201, '晚星直播', 'https://i0.hdslb.com/bfs/face/fake-201.jpg')],
-    );
+    expect(top.rooms.map((entry) => (entry.roomId, entry.uid, entry.anchorName, entry.anchorFace)), [
+      (30001, 201, '晚星直播', 'https://i0.hdslb.com/bfs/face/fake-201.jpg'),
+    ]);
     expect(top.opened, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('follow-live-202')));

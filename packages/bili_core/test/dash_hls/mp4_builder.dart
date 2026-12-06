@@ -8,7 +8,11 @@ abstract final class MP4Builder {
   /// The raw 64 bits: pass -1 for UInt64.max.
   static List<int> be64(int value) => [for (var i = 0; i < 8; i++) (value >> (56 - 8 * i)) & 0xff];
 
-  static List<int> box(String type, List<int> payload) => [...be32(8 + payload.length), ...ascii.encode(type), ...payload];
+  static List<int> box(String type, List<int> payload) => [
+    ...be32(8 + payload.length),
+    ...ascii.encode(type),
+    ...payload,
+  ];
 
   /// refs: (reference word including the type bit, duration in timescale units)
   static List<int> sidx({
@@ -44,7 +48,10 @@ abstract final class MP4Builder {
     final stsd = box('stsd', [0, 0, 0, 0, ...be32(1), ...entry]);
     final trak = box('trak', [...box('tkhd', zeros(84)), ...box('mdia', box('minf', box('stbl', stsd)))]);
     final moov = box('moov', [...box('mvhd', zeros(100)), ...trak]);
-    return [...box('ftyp', [...ascii.encode('iso6'), ...be32(0)]), ...moov];
+    return [
+      ...box('ftyp', [...ascii.encode('iso6'), ...be32(0)]),
+      ...moov,
+    ];
   }
 
   /// ftyp and a moov whose one track is FLAC in ISO BMFF: an `fLaC` sample entry carrying a `dfLa` STREAMINFO.
@@ -63,7 +70,10 @@ abstract final class MP4Builder {
     final stsd = box('stsd', [0, 0, 0, 0, ...be32(1), ...entry]);
     final trak = box('trak', [...box('tkhd', zeros(84)), ...box('mdia', box('minf', box('stbl', stsd)))]);
     final moov = box('moov', [...box('mvhd', zeros(100)), ...trak]);
-    return [...box('ftyp', [...ascii.encode('iso6'), ...be32(0)]), ...moov];
+    return [
+      ...box('ftyp', [...ascii.encode('iso6'), ...be32(0)]),
+      ...moov,
+    ];
   }
 
   static List<int> zeros(int count) => List<int>.filled(count, 0);

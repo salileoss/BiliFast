@@ -4,6 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/favourites/fake_favourites_api.dart';
 import 'package:bilifast/favourites/favourites_model.dart';
+import 'package:bilifast/video/queue/play_queue.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'favourites_support.dart';
@@ -27,6 +29,37 @@ void main() {
       expect(FavouriteRow.fromFolder(favVideo(2, duration: 11)).length, '00:11');
     });
 
+    test('a folder video that plays is its queue’s item; a 已失效 one is none', () {
+      final row = FavouriteRow.fromFolder(
+        favVideo(1, duration: 3725, play: 21000, danmaku: 3, cover: 'https://c/1.jpg'),
+      );
+      expect(
+        row.queueItem,
+        QueueItem(
+          bvid: bvidOf(7001),
+          title: '测试收藏 1',
+          cover: 'https://c/1.jpg',
+          ownerName: '测试UP主',
+          duration: 3725,
+          views: 21000,
+          danmaku: 3,
+        ),
+      );
+      expect(FavouriteRow.fromFolder(favVideo(2, invalid: true)).queueItem, isNull);
+    });
+
+    test('a row’s route carries a queue only when given one', () {
+      final row = FavouriteRow.fromFolder(favVideo(1, cover: 'https://c/1.jpg'));
+      expect(row.route.queue, isNull);
+      final queue = PlayQueue(kind: QueueKind.folder, title: '收藏夹');
+      final route = row.routeIn(queue);
+      expect(route.queue, same(queue));
+      expect(
+        (route.bvid, route.cid, route.title, route.cover, route.start),
+        (bvidOf(7001), null, '测试收藏 1', 'https://c/1.jpg', null),
+      );
+    });
+
     test('a 视频 item keeps its own words and its progress', () {
       const item = FavTabVideo(
         aid: 80433022,
@@ -44,6 +77,7 @@ void main() {
       expect(row.route.bvid, 'BV1GJ411x7h7');
       expect(row.route.cid, 9);
       expect(row.route.start, isNull, reason: 'the page resumes from Bilibili’s last position, as 历史记录’s rows do');
+      expect(row.queueItem, isNull, reason: '视频 opens no queue');
     });
 
     test('the folder link and the count words', () {
@@ -222,6 +256,106 @@ void main() {
       }
       expect(folder.rows.map((row) => row.aid).toSet(), {for (final video in rows45) video.aid});
       expect(folder.rows, hasLength(45));
+    });
+
+    test('the queue lists the rows that play in the page’s order, and the pages they cover', () async {
+      final api = FakeFavouritesApi(
+        contents: {
+          2: [for (var i = 0; i < 45; i++) favVideo(i, invalid: i == 1 || i == 30)],
+        },
+      );
+      final folder = model(api);
+      expect(folder.loadedPages, 0);
+      await folder.start();
+      expect(folder.loadedPages, 1);
+      expect(
+        [for (final item in folder.queueItems) item.bvid],
+        [
+          for (var i = 0; i < 20; i++)
+            if (i != 1) bvidOf(7000 + i),
+        ],
+      );
+      await folder.loadMore();
+      expect(folder.loadedPages, 2);
+      expect(folder.queueItems, hasLength(38));
+      await folder.loadMore();
+      expect(folder.isEnd, isTrue);
+      expect(folder.queueItems, hasLength(43));
+    });
+
+    test('after a removal the queue’s next page is the one holding the first row not listed', () async {
+      final folder = model(api45());
+      await folder.start();
+      await folder.loadMore();
+      expect(folder.loadedPages, 2);
+      expect(await folder.remove(folder.rows[3]), isNull);
+      expect(folder.loadedPages, 1, reason: 'the 41st row moved up onto page 2');
+    });
+
+    test('the first row that plays waits for the page on its way, and asks on past 已失效 ones', () async {
+      final api = FakeFavouritesApi(
+        contents: {
+          2: [for (var i = 0; i < 45; i++) favVideo(i, invalid: i < 25)],
+        },
+      );
+      final folder = model(api);
+      final hold = api.holds['folderVideos'] = Completer<void>();
+      unawaited(folder.start());
+      final first = folder.firstPlayable();
+      hold.complete();
+      expect((await first)?.aid, 7025);
+      expect(api.calls, ['folderVideos folder=2 page=1 size=20', 'folderVideos folder=2 page=2 size=20']);
+    });
+
+    test('no row that plays: null, after at most one more page', () async {
+      final empty = FakeFavouritesApi(contents: {2: const []});
+      final none = model(empty);
+      await none.start();
+      expect(await none.firstPlayable(), isNull);
+      expect(empty.calls, hasLength(1));
+
+      final gone = FakeFavouritesApi(
+        contents: {
+          2: [for (var i = 0; i < 100; i++) favVideo(i, invalid: true)],
+        },
+      );
+      final folder = model(gone);
+      await folder.start();
+      expect(await folder.firstPlayable(), isNull);
+      expect(gone.calls, hasLength(2), reason: 'the first page, then one more');
+      expect(folder.isEnd, isFalse);
+    });
+
+    test('the page asked on for a row that plays comes a second after the one before, as a queue’s would', () {
+      fakeAsync((async) {
+        final api = FakeFavouritesApi(
+          contents: {
+            2: [for (var i = 0; i < 45; i++) favVideo(i, invalid: i < 25)],
+          },
+        );
+        final folder = model(api);
+        unawaited(folder.start());
+        async.flushMicrotasks();
+        expect(folder.pageCooling, isTrue);
+        FavouriteRow? found;
+        unawaited(folder.firstPlayable().then((row) => found = row));
+        async.flushMicrotasks();
+        expect(api.calls, hasLength(1), reason: 'page 2 waits out page 1’s gap');
+        async.elapse(PlayQueue.pageGap);
+        expect(api.calls, hasLength(2));
+        expect(found?.aid, 7025);
+        async.elapse(PlayQueue.pageGap);
+        expect(folder.pageCooling, isFalse);
+        folder.dispose();
+      });
+    });
+
+    test('logged out, the first row that plays asks nothing', () async {
+      final api = api45();
+      final folder = model(api, loggedIn: false);
+      await folder.start();
+      expect(await folder.firstPlayable(), isNull);
+      expect(api.calls, isEmpty);
     });
 
     test('pages that only repeat listed rows stop paging until 重试', () async {

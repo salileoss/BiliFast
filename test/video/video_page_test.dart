@@ -471,8 +471,7 @@ void main() {
 
   const recent = RecentVideo(bvid: bv, cid: p1, title: '测试视频', part: '第一集', page: 1, pageCount: 2, duration: 712);
 
-  testWidgets('a login Bilibili no longer accepts still records 最近打开\'s progress, with no heartbeats',
-      (tester) async {
+  testWidgets('a login Bilibili no longer accepts still records 最近打开\'s progress, with no heartbeats', (tester) async {
     http = Canned.http(loggedIn: false)..routes[heartbeatPath] = (200, '{"code":0}');
     await host(tester);
     expect(environment.account, isA<LoginExpired>());
@@ -664,11 +663,9 @@ void main() {
         expect((flew!.cover, flew.preset), (true, CoverPreset.player));
         final under = flew.placeholder! as RemoteImage;
         expect(under.preset, cardPreset, reason: "the card's own provider, its preset included");
-        expect(
-          requested,
-          [coverImageUrl(cover, width: 440, height: 248)],
-          reason: "the card's picture is the one it already asked for; the player box's cover at its size, once",
-        );
+        expect(requested, [
+          coverImageUrl(cover, width: 440, height: 248),
+        ], reason: "the card's picture is the one it already asked for; the player box's cover at its size, once");
         await back(tester);
         // The recording client never answers; the downloads give up.
         await tester.pump(ImageDiskCache.downloadTimeout);
@@ -710,8 +707,9 @@ void main() {
   });
 
   group('a card opened during the pop', () {
-    testWidgets('another part: the page reports its own part at its last position, nothing of the newer one',
-        (tester) async {
+    testWidgets('another part: the page reports its own part at its last position, nothing of the newer one', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await frames(tester, 20);
@@ -783,8 +781,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('landscape: the player fills the screen around the notch, the details out of sight (screen 04)',
-        (tester) async {
+    testWidgets('landscape: the player fills the screen around the notch, the details out of sight (screen 04)', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -806,15 +805,19 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('竖屏: the player fills the upright screen, a landscape video above the middle (screen 09)',
-        (tester) async {
+    testWidgets('竖屏: the player fills the upright screen, a landscape video above the middle (screen 09)', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
       await rotate(tester, Presentation.vertical);
       expect(area(tester), const Rect.fromLTWH(0, 0, 440, 956));
       expect(find.byType(VerticalChrome), findsOneWidget);
-      expect(MediaQuery.paddingOf(tester.element(find.byType(VerticalChrome))), const EdgeInsets.only(top: 62, bottom: 34));
+      expect(
+        MediaQuery.paddingOf(tester.element(find.byType(VerticalChrome))),
+        const EdgeInsets.only(top: 62, bottom: 34),
+      );
       // The surface runs to 83% of the screen, so a fitted 16:9 picture centres at 41.5% as on 09.
       final surface = tester.getRect(find.byKey(const ValueKey('fake-video')));
       expect(surface, const Rect.fromLTWH(0, 0, 440, 956 * BiliMetrics.verticalVideoCentre * 2));
@@ -830,8 +833,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the native view is built once and keeps its element through every layout and chrome change',
-        (tester) async {
+    testWidgets('the native view is built once and keeps its element through every layout and chrome change', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -924,8 +928,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('with a panel open, the back arrow and a pop close it first; the next back leaves the page',
-        (tester) async {
+    testWidgets('with a panel open, the back arrow and a pop close it first; the next back leaves the page', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -954,8 +959,9 @@ void main() {
       expect(find.byType(VideoPage), findsNothing);
     });
 
-    testWidgets('in full screen with a panel open, back closes it first; the next back goes to the small player',
-        (tester) async {
+    testWidgets('in full screen with a panel open, back closes it first; the next back goes to the small player', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1048,8 +1054,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('two stacked pages: the latest begin wins and the page below takes the orientation back',
-        (tester) async {
+    testWidgets('two stacked pages: the latest begin wins and the page below takes the orientation back', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await frames(tester, 20);
@@ -1059,8 +1066,11 @@ void main() {
 
       pushVideo(const VideoRoute(bvid: bv, cid: p2, start: 0));
       await opened(tester, page: 1, vertical: true);
-      expect(orientation.log, ['begin page1', 'end page1', 'begin page2 vertical'],
-          reason: 'covered, the page gives the orientation up before the page above has its video');
+      expect(orientation.log, [
+        'begin page1',
+        'end page1',
+        'begin page2 vertical',
+      ], reason: 'covered, the page gives the orientation up before the page above has its video');
       sessions.first
         ..isVertical = true
         ..video = null
@@ -1075,8 +1085,9 @@ void main() {
       expect(orientation.log.last, 'end page1');
     });
 
-    testWidgets('the chrome stops hiding by itself while the next part loads, then hides again once it plays',
-        (tester) async {
+    testWidgets('the chrome stops hiding by itself while the next part loads, then hides again once it plays', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1098,8 +1109,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('in full screen the edge swipe and a pop go back to the small player, not off the page',
-        (tester) async {
+    testWidgets('in full screen the edge swipe and a pop go back to the small player, not off the page', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1114,8 +1126,11 @@ void main() {
       expect(find.byType(VideoPage), findsOneWidget);
       expect(orientation.presentation, Presentation.inline);
       expect(controller.video, isNotNull, reason: 'the page kept the player');
-      expect(tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last).canPop, isFalse,
-          reason: 'still laid out landscape until the screen is upright');
+      expect(
+        tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last).canPop,
+        isFalse,
+        reason: 'still laid out landscape until the screen is upright',
+      );
       screen(tester, portrait, portraitInsets);
       await tester.pump();
       expect(tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last).canPop, isTrue);
@@ -1141,8 +1156,9 @@ void main() {
       expect(controller.video, isNull);
     });
 
-    testWidgets('full screen keeps the status bar and hides the home indicator; inline gives both back',
-        (tester) async {
+    testWidgets('full screen keeps the status bar and hides the home indicator; inline gives both back', (
+      tester,
+    ) async {
       final calls = <MethodCall>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method.startsWith('SystemChrome.setEnabledSystemUI')) calls.add(call);
@@ -1220,8 +1236,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('is inactive while another page covers the page, and active again once shown with its own open',
-        (tester) async {
+    testWidgets('is inactive while another page covers the page, and active again once shown with its own open', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1236,8 +1253,9 @@ void main() {
       expect(session.active, isFalse, reason: 'the page left');
     });
 
-    testWidgets('paused and inactive under a newer video page, then resumes where it was, with no reload',
-        (tester) async {
+    testWidgets('paused and inactive under a newer video page, then resumes where it was, with no reload', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1293,8 +1311,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('a page covered while its video loads comes back playing, and doesn\'t play while covered',
-        (tester) async {
+    testWidgets('a page covered while its video loads comes back playing, and doesn\'t play while covered', (
+      tester,
+    ) async {
       http.gates[Canned.playUrlPath] = Completer<void>();
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
@@ -1321,8 +1340,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the app\'s own session across a part change: P2 plays on the page after P1, then the end screen',
-        (tester) async {
+    testWidgets('the app\'s own session across a part change: P2 plays on the page after P1, then the end screen', (
+      tester,
+    ) async {
       final prefs = PlayerPrefs.shared;
       PlayerPrefs.shared = PlayerPrefs.memory();
       addTearDown(() => PlayerPrefs.shared = prefs);
@@ -1330,7 +1350,10 @@ void main() {
       unawaited(
         nav.currentState!.push(
           SwipeBackPageRoute<void>(
-            builder: (_) => VideoPage(route: const VideoRoute(bvid: bv, cid: p1, start: 0), createDetails: fakeDetails),
+            builder: (_) => VideoPage(
+              route: const VideoRoute(bvid: bv, cid: p1, start: 0),
+              createDetails: fakeDetails,
+            ),
           ),
         ),
       );
@@ -1365,8 +1388,9 @@ void main() {
       expect(controller.video, isNull);
     });
 
-    testWidgets('a menu or dialog over the page leaves it active and owning the orientation; a page on top covers it',
-        (tester) async {
+    testWidgets('a menu or dialog over the page leaves it active and owning the orientation; a page on top covers it', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1408,8 +1432,11 @@ void main() {
       await back(tester);
       expect(session.active, isTrue);
       expect(details.activeSet, isTrue);
-      expect(orientation.log, [...log, 'end page1', 'begin page1'],
-          reason: 'covered it gives the orientation up, and shown again it takes it back');
+      expect(orientation.log, [
+        ...log,
+        'end page1',
+        'begin page1',
+      ], reason: 'covered it gives the orientation up, and shown again it takes it back');
       await back(tester);
     });
 
@@ -1528,33 +1555,35 @@ void main() {
       expect(detailsMade, hasLength(1));
     });
 
-    testWidgets('the row: 评论 shows the reply count, the 弹 toggle switches danmaku, 点我发弹幕 opens the send bar, which back closes first',
-        (tester) async {
-      await host(tester);
-      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
-      await opened(tester);
-      final session = sessions.single
-        ..detail = detail(bv, reply: 12345)
-        ..changed();
-      await tester.pump();
-      expect(find.bySemanticsLabel('评论 1.2万'), findsOneWidget);
+    testWidgets(
+      'the row: 评论 shows the reply count, the 弹 toggle switches danmaku, 点我发弹幕 opens the send bar, which back closes first',
+      (tester) async {
+        await host(tester);
+        pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+        await opened(tester);
+        final session = sessions.single
+          ..detail = detail(bv, reply: 12345)
+          ..changed();
+        await tester.pump();
+        expect(find.bySemanticsLabel('评论 1.2万'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('danmaku-toggle')));
-      await tester.pump();
-      expect(session.calls, contains('setDanmakuOn false'));
-      expect(find.byKey(const ValueKey('danmaku-send')), findsOneWidget);
-      session
-        ..danmakuOn = true
-        ..changed();
-      await frames(tester, 8);
-      await tester.tap(find.byKey(const ValueKey('danmaku-send')));
-      await tester.pump();
-      final overlays = tester.widget<DanmakuOverlays>(find.byType(DanmakuOverlays));
-      expect(overlays.session.sendOpen.value, isTrue);
-      await back(tester);
-      expect(overlays.session.sendOpen.value, isFalse);
-      await back(tester);
-    });
+        await tester.tap(find.byKey(const ValueKey('danmaku-toggle')));
+        await tester.pump();
+        expect(session.calls, contains('setDanmakuOn false'));
+        expect(find.byKey(const ValueKey('danmaku-send')), findsOneWidget);
+        session
+          ..danmakuOn = true
+          ..changed();
+        await frames(tester, 8);
+        await tester.tap(find.byKey(const ValueKey('danmaku-send')));
+        await tester.pump();
+        final overlays = tester.widget<DanmakuOverlays>(find.byType(DanmakuOverlays));
+        expect(overlays.session.sendOpen.value, isTrue);
+        await back(tester);
+        expect(overlays.session.sendOpen.value, isFalse);
+        await back(tester);
+      },
+    );
 
     testWidgets('back closes an open overlay first, then a panel, then full screen, then leaves', (tester) async {
       await host(tester);
@@ -1617,8 +1646,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('简介\'s parts, 选集, timestamps, video ids and 稍后再看 reach the session, the panel and the details',
-        (tester) async {
+    testWidgets('简介\'s parts, 选集, timestamps, video ids and 稍后再看 reach the session, the panel and the details', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -1701,8 +1731,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the danmaku keep below the status bar, and in 竖屏 below the top row down to the video bottom (118)',
-        (tester) async {
+    testWidgets('the danmaku keep below the status bar, and in 竖屏 below the top row down to the video bottom (118)', (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester, vertical: true);
@@ -1779,8 +1810,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('an av id is looked up once however often it is tapped, and a failed lookup is logged and toasted',
-        (tester) async {
+    testWidgets('an av id is looked up once however often it is tapped, and a failed lookup is logged and toasted', (
+      tester,
+    ) async {
       final logs = MemorySink();
       Logger.shared.add(logs);
       addTearDown(() => Logger.shared.remove(logs));
@@ -1798,10 +1830,9 @@ void main() {
       lookup.complete();
       await frames(tester, 2);
       expect(find.byType(VideoPage, skipOffstage: false), findsOneWidget);
-      expect(
-        logs.events.where((event) => event.msg == 'open video id failed').map((event) => event.cat),
-        [LogCategory.ui],
-      );
+      expect(logs.events.where((event) => event.msg == 'open video id failed').map((event) => event.cat), [
+        LogCategory.ui,
+      ]);
       expect(find.text('网络连接失败，请检查网络后重试'), findsOneWidget);
       await frames(tester, 70);
 
@@ -1868,8 +1899,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets("leaving, the body's Heroes stand down so a related cover never flies back to a feed card",
-        (tester) async {
+    testWidgets("leaving, the body's Heroes stand down so a related cover never flies back to a feed card", (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -2043,7 +2075,9 @@ void main() {
     double threadTop(WidgetTester tester) => tester.widget<CommentOverlays>(find.byType(CommentOverlays)).threadTop;
 
     double cornerOpacity(WidgetTester tester, String key) => tester
-        .widget<AnimatedOpacity>(find.ancestor(of: find.byKey(ValueKey(key)), matching: find.byType(AnimatedOpacity)).first)
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: find.byKey(ValueKey(key)), matching: find.byType(AnimatedOpacity)).first,
+        )
         .opacity;
 
     void press(WidgetTester tester, String key) {
@@ -2187,7 +2221,9 @@ void main() {
     });
 
     testWidgets('with Reduce Motion 继续播放 goes back to the top at once', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await longPage(tester);
       await pause(tester);
@@ -2364,10 +2400,7 @@ void main() {
       expect(find.text('回复 测试用户202 :'), findsOneWidget);
       await type(tester, '同意');
       await publish(tester);
-      expect(
-        (api.posts.single.message, api.posts.single.root, api.posts.single.parent),
-        ('回复 @测试用户202 :同意', 100, 202),
-      );
+      expect((api.posts.single.message, api.posts.single.root, api.posts.single.parent), ('回复 @测试用户202 :同意', 100, 202));
       expect(model(tester).thread!.replies.first.message, '回复 @测试用户202 :同意');
       expect(find.byType(ThreadView), findsOneWidget, reason: 'the thread stays open');
 
@@ -2643,12 +2676,15 @@ void main() {
     testWidgets('the status bar\'s tap leaves the list under 评论详情 where it is', (tester) async {
       await onComments(tester);
       await openThread(tester);
-      final list = tester
-          .state<ScrollableState>(
-            find.descendant(of: find.byType(CommentsTab), matching: find.byType(Scrollable), skipOffstage: false).first,
-          )
-          .position
-        ..jumpTo(200);
+      final list =
+          tester
+              .state<ScrollableState>(
+                find
+                    .descendant(of: find.byType(CommentsTab), matching: find.byType(Scrollable), skipOffstage: false)
+                    .first,
+              )
+              .position
+            ..jumpTo(200);
       await tester.pump();
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         SystemChannels.statusBar.name,
@@ -3019,8 +3055,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('an account still unknown is asked again before the login page, which shows only for logged out',
-        (tester) async {
+    testWidgets('an account still unknown is asked again before the login page, which shows only for logged out', (
+      tester,
+    ) async {
       await openReal(tester, loggedIn: true, checkAccount: false);
       expect(environment.account, isA<AccountUnknown>());
       await tester.tap(find.byKey(const ValueKey('action-like')));
@@ -3042,8 +3079,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('logged in without the app token, 不喜欢 asks for it on the app\'s navigator, then goes out (88, 89)',
-        (tester) async {
+    testWidgets('logged in without the app token, 不喜欢 asks for it on the app\'s navigator, then goes out (88, 89)', (
+      tester,
+    ) async {
       final auth = _RecordingAppAuth();
       await openReal(tester, loggedIn: true, appAuth: auth);
       await tester.tap(find.byKey(const ValueKey('action-dislike')));
@@ -3203,8 +3241,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('a login after a -101 asks the relation again, and the pressed action is not sent again',
-        (tester) async {
+    testWidgets('a login after a -101 asks the relation again, and the pressed action is not sent again', (
+      tester,
+    ) async {
       await openReal(tester, loggedIn: true);
       expect(relations(), 1);
       api.failures['like'] = const BiliError.api(code: -101, message: '账号未登录');
@@ -3249,8 +3288,7 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the login page closed while it signs in: the login that lands still reaches the page',
-        (tester) async {
+    testWidgets('the login page closed while it signs in: the login that lands still reaches the page', (tester) async {
       http = Canned.http(loggedIn: false)..routes[heartbeatPath] = (200, '{"code":0}');
       await host(tester);
       final logins = await countingLogins(tester);
@@ -3501,8 +3539,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('a wait for data mid-play shows it once past the grace, with the speed; a short blip shows nothing',
-        (tester) async {
+    testWidgets('a wait for data mid-play shows it once past the grace, with the speed; a short blip shows nothing', (
+      tester,
+    ) async {
       await playing(tester);
       player.emit(const StatusChanged(PlayerStatus.buffering));
       await tester.pump(PlayerLoadingTheme.grace - const Duration(milliseconds: 100));
@@ -3744,8 +3783,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('opened before the page knows its 关注, the sheet asks the card and shows an uploader already followed',
-        (tester) async {
+    testWidgets('opened before the page knows its 关注, the sheet asks the card and shows an uploader already followed', (
+      tester,
+    ) async {
       api.uploader = const UploaderCard(mid: 0, name: '', face: '', fans: 0, videos: 0, isVip: false, following: true);
       ActionsModel? actions;
       makeDetails = () => FakePageDetails(
@@ -3780,12 +3820,15 @@ void main() {
         ..related = [for (var i = 0; i < 20; i++) quietCard('BV1r$i')]
         ..changed();
       await frames(tester, 2);
-      final intro = tester
-          .state<ScrollableState>(
-            find.descendant(of: find.byType(IntroTab), matching: find.byType(Scrollable), skipOffstage: false).first,
-          )
-          .position
-        ..jumpTo(200);
+      final intro =
+          tester
+              .state<ScrollableState>(
+                find
+                    .descendant(of: find.byType(IntroTab), matching: find.byType(Scrollable), skipOffstage: false)
+                    .first,
+              )
+              .position
+            ..jumpTo(200);
       await tester.pump();
       final top = tester.getRect(find.byKey(const ValueKey('uploader-sheet'))).top;
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -3856,8 +3899,9 @@ void main() {
       expect(find.byType(VideoPage), findsNothing);
     });
 
-    testWidgets('a card opens its video in the page\'s place; back goes to what the page was opened from',
-        (tester) async {
+    testWidgets('a card opens its video in the page\'s place; back goes to what the page was opened from', (
+      tester,
+    ) async {
       replaceOnOpen();
       await openSheet(tester);
       await tester.tap(find.byType(UploaderVideoCard).first);
@@ -4030,14 +4074,8 @@ void main() {
         final picture = ValueNotifier<Rect?>(null);
         addTearDown(picture.dispose);
         spaceApi = FakeSpaceApi(
-          profileFor: (mid) => SpaceProfile(
-            mid: mid,
-            name: '枫泽雨畔',
-            face: '',
-            fans: 428000,
-            videoCount: 210,
-            likes: 11295000,
-          ),
+          profileFor: (mid) =>
+              SpaceProfile(mid: mid, name: '枫泽雨畔', face: '', fans: 428000, videoCount: 210, likes: 11295000),
           videoList: [
             for (final (i, title) in _sheet181.indexed)
               SpaceVideo(
@@ -4149,30 +4187,32 @@ void main() {
       }
     }
 
-    testWidgets('entering 竖屏 begins the feed from the playing video; leaving it ends the feed, on the video swiped to',
-        (tester) async {
-      await enter(tester);
-      expect(made, hasLength(1));
-      final (:feed, playback: storyPlayback) = made.single;
-      expect(ui(tester).story!.value, same(feed));
-      expect(storyPlayback.story, same(feed));
+    testWidgets(
+      'entering 竖屏 begins the feed from the playing video; leaving it ends the feed, on the video swiped to',
+      (tester) async {
+        await enter(tester);
+        expect(made, hasLength(1));
+        final (:feed, playback: storyPlayback) = made.single;
+        expect(ui(tester).story!.value, same(feed));
+        expect(storyPlayback.story, same(feed));
 
-      await swipeUp(tester);
-      expect(feed.moves, [1]);
-      ui(tester).clean!.value = true;
-      await rotate(tester, Presentation.inline);
-      expect(ui(tester).story!.value, isNull);
-      expect(storyPlayback.story, isNull);
-      expect(feed.disposed, isTrue);
-      expect(ui(tester).clean!.value, isFalse);
-      expect(ui(tester).storyDrag!.moving, isFalse);
-      expect(storyPlayback.bvid, 'BV1next000001', reason: 'the video swiped to stays on the page');
+        await swipeUp(tester);
+        expect(feed.moves, [1]);
+        ui(tester).clean!.value = true;
+        await rotate(tester, Presentation.inline);
+        expect(ui(tester).story!.value, isNull);
+        expect(storyPlayback.story, isNull);
+        expect(feed.disposed, isTrue);
+        expect(ui(tester).clean!.value, isFalse);
+        expect(ui(tester).storyDrag!.moving, isFalse);
+        expect(storyPlayback.bvid, 'BV1next000001', reason: 'the video swiped to stays on the page');
 
-      await rotate(tester, Presentation.vertical);
-      expect(made, hasLength(2), reason: 'a new feed from the video playing now');
-      await rotate(tester, Presentation.inline);
-      await back(tester);
-    });
+        await rotate(tester, Presentation.vertical);
+        expect(made, hasLength(2), reason: 'a new feed from the video playing now');
+        await rotate(tester, Presentation.inline);
+        await back(tester);
+      },
+    );
 
     testWidgets("a wide video's turn to landscape and back keeps its feed", (tester) async {
       await host(tester);
@@ -4202,8 +4242,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('a swipe up opens the next video on the page, turns 清屏 off and holds its still until it plays',
-        (tester) async {
+    testWidgets('a swipe up opens the next video on the page, turns 清屏 off and holds its still until it plays', (
+      tester,
+    ) async {
       // The canned view answers every video as this one, so the next entry is the same video again.
       entries = [storyEntry(bv), storyEntry(bv, cover: cover), storyEntry('BV1third00001')];
       await enter(tester);
@@ -4316,8 +4357,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets("a wide video turned to landscape mid-drag past half moves nothing, and the finger's lift neither",
-        (tester) async {
+    testWidgets("a wide video turned to landscape mid-drag past half moves nothing, and the finger's lift neither", (
+      tester,
+    ) async {
       await host(tester);
       pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
       await opened(tester);
@@ -4339,8 +4381,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('a page torn down under a finger goes quietly: the gesture layer finds its drag already at rest',
-        (tester) async {
+    testWidgets('a page torn down under a finger goes quietly: the gesture layer finds its drag already at rest', (
+      tester,
+    ) async {
       await enter(tester);
       final drag = ui(tester).storyDrag!;
       final gesture = await fingerDrag(tester, from: const Offset(250, 700), by: const Offset(0, -200));
@@ -4550,7 +4593,9 @@ void main() {
 
     testWidgets('under Reduce Motion it jumps both ways', (tester) async {
       await opened43(tester);
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await tester.pump();
       orientation.enterVertical();

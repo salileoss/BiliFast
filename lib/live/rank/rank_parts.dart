@@ -213,7 +213,7 @@ class _RankListState extends State<RankList> {
       onNotification: _scrolled,
       child: CustomScrollView(
         controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           for (final header in widget.header) SliverToBoxAdapter(child: header),
           if (entries.isEmpty)

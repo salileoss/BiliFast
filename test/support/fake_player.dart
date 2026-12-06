@@ -13,6 +13,9 @@ final class FakePlayer implements BiliPlayer {
 
   final calls = <String>[];
   PlayerSource? loaded;
+
+  /// Every load's source, oldest first.
+  final sources = <PlayerSource>[];
   bool disposed = false;
 
   @override
@@ -31,11 +34,41 @@ final class FakePlayer implements BiliPlayer {
   Future<void> load(PlayerSource source) async {
     _record('load ${source.master}');
     loaded = source;
+    sources.add(source);
     emit(const StatusChanged(PlayerStatus.loading));
   }
 
   @override
   Future<void> unload() async => _record('unload');
+
+  /// The last [queue]'s source, second and id; a test emits [HandedOver] or [QueueDropped] for it.
+  ({PlayerSource source, double at, double rate, int id})? queued;
+
+  /// What the next [cancelQueue] answers: true when the queued item had already taken over.
+  bool cancelAdopts = false;
+
+  @override
+  Future<void> queue(PlayerSource source, {required double at, required double rate, required int id}) async {
+    _record('queue ${source.master} at $at');
+    queued = (source: source, at: at, rate: rate, id: id);
+    if (!capabilities.handOver) emit(QueueDropped(id, 'unsupported'));
+  }
+
+  /// When set, the next [cancelQueue] answers only once this completes, with its value, so a test can deliver events
+  /// before the answer.
+  Completer<bool>? cancelAnswer;
+
+  @override
+  Future<bool> cancelQueue() async {
+    _record('cancelQueue');
+    if (cancelAnswer case final answer?) {
+      cancelAnswer = null;
+      return answer.future;
+    }
+    final adopted = cancelAdopts;
+    cancelAdopts = false;
+    return adopted;
+  }
 
   @override
   Future<void> play() async => _record('play');

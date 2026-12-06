@@ -201,11 +201,7 @@ extension BiliClientFeedOfficial on BiliClient {
     final iphone = (token?.identity ?? officialIdentity) == OfficialIdentity.iphone;
     final fields = iphone
         ? _iphoneFeedFields(index: index, pad: pad, firstIdx: firstIdx, cold: cold)
-        : {
-            ...pad ? _officialPadFeedQuery : _officialFeedQuery,
-            'idx': '$index',
-            'pull': index == 0 ? 'true' : 'false',
-          };
+        : {...pad ? _officialPadFeedQuery : _officialFeedQuery, 'idx': '$index', 'pull': index == 0 ? 'true' : 'false'};
     final envelope = await _getEnvelope(
       path,
       query: _officialSigned(fields, token),

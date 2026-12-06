@@ -239,7 +239,9 @@ class _DanmakuOverlaysState extends State<DanmakuOverlays> {
       child: Stack(
         children: [
           if (padFrame != null)
-            Positioned.fill(child: PadSheetDim(player: padFrame.player, child: dim))
+            Positioned.fill(
+              child: PadSheetDim(player: padFrame.player, child: dim),
+            )
           else
             Positioned(left: 0, right: 0, top: inline ? widget.playerBottom : 0, bottom: 0, child: dim),
           Positioned(

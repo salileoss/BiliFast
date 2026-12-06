@@ -337,9 +337,7 @@ class _LivePill extends StatelessWidget {
                 // Each of the gif's frames repaints only its square, not the row around it, and a pill scrolled away
                 // draws none.
                 child: const TickingInSight(
-                  child: RepaintBoundary(
-                    child: PacedGif(_bars, size: Size.square(DynamicFeedTheme.liveBars)),
-                  ),
+                  child: RepaintBoundary(child: PacedGif(_bars, size: Size.square(DynamicFeedTheme.liveBars))),
                 ),
               ),
               Positioned(

@@ -25,10 +25,11 @@ void main() {
     fakeHTTP = FakeHTTP();
     fakeHTTP.routes[navPath] = (200, Fixtures.navLoggedIn);
     client = BiliClient(
-        transport: fakeHTTP,
-        cookies: CookieJar({'bili_jct': 'T', 'SESSDATA': 's', 'buvid3': 'b3', 'buvid4': 'b4'}),
-        now: () => testNow,
-        logger: Logger(session: 'test'));
+      transport: fakeHTTP,
+      cookies: CookieJar({'bili_jct': 'T', 'SESSDATA': 's', 'buvid3': 'b3', 'buvid4': 'b4'}),
+      now: () => testNow,
+      logger: Logger(session: 'test'),
+    );
   });
 
   group('the seek preview', () {
@@ -102,17 +103,19 @@ void main() {
     expect(season.title, '测试合集');
     expect(season.sections.map((section) => section.title), ['正片', '特别篇']);
     expect(
-        season.sections[0].episodes[1],
-        const SeasonEpisode(
-            aid: 80433100,
-            bvid: 'BV1AB411c7mD',
-            cid: 137649300,
-            title: '第二集',
-            cover: 'https://i0.hdslb.com/bfs/archive/ep-0002.jpg',
-            duration: 300,
-            pubdate: 1760000500,
-            views: 2000,
-            danmaku: 20));
+      season.sections[0].episodes[1],
+      const SeasonEpisode(
+        aid: 80433100,
+        bvid: 'BV1AB411c7mD',
+        cid: 137649300,
+        title: '第二集',
+        cover: 'https://i0.hdslb.com/bfs/archive/ep-0002.jpg',
+        duration: 300,
+        pubdate: 1760000500,
+        views: 2000,
+        danmaku: 20,
+      ),
+    );
   });
 
   test('a rotated file swaps the displayed shape', () {
@@ -138,11 +141,17 @@ void main() {
     final broken = Fixtures.viewDetail
         .replaceAll('"staff":[]', '"staff":"none"')
         .replaceAll(
-            '"desc_v2":[{"raw_text":"视频简介 ","type":1,"biz_id":0},{"raw_text":"测试用户","type":2,"biz_id":42}]', '"desc_v2":"oops"')
-        .replaceAll('"honor_reply":{"honor":[{"aid":80433022,"type":4,"desc":"活动","weekly_recommend_num":0}]}',
-            '"honor_reply":{"honor":"none"}');
-    expect(broken.contains('"staff":"none"') && broken.contains('"desc_v2":"oops"') && broken.contains('"honor":"none"'),
-        isTrue);
+          '"desc_v2":[{"raw_text":"视频简介 ","type":1,"biz_id":0},{"raw_text":"测试用户","type":2,"biz_id":42}]',
+          '"desc_v2":"oops"',
+        )
+        .replaceAll(
+          '"honor_reply":{"honor":[{"aid":80433022,"type":4,"desc":"活动","weekly_recommend_num":0}]}',
+          '"honor_reply":{"honor":"none"}',
+        );
+    expect(
+      broken.contains('"staff":"none"') && broken.contains('"desc_v2":"oops"') && broken.contains('"honor":"none"'),
+      isTrue,
+    );
     final detail = decode(broken, VideoDetail.fromJson);
     expect(detail.staff, isEmpty);
     expect(detail.descParts, const [DescPart(text: '视频简介 @测试用户')]);
@@ -153,8 +162,7 @@ void main() {
 
   test('the argue notice is read from argue_info', () {
     String withArgue(String argue) => Fixtures.viewDetail.replaceAll('"staff":[],', '"staff":[],"argue_info":$argue,');
-    final notice = decode(
-        withArgue('{"argue_msg":"个人观点，仅供参考","argue_type":0,"argue_link":""}'), VideoDetail.fromJson);
+    final notice = decode(withArgue('{"argue_msg":"个人观点，仅供参考","argue_type":0,"argue_link":""}'), VideoDetail.fromJson);
     expect(notice.argueMessage, '个人观点，仅供参考');
     expect(notice, isNot(decode(Fixtures.viewDetail, VideoDetail.fromJson)));
   });
@@ -179,7 +187,9 @@ void main() {
 
   test('a description without parts falls back to the plain text', () {
     final plain = Fixtures.viewDetail.replaceAll(
-        '"desc_v2":[{"raw_text":"视频简介 ","type":1,"biz_id":0},{"raw_text":"测试用户","type":2,"biz_id":42}],', '"desc_v2":null,');
+      '"desc_v2":[{"raw_text":"视频简介 ","type":1,"biz_id":0},{"raw_text":"测试用户","type":2,"biz_id":42}],',
+      '"desc_v2":null,',
+    );
     final detail = decode(plain, VideoDetail.fromJson);
     expect(detail.descParts, const [DescPart(text: '视频简介 @测试用户')]);
   });
@@ -229,25 +239,26 @@ void main() {
     final cards = await client.related(bvid: 'BV1GJ411x7h7');
     expect(cards, const [
       VideoCard(
-          aid: 90000001,
-          bvid: 'BV1EF411e9oF',
-          cid: 137650001,
-          title: '相关视频一',
-          cover: 'https://i0.hdslb.com/bfs/archive/rel-0001.jpg',
-          duration: 605,
-          ownerMid: 77,
-          ownerName: '另一个UP',
-          views: 50000,
-          danmaku: 120,
-          likes: 1500,
-          width: 1920,
-          height: 1080,
-          firstFrame: 'https://i0.hdslb.com/bfs/storyff/rel-0001.jpg',
-          ownerFace: 'https://i0.hdslb.com/bfs/face/face-0002.jpg',
-          replies: 9,
-          coins: 7,
-          favourites: 8,
-          shares: 6),
+        aid: 90000001,
+        bvid: 'BV1EF411e9oF',
+        cid: 137650001,
+        title: '相关视频一',
+        cover: 'https://i0.hdslb.com/bfs/archive/rel-0001.jpg',
+        duration: 605,
+        ownerMid: 77,
+        ownerName: '另一个UP',
+        views: 50000,
+        danmaku: 120,
+        likes: 1500,
+        width: 1920,
+        height: 1080,
+        firstFrame: 'https://i0.hdslb.com/bfs/storyff/rel-0001.jpg',
+        ownerFace: 'https://i0.hdslb.com/bfs/face/face-0002.jpg',
+        replies: 9,
+        coins: 7,
+        favourites: 8,
+        shares: 6,
+      ),
     ]);
     expect(fakeHTTP.query(fakeHTTP.requestsTo(relatedPath)[0])['bvid'], 'BV1GJ411x7h7');
   });
@@ -278,8 +289,10 @@ void main() {
 
   test('related still throws on an API error', () async {
     fakeHTTP.routes[relatedPath] = (200, '{"code":-404,"message":"啥都木有","data":null}');
-    await expectLater(client.related(bvid: 'BV1GJ411x7h7'),
-        throwsA(isA<BiliAPIError>().having((error) => error.code, 'code', -404)));
+    await expectLater(
+      client.related(bvid: 'BV1GJ411x7h7'),
+      throwsA(isA<BiliAPIError>().having((error) => error.code, 'code', -404)),
+    );
   });
 
   test('the online count is the display string', () async {

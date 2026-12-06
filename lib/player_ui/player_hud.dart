@@ -50,8 +50,7 @@ class PlayerHud extends StatelessWidget {
         builder: (context, hud, _) => AnimatedSwitcher(
           duration: _appear,
           reverseDuration: _vanish,
-          layoutBuilder: (current, previous) =>
-              Stack(fit: StackFit.expand, children: [...previous, ?current]),
+          layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
           transitionBuilder: (child, animation) {
             final scale = CurvedAnimation(parent: animation, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
             return FadeTransition(
@@ -77,7 +76,10 @@ class PlayerHud extends StatelessWidget {
             SpeedUpHud() => const Align(
               key: _speedKey,
               alignment: Alignment.topCenter,
-              child: Padding(padding: EdgeInsets.only(top: BiliMetrics.hudTop), child: _SpeedUpPill()),
+              child: Padding(
+                padding: EdgeInsets.only(top: BiliMetrics.hudTop),
+                child: _SpeedUpPill(),
+              ),
             ),
             SeekHud(:final target, :final duration) => Center(
               key: const ValueKey('hud-seek'),
@@ -340,7 +342,9 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: BiliMetrics.hudBarHeight,
-      child: CustomPaint(painter: _BarPainter(fraction: fraction, fill: fill)),
+      child: CustomPaint(
+        painter: _BarPainter(fraction: fraction, fill: fill),
+      ),
     );
   }
 }

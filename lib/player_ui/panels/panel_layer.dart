@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -5,8 +6,10 @@ import 'package:flutter/widgets.dart';
 import '../../app/form_factor.dart';
 import '../../device/orientation.dart';
 import '../../offline/download_sheet.dart';
+import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
+import '../../video/page_session.dart' show FastRate;
 import '../player_ui.dart';
 import 'chapters_panel.dart';
 import 'episodes_panel.dart';
@@ -78,13 +81,13 @@ final class PanelFrame {
   /// switch stays in reach down a long list.
   final bool ownScroll;
 
-  static PanelFrame of(PlayerPanel panel, {bool pad = false}) => pad ? _pad(panel) : _phone(panel);
+  /// [queue]: the phone's page plays through a queue, whose 选集 is 298's strip.
+  static PanelFrame of(PlayerPanel panel, {bool pad = false, bool queue = false}) =>
+      pad ? _pad(panel) : _phone(panel, queue: queue);
 
-  static PanelFrame _phone(PlayerPanel panel) => switch (panel) {
-    PlayerPanel.quality || PlayerPanel.codec => PanelFrame(
-      width: BiliMetrics.panelQualityWidth,
-      sheetHeight: BiliMetrics.panelSheetHeight,
-    ),
+  static PanelFrame _phone(PlayerPanel panel, {bool queue = false}) => switch (panel) {
+    PlayerPanel.quality ||
+    PlayerPanel.codec => PanelFrame(width: BiliMetrics.panelQualityWidth, sheetHeight: BiliMetrics.panelSheetHeight),
     PlayerPanel.speed => PanelFrame(
       width: BiliMetrics.panelSpeedWidth,
       sheetHeight: BiliMetrics.panelSpeedSheetHeight,
@@ -96,6 +99,16 @@ final class PanelFrame {
       sheetHeight: DownloadSheetTheme.verticalHeight,
       light: true,
       sheetColor: DownloadSheetTheme.sheet,
+    ),
+    // 298: an opaque strip from the screen's edge, the list scrolling under its header.
+    PlayerPanel.episodes when queue => PanelFrame(
+      width: QueueTheme.panelWidth,
+      sheetHeight: BiliMetrics.panelSheetHeight,
+      light: true,
+      shade: QueueTheme.panelFill,
+      lead: 0,
+      edge: true,
+      ownScroll: true,
     ),
     PlayerPanel.episodes => PanelFrame(
       width: BiliMetrics.panelWidth,
@@ -285,12 +298,13 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     reverseCurve: Curves.easeInCubic,
   );
 
-  /// A grabber drag pulling the sheet down, and the spring back when it lets go short of closing.
+  /// A drag pulling the sheet down, by its grabber or its list from the list's top, and the spring back when it lets
+  /// go short of closing.
   final _drag = ValueNotifier<double>(0);
-  late final AnimationController _dragBack = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-  );
+  late final AnimationController _dragBack = AnimationController(vsync: this, duration: SheetPullTheme.springBack);
+
+  /// The portrait sheet's height as last laid out, for its release rule.
+  double _sheetHeight = 0;
 
   /// What shows: the open panel, or the one sliding out after a close.
   PlayerPanel? _shown;
@@ -303,6 +317,9 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
 
   /// Whether the last build was the iPad's full screen, for comparing frames outside a build.
   bool _padStrip = false;
+
+  /// Likewise whether it was the phone's page playing through a queue.
+  bool _queueStrip = false;
 
   @override
   void initState() {
@@ -318,10 +335,13 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
   /// never as the layer starts: a live room's stand-in session has no part.
   int? _partCid;
 
+  StreamSubscription<String>? _sessionToasts;
+
   void _listen(PlayerUi ui) {
     ui.panels.addListener(_panelChanged);
     ui.presentationChanges.addListener(_presentationChanged);
     ui.session.addListener(_sessionChanged);
+    _sessionToasts = ui.session.toasts.listen(_toast);
     _partCid = null;
   }
 
@@ -329,6 +349,8 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     ui.panels.removeListener(_panelChanged);
     ui.presentationChanges.removeListener(_presentationChanged);
     ui.session.removeListener(_sessionChanged);
+    unawaited(_sessionToasts?.cancel());
+    _sessionToasts = null;
   }
 
   @override
@@ -370,7 +392,15 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     } else if (landscape ? panels.value == PlayerPanel.download : panels.value == PlayerPanel.chapters) {
       panels.close();
     }
+    _readyFastIfShown();
     _rebuild();
+  }
+
+  /// The 倍速 panel, or portrait ⋮'s sheet with its 倍速 strip at the top (landscape's ⋮ has none).
+  void _readyFastIfShown() {
+    final panel = widget.ui.panels.value;
+    final portrait = widget.ui.presentation != Presentation.landscape;
+    if (panel == PlayerPanel.speed || (panel == PlayerPanel.more && portrait)) widget.ui.session.readyFast();
   }
 
   /// 章节 lists one part's chapters: another part (自动连播, 后台连播, 合集's next) closes it, and so does a part that
@@ -397,16 +427,21 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
       });
       return;
     }
+    _readyFastIfShown();
     final previous = _shown;
     final slideIn =
-        previous == null || PanelFrame.of(previous, pad: _padStrip) != PanelFrame.of(next, pad: _padStrip);
+        previous == null ||
+        PanelFrame.of(previous, pad: _padStrip, queue: _queueStrip) !=
+            PanelFrame.of(next, pad: _padStrip, queue: _queueStrip);
     setState(() => _shown = next);
     if (slideIn) {
       _dragBack.stop();
       _drag.value = 0;
       _motion.forward(from: 0);
     } else {
-      // Reopened while sliding out: it turns around where it is.
+      // Reopened while sliding out: it turns around where it is, and a pull it was closed from comes back up.
+      _dragFrom = _drag.value;
+      _dragBack.forward(from: 0);
       _motion.forward();
     }
   }
@@ -429,7 +464,8 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     final landscape = widget.ui.presentation == Presentation.landscape;
     final pad = FormFactor.of(context).isPad;
     _padStrip = pad && landscape;
-    final frame = PanelFrame.of(shown, pad: _padStrip);
+    _queueStrip = !pad && widget.ui.session.queue != null;
+    final frame = PanelFrame.of(shown, pad: _padStrip, queue: _queueStrip);
     final light = frame.light && !landscape;
     return IgnorePointer(
       ignoring: widget.ui.panels.value == null,
@@ -641,7 +677,10 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
 
   /// Over the whole screen; the content draws its own backdrop and takes every touch.
   Widget _full(Widget content) => Positioned.fill(
-    child: FadeTransition(opacity: _slide, child: _body(child: content)),
+    child: FadeTransition(
+      opacity: _slide,
+      child: _body(child: content),
+    ),
   );
 
   /// 倍速: no panel, a column of values on a dark strip at the right edge.
@@ -721,25 +760,33 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     ),
   );
 
+  void _dragBy(double delta) => _drag.value = math.max(0, _drag.value + delta);
+
+  void _dragEnded(double velocity) {
+    if (sheetPullCloses(pulled: _drag.value, height: _sheetHeight, velocity: velocity)) {
+      _close();
+    } else {
+      _dragFrom = _drag.value;
+      _dragBack.forward(from: 0);
+    }
+  }
+
   Widget _grabber({required Widget child}) => GestureDetector(
     key: const ValueKey('panel-grabber'),
     behavior: HitTestBehavior.opaque,
     onVerticalDragStart: (_) => _dragBack.stop(),
-    onVerticalDragUpdate: (details) => _drag.value = math.max(0, _drag.value + details.delta.dy),
-    onVerticalDragEnd: (details) {
-      if (_drag.value > BiliMetrics.panelDismissDrag ||
-          (details.primaryVelocity ?? 0) > BiliMetrics.panelDismissVelocity) {
-        _close();
-      } else {
-        _dragFrom = _drag.value;
-        _dragBack.forward(from: 0);
-      }
-    },
+    onVerticalDragUpdate: (details) => _dragBy(details.delta.dy),
+    onVerticalDragEnd: (details) => _dragEnded(details.primaryVelocity ?? 0),
     child: child,
   );
 
+  /// The sheet's body, whose lists pulled down from their top move the sheet as the grabber does.
+  Widget _pulled(Widget child) =>
+      SheetPull(onStart: _dragBack.stop, onUpdate: _dragBy, onEnd: _dragEnded, child: child);
+
   List<Widget> _sheet(Size size, EdgeInsets insets, PanelFrame frame, Widget content, {required bool pad}) {
     final height = pad ? _padSheetHeight(size, insets, frame.sheetHeight) : size.height * frame.sheetHeight;
+    _sheetHeight = height;
     const reach = BiliMetrics.panelFadeHeight;
     final padFrame = _padFrame(pad: pad);
     final hidden = height + reach + insets.bottom;
@@ -785,16 +832,18 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
                     ),
                     Expanded(
                       // Content scrolling itself needs a bounded box: 章节, here only as it slides out after a turn upright.
-                      child: frame.ownScroll
-                          ? content
-                          : SingleChildScrollView(
-                              padding: EdgeInsets.only(
-                                left: insets.left + BiliMetrics.gutter,
-                                right: insets.right + BiliMetrics.gutter,
-                                bottom: insets.bottom + BiliMetrics.gutter,
+                      child: _pulled(
+                        frame.ownScroll
+                            ? content
+                            : SingleChildScrollView(
+                                padding: EdgeInsets.only(
+                                  left: insets.left + BiliMetrics.gutter,
+                                  right: insets.right + BiliMetrics.gutter,
+                                  bottom: insets.bottom + BiliMetrics.gutter,
+                                ),
+                                child: content,
                               ),
-                              child: content,
-                            ),
+                      ),
                     ),
                   ],
                 ),
@@ -819,6 +868,7 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
         : pad
         ? _padSheetHeight(size, insets, frame.sheetHeight)
         : size.height * frame.sheetHeight;
+    _sheetHeight = height;
     final hidden = height + insets.bottom;
     return [
       if (padFrame != null)
@@ -866,7 +916,7 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-                Expanded(child: content),
+                Expanded(child: _pulled(content)),
               ],
             ),
           ),

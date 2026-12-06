@@ -33,9 +33,7 @@ class FakeFolderApi implements FolderCacheApi {
 
   /// Adds a video of [parts] parts; [listed] is the part count the list gives (0: none given).
   void add(int aid, {int parts = 1, int? listed, bool invalid = false, VideoDetail? detail}) {
-    videos.add(
-      FavVideo(aid: aid, bvid: bvidOf(aid), title: '收藏标题$aid', parts: listed ?? parts, invalid: invalid),
-    );
+    videos.add(FavVideo(aid: aid, bvid: bvidOf(aid), title: '收藏标题$aid', parts: listed ?? parts, invalid: invalid));
     details[aid] = detail ?? videoDetail(aid, parts: parts);
   }
 
@@ -80,20 +78,17 @@ void main() {
     logger = Logger(session: 'test')..add(sink);
   });
 
-  FolderCache make({Duration gap = Duration.zero}) =>
-      FolderCache(
-        api: api,
-        library: library,
-        environment: environment,
-        holds: holds,
-        gap: gap,
-        now: () => now,
-        logger: logger,
-      );
+  FolderCache make({Duration gap = Duration.zero}) => FolderCache(
+    api: api,
+    library: library,
+    environment: environment,
+    holds: holds,
+    gap: gap,
+    now: () => now,
+    logger: logger,
+  );
 
-  List<OfflineRequest> queued() => [
-    for (final batch in library.enqueued) ...batch.parts,
-  ];
+  List<OfflineRequest> queued() => [for (final batch in library.enqueued) ...batch.parts];
 
   OfflineItem cachedPart(int aid, {int parts = 3, int part = 1, OfflineFavFolder? folder}) => OfflineItem(
     request: favouriteParts(videoDetail(aid, parts: parts), folder)[part - 1],
@@ -369,12 +364,7 @@ void main() {
       expect(api.calls, ['list 1'], reason: 'nothing before the gap');
       async.elapse(const Duration(seconds: 30));
       expect(outcome?.stop, FolderCacheStop.finished);
-      expect(api.calls, [
-        'list 1',
-        for (var aid = 1001; aid <= 1020; aid++) 'video $aid',
-        'list 2',
-        'video 1021',
-      ]);
+      expect(api.calls, ['list 1', for (var aid = 1001; aid <= 1020; aid++) 'video $aid', 'list 2', 'video 1021']);
       expect(api.stamps, [for (var second = 0; second < 23; second++) Duration(seconds: second)]);
     });
   });

@@ -22,7 +22,9 @@ void main() {
         onCancel: (arguments) => cancelled = true,
       ),
     );
-    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(channel, null));
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(channel, null),
+    );
 
     final lists = <List<LogServerEndpoint>>[];
     final subscription = const BonjourLogServerDiscovery().browse().listen(lists.add);

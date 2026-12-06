@@ -107,7 +107,10 @@ class _PartStripState extends State<PartStrip> {
                         ),
                         const SizedBox(width: IntroListTheme.collectionChevronGap),
                         Chevron(
-                          size: const Size(IntroListTheme.collectionChevronWidth, IntroListTheme.collectionChevronHeight),
+                          size: const Size(
+                            IntroListTheme.collectionChevronWidth,
+                            IntroListTheme.collectionChevronHeight,
+                          ),
                           stroke: IntroListTheme.chevronStroke,
                           color: BiliColors.secondaryText,
                         ),

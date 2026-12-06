@@ -126,8 +126,11 @@ void main() {
       expect(find.text('开场'), findsNothing);
 
       final rect = rig.rect(tester);
+      // Away from the TV: the jump holds nothing until the finger drags.
       final gesture = await tester.startGesture(rect.centerLeft + const Offset(30, 0));
-      await gesture.moveBy(const Offset(4, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('开场'), findsNothing);
+      await gesture.moveBy(const Offset(20, 0));
       await tester.pumpAndSettle();
       expect(find.text('开场'), findsOneWidget);
       final title = tester.getRect(find.text('开场'));
@@ -148,8 +151,9 @@ void main() {
       final rig = await mountPad(tester, position: 80);
       final rect = rig.rect(tester);
       final gesture = await tester.startGesture(rect.centerRight - const Offset(10, 0));
-      await gesture.moveBy(const Offset(-4, 0));
+      await gesture.moveBy(const Offset(-20, 0));
       await tester.pumpAndSettle();
+      expect(rig.holds, [true]);
       expect(rig.position, greaterThan(70));
       expect(find.byType(Text), findsNothing);
       await gesture.up();
@@ -164,16 +168,13 @@ void main() {
     expect(SeekBar.chapterTitle(const [Chapter(from: 20, to: 40, title: '中段')], 10), isNull);
   });
 
-  testWidgets('a drag moves the position by the distance dragged, wherever the finger lands, and commits it', (
-    tester,
-  ) async {
+  testWidgets('a drag from the TV moves the position by the distance dragged, and commits it', (tester) async {
     final rig = Rig()..position = 50;
     await rig.mount(tester);
-    final rect = rig.rect(tester);
-    final travel = rect.width - BiliMetrics.thumbWidth;
+    final travel = rig.rect(tester).width - BiliMetrics.thumbWidth;
 
-    // Near the start of the bar, far from the thumb at the middle: nothing jumps there.
-    final gesture = await tester.startGesture(rect.centerLeft + const Offset(20, 0));
+    // Off the TV's centre but within its reach: it takes hold where the video is.
+    final gesture = await tester.startGesture(rig.thumb(tester, 50) - const Offset(SeekBar.thumbReach - 1, 0));
     await tester.pump();
     expect(rig.scrubs, isEmpty);
     await gesture.moveBy(Offset(travel / 4, 0));
@@ -181,6 +182,157 @@ void main() {
     await tester.pumpAndSettle();
     expect(rig.scrubs.last, closeTo(75, 0.01));
     expect(rig.commits.single, closeTo(75, 0.01));
+  });
+
+  group('a touch away from the TV (302)', () {
+    testWidgets('jumps it to the finger at touch-down, without the held look, and a tap seeks there as it lifts', (
+      tester,
+    ) async {
+      final rig = Rig()..position = 50;
+      await rig.mount(tester);
+      final finger = await tester.startGesture(rig.thumb(tester, 20));
+      expect(rig.scrubs.single, closeTo(20, 0.01), reason: 'the readout hears of it at once');
+      await tester.pumpAndSettle();
+      expect(rig.holds, isEmpty);
+      expect(rig.commits, isEmpty, reason: 'nothing seeks while the finger is down');
+      expect(
+        rig.painter(tester),
+        paints..rrect(rrect: _capsule(218, BiliMetrics.barHeight), color: BiliColors.chromeTrack),
+      );
+      final box = rig.thumb(tester, 20) - rig.rect(tester).topLeft - const Offset(9, 9);
+      expect(
+        rig.painter(tester),
+        paints
+          ..save()
+          ..translate(x: box.dx, y: box.dy),
+        reason: 'the TV under the finger',
+      );
+      expect(rig.state(tester).eyes, SeekBar.eyesAtRest, reason: 'the eyes stay centred');
+
+      await finger.up();
+      expect(rig.commits.single, closeTo(20, 0.01));
+      expect(rig.cancels, 0);
+      expect(rig.holds, isEmpty);
+      final blinks = <double>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (rig.state(tester).blink case final blink?) blinks.add(blink);
+      }
+      expect(blinks, isNotEmpty, reason: 'the TV blinks once the tap lifts');
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('a drag after the jump moves on from the finger and holds the bar as any drag', (tester) async {
+      final rig = Rig()..position = 50;
+      await rig.mount(tester);
+      final finger = await tester.startGesture(rig.thumb(tester, 20));
+      await finger.moveBy(const Offset(20, 0));
+      expect(rig.holds, [true]);
+      expect(rig.scrubs.last, closeTo(30, 0.01), reason: '20 pt is 10 s from where the finger landed');
+      expect(rig.state(tester).eyes, greaterThan(SeekBar.eyesAtRest), reason: 'the eyes look the way it is dragged');
+      await tester.pumpAndSettle();
+      expect(
+        rig.painter(tester),
+        paints..rrect(rrect: _capsule(218, BiliMetrics.tvBarDragHeight), color: BiliColors.chromeTrack),
+      );
+
+      await finger.up();
+      expect(rig.holds, [true, false]);
+      expect(rig.commits.single, closeTo(30, 0.01));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a touch just past the TV\'s reach jumps; one within it seeks nowhere', (tester) async {
+      final rig = Rig()..position = 50;
+      await rig.mount(tester);
+      final thumb = rig.thumb(tester, 50);
+      await tester.tapAt(thumb + const Offset(SeekBar.thumbReach - 0.5, 0));
+      await tester.tapAt(thumb - const Offset(SeekBar.thumbReach - 0.5, 0));
+      await tester.pumpAndSettle();
+      expect(rig.scrubs, isEmpty);
+      expect(rig.commits, isEmpty);
+      expect(rig.position, 50);
+
+      await tester.tapAt(thumb + const Offset(SeekBar.thumbReach + 0.5, 0));
+      await tester.pumpAndSettle();
+      expect(rig.commits.single, closeTo(50 + (SeekBar.thumbReach + 0.5) / 2, 0.01));
+    });
+
+    testWidgets('the ends of the bar jump to the video\'s start and end', (tester) async {
+      final rig = Rig()..position = 50;
+      await rig.mount(tester);
+      final rect = rig.rect(tester);
+      await tester.tapAt(rect.centerLeft + const Offset(1, 0));
+      await tester.pumpAndSettle();
+      await tester.tapAt(rect.centerRight - const Offset(1, 0));
+      await tester.pumpAndSettle();
+      expect(rig.commits, [0, 100]);
+    });
+
+    testWidgets('taken by a vertical swipe, it gives the jump back as a drag that gave way', (tester) async {
+      final rig = Rig()..position = 50;
+      await rig.mount(tester, vertical: true);
+      final finger = await tester.startGesture(rig.thumb(tester, 20));
+      expect(rig.scrubs.single, closeTo(20, 0.01));
+      for (var i = 0; i < 6; i++) {
+        await finger.moveBy(const Offset(1, 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(rig.cancels, 1);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(rig.commits, isEmpty);
+      expect(rig.holds, isEmpty);
+      expect(rig.cancels, 1);
+      expect(rig.state(tester).blink, isNull);
+    });
+
+    testWidgets('a finger resting after the jump hints there, as a resting drag does', (tester) async {
+      final rests = <double>[];
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 218,
+              child: SeekBar(
+                position: () => 50,
+                duration: () => 100,
+                buffered: () => 0,
+                repaint: ValueNotifier(0),
+                onScrub: (_) {},
+                onCommit: (_) {},
+                onCancel: () {},
+                onRest: rests.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      final finger = await tester.startGesture(tester.getRect(find.byType(SeekBar)).centerLeft + const Offset(49, 0));
+      await tester.pump(SeekBar.restDelay + const Duration(milliseconds: 10));
+      expect(rests.single, closeTo(20, 0.01));
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('nothing jumps before the duration is known', (tester) async {
+      final rig = Rig()..duration = 0;
+      await rig.mount(tester);
+      await tester.tapAt(rig.rect(tester).centerRight - const Offset(10, 0));
+      await tester.pumpAndSettle();
+      expect(rig.scrubs, isEmpty);
+      expect(rig.commits, isEmpty);
+    });
+
+    testWidgets('in 竖屏 the finger maps along the whole bar', (tester) async {
+      final rig = Rig();
+      await rig.mount(tester, style: SeekBarStyle.dot);
+      await tester.tapAt(rig.rect(tester).centerLeft + const Offset(218 * 0.4, 0));
+      await tester.pumpAndSettle();
+      expect(rig.commits.single, closeTo(40, 0.01));
+      expect(rig.holds, isEmpty);
+    });
   });
 
   testWidgets('a drag holds the bar until it lifts; a tap never holds it', (tester) async {
@@ -218,12 +370,10 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a tap on the bar seeks nowhere', (tester) async {
+  testWidgets('a tap on the TV seeks nowhere', (tester) async {
     final rig = Rig()..position = 50;
     await rig.mount(tester);
-    final rect = rig.rect(tester);
-    await tester.tapAt(rect.centerLeft + const Offset(20, 0));
-    await tester.tapAt(rect.centerRight - const Offset(20, 0));
+    await tester.tapAt(rig.thumb(tester, 50));
     await tester.pumpAndSettle();
     expect(rig.scrubs, isEmpty);
     expect(rig.commits, isEmpty);
@@ -261,17 +411,19 @@ void main() {
     await rig.mount(tester, style: SeekBarStyle.dot);
     final rect = rig.rect(tester);
     final travel = rect.width;
+    // Kept just inside the bar's ends, where the dot sits at 0:00 and at the end.
+    Offset dot() => rect.centerLeft + Offset((travel * rig.position / 100).clamp(0.5, travel - 0.5), 0);
 
-    await tester.dragFrom(rect.center, Offset(travel / 4, 0));
+    await tester.dragFrom(dot(), Offset(travel / 4, 0));
     await tester.pumpAndSettle();
     expect(rig.commits.last, closeTo(25, 0.01), reason: 'a quarter of the bar is a quarter of the video');
-    await tester.dragFrom(rect.center, Offset(travel, 0));
+    await tester.dragFrom(dot(), Offset(travel * 3 / 4, 0));
     await tester.pumpAndSettle();
     expect(rig.commits.last, closeTo(100, 0.01));
-    await tester.dragFrom(rect.center, Offset(travel * 2, 0));
+    await tester.dragFrom(dot(), Offset(travel * 2, 0));
     await tester.pumpAndSettle();
     expect(rig.commits.last, 100);
-    await tester.dragFrom(rect.center, Offset(-travel * 3, 0));
+    await tester.dragFrom(dot(), Offset(-travel * 3, 0));
     await tester.pumpAndSettle();
     expect(rig.commits.last, 0);
   });

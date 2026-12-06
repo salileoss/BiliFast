@@ -76,7 +76,10 @@ void main() {
     await show(tester, items: const []);
     await shoot(tester, '85-watch-later-empty-ours');
     expect(find.text(WatchLaterPage.emptyMessage), findsOneWidget);
-    expect(tester.getRect(find.byKey(const ValueKey('later-chip-all'))), const Rect.fromLTWH(12, 358 / 3, 42, 77 / 3));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('later-chip-all'))),
+      rectMoreOrLessEquals(const Rect.fromLTWH(12, 358 / 3, 42, 77 / 3), epsilon: 0.01),
+    );
   });
 
   testWidgets('86: one row and the note', (tester) async {

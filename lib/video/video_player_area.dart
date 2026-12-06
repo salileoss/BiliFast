@@ -220,7 +220,7 @@ class VideoPlayerArea extends StatelessWidget {
                               (:final width, :final height) => Size(width.toDouble(), height.toDouble()),
                               null => null,
                             },
-                            builder: (picture, area) => ClipRect(
+                            builder: (picture, area, shareOf) => ClipRect(
                               // A playing upright box held at 16:9 by the scroll isn't shrunk, but its danmaku still
                               // run the full height.
                               clipBehavior: shrunk || danmakuHeight != null ? Clip.hardEdge : Clip.none,
@@ -243,6 +243,7 @@ class VideoPlayerArea extends StatelessWidget {
                                     mask: ui?.danmaku?.mask,
                                     picture: _Pinned.unscale(picture, area: area, pinned: pin?.value),
                                     mirrored: session.mirrored,
+                                    shareOf: shareOf,
                                   ),
                                 ),
                               ),
@@ -260,12 +261,8 @@ class VideoPlayerArea extends StatelessWidget {
         _inRoom(
           key: const ValueKey('story-neighbours'),
           slid: slid,
-          (key, room, _) => StoryNeighbours(
-            key: key,
-            pager: story,
-            danmakuOn: session?.danmakuOn ?? true,
-            slide: slid ?? room,
-          ),
+          (key, room, _) =>
+              StoryNeighbours(key: key, pager: story, danmakuOn: session?.danmakuOn ?? true, slide: slid ?? room),
         ),
       if (session != null && session.showStats)
         SafeArea(
@@ -282,7 +279,10 @@ class VideoPlayerArea extends StatelessWidget {
       _Pinned(
         key: const ValueKey('video-pinned'),
         size: pin?.value,
-        child: Stack(fit: StackFit.expand, children: _controls(pad: pad, story: story)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: _controls(pad: pad, story: story),
+        ),
       ),
     ];
   }
@@ -290,11 +290,7 @@ class VideoPlayerArea extends StatelessWidget {
   /// [build] with the room above 竖屏's sheet when the page gives one, where nothing slides, and whether the sheet is
   /// moving: followed on its own every frame the sheet moves, so only the video and the held still are built again,
   /// not the controls. [key] goes on whichever is outermost.
-  Widget _inRoom(
-    Widget Function(Key? key, Rect? room, bool settling) build, {
-    required Key key,
-    required Rect? slid,
-  }) {
+  Widget _inRoom(Widget Function(Key? key, Rect? room, bool settling) build, {required Key key, required Rect? slid}) {
     final room = this.room;
     if (room == null) return build(key, null, false);
     return ValueListenableBuilder<Rect?>(
@@ -416,18 +412,14 @@ class VideoPlayerArea extends StatelessWidget {
   // The iPad has no 竖屏 (its full screen takes upright videos too), so only a stray one falls to full screen's.
   Widget _padChrome(PlayerUi ui) => switch (presentation) {
     Presentation.inline => PadInlineControls(key: const ValueKey('chrome-pad-inline'), ui: ui),
-    Presentation.landscape || Presentation.vertical => PadFullScreenChrome(
-      key: const ValueKey('chrome-pad-fullscreen'),
-      ui: ui,
-    ),
+    Presentation.landscape ||
+    Presentation.vertical => PadFullScreenChrome(key: const ValueKey('chrome-pad-fullscreen'), ui: ui),
   };
 
   Widget _padEndScreen(PlayerUi ui) => switch (presentation) {
     Presentation.inline => PadEndInline(key: const ValueKey('end-pad-inline'), ui: ui),
-    Presentation.landscape || Presentation.vertical => PadEndFullScreen(
-      key: const ValueKey('end-pad-fullscreen'),
-      ui: ui,
-    ),
+    Presentation.landscape ||
+    Presentation.vertical => PadEndFullScreen(key: const ValueKey('end-pad-fullscreen'), ui: ui),
   };
 
   Widget _endScreen(PlayerUi ui) => switch (presentation) {
@@ -513,11 +505,15 @@ class _DanmakuArea extends StatelessWidget {
 
   /// The video's shape, null until known.
   final Size? video;
-  final Widget Function(Rect? picture, Size area) builder;
+
+  /// [shareOf] is the layer's [DanmakuLayer.shareOf], set only in 竖屏's band.
+  final Widget Function(Rect? picture, Size area, double? shareOf) builder;
 
   @override
   Widget build(BuildContext context) {
-    final inset = pad ? 0.0 : MediaQuery.paddingOf(context).top;
+    final insets = MediaQuery.paddingOf(context);
+    final inset = pad ? 0.0 : insets.top;
+    final screen = MediaQuery.sizeOf(context).height;
     // One shape in every presentation, so the danmaku keep their state through a turn.
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -525,7 +521,9 @@ class _DanmakuArea extends StatelessWidget {
         final padding = _padding(box, inset);
         final area = Size(math.max(box.width - padding.horizontal, 0), math.max(box.height - padding.vertical, 0));
         final picture = videoPicture(box, fit: fit, video: video)?.shift(-padding.topLeft);
-        return Padding(padding: padding, child: builder(picture, area));
+        // 291: from under the top row to the safe area's bottom, whatever the video's shape.
+        final shareOf = vertical && !pad && !room ? math.max(screen - padding.top - insets.bottom, 0.0) : null;
+        return Padding(padding: padding, child: builder(picture, area, shareOf));
       },
     );
   }
@@ -654,10 +652,8 @@ class _MovingDim extends StatelessWidget {
     final drag = this.drag;
     return ListenableBuilder(
       listenable: drag ?? const AlwaysStoppedAnimation<double>(0),
-      builder: (context, child) => Opacity(
-        opacity: drag?.moving ?? false ? VerticalCleanTheme.movingOpacity : 1,
-        child: child,
-      ),
+      builder: (context, child) =>
+          Opacity(opacity: drag?.moving ?? false ? VerticalCleanTheme.movingOpacity : 1, child: child),
       child: child,
     );
   }
@@ -749,10 +745,7 @@ class _MoveTargets extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: Column(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        _target('上一个视频', pager.movePrevious),
-        _target('下一个视频', pager.moveNext),
-      ],
+      children: [_target('上一个视频', pager.movePrevious), _target('下一个视频', pager.moveNext)],
     ),
   );
 

@@ -137,10 +137,7 @@ void main() {
       find.descendant(of: find.byKey(const ValueKey('video-chrome')), matching: find.byType(VerticalChrome)),
       findsOneWidget,
     );
-    expect(
-      order.indexOf(const ValueKey('video-gestures')),
-      lessThan(order.indexOf(const ValueKey('video-chrome'))),
-    );
+    expect(order.indexOf(const ValueKey('video-gestures')), lessThan(order.indexOf(const ValueKey('video-chrome'))));
     expect(order.indexOf(const ValueKey('video-chrome')), lessThan(order.indexOf(const ValueKey('video-hud'))));
   });
 
@@ -195,8 +192,9 @@ void main() {
     expect(find.byType(PortraitControls, skipOffstage: false), findsOneWidget, reason: 'kept for when it grows');
   });
 
-  testWidgets('the end screen takes the chrome\'s place: the small one inline and in 竖屏, the full one in landscape',
-      (tester) async {
+  testWidgets('the end screen takes the chrome\'s place: the small one inline and in 竖屏, the full one in landscape', (
+    tester,
+  ) async {
     session.ended = true;
     await show(tester, Presentation.inline);
     expect(find.byType(EndScreenPortrait), findsOneWidget);
@@ -222,8 +220,9 @@ void main() {
     final turning = ValueNotifier(false);
     addTearDown(turning.dispose);
     await show(tester, Presentation.inline, turning: turning);
-    bool drawn(Type type) =>
-        tester.widget<Visibility>(find.ancestor(of: find.byType(type), matching: find.byType(Visibility)).first).visible;
+    bool drawn(Type type) => tester
+        .widget<Visibility>(find.ancestor(of: find.byType(type), matching: find.byType(Visibility)).first)
+        .visible;
     bool backTouched() => tester
         .hitTestOnBinding(tester.getCenter(find.byKey(const ValueKey('video-back'))))
         .path
@@ -413,27 +412,29 @@ void main() {
     await same();
   });
 
-  testWidgets('without a session or after a failure the area has its own back arrow; with chrome it is the controls one',
-      (tester) async {
-    await show(tester, Presentation.inline, withUi: false, loading: true);
-    expect(find.byKey(const ValueKey('video-loading')), findsOneWidget);
-    expect(find.byType(PortraitControls), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('video-back')));
-    expect(backs, 1);
+  testWidgets(
+    'without a session or after a failure the area has its own back arrow; with chrome it is the controls one',
+    (tester) async {
+      await show(tester, Presentation.inline, withUi: false, loading: true);
+      expect(find.byKey(const ValueKey('video-loading')), findsOneWidget);
+      expect(find.byType(PortraitControls), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('video-back')));
+      expect(backs, 1);
 
-    await show(tester, Presentation.inline);
-    expect(
-      find.descendant(of: find.byType(PortraitControls), matching: find.byKey(const ValueKey('video-back'))),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('video-back')), findsOneWidget);
+      await show(tester, Presentation.inline);
+      expect(
+        find.descendant(of: find.byType(PortraitControls), matching: find.byKey(const ValueKey('video-back'))),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('video-back')), findsOneWidget);
 
-    await show(tester, Presentation.inline, failure: '播放失败');
-    expect(find.byKey(const ValueKey('video-retry')), findsOneWidget);
-    expect(find.byType(PortraitControls), findsNothing, reason: 'the failure covers the player');
-    await tester.tap(find.byKey(const ValueKey('video-back')));
-    expect(backs, 2);
-  });
+      await show(tester, Presentation.inline, failure: '播放失败');
+      expect(find.byKey(const ValueKey('video-retry')), findsOneWidget);
+      expect(find.byType(PortraitControls), findsNothing, reason: 'the failure covers the player');
+      await tester.tap(find.byKey(const ValueKey('video-back')));
+      expect(backs, 2);
+    },
+  );
 
   testWidgets('the loading TV shows for a load or a wait, over the chrome, centred on the video', (tester) async {
     final waiting = ValueNotifier(false);
@@ -752,22 +753,27 @@ void main() {
     });
 
     List<Key?> order(WidgetTester tester) => tester
-        .widget<Stack>(
-          find.descendant(of: find.byKey(areaKey), matching: find.byType(Stack)).first,
-        )
+        .widget<Stack>(find.descendant(of: find.byKey(areaKey), matching: find.byType(Stack)).first)
         .children
         .map((child) => child.key)
         .toList();
 
-    testWidgets('the picture and its danmaku follow the finger; the neighbours lie between them and the controls',
-        (tester) async {
+    testWidgets('the picture and its danmaku follow the finger; the neighbours lie between them and the controls', (
+      tester,
+    ) async {
       pager.feed = feed;
       await show(tester, Presentation.vertical, storyPager: pager);
       final rest = videoRect(tester);
       final danmaku = tester.getRect(find.byType(DanmakuLayer));
       final layers = order(tester);
-      expect(layers.indexOf(const ValueKey('video-surface')), lessThan(layers.indexOf(const ValueKey('story-neighbours'))));
-      expect(layers.indexOf(const ValueKey('story-neighbours')), lessThan(layers.indexOf(const ValueKey('video-pinned'))));
+      expect(
+        layers.indexOf(const ValueKey('video-surface')),
+        lessThan(layers.indexOf(const ValueKey('story-neighbours'))),
+      );
+      expect(
+        layers.indexOf(const ValueKey('story-neighbours')),
+        lessThan(layers.indexOf(const ValueKey('video-pinned'))),
+      );
 
       drag
         ..start()
@@ -807,8 +813,7 @@ void main() {
       expect(identical(tester.element(find.byKey(const ValueKey('fake-video'))), first), isTrue);
     });
 
-    testWidgets('VoiceOver and the test tool move with 下一个视频 and 上一个视频, settling as a swipe does',
-        (tester) async {
+    testWidgets('VoiceOver and the test tool move with 下一个视频 and 上一个视频, settling as a swipe does', (tester) async {
       final semantics = tester.ensureSemantics();
       pager.feed = feed;
       await show(tester, Presentation.vertical, storyPager: pager);
@@ -829,10 +834,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(feed.moves, [1]);
       expect(drag.moving, isFalse);
-      expect(
-        actions(),
-        {CustomSemanticsAction.getIdentifier(next), CustomSemanticsAction.getIdentifier(previous)},
-      );
+      expect(actions(), {CustomSemanticsAction.getIdentifier(next), CustomSemanticsAction.getIdentifier(previous)});
       perform(previous);
       await tester.pump(const Duration(milliseconds: 17));
       await tester.pump(const Duration(milliseconds: 200));
@@ -843,8 +845,9 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('下一个视频 is offered with no next video known yet, and asks the feed again as a swipe past the end does',
-        (tester) async {
+    testWidgets('下一个视频 is offered with no next video known yet, and asks the feed again as a swipe past the end does', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final alone = _AskingFeed([storyEntry('BV1')]);
       addTearDown(alone.dispose);
@@ -1002,8 +1005,11 @@ void main() {
         ..update(-100);
       await tester.pump();
       expect(dim(), VerticalCleanTheme.movingOpacity);
-      expect(find.ancestor(of: find.byKey(const ValueKey('fake-video')), matching: find.byType(Opacity)), findsNothing,
-          reason: 'the picture stays as it is');
+      expect(
+        find.ancestor(of: find.byKey(const ValueKey('fake-video')), matching: find.byType(Opacity)),
+        findsNothing,
+        reason: 'the picture stays as it is',
+      );
       drag.end(0);
       await tester.pump(const Duration(milliseconds: 17));
       expect(drag.settling, isTrue);

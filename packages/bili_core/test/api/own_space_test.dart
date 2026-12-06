@@ -174,12 +174,10 @@ void main() {
       expect(own.bannerSize, (width: 1080, height: 1618));
       expect(own.bannerCrop!.middle, closeTo(508 / 1618, 1e-9));
       final label = own.bannerLabel!;
-      expect((label.title, label.subtitle, label.icon, label.glyph), (
-        '测试收藏集',
-        'CD.000001',
-        null,
-        SpaceBannerGlyph.collectible,
-      ));
+      expect(
+        (label.title, label.subtitle, label.icon, label.glyph),
+        ('测试收藏集', 'CD.000001', null, SpaceBannerGlyph.collectible),
+      );
       expect(label.subtitleColor, 0xFFCEE2EC);
     });
 
@@ -321,7 +319,10 @@ void main() {
           ],
         };
       final own = ownOf(data);
-      expect(own.coins.items.map((video) => (video.bvid, video.duration)), [('BV17x411w7KC', 3723), ('BV17x411w7KC', 12)]);
+      expect(own.coins.items.map((video) => (video.bvid, video.duration)), [
+        ('BV17x411w7KC', 3723),
+        ('BV17x411w7KC', 12),
+      ]);
       expect(own.coins.dropped, 'not a video: cheese');
       expect(own.likes.items, isEmpty);
       expect(own.likes.dropped, 'missing param');

@@ -4,6 +4,7 @@ import 'package:bili_core/api.dart' show QualityOption;
 import 'package:bili_core/logic.dart' show QualityNames, QualityRules;
 import 'package:flutter/widgets.dart';
 
+import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import '../offline_size.dart';
 import 'sheet_art.dart';
@@ -101,7 +102,8 @@ class _QualityPickerState extends State<QualityPicker> with SingleTickerProvider
                 ],
               ),
             ),
-            if (size != null) Text('约 ${formatBytes(size)}', key: const ValueKey('download-quality-size'), style: _size),
+            if (size != null)
+              Text('约 ${formatBytes(size)}', key: const ValueKey('download-quality-size'), style: _size),
           ],
         ),
       ),
@@ -146,50 +148,54 @@ class _QualityPickerState extends State<QualityPicker> with SingleTickerProvider
                 animation: _slide,
                 builder: (context, child) =>
                     Transform.translate(offset: Offset(0, (1 - _slide.value) * sheet), child: child),
-                child: GestureDetector(
-                  key: const ValueKey('download-quality-sheet'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {},
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: DownloadSheetTheme.sheet,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(BiliMetrics.sheetRadius)),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.only(top: BiliMetrics.sheetGrabberTop),
-                          alignment: Alignment.topCenter,
-                          height: DownloadSheetTheme.pickerCardTop,
-                          child: Container(
-                            width: BiliMetrics.sheetGrabberWidth,
-                            height: BiliMetrics.sheetGrabberHeight,
-                            decoration: BoxDecoration(
-                              color: BiliColors.sheetGrabber,
-                              borderRadius: BorderRadius.circular(BiliMetrics.sheetGrabberHeight / 2),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            primary: false,
-                            padding: EdgeInsets.only(bottom: DownloadSheetTheme.pickerBottom + bottom),
+                child: SheetPullDown(
+                  open: true,
+                  onClose: _close,
+                  child: GestureDetector(
+                    key: const ValueKey('download-quality-sheet'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: DownloadSheetTheme.sheet,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BiliMetrics.sheetRadius)),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.only(top: BiliMetrics.sheetGrabberTop),
+                            alignment: Alignment.topCenter,
+                            height: DownloadSheetTheme.pickerCardTop,
                             child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: DownloadSheetTheme.cardInset),
+                              width: BiliMetrics.sheetGrabberWidth,
+                              height: BiliMetrics.sheetGrabberHeight,
                               decoration: BoxDecoration(
-                                color: DownloadSheetTheme.card,
-                                borderRadius: BorderRadius.circular(DownloadSheetTheme.cardRadius),
-                              ),
-                              child: Column(
-                                children: [
-                                  for (final (index, option) in widget.options.indexed)
-                                    _row(context, option, last: index == widget.options.length - 1),
-                                ],
+                                color: BiliColors.sheetGrabber,
+                                borderRadius: BorderRadius.circular(BiliMetrics.sheetGrabberHeight / 2),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: EdgeInsets.only(bottom: DownloadSheetTheme.pickerBottom + bottom),
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: DownloadSheetTheme.cardInset),
+                                decoration: BoxDecoration(
+                                  color: DownloadSheetTheme.card,
+                                  borderRadius: BorderRadius.circular(DownloadSheetTheme.cardRadius),
+                                ),
+                                child: Column(
+                                  children: [
+                                    for (final (index, option) in widget.options.indexed)
+                                      _row(context, option, last: index == widget.options.length - 1),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

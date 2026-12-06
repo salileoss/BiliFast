@@ -13,6 +13,7 @@ import 'package:bili_core/src/engine/local_source.dart';
 import 'package:test/test.dart';
 
 import '../dash_hls/playback_fixtures.dart';
+import 'support/fake_flat.dart';
 
 const _segments = 4;
 const _segmentBytes = 300 * 1024;
@@ -34,7 +35,16 @@ _Track _mp4(int seed) {
     for (var index = 0; index < _segments; index++) ...[..._u32(_segmentBytes), ..._u32(2000), ..._u32(0x90000000)],
   ];
   final sidx = _box('sidx', [
-    ..._u32(0), ..._u32(1), ..._u32(1000), ..._u32(0), ..._u32(0), 0, 0, 0, _segments, ...references,
+    ..._u32(0),
+    ..._u32(1),
+    ..._u32(1000),
+    ..._u32(0),
+    ..._u32(0),
+    0,
+    0,
+    0,
+    _segments,
+    ...references,
   ]);
   final header = [...ftyp, ...moov, ...sidx];
   final random = Random(seed);
@@ -342,7 +352,10 @@ void main() {
       await expectLater(
         _collect(PlaybackRouter.body(audioMedia, range)),
         throwsA(
-          predicate<Object>((error) => '$error'.contains('a.m4s') && !'$error'.contains(folderName), 'names a.m4s only'),
+          predicate<Object>(
+            (error) => '$error'.contains('a.m4s') && !'$error'.contains(folderName),
+            'names a.m4s only',
+          ),
         ),
       );
       expect(LocalSource.openFiles, 0);
@@ -353,7 +366,10 @@ void main() {
     late IsolatePlaybackEngine engine;
 
     setUp(() async {
-      engine = await IsolatePlaybackEngine.start(transportFactory: _ioTransport);
+      engine = await IsolatePlaybackEngine.start(
+        transportFactory: _ioTransport,
+        options: const EngineOptions(flatFormat: fakeFlatFormat),
+      );
     });
 
     tearDown(() => engine.dispose());
@@ -388,6 +404,29 @@ void main() {
 
       await engine.release(source.token);
       expect((await _get(source.master)).status, 404);
+    });
+
+    test('prepareFast serves fast.mp4 from the files, every segment at once', () async {
+      final source = await engine.prepareLocal(request);
+      final address = await engine.prepareFast(source.token);
+      expect(address.path, '/${source.token}/fast.mp4');
+      final layout = fakeLayoutOf(
+        video: video.bytes,
+        videoIndex: video.index,
+        audio: audio.bytes,
+        audioIndex: audio.index,
+      );
+      final expected = flatBytes(layout, video: video.bytes, audio: audio.bytes);
+      final whole = await _get(address);
+      expect(whole.status, 200);
+      expect(whole.body, expected, reason: 'no playhead report needed');
+      final part = ByteRange(500, 700000);
+      expect(
+        (await _get(address, range: part.headerValue)).body,
+        Uint8List.sublistView(expected, part.start, part.end + 1),
+      );
+      await engine.release(source.token);
+      expect((await _get(address)).status, 404);
     });
 
     test('prepareLocal of a missing file throws noSource across the isolate', () async {

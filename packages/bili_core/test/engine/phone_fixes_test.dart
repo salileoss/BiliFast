@@ -210,8 +210,12 @@ void main() {
 
   group('hurryPieceBytes', () {
     const big = 2 * 1024 * 1024;
-    final segment =
-        MediaSegment(index: 0, range: ByteRange(_headerEnd + 1, _headerEnd + big), startTime: 0, duration: 5);
+    final segment = MediaSegment(
+      index: 0,
+      range: ByteRange(_headerEnd + 1, _headerEnd + big),
+      startTime: 0,
+      duration: 5,
+    );
 
     /// The sizes of the requests a seek read of one 2 MiB segment makes after its 64 KiB head.
     Future<List<int>> seekRead({int? cap}) async {
@@ -267,8 +271,10 @@ void main() {
     test('a range already in small pieces is cut as before', () {
       final range = ByteRange(0, 300 * 1024 - 1);
       expect(range.split(concurrency: 7, minChunk: 64 * 1024), hasLength(5));
-      expect(range.split(concurrency: max(7, (range.length + 192 * 1024 - 1) ~/ (192 * 1024)), minChunk: 64 * 1024),
-          hasLength(5));
+      expect(
+        range.split(concurrency: max(7, (range.length + 192 * 1024 - 1) ~/ (192 * 1024)), minChunk: 64 * 1024),
+        hasLength(5),
+      );
     });
   });
 

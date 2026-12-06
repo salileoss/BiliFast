@@ -68,7 +68,9 @@ class SpaceBar extends StatelessWidget {
               right: 0,
               top: centre - SpaceTheme.pillHeight / 2,
               height: SpaceTheme.pillHeight,
-              child: Center(child: _Title(face: face, name: name)),
+              child: Center(
+                child: _Title(face: face, name: name),
+              ),
             )
           else if (follow != null)
             Positioned(
@@ -81,7 +83,9 @@ class SpaceBar extends StatelessWidget {
                 child: AnimatedOpacity(
                   opacity: collapsed ? 1 : 0,
                   duration: fade,
-                  child: Center(child: _Pill(face: face, following: following, onTap: follow)),
+                  child: Center(
+                    child: _Pill(face: face, following: following, onTap: follow),
+                  ),
                 ),
               ),
             ),
@@ -219,11 +223,7 @@ class _Button extends StatelessWidget {
                     ),
                   ),
                   if (!goesWhenCollapsed)
-                    AnimatedOpacity(
-                      opacity: collapsed ? 1 : 0,
-                      duration: fade,
-                      child: glyphIn(SpaceTheme.barInk),
-                    ),
+                    AnimatedOpacity(opacity: collapsed ? 1 : 0, duration: fade, child: glyphIn(SpaceTheme.barInk)),
                 ],
               ),
             ),
@@ -302,10 +302,7 @@ class _Title extends StatelessWidget {
         ),
         const SizedBox(width: SpaceTheme.loadingNameGap),
         Flexible(
-          child: spaceLine(
-            name,
-            spaceStyle(SpaceTheme.loadingNameText, BiliColors.text, line: SpaceTheme.pillHeight),
-          ),
+          child: spaceLine(name, spaceStyle(SpaceTheme.loadingNameText, BiliColors.text, line: SpaceTheme.pillHeight)),
         ),
       ],
     ),

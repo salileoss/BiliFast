@@ -75,7 +75,10 @@ final class EndRig {
         textDirection: TextDirection.ltr,
         child: Align(
           alignment: Alignment.topLeft,
-          child: SizedBox.fromSize(size: box, child: PadEndInline(ui: ui, share: share)),
+          child: SizedBox.fromSize(
+            size: box,
+            child: PadEndInline(ui: ui, share: share),
+          ),
         ),
       ),
     );
@@ -175,7 +178,10 @@ void main() {
     expect(rig.rect(tester, 'end-share').right, closeTo(756.5 - 67.5, 0.01));
     expect(rig.rect(tester, 'end-share').center.dy, closeTo(middle - 33.75, 0.01));
     expect(rig.rect(tester, 'end-replay').center.dy, closeTo(middle - 33.75, 0.01));
-    expect(rig.rect(tester, 'end-share').left - rig.rect(tester, 'end-replay').right, closeTo(PadInlineControlsTheme.endActionSpacing, 0.01));
+    expect(
+      rig.rect(tester, 'end-share').left - rig.rect(tester, 'end-replay').right,
+      closeTo(PadInlineControlsTheme.endActionSpacing, 0.01),
+    );
   });
 
   testWidgets('the chapters stay under the dim, as 17 shows', (tester) async {

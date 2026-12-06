@@ -7,6 +7,8 @@ import 'package:bili_core/logic.dart' show CountFormat;
 import 'package:flutter/foundation.dart';
 
 import '../home/feed_model.dart' show requestFailureMessage;
+import '../video/queue/play_queue.dart';
+import '../video/queue/queue_sources.dart';
 import '../video/video_route.dart';
 import 'favourites_api.dart';
 
@@ -24,6 +26,7 @@ final class FavouriteRow {
     this.plays = '',
     this.danmaku = '',
     this.cid,
+    this.queueItem,
   });
 
   /// A folder's video: the web list gives no progress, so no pink line.
@@ -36,6 +39,7 @@ final class FavouriteRow {
     ownerName: video.ownerName,
     plays: CountFormat.short(video.play),
     danmaku: CountFormat.short(video.danmaku),
+    queueItem: video.invalid ? null : queueItemOfFav(video),
   );
 
   factory FavouriteRow.fromTab(FavTabVideo video) => FavouriteRow(
@@ -66,8 +70,15 @@ final class FavouriteRow {
   final String danmaku;
   final int? cid;
 
+  /// The row in its folder's queue; null for a 已失效 video, which a queue skips, and for 视频's rows.
+  final QueueItem? queueItem;
+
   /// Without a start the page resumes where Bilibili saw the account stop, as 历史记录's rows do.
-  VideoRoute get route => VideoRoute(bvid: bvid, cid: cid, title: title, cover: cover.isEmpty ? null : cover);
+  VideoRoute get route => routeIn(null);
+
+  /// [route], the page playing on through [queue].
+  VideoRoute routeIn(PlayQueue? queue) =>
+      VideoRoute(bvid: bvid, cid: cid, title: title, cover: cover.isEmpty ? null : cover, queue: queue);
 }
 
 abstract final class FavouriteFormat {
@@ -128,6 +139,10 @@ abstract class FavouriteRowsModel<C extends Object> extends ChangeNotifier {
   /// Logged out, or Bilibili answered -101.
   bool get needsLogin => _needsLogin;
   bool get canLoadMore => !_loading && !_isEnd && !_needsLogin && _error == null;
+
+  /// Where the next page starts; null before the first and at the end.
+  @protected
+  C? get nextCursor => _cursor;
 
   /// The page after [cursor] (null for the first): its rows and the cursor after it, null at the end.
   @protected
@@ -313,19 +328,87 @@ class FolderVideosModel extends FavouriteRowsModel<FolderCursor> {
   FavFolderInfo _info;
   int _removedHere = 0;
 
+  /// Runs for [PlayQueue.pageGap] from a page's answer: the folder's next page waits it out, whether [firstPlayable]
+  /// or a queue made from these rows asks it.
+  Completer<void>? _cooling;
+  Timer? _coolingTimer;
+
+  bool get pageCooling => _cooling?.isCompleted == false;
+
   FavFolderInfo get info => _info;
+
+  /// The rows a queue plays (303), in the page's order: all but the 已失效.
+  List<QueueItem> get queueItems => [for (final row in rows) ?row.queueItem];
+
+  /// The folder's pages, [pageSize] long, before the one holding the first row not listed yet: a queue's next page
+  /// is the one after, which must be asked at the same size.
+  int get loadedPages {
+    final cursor = nextCursor;
+    if (cursor == null) return rows.isEmpty ? 0 : (rows.length + pageSize - 1) ~/ pageSize;
+    return _startOf(cursor) ~/ pageSize;
+  }
+
+  /// The first row a queue plays, waiting for a page on its way and asking one more while none is listed: one tap
+  /// never pages on through a folder of 已失效 rows. Null when none turned up, or the pages can't be asked (logged
+  /// out, a failure: see [error]).
+  Future<FavouriteRow?> firstPlayable() async {
+    FavouriteRow? playable() => rows.where((row) => row.queueItem != null).firstOrNull;
+    await _settled();
+    final row = playable();
+    if (row != null || !canLoadMore) return row;
+    if (_cooling case final cooling? when !cooling.isCompleted) {
+      await cooling.future;
+      if (_disposed || !canLoadMore) return playable();
+    }
+    await loadMore();
+    await _settled();
+    return playable();
+  }
+
+  void _cool() {
+    _coolingTimer?.cancel();
+    final cooling = _cooling = Completer<void>();
+    _coolingTimer = Timer(PlayQueue.pageGap, cooling.complete);
+  }
+
+  @override
+  void dispose() {
+    _coolingTimer?.cancel();
+    if (_cooling case final cooling? when !cooling.isCompleted) cooling.complete();
+    super.dispose();
+  }
+
+  Future<void> _settled() {
+    if (!loading) return Future.value();
+    final done = Completer<void>();
+    void check() {
+      if (loading) return;
+      removeListener(check);
+      done.complete();
+    }
+
+    addListener(check);
+    return done.future;
+  }
 
   @override
   String get logName => 'favourites folder';
 
+  /// Each removal since [cursor] moved the rows after it up one, so the next unseen row may be on a page already
+  /// asked; the repeats that brings are dropped.
+  int _startOf(FolderCursor? cursor) => cursor == null ? 0 : math.max(0, cursor.end - (_removedHere - cursor.removed));
+
   @override
   Future<(List<FavouriteRow>, FolderCursor?)> fetch(FolderCursor? cursor) async {
     final removed = _removedHere;
-    // Each removal since moved the rows after it up one, so the next unseen row may be on a page already asked; the
-    // repeats that brings are dropped.
-    final start = cursor == null ? 0 : math.max(0, cursor.end - (removed - cursor.removed));
+    final start = _startOf(cursor);
     final page = start ~/ pageSize + 1;
-    final answer = await api.folderVideos(folderId: _info.id, page: page, pageSize: pageSize);
+    final FavFolderPage answer;
+    try {
+      answer = await api.folderVideos(folderId: _info.id, page: page, pageSize: pageSize);
+    } finally {
+      if (!_disposed) _cool();
+    }
     if (answer.info case final info?) {
       _info = cursor == null ? info : info.withCount(_info.count);
     }

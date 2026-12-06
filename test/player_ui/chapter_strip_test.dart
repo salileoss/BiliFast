@@ -92,10 +92,12 @@ void main() {
     rig.panels.open(PlayerPanel.chapters);
     await tester.pumpAndSettle();
 
-    final band = tester
-        .widgetList<DecoratedBox>(find.descendant(of: _strip, matching: find.byType(DecoratedBox)))
-        .first
-        .decoration as BoxDecoration;
+    final band =
+        tester
+                .widgetList<DecoratedBox>(find.descendant(of: _strip, matching: find.byType(DecoratedBox)))
+                .first
+                .decoration
+            as BoxDecoration;
     final gradient = band.gradient! as LinearGradient;
     expect(gradient.colors, [ChapterStripTheme.fillClear, ChapterStripTheme.fill]);
     expect(gradient.stops, [0, ChapterStripTheme.solidFrom]);

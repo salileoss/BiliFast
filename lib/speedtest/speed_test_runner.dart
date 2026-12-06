@@ -170,9 +170,9 @@ class SpeedTestRunner extends ChangeNotifier {
     Logger? logger,
     int Function()? newSeed,
     int Function()? rss,
-  })  : _logger = logger ?? Logger.shared,
-        _newSeed = newSeed ?? (() => Random().nextInt(1 << 31)),
-        _rss = rss ?? (() => ProcessInfo.currentRss);
+  }) : _logger = logger ?? Logger.shared,
+       _newSeed = newSeed ?? (() => Random().nextInt(1 << 31)),
+       _rss = rss ?? (() => ProcessInfo.currentRss);
 
   static const firstFrameTimeout = Duration(seconds: 20);
   static const seekTimeout = Duration(seconds: 15);
@@ -254,8 +254,8 @@ class SpeedTestRunner extends ChangeNotifier {
     final videos = links.isNotEmpty
         ? links
         : plan.videos.isNotEmpty
-            ? plan.videos
-            : [?current];
+        ? plan.videos
+        : [?current];
     if (videos.isEmpty) {
       _finishEarly('没有要测的视频：填链接，或在电脑上放计划');
       return;
@@ -432,16 +432,14 @@ class SpeedTestRunner extends ChangeNotifier {
     return engine;
   }
 
-  Future<void> _runPass(SpeedTestPlan plan, SpeedTestPass pass, PassResult result,
-      {required Set<String> done}) async {
+  Future<void> _runPass(SpeedTestPlan plan, SpeedTestPass pass, PassResult result, {required Set<String> done}) async {
     final random = Random(result.seed);
     final visited = <double>[0];
     _MarkWait<FirstFrame>? first;
     try {
       _setStep('从头播放');
       first = _MarkWait(this, firstFrameTimeout);
-      await target.replay(
-          engine: () => _startEngine(pass.variant), quality: pass.quality, mode: pass.variant.mode);
+      await target.replay(engine: () => _startEngine(pass.variant), quality: pass.quality, mode: pass.variant.mode);
       _checkCancelled();
       final played = target.playingQuality;
       result.bvid = target.bvid ?? result.bvid;
@@ -466,8 +464,10 @@ class SpeedTestRunner extends ChangeNotifier {
           result.firstFrameMs = mark.ms;
           _logStep(result, StepResult(kind: StepKind.first, to: 0, ms: mark.ms, timedOut: false));
         case _TimedOut():
-          _logStep(result,
-              StepResult(kind: StepKind.first, to: 0, ms: firstFrameTimeout.inMilliseconds.toDouble(), timedOut: true));
+          _logStep(
+            result,
+            StepResult(kind: StepKind.first, to: 0, ms: firstFrameTimeout.inMilliseconds.toDouble(), timedOut: true),
+          );
           throw const _PassFailed('首帧超时');
         case _Failed():
           throw const _PassFailed('播放失败');
@@ -532,13 +532,11 @@ class SpeedTestRunner extends ChangeNotifier {
     final got = await wait.result;
     _checkCancelled();
     visited.add(to);
-    _logStep(
-        result,
-        switch (got) {
-          _Got(:final mark) => StepResult(kind: kind, to: to, ms: mark.ms, timedOut: false),
-          _TimedOut() => StepResult(kind: kind, to: to, ms: seekTimeout.inMilliseconds.toDouble(), timedOut: true),
-          _Failed() => throw const _PassFailed('播放失败'),
-        });
+    _logStep(result, switch (got) {
+      _Got(:final mark) => StepResult(kind: kind, to: to, ms: mark.ms, timedOut: false),
+      _TimedOut() => StepResult(kind: kind, to: to, ms: seekTimeout.inMilliseconds.toDouble(), timedOut: true),
+      _Failed() => throw const _PassFailed('播放失败'),
+    });
     await _sleep(_seconds(plan.dwellSeconds));
   }
 
@@ -560,8 +558,13 @@ class SpeedTestRunner extends ChangeNotifier {
   void _short(SpeedTestPass pass, String what, int wanted, int made) {
     final note = '第 ${pass.index} 次：视频太短，$what只做了 $made/$wanted 次';
     if (!_notes.contains(note)) _notes.add(note);
-    _logger.warn(LogCategory.app, 'speedtest short video',
-        {'pass': pass.index, 'kind': what, 'wanted': wanted, 'made': made, 'duration': target.durationSeconds.round()});
+    _logger.warn(LogCategory.app, 'speedtest short video', {
+      'pass': pass.index,
+      'kind': what,
+      'wanted': wanted,
+      'made': made,
+      'duration': target.durationSeconds.round(),
+    });
   }
 
   void _onMark(PlaybackMark mark) {
@@ -683,10 +686,10 @@ class SpeedTestRunner extends ChangeNotifier {
   }
 
   static String _idOf(String link) => switch (LinkParser.parse(link)) {
-        BvidLink(:final id) => id,
-        AidLink(:final id) => 'av$id',
-        _ => '',
-      };
+    BvidLink(:final id) => id,
+    AidLink(:final id) => 'av$id',
+    _ => '',
+  };
 
   static Duration _seconds(double seconds) => Duration(milliseconds: (seconds * 1000).round());
 

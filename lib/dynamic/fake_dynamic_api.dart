@@ -19,7 +19,12 @@ class FakeDynamicApi implements DynamicApi {
     this.spacePages = const {},
     this.pageSize = 10,
     this.newPosts = 0,
-  }) : videoPosts = videoPosts ?? [for (final post in posts) if (post.major is DynamicVideo) post];
+  }) : videoPosts =
+           videoPosts ??
+           [
+             for (final post in posts)
+               if (post.major is DynamicVideo) post,
+           ];
 
   /// The `--fake-account` demo: one post of every kind the screenshots show, pictures and faces empty so nothing is
   /// fetched. Its videos are the public one the other demos open, so an inline play never asks the guard for a made-up
@@ -33,7 +38,8 @@ class FakeDynamicApi implements DynamicApi {
       for (var i = 0; i < 25; i++) FollowingUser(mid: 900 + i, name: '演示关注$i', face: ''),
     ],
     bangumiList: [
-      for (var i = 0; i < 6; i++) FollowedBangumi(seasonId: 70 + i, title: '演示番剧 第${i + 1}季', cover: '', progress: '全${12 + i}话'),
+      for (var i = 0; i < 6; i++)
+        FollowedBangumi(seasonId: 70 + i, title: '演示番剧 第${i + 1}季', cover: '', progress: '全${12 + i}话'),
     ],
     newPosts: 3,
   );
@@ -108,7 +114,10 @@ class FakeDynamicApi implements DynamicApi {
     'spacePosts $mid offset=${offset ?? ''}',
     () => switch (spacePages[mid]) {
       final pages? => pages.elementAtOrNull(_pageIndex(offset)) ?? const DynamicPage(items: []),
-      null => _page([for (final post in posts) if (post.author.mid == mid) post], offset),
+      null => _page([
+        for (final post in posts)
+          if (post.author.mid == mid) post,
+      ], offset),
     },
   );
 
@@ -122,7 +131,8 @@ class FakeDynamicApi implements DynamicApi {
   });
 
   @override
-  Future<void> like(String id, {required bool on}) => _answer('like', 'like $id $on', () => likes.add((id: id, on: on)));
+  Future<void> like(String id, {required bool on}) =>
+      _answer('like', 'like $id $on', () => likes.add((id: id, on: on)));
 
   @override
   Future<void> unfollow(int mid) => _answer('unfollow', 'unfollow $mid', () => unfollowed.add(mid));
@@ -138,7 +148,10 @@ class FakeDynamicApi implements DynamicApi {
   Future<FollowingPage> searchFollowings(int mid, String name, {required int page}) => _answer(
     'searchFollowings',
     'searchFollowings page=$page',
-    () => _users([for (final user in following) if (user.name.contains(name)) user], page),
+    () => _users([
+      for (final user in following)
+        if (user.name.contains(name)) user,
+    ], page),
   );
 
   FollowingPage _users(List<FollowingUser> all, int page) {
@@ -258,9 +271,7 @@ class FakeDynamicApi implements DynamicApi {
       kind: DynamicKind.draw,
       typeName: 'DYNAMIC_TYPE_DRAW',
       author: _upB,
-      nodes: [
-        DynamicTextNode('演示动态的第一行，写得稍微长一点\n第二行随便说说今天发生的一件小事\n第三行还在继续往下写！！\n第四行也没有停下来！！，每天都写一点！写满的！！ 再多写一行让它折起来'),
-      ],
+      nodes: [DynamicTextNode('演示动态的第一行，写得稍微长一点\n第二行随便说说今天发生的一件小事\n第三行还在继续往下写！！\n第四行也没有停下来！！，每天都写一点！写满的！！ 再多写一行让它折起来')],
       foldedLines: true,
       major: DynamicPictures(
         pictures: [

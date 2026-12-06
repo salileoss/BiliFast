@@ -43,10 +43,10 @@ const _plain = MeProfile(mid: 7, name: '普通用户', face: '', level: 3, coins
 final _inApp = Uri.parse('bilibili://browser?url=https%3A%2F%2Fbig.bilibili.com%2Fmobile%2Fhome');
 
 /// The card's opacity as drawn now.
-double _cardOpacity(WidgetTester tester) =>
-    tester.widget<FadeTransition>(find.ancestor(of: _key('me-vip-card'), matching: find.byType(FadeTransition)).first)
-        .opacity
-        .value;
+double _cardOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(find.ancestor(of: _key('me-vip-card'), matching: find.byType(FadeTransition)).first)
+    .opacity
+    .value;
 
 /// The style a Text is laid out with, the inherited one merged in.
 TextStyle? _laidOut(WidgetTester tester, String text) =>
@@ -417,10 +417,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pump(const Duration(milliseconds: 200));
       final fade = tester.widget<FadeTransition>(
-        find.descendant(
-          of: find.descendant(of: _key(key), matching: find.byType(CupertinoButton)),
-          matching: find.byType(FadeTransition),
-        ).first,
+        find
+            .descendant(
+              of: find.descendant(of: _key(key), matching: find.byType(CupertinoButton)),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
       );
       expect(fade.opacity.value, lessThan(1), reason: key);
       await finger.cancel();
@@ -435,7 +437,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 200));
     for (final drawn in [DecoratedBox, ColoredBox, CupertinoButton, FadeTransition, Opacity]) {
-      expect(find.descendant(of: band, matching: find.byType(drawn)), findsNothing, reason: '$drawn');
+      expect(
+        find.descendant(of: band, matching: find.byType(drawn)),
+        findsNothing,
+        reason: '$drawn',
+      );
     }
     await finger.up();
     await _settle(tester);

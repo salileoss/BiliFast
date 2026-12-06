@@ -12,8 +12,11 @@ void main() {
   late OrientationController orientation;
   final page = Object();
 
-  OrientationController make() =>
-      OrientationController(controls: controls, host: host, logger: Logger(session: 'test')..add(MemorySink()));
+  OrientationController make() => OrientationController(
+    controls: controls,
+    host: host,
+    logger: Logger(session: 'test')..add(MemorySink()),
+  );
 
   setUp(() {
     host = FakeOrientationHost();
@@ -144,8 +147,11 @@ void main() {
       await orientation.setTurnTakeover(true);
       await settle();
       expect(host.events, [true]);
-      expect(host.requests.map((request) => request.$2),
-          [OrientationMask.landscape, OrientationMask.portrait, OrientationMask.portrait]);
+      expect(host.requests.map((request) => request.$2), [
+        OrientationMask.landscape,
+        OrientationMask.portrait,
+        OrientationMask.portrait,
+      ]);
       expect(host.takeovers, [true]);
     });
   });

@@ -50,7 +50,10 @@ void main() {
     expect(dash.duration, 214);
     expect(dash.video.length, 4);
     final hevc = dash.video[0];
-    expect(hevc.baseURL, 'https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/1/2/3/3-1-100151.m4s?deadline=1760000000&os=cosbv');
+    expect(
+      hevc.baseURL,
+      'https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/1/2/3/3-1-100151.m4s?deadline=1760000000&os=cosbv',
+    );
     expect(hevc.backupURLs.length, 1);
     expect(hevc.initialization, ByteRange(0, 1104));
     expect(hevc.indexRange, ByteRange(1105, 1688));
@@ -101,14 +104,16 @@ void main() {
     // The playURL fixture already carries dolby, flac, minBufferTime and format beside the modelled fields.
     final info = decodeEnvelope(Fixtures.playURL, PlayURLInfo.fromJson).data!;
     expect(info.quality, 120);
-    const extra = '{"code":0,"message":"0","brand_new":{"x":[1,2]},"data":{"bvid":"BV1GJ411x7h7","future_field":null,'
+    const extra =
+        '{"code":0,"message":"0","brand_new":{"x":[1,2]},"data":{"bvid":"BV1GJ411x7h7","future_field":null,'
         '"pages":[{"cid":1,"page":1,"part":"p","duration":3,"dimension":{"width":1}}]}}';
     final view = decodeEnvelope(extra, VideoView.fromJson).data!;
     expect(view.pages.map((page) => page.cid), [1]);
   });
 
   test('dash null with durl decodes', () {
-    const json = '{"code":0,"message":"0","data":{"quality":16,"accept_quality":[16],"accept_description":["流畅 360P"],'
+    const json =
+        '{"code":0,"message":"0","data":{"quality":16,"accept_quality":[16],"accept_description":["流畅 360P"],'
         '"dash":null,"durl":[{"order":1,"url":"https://x/a.flv"}]}}';
     final info = decodeEnvelope(json, PlayURLInfo.fromJson).data!;
     expect(info.dash, isNull);
@@ -125,7 +130,10 @@ void main() {
   test('stream without SegmentBase is dropped, not fatal', () {
     final json = playURL(
       [stream(id: 64, extra: goodBase), stream(id: 80, extra: '"width":1'), stream(id: 120, extra: goodBase)],
-      audio: ['{"id":30280,"codecs":"mp4a.40.2"}', stream(id: 30216, extra: goodBase)],
+      audio: [
+        '{"id":30280,"codecs":"mp4a.40.2"}',
+        stream(id: 30216, extra: goodBase),
+      ],
     );
     final dash = decodeEnvelope(json, PlayURLInfo.fromJson).data!.dash!;
     expect(dash.video.map((stream) => stream.id), [64, 120]);
@@ -139,39 +147,45 @@ void main() {
   });
 
   test('incomplete SegmentBase falls through to the other spelling', () {
-    final both =
-        stream(extra: '"SegmentBase":{"Initialization":"0-9"},"segment_base":{"initialization":"0-5","index_range":"6-11"}');
+    final both = stream(
+      extra: '"SegmentBase":{"Initialization":"0-9"},"segment_base":{"initialization":"0-5","index_range":"6-11"}',
+    );
     final dash = decodeEnvelope(playURL([both]), PlayURLInfo.fromJson).data!.dash!;
     expect(dash.video.first.initialization, ByteRange(0, 5));
     expect(dash.video.first.indexRange, ByteRange(6, 11));
-    final reverse =
-        stream(extra: '"segment_base":{"index_range":"junk"},"SegmentBase":{"Initialization":"0-9","indexRange":"10-19"}');
+    final reverse = stream(
+      extra: '"segment_base":{"index_range":"junk"},"SegmentBase":{"Initialization":"0-9","indexRange":"10-19"}',
+    );
     final other = decodeEnvelope(playURL([reverse]), PlayURLInfo.fromJson).data!.dash!;
     expect(other.video.first.indexRange, ByteRange(10, 19));
   });
 
   test('frame rate only in snake case', () {
-    final dash =
-        decodeEnvelope(playURL([stream(extra: '$goodBase,"frame_rate":"25"')]), PlayURLInfo.fromJson).data!.dash!;
+    final dash = decodeEnvelope(
+      playURL([stream(extra: '$goodBase,"frame_rate":"25"')]),
+      PlayURLInfo.fromJson,
+    ).data!.dash!;
     expect(dash.video.first.frameRate, '25');
   });
 
   test('backupUrl only in snake case', () {
-    final dash = decodeEnvelope(playURL([stream(extra: '$goodBase,"backup_url":["https://h/b.m4s"]')]), PlayURLInfo.fromJson)
-        .data!
-        .dash!;
+    final dash = decodeEnvelope(
+      playURL([stream(extra: '$goodBase,"backup_url":["https://h/b.m4s"]')]),
+      PlayURLInfo.fromJson,
+    ).data!.dash!;
     expect(dash.video.first.backupURLs, ['https://h/b.m4s']);
   });
 
   group('Hi-Res', () {
-    const flacTrack = '{"id":30251,"baseUrl":"https://upos.example.com/upgcxcode/1/2/3/3-1-30251.m4s?deadline=1",'
+    const flacTrack =
+        '{"id":30251,"baseUrl":"https://upos.example.com/upgcxcode/1/2/3/3-1-30251.m4s?deadline=1",'
         '"backupUrl":["https://backup.example.com/upgcxcode/1/2/3/3-1-30251.m4s?deadline=1"],"bandwidth":1600000,'
         '"mimeType":"audio/mp4","codecs":"fLaC","codecid":0,$goodBase}';
     Dash dashWith(String flac) => decodeEnvelope(
-          '{"code":0,"data":{"dash":{"duration":10,"video":[${stream(extra: goodBase)}],'
-          '"audio":[${stream(id: 30280, extra: goodBase)}]$flac}}}',
-          PlayURLInfo.fromJson,
-        ).data!.dash!;
+      '{"code":0,"data":{"dash":{"duration":10,"video":[${stream(extra: goodBase)}],'
+      '"audio":[${stream(id: 30280, extra: goodBase)}]$flac}}}',
+      PlayURLInfo.fromJson,
+    ).data!.dash!;
 
     test('flac.audio decodes as the FLAC track, apart from the AAC list', () {
       final dash = dashWith(',"flac":{"display":true,"audio":$flacTrack}');
@@ -191,12 +205,7 @@ void main() {
       final fixture = decodeEnvelope(Fixtures.playURL, PlayURLInfo.fromJson).data!.dash!;
       expect(fixture.flac, isNull, reason: '"flac":null');
       expect(fixture.flacMalformed, isFalse);
-      for (final flac in [
-        '',
-        ',"flac":null',
-        ',"flac":{"display":false}',
-        ',"flac":{"display":false,"audio":null}',
-      ]) {
+      for (final flac in ['', ',"flac":null', ',"flac":{"display":false}', ',"flac":{"display":false,"audio":null}']) {
         final dash = dashWith(flac);
         expect(dash.flac, isNull, reason: flac);
         expect(dash.flacMalformed, isFalse, reason: flac);

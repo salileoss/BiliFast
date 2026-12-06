@@ -13,7 +13,7 @@ import 'package:flutter/foundation.dart';
 /// and filtered in a short-lived isolate rather than between frames.
 class DanmakuFeed extends ChangeNotifier {
   DanmakuFeed({required this._client, Logger? logger, this._options = const DanmakuFilterOptions()})
-      : _logger = logger ?? Logger.shared;
+    : _logger = logger ?? Logger.shared;
 
   final BiliClient _client;
   final Logger _logger;
@@ -239,9 +239,11 @@ class DanmakuFeed extends ChangeNotifier {
     _attempted.add(index);
     final future = _run(index, _loads, _cid);
     _inFlight[index] = future;
-    unawaited(future.whenComplete(() {
-      if (identical(_inFlight[index], future)) _inFlight.remove(index);
-    }));
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_inFlight[index], future)) _inFlight.remove(index);
+      }),
+    );
   }
 
   Future<void> _run(int index, int load, int cid) async {
@@ -275,15 +277,16 @@ class DanmakuFeed extends ChangeNotifier {
 
   /// Static, so the isolate's closure captures only its arguments.
   static Future<_Segment> _decode(Uint8List data, int index, _Filter filter) => Isolate.run(() {
-        final segment = BiliClientDanmaku.decodeDanmakuSegment(data, index: index);
-        return (closed: segment.closed, count: segment.elems.length, items: _apply(segment.elems, filter));
-      });
+    final segment = BiliClientDanmaku.decodeDanmakuSegment(data, index: index);
+    return (closed: segment.closed, count: segment.elems.length, items: _apply(segment.elems, filter));
+  });
 
-  static Future<Map<int, List<DisplayDanmaku>>> _refilterAll(Map<int, Uint8List> data, _Filter filter) =>
-      Isolate.run(() => {
-            for (final MapEntry(key: index, value: bytes) in data.entries)
-              index: _apply(BiliClientDanmaku.decodeDanmakuSegment(bytes, index: index).elems, filter),
-          });
+  static Future<Map<int, List<DisplayDanmaku>>> _refilterAll(Map<int, Uint8List> data, _Filter filter) => Isolate.run(
+    () => {
+      for (final MapEntry(key: index, value: bytes) in data.entries)
+        index: _apply(BiliClientDanmaku.decodeDanmakuSegment(bytes, index: index).elems, filter),
+    },
+  );
 
   static List<DisplayDanmaku> _apply(List<DanmakuElem> elems, _Filter filter) =>
       DanmakuFilter.apply(elems, options: filter.options, rules: filter.rules, ownHash: filter.ownHash);
@@ -301,10 +304,19 @@ class DanmakuFeed extends ChangeNotifier {
     final items = segment.items;
     _data[index] = data;
     _shown[index] = (version: version, items: items);
-    _logger.info(LogCategory.player, 'danmaku segment', {'index': index, 'count': segment.count, 'shown': items.length});
+    _logger.info(LogCategory.player, 'danmaku segment', {
+      'index': index,
+      'count': segment.count,
+      'shown': items.length,
+    });
     // Filtered under a filter that changed while it was on its way: shown as it is for now, and filtered again.
     if (version != _filterVersion || _refilterFailed) _refilter();
-    final visible = _hidden.isEmpty ? items : [for (final item in items) if (!_isHidden(item.elem)) item];
+    final visible = _hidden.isEmpty
+        ? items
+        : [
+            for (final item in items)
+              if (!_isHidden(item.elem)) item,
+          ];
     final timeline = _timeline;
     if (timeline != null) {
       timeline.add(visible);
@@ -372,14 +384,24 @@ class DanmakuFeed extends ChangeNotifier {
     final timeline = DanmakuTimeline();
     for (final index in _shown.keys.toList()..sort()) {
       final items = _shown[index]!.items;
-      timeline.add(_hidden.isEmpty ? items : [for (final item in items) if (!_isHidden(item.elem)) item]);
+      timeline.add(
+        _hidden.isEmpty
+            ? items
+            : [
+                for (final item in items)
+                  if (!_isHidden(item.elem)) item,
+              ],
+      );
     }
     timeline.add(_visibleOwn());
     _timeline = timeline;
     _notify();
   }
 
-  List<DisplayDanmaku> _visibleOwn() => [for (final item in _own) if (!_isHidden(item.elem)) item];
+  List<DisplayDanmaku> _visibleOwn() => [
+    for (final item in _own)
+      if (!_isHidden(item.elem)) item,
+  ];
 
   bool _isHidden(DanmakuElem elem) => _hidden.isNotEmpty && _hidden.contains(elem);
 

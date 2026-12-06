@@ -254,11 +254,7 @@ class _MePageState extends State<MePage> with RouteAware {
   void _login() => unawaited(AppScope.of(context).loginGate.request(context));
 
   Future<void> _openVipCentre() async {
-    final opened = await openInOfficialApp(
-      MePage.vipCentre,
-      open: widget.openLink,
-      canOpen: widget.canOpenLink,
-    );
+    final opened = await openInOfficialApp(MePage.vipCentre, open: widget.openLink, canOpen: widget.canOpenLink);
     if (!opened && mounted) showToast(context, '无法打开链接');
   }
 

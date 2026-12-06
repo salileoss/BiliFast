@@ -284,7 +284,7 @@ void main() {
     expect(favTabsOutline({'x': 'y' * 4000}).length, lessThanOrEqualTo(1501));
   });
 
-    test('视频 starts from zero and pages by the answer’s cursor', () async {
+  test('视频 starts from zero and pages by the answer’s cursor', () async {
     http.routes[tabFavPath] = (200, tabFavAnswer);
     final page = await client.favAllVideos(tabId: 12);
     expect(http.query(sent(tabFavPath)), {
