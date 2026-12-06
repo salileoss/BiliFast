@@ -11,7 +11,8 @@ import '../space_header_glyphs.dart';
 final class OwnBarLook {
   const OwnBarLook({required this.fill, required this.ink, required this.lightStatus});
 
-  static OwnBarLook get stock => OwnBarLook(fill: OwnSpaceTheme.bar, ink: OwnSpaceTheme.barInk, lightStatus: BiliTheme.dark);
+  static OwnBarLook get stock =>
+      OwnBarLook(fill: OwnSpaceTheme.bar, ink: OwnSpaceTheme.barInk, lightStatus: BiliTheme.dark);
 
   factory OwnBarLook.of(Skin? skin) {
     final page = skin?.equip.colors.colorSecondPage;

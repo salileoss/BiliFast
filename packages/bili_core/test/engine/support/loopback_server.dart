@@ -137,11 +137,13 @@ final class LoopbackServer {
       answering = true;
       finished = false;
       final route = _routes[requested];
-      unawaited(_answer(socket, route, headers, first: seen.length == 1, reused: served > 1).then((done) {
-        finished = done;
-        answering = false;
-        if (done && _keepsAlive(route)) next();
-      }));
+      unawaited(
+        _answer(socket, route, headers, first: seen.length == 1, reused: served > 1).then((done) {
+          finished = done;
+          answering = false;
+          if (done && _keepsAlive(route)) next();
+        }),
+      );
     }
 
     socket.listen(
@@ -156,10 +158,10 @@ final class LoopbackServer {
   }
 
   static bool _keepsAlive(LoopbackRoute? route) => switch (route) {
-        Complete(:final keepAlive) || Media(:final keepAlive) => keepAlive,
-        StaleReuse() => true,
-        _ => false,
-      };
+    Complete(:final keepAlive) || Media(:final keepAlive) => keepAlive,
+    StaleReuse() => true,
+    _ => false,
+  };
 
   /// True when the server is done with the request: answered it whole or ended the connection itself.
   Future<bool> _answer(
@@ -189,9 +191,12 @@ final class LoopbackServer {
         return _send(socket, _head(start, end, size, keepAlive: true), pattern(start, end), keepAlive: true);
       case Media(:final content, :final keepAlive):
         final (start, end) = _range(headers['range'], content.length);
-        return _send(socket, _head(start, end, content.length, keepAlive: keepAlive),
-            Uint8List.sublistView(content, start, end + 1),
-            keepAlive: keepAlive);
+        return _send(
+          socket,
+          _head(start, end, content.length, keepAlive: keepAlive),
+          Uint8List.sublistView(content, start, end + 1),
+          keepAlive: keepAlive,
+        );
       case Trickle(:final size):
         final (start, end) = _range(headers['range'], size);
         try {
@@ -210,7 +215,8 @@ final class LoopbackServer {
     }
   }
 
-  static String _head(int start, int end, int size, {bool keepAlive = false}) => 'HTTP/1.1 206 Partial Content\r\n'
+  static String _head(int start, int end, int size, {bool keepAlive = false}) =>
+      'HTTP/1.1 206 Partial Content\r\n'
       'Content-Range: bytes $start-$end/$size\r\n'
       'Content-Length: ${end - start + 1}\r\n'
       '${keepAlive ? '' : 'Connection: close\r\n'}\r\n';

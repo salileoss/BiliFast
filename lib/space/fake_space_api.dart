@@ -68,7 +68,8 @@ class FakeSpaceApi implements SpaceApi {
             play: (i * 7919) % 100000,
             danmaku: (i * 31) % 500,
             published: today.subtract(Duration(hours: i * 9)),
-            publishedText: '${today.subtract(Duration(hours: i * 9)).month}月${today.subtract(Duration(hours: i * 9)).day}日',
+            publishedText:
+                '${today.subtract(Duration(hours: i * 9)).month}月${today.subtract(Duration(hours: i * 9)).day}日',
             badges: i % 7 == 3 ? const ['合作'] : const [],
           ),
       ],
@@ -222,13 +223,21 @@ class FakeSpaceApi implements SpaceApi {
       });
 
   @override
-  Future<SpaceVideoPage> chipVideos(int mid, SpaceChip chip, {String? next}) =>
-      _answer('chipVideos', 'chipVideos mid=$mid chip=${chip.title} next=$next', () => _page(videoList.take(12).toList(), next));
+  Future<SpaceVideoPage> chipVideos(int mid, SpaceChip chip, {String? next}) => _answer(
+    'chipVideos',
+    'chipVideos mid=$mid chip=${chip.title} next=$next',
+    () => _page(videoList.take(12).toList(), next),
+  );
 
   SpaceVideoPage _page(List<SpaceVideo> list, String? next) {
     final start = next == null ? 0 : int.parse(next);
     final end = (start + pageSize).clamp(0, list.length);
     final more = end < list.length;
-    return SpaceVideoPage(items: list.sublist(start, end), hasMore: more, next: more ? '$end' : null, total: list.length);
+    return SpaceVideoPage(
+      items: list.sublist(start, end),
+      hasMore: more,
+      next: more ? '$end' : null,
+      total: list.length,
+    );
   }
 }

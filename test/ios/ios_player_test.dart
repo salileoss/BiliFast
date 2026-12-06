@@ -68,17 +68,51 @@ void main() {
       expect(player.nativeId, 7);
       expect(player.capabilities.pictureInPicture, isTrue);
       expect(player.capabilities.frameCapture, isTrue);
+      expect(player.capabilities.handOver, isTrue);
+    });
+
+    test('queue passes the URL, headers, second and rate; cancelQueue goes to the same player', () async {
+      await player.queue(
+        PlayerSource(
+          master: Uri.parse('http://127.0.0.1:8080/tok/fast.mp4'),
+          headers: const {'User-Agent': 'Safari'},
+          startSeconds: 3,
+          holdFrame: true,
+        ),
+        at: 42.5,
+        rate: 3,
+        id: 3,
+      );
+      expect(await player.cancelQueue(), isFalse);
+      expect(host.calls.skip(1), ['queue 7 http://127.0.0.1:8080/tok/fast.mp4 42.5 3.0x #3', 'cancel queue 7']);
+      expect(host.headers, {'User-Agent': 'Safari'});
+    });
+
+    test('cancelQueue answers true when the queued item had already taken over', () async {
+      await player.queue(PlayerSource(master: Uri.parse('http://127.0.0.1:8080/tok/fast.mp4')), at: 10, rate: 3, id: 4);
+      host.cancelAdopts = true;
+      expect(await player.cancelQueue(), isTrue);
+      expect(host.calls.last, 'cancel queue 7');
     });
 
     test('load passes the master URL, headers, start and autoplay', () async {
-      await player.load(PlayerSource(
-        master: Uri.parse('http://127.0.0.1:8080/tok/master.m3u8'),
-        headers: const {'User-Agent': 'Safari', 'Referer': 'https://www.bilibili.com/'},
-        startSeconds: 12.5,
-        autoplay: false,
-      ));
+      await player.load(
+        PlayerSource(
+          master: Uri.parse('http://127.0.0.1:8080/tok/master.m3u8'),
+          headers: const {'User-Agent': 'Safari', 'Referer': 'https://www.bilibili.com/'},
+          startSeconds: 12.5,
+          autoplay: false,
+        ),
+      );
       expect(host.calls.last, 'load 7 http://127.0.0.1:8080/tok/master.m3u8 12.5 false');
       expect(host.headers, {'User-Agent': 'Safari', 'Referer': 'https://www.bilibili.com/'});
+    });
+
+    test('load hands holdFrame over as asked, off unless set', () async {
+      await player.load(PlayerSource(master: Uri.parse('http://127.0.0.1:8080/tok/master.m3u8')));
+      await player.load(PlayerSource(master: Uri.parse('http://127.0.0.1:8080/tok/fast.mp4'), holdFrame: true));
+      await player.load(PlayerSource(master: Uri.parse('http://127.0.0.1:8080/tok/master.m3u8'), holdFrame: true));
+      expect(host.holdFrames, [false, true, true]);
     });
 
     test('playback commands go to the same native player', () async {
@@ -252,6 +286,37 @@ void main() {
       expect((seen.last as DurationChanged).seconds, 90);
     });
 
+    test('a hand-over and a dropped queue reach the caller, even while a load runs', () async {
+      await hub.onHandedOver(7, 1, 42.5, 16.7);
+      host.holdLoad = Completer<void>();
+      final loading = player.load(PlayerSource(master: Uri.parse('http://127.0.0.1:1/t/master.m3u8')));
+      await hub.onQueueDropped(7, 2, 'notReady');
+      await hub.onHandedOver(7, 3, 50, 8.3);
+      host.holdLoad!.complete();
+      await loading;
+      await settle();
+
+      final outcomes = seen.where((event) => event is HandedOver || event is QueueDropped).toList();
+      expect(outcomes, hasLength(3));
+      final first = outcomes[0] as HandedOver;
+      expect((first.id, first.seconds, first.gapMs), (1, 42.5, 16.7));
+      final dropped = outcomes[1] as QueueDropped;
+      expect((dropped.id, dropped.why), (2, 'notReady'));
+      final last = outcomes[2] as HandedOver;
+      expect((last.id, last.seconds), (3, 50));
+    });
+
+    test('an older queue answering after a newer one keeps its own id', () async {
+      await hub.onQueueDropped(7, 5, 'late');
+      await hub.onHandedOver(7, 4, 30.2, -1);
+      await settle();
+
+      final outcomes = seen.where((event) => event is HandedOver || event is QueueDropped).toList();
+      expect((outcomes[0] as QueueDropped).id, 5);
+      final older = outcomes[1] as HandedOver;
+      expect((older.id, older.seconds, older.gapMs), (4, 30.2, -1));
+    });
+
     test('events for another player stay with that player', () async {
       final otherHost = FakePlayerHost(id: 8);
       final other = await IosPlayer.connect(otherHost, hub);
@@ -295,10 +360,12 @@ void main() {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
       });
 
-      await tester.pumpWidget(Directionality(
-        textDirection: TextDirection.ltr,
-        child: SizedBox(width: 400, height: 225, child: player.buildView()),
-      ));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(width: 400, height: 225, child: player.buildView()),
+        ),
+      );
       debugDefaultTargetPlatformOverride = null;
 
       expect(created, hasLength(1));

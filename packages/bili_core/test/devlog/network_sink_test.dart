@@ -18,11 +18,13 @@ void main() {
   test('retries until the poster succeeds and acknowledges', () async {
     var attempts = 0;
     final bodies = <Uint8List>[];
-    final sink = NetworkSink(poster: (data) async {
-      attempts += 1;
-      if (attempts == 1) throw _Offline();
-      bodies.add(data);
-    });
+    final sink = NetworkSink(
+      poster: (data) async {
+        attempts += 1;
+        if (attempts == 1) throw _Offline();
+        bodies.add(data);
+      },
+    );
     final acked = <String, int>{};
     sink.onAcknowledged = (session, seq) => acked[session] = seq;
     sink.enqueue([_event(1), _event(2)]);

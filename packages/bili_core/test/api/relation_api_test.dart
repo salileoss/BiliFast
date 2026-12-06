@@ -112,7 +112,12 @@ void main() {
     test('asks /x/relation/fans by pn, each row with whether it is followed back', () async {
       http.routes[_fansPath] = (200, _page);
       final page = await client.fans(mid: 20000900, page: 2);
-      expect(http.query(http.requestsTo(_fansPath).single), {'vmid': '20000900', 'pn': '2', 'ps': '20', 'order': 'desc'});
+      expect(http.query(http.requestsTo(_fansPath).single), {
+        'vmid': '20000900',
+        'pn': '2',
+        'ps': '20',
+        'order': 'desc',
+      });
       expect(page.users.map((user) => user.mutual), [false, true, false]);
       expect(page.hasMore, isTrue);
     });
@@ -190,12 +195,15 @@ void main() {
     });
 
     test('悄悄关注 counts as following; 拉黑 as neither', () {
-      RelationUser one(int attribute) =>
-          RelationDecode.page({
-            'list': [
-              {'mid': 1, 'attribute': attribute},
-            ],
-          }, page: 1, pageSize: 20).users.single;
+      RelationUser one(int attribute) => RelationDecode.page(
+        {
+          'list': [
+            {'mid': 1, 'attribute': attribute},
+          ],
+        },
+        page: 1,
+        pageSize: 20,
+      ).users.single;
       expect(one(RelationUser.whisper).following, isTrue);
       expect(one(128).following, isFalse);
       expect(one(128).mutual, isFalse);
@@ -228,23 +236,31 @@ void main() {
     });
 
     test('a mid sent as a padded string decodes', () {
-      final page = RelationDecode.page({
-        'list': [
-          {'mid': ' 42 ', 'attribute': 2},
-        ],
-      }, page: 1, pageSize: 20);
+      final page = RelationDecode.page(
+        {
+          'list': [
+            {'mid': ' 42 ', 'attribute': 2},
+          ],
+        },
+        page: 1,
+        pageSize: 20,
+      );
       expect(page.users.single.mid, 42);
     });
 
     test('face_nft 1 marks a collectible face; 0 or missing does not', () {
-      final page = RelationDecode.page({
-        'list': [
-          {'mid': 1, 'face_nft': 1, 'face_nft_type': 1},
-          {'mid': 2, 'face_nft': 0},
-          {'mid': 3},
-          {'mid': 4, 'face_nft': '1'},
-        ],
-      }, page: 1, pageSize: 20);
+      final page = RelationDecode.page(
+        {
+          'list': [
+            {'mid': 1, 'face_nft': 1, 'face_nft_type': 1},
+            {'mid': 2, 'face_nft': 0},
+            {'mid': 3},
+            {'mid': 4, 'face_nft': '1'},
+          ],
+        },
+        page: 1,
+        pageSize: 20,
+      );
       expect(page.users.map((user) => user.collectibleFace), [true, false, false, true]);
     });
   });

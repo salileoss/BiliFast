@@ -67,14 +67,14 @@ final class IosDeviceEvents implements DeviceEventApi {
 
   @override
   void onTurn(int turn, double angle, double seconds) => _turns.add((
-        id: turn,
-        angle: angle,
-        duration: Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round()),
-      ));
+    id: turn,
+    angle: angle,
+    duration: Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round()),
+  ));
 
   /// Straight to the log, as `turn native <kind>` (docs/reference/turn-log.md).
   @override
   void onTurnLog(String kind, Map<String, Object?> fields) => _logger.info(LogCategory.ui, 'turn native $kind', {
-        for (final MapEntry(:key, :value) in fields.entries) key: ?value,
-      });
+    for (final MapEntry(:key, :value) in fields.entries) key: ?value,
+  });
 }

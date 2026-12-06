@@ -520,9 +520,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
     await _loading;
     // A part being deleted lets go of its folder first, so the new one isn't removed with it.
     for (;;) {
-      final deleting = [
-        for (final request in parts) ?_deleting[request.cid],
-      ];
+      final deleting = [for (final request in parts) ?_deleting[request.cid]];
       if (deleting.isEmpty) break;
       await Future.wait(deleting);
     }
@@ -1637,8 +1635,8 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
     }
     final known = {
       for (final MapEntry(key: part, value: gaps) in stopped.entries)
-        if (part.choice != null && ((gaps.videoTotal > 0 && gaps.video.isNotEmpty) ||
-            (gaps.audioTotal > 0 && gaps.audio.isNotEmpty)))
+        if (part.choice != null &&
+            ((gaps.videoTotal > 0 && gaps.video.isNotEmpty) || (gaps.audioTotal > 0 && gaps.audio.isNotEmpty)))
           part: gaps,
     };
     final asked = {
@@ -1943,10 +1941,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
     final handOff = !trip.arm.continued || trip.handOff != null;
     // A trip the app died on is timed to the next launch, which may be hours later, and swiping the app away also
     // cancels the background session's transfers.
-    final spoiled =
-        trip.relaunched ||
-        (handOff && takeBackFailed) ||
-        (!trip.arm.continued && trip.handed == 0);
+    final spoiled = trip.relaunched || (handOff && takeBackFailed) || (!trip.arm.continued && trip.handed == 0);
     final record = BackgroundTrip(
       arm: trip.arm,
       at: trip.at,
@@ -2110,9 +2105,7 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
       _continuedEnding = false;
       return;
     }
-    final success = !parts.any(
-      (part) => identical(_parts[part.cid], part) && part.item.state == OfflineState.failed,
-    );
+    final success = !parts.any((part) => identical(_parts[part.cid], part) && part.item.state == OfflineState.failed);
     final secs = _continuedSeconds();
     _resetContinued();
     // Logged first: iOS may suspend the app as soon as the task ends.
@@ -2363,13 +2356,7 @@ enum _HandOffAnswer { fresh, kept, gone }
 
 /// A stay away from the app with downloads going, from the leave to the return.
 final class _Trip {
-  _Trip({
-    required this.arm,
-    required this.why,
-    required this.at,
-    required this.bytesAtLeave,
-    this.relaunched = false,
-  });
+  _Trip({required this.arm, required this.why, required this.at, required this.bytesAtLeave, this.relaunched = false});
 
   final BackgroundArm arm;
   final String why;

@@ -56,7 +56,10 @@ void main() {
                 width: 440,
                 height: height,
                 // A flat stand-in for 17's picture under the controls' shade.
-                child: ColoredBox(color: const Color(0xFF6B625B), child: PortraitControls(ui: rig.ui)),
+                child: ColoredBox(
+                  color: const Color(0xFF6B625B),
+                  child: PortraitControls(ui: rig.ui),
+                ),
               ),
             ],
           ),

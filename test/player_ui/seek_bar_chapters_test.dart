@@ -186,7 +186,9 @@ void main() {
       expect(haptics, hasLength(2), reason: 'the lift ticks nothing');
     });
 
-    testWidgets("a finger jittering on a dot ticks once; leaving it back past the bar's 1 pt ticks again", (tester) async {
+    testWidgets("a finger jittering on a dot ticks once; leaving it back past the bar's 1 pt ticks again", (
+      tester,
+    ) async {
       final bar = _Bar()..position = 10;
       await bar.mount(tester);
       final finger = await bar.hold(tester);
@@ -248,6 +250,25 @@ void main() {
       await finger.up();
       await tester.pumpAndSettle();
       expect(haptics, isEmpty);
+    });
+
+    testWidgets('a jump across dots ticks nothing; a drag on from it ticks as any drag', (tester) async {
+      final bar = _Bar()..position = 10;
+      await bar.mount(tester);
+      final finger = await tester.startGesture(bar.at(tester, 80));
+      expect(bar.position, 80);
+      expect(haptics, isEmpty);
+      await finger.moveBy(const Offset(-30, 0));
+      expect(bar.position, 65);
+      expect(haptics, [_tick]);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(bar.commits, [65]);
+
+      await tester.tapAt(bar.at(tester, 15));
+      await tester.pumpAndSettle();
+      expect(bar.commits, [65, 15]);
+      expect(haptics, [_tick]);
     });
 
     testWidgets('a tap on a dot, a touch that never drags and a VoiceOver step tick nothing', (tester) async {

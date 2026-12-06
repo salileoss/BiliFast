@@ -112,11 +112,7 @@ class _RecentRow extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(BiliMetrics.recentsTileRadius),
                   ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: BiliColors.onPink,
-                    size: BiliMetrics.recentsTileIcon,
-                  ),
+                  child: Icon(Icons.play_arrow_rounded, color: BiliColors.onPink, size: BiliMetrics.recentsTileIcon),
                 ),
                 const SizedBox(width: BiliMetrics.gutter),
                 Expanded(

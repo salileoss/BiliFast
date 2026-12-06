@@ -80,7 +80,8 @@ typedef _Shape = ({
 /// The bottom bar under 首页 and 我的 (01, 02): 首页, 关注, the pink +, 消息 and 我的 over the home indicator, [selected]
 /// pink; on the iPad 首页, 分区, 动态 and 我的, centred (ipad/01, 02). A [skin] that [dresses] it draws its picture,
 /// icons and label colours instead (109, 110), once its still pictures have decoded; until then, or for good when
-/// one won't, the bar stays stock.
+/// one won't, the bar stays stock. [glass] puts the stock row in a floating capsule instead, where the system's own
+/// tab bar isn't drawn.
 class HomeTabBar extends StatelessWidget {
   const HomeTabBar({
     super.key,
@@ -88,6 +89,7 @@ class HomeTabBar extends StatelessWidget {
     required this.onTap,
     this.onPartition,
     this.skin,
+    this.glass = false,
     this.messageBadge = 0,
     this.followBadge = 0,
   });
@@ -100,6 +102,11 @@ class HomeTabBar extends StatelessWidget {
 
   /// The equipped 装扮; null, or one [dresses] refuses, leaves it stock.
   final Skin? skin;
+
+  /// 液态玻璃底栏 (`GlassBar.shows`) where `GlassBarSurface` is its plain capsule (off iOS, and while Flutter blurs
+  /// over the bar): the stock row inside that capsule, its places sharing the capsule's width and the selected one
+  /// on a pill; no fill, no hairline and no 装扮. Each place takes taps over the capsule's whole height.
+  final bool glass;
 
   /// 消息's red count (211); none at 0. The iPad's bar has no 消息.
   final int messageBadge;
@@ -184,10 +191,11 @@ class HomeTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = dresses(this.skin) ? this.skin : null;
     final pad = FormFactor.of(context).isPad;
     final places = _places(pad);
     final shape = pad ? _pad : _phone;
+    if (glass) return _glass(context, places, shape);
+    final skin = dresses(this.skin) ? this.skin : null;
     return SkinDecodeGate(
       pictures: skin == null ? const [] : _stills(skin, places),
       builder: (context, decoded) =>
@@ -209,9 +217,7 @@ class HomeTabBar extends StatelessWidget {
     padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     child: SizedBox(
       height: shape.height,
-      child: _slots(shape, [
-        for (final place in places) _Slot(place: place, shape: shape, skin: skin),
-      ]),
+      child: _slots(shape, [for (final place in places) _Slot(place: place, shape: shape, skin: skin)]),
     ),
   );
 
@@ -224,6 +230,24 @@ class HomeTabBar extends StatelessWidget {
 
   Widget _stock(BuildContext context, List<_Place> places, _Shape shape) =>
       DecoratedBox(decoration: _stockFill(shape), child: _row(context, null, places, shape));
+
+  /// The capsule's own box: [GlassBarTheme.side] from the screen's sides, [GlassBarTheme.bottom] above its bottom.
+  /// The clip draws nothing away: it only keeps taps past the capsule's round ends for the page.
+  Widget _glass(BuildContext context, List<_Place> places, _Shape shape) => Padding(
+    padding: EdgeInsets.only(
+      left: GlassBarTheme.side,
+      right: GlassBarTheme.side,
+      bottom: GlassBarTheme.bottom(MediaQuery.paddingOf(context).bottom),
+    ),
+    child: ClipPath(
+      clipper: const ShapeBorderClipper(shape: StadiumBorder()),
+      clipBehavior: Clip.none,
+      child: SizedBox(
+        height: GlassBarTheme.height,
+        child: _slots(shape, [for (final place in places) _Slot(place: place, shape: shape, glass: true)]),
+      ),
+    ),
+  );
 
   /// The picture's own shape sets how far it rises over the row; one too flat to reach the row's top is cropped at
   /// the sides to cover it. Above the row the bar takes taps only over the icons' tops: the rest of a rising picture
@@ -284,15 +308,51 @@ class HomeTabBar extends StatelessWidget {
 }
 
 /// A glyph over its label, or the + alone, centred in the bar. Dressed, the 装扮's picture rises over the bar's top.
+/// In the [glass] capsule the same row sits [GlassBarTheme.rowTop] under its top, over the selected place's pill.
 class _Slot extends StatelessWidget {
-  const _Slot({required this.place, required this.shape, this.skin});
+  const _Slot({required this.place, required this.shape, this.skin, this.glass = false});
 
   final _Place place;
   final _Shape shape;
   final Skin? skin;
+  final bool glass;
 
   @override
   Widget build(BuildContext context) {
+    final row = _row();
+    return Semantics(
+      button: true,
+      selected: place.selected,
+      label: place.label,
+      value: place.count > 0 ? TabCount.label(place.count) : null,
+      child: GestureDetector(
+        key: ValueKey(place.key),
+        behavior: HitTestBehavior.opaque,
+        onTap: place.onTap,
+        child: ExcludeSemantics(
+          child: glass
+              ? Stack(
+                  children: [
+                    if (place.selected && !place.post)
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(GlassBarTheme.pillInset),
+                          child: DecoratedBox(
+                            key: const ValueKey('home-tab-pill'),
+                            decoration: ShapeDecoration(color: GlassBarTheme.pill, shape: const StadiumBorder()),
+                          ),
+                        ),
+                      ),
+                    Positioned(top: GlassBarTheme.rowTop, left: 0, right: 0, height: shape.height, child: row),
+                  ],
+                )
+              : row,
+        ),
+      ),
+    );
+  }
+
+  Widget _row() {
     final post = place.post;
     final selected = place.selected;
     final centre = post ? HomeTabBarTheme.postCentre : shape.iconCentre;
@@ -301,78 +361,65 @@ class _Slot extends StatelessWidget {
     final labelColour = skin == null
         ? (selected ? shape.selected : shape.label)
         : (selected ? skin.tailColorSelected! : skin.tailColor!);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: place.label,
-      value: place.count > 0 ? TabCount.label(place.count) : null,
-      child: GestureDetector(
-        key: ValueKey(place.key),
-        behavior: HitTestBehavior.opaque,
-        onTap: place.onTap,
-        child: ExcludeSemantics(
-          child: Stack(
-            clipBehavior: skin == null ? Clip.hardEdge : Clip.none,
-            children: [
-              if (skin == null || (post && pub == null))
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: centre * 2,
-                  child: Center(child: place.icon(selected)),
-                )
-              else if (pub != null && post)
-                _box(
-                  centre: HomeTabBarTheme.skinPostCentre,
-                  width: HomeTabBarTheme.skinPostSize,
-                  height: HomeTabBarTheme.skinPostSize,
-                  child: SkinPicture(pub),
-                )
-              else if (place.skinIcon case final index?)
-                _box(
-                  centre: HomeTabBarTheme.skinIconCentre,
-                  width: HomeTabBarTheme.skinIconWidth,
-                  height: HomeTabBarTheme.skinIconHeight,
-                  child: SkinTabIcon(
-                    icon: skin.tailIcons[index],
-                    selectedIcon: skin.tailIconsSelected[index],
-                    selected: selected,
-                    loop: skin.equip.colors.tailIconCycle,
-                    rise: skin.equip.colors.tailIconAnimated,
-                  ),
-                ),
-              if (!post)
-                Positioned(
-                  top: shape.labelTop,
-                  left: 0,
-                  right: 0,
-                  child: Text(
-                    place.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    style: TextStyle(fontSize: shape.labelText, color: labelColour),
-                  ),
-                ),
-              if (place.count > 0)
-                Positioned(
-                  top: skin == null ? MessageTabTheme.countStockTop : MessageTabTheme.countDressedTop,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Transform.translate(
-                      offset: const Offset(MessageTabTheme.countRight, 0),
-                      child: FractionalTranslation(
-                        translation: const Offset(0, -0.5),
-                        child: TabCount(place.count, key: ValueKey('${place.key}-count')),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+    return Stack(
+      clipBehavior: skin == null ? Clip.hardEdge : Clip.none,
+      children: [
+        if (skin == null || (post && pub == null))
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: centre * 2,
+            child: Center(child: place.icon(selected)),
+          )
+        else if (pub != null && post)
+          _box(
+            centre: HomeTabBarTheme.skinPostCentre,
+            width: HomeTabBarTheme.skinPostSize,
+            height: HomeTabBarTheme.skinPostSize,
+            child: SkinPicture(pub),
+          )
+        else if (place.skinIcon case final index?)
+          _box(
+            centre: HomeTabBarTheme.skinIconCentre,
+            width: HomeTabBarTheme.skinIconWidth,
+            height: HomeTabBarTheme.skinIconHeight,
+            child: SkinTabIcon(
+              icon: skin.tailIcons[index],
+              selectedIcon: skin.tailIconsSelected[index],
+              selected: selected,
+              loop: skin.equip.colors.tailIconCycle,
+              rise: skin.equip.colors.tailIconAnimated,
+            ),
           ),
-        ),
-      ),
+        if (!post)
+          Positioned(
+            top: shape.labelTop,
+            left: 0,
+            right: 0,
+            child: Text(
+              place.label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(fontSize: shape.labelText, color: labelColour),
+            ),
+          ),
+        if (place.count > 0)
+          Positioned(
+            top: skin == null ? MessageTabTheme.countStockTop : MessageTabTheme.countDressedTop,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Transform.translate(
+                offset: const Offset(MessageTabTheme.countRight, 0),
+                child: FractionalTranslation(
+                  translation: const Offset(0, -0.5),
+                  child: TabCount(place.count, key: ValueKey('${place.key}-count')),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

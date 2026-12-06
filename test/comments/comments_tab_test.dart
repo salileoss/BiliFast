@@ -205,8 +205,10 @@ void main() {
       final first = FakeComments(loaded: false, loadingValue: true);
       final second = FakeComments(loaded: false, loadingValue: true);
       final replies = Replies();
-      Widget tab(FakeComments model, {required bool shown}) =>
-          TickerMode(enabled: shown, child: CommentsTab(model: model, callbacks: replies.callbacks));
+      Widget tab(FakeComments model, {required bool shown}) => TickerMode(
+        enabled: shown,
+        child: CommentsTab(model: model, callbacks: replies.callbacks),
+      );
 
       await host(tester, tab(first, shown: false));
       expect(first.calls, isEmpty);
@@ -320,7 +322,11 @@ void main() {
       final reserves = ValueNotifier<double>(300);
       addTearDown(reserves.dispose);
       final model = FakeComments(comments: [comment(1), comment(2)], isEndValue: true);
-      await host(tester, CommentsTab(model: model, callbacks: Replies().callbacks), reserves: reserves);
+      await host(
+        tester,
+        CommentsTab(model: model, callbacks: Replies().callbacks),
+        reserves: reserves,
+      );
       final header = tester.widget(find.byType(CommentSortHeader));
       final row = tester.widget(rows.first);
       final top = tester.getTopLeft(rows.first).dy;

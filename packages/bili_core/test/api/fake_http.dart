@@ -72,8 +72,12 @@ final class FakeHTTP implements HTTPTransport {
 
 final testNow = DateTime.fromMillisecondsSinceEpoch(1702204169 * 1000, isUtc: true);
 
-BiliClient makeTestClient(FakeHTTP http, {Map<String, String> cookies = const {}}) =>
-    BiliClient(transport: http, cookies: CookieJar(cookies), now: () => testNow, logger: Logger(session: 'test'));
+BiliClient makeTestClient(FakeHTTP http, {Map<String, String> cookies = const {}}) => BiliClient(
+  transport: http,
+  cookies: CookieJar(cookies),
+  now: () => testNow,
+  logger: Logger(session: 'test'),
+);
 
 /// Decodes an envelope the way the client does, for model tests.
 BiliEnvelope<T> decodeEnvelope<T>(String json, T Function(Object? json) decode) => BiliEnvelope.parse(json, decode);

@@ -212,7 +212,10 @@ void main() {
 
       await tester.runAsync(() => model.removeSession(model.sessions[2]));
       expect(api.reads, [(talkerId: 1, seqno: 10)]);
-      expect(api.calls.where((call) => call.startsWith(RegExp('read |removeSession'))), ['read 1 10', 'removeSession 1']);
+      expect(api.calls.where((call) => call.startsWith(RegExp('read |removeSession'))), [
+        'read 1 10',
+        'removeSession 1',
+      ]);
       expect(_order(model), [9000, 9001, 2, 3, 4]);
       expect(model.unread.chat, 0);
       await tester.runAsync(() => model.refreshUnread(force: true));
@@ -227,7 +230,8 @@ void main() {
       tester,
     ) async {
       final sessions = [
-        for (final session in _sessions()) session.talkerId == 3 ? _person(3, DateTime(2026, 10, 8), unread: 3) : session,
+        for (final session in _sessions())
+          session.talkerId == 3 ? _person(3, DateTime(2026, 10, 8), unread: 3) : session,
       ];
       final api = _GatedListApi(sessionList: sessions, counts: const MessageUnread(chat: 5));
       final model = (await tester.runAsync(() => loaded(api)))!;
@@ -253,8 +257,9 @@ void main() {
       expect(model.unread.chat, 3);
     });
 
-    testWidgets('a failed ack is logged and 删除 goes on; an ack through before a refused 删除 leaves the row read',
-        (tester) async {
+    testWidgets('a failed ack is logged and 删除 goes on; an ack through before a refused 删除 leaves the row read', (
+      tester,
+    ) async {
       final api = FakeMessageApi(sessionList: _sessions(), counts: const MessageUnread(chat: 2))
         ..failures['read'] = const BiliAPIError(code: -500, message: '演示失败');
       final model = (await tester.runAsync(() => loaded(api)))!;

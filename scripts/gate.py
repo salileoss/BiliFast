@@ -30,6 +30,9 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 Step = tuple[list[str], Path]
 
+# Every folder with tracked Dart code; .github/workflows/check.yml formats the same list.
+FORMATTED = ["lib", "test", "integration_test", "pigeons", "tool", "packages/bili_core"]
+
 
 def tool(name: str) -> str:
     found = shutil.which(name)
@@ -48,6 +51,7 @@ def lanes(quick: bool) -> dict[str, list[Step]]:
                       (dart + ["test", "--reporter", "failures-only"], CORE)],
         "app": [(flutter + ["analyze", "--fatal-infos"], ROOT),
                 (flutter + ["test", "--reporter", "failures-only"], ROOT)],
+        "format": [(dart + ["format", "--output=none", "--set-exit-if-changed"] + FORMATTED, ROOT)],
         "workflows": [(python + ["-m", "unittest", "discover", "-s", "test_ci"], ROOT)],
         # screen_diff measures with numpy and draws its test pairs with Pillow; the stand-in fonts are read with fontTools.
         "tools": [(python[:-1] + ["--with", "numpy==2.5.4", "--with", "pillow==13.0.0", "--with", "fonttools==4.60.1",

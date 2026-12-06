@@ -34,7 +34,15 @@ class PadFullScreenChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([ui.chrome, ui.panels, ui.session, ui.orientation, ui.details, ui.overlay, ui.danmaku]),
+      listenable: Listenable.merge([
+        ui.chrome,
+        ui.panels,
+        ui.session,
+        ui.orientation,
+        ui.details,
+        ui.overlay,
+        ui.danmaku,
+      ]),
       builder: (context, _) {
         final shown = ui.chrome.visible && ui.panels.value == null;
         final media = MediaQuery.of(context);
@@ -42,10 +50,7 @@ class PadFullScreenChrome extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            _ChapterStrip(
-              ui: ui,
-              shown: !ui.chrome.visible && ui.panels.value == null && ui.overlay?.value == null,
-            ),
+            _ChapterStrip(ui: ui, shown: !ui.chrome.visible && ui.panels.value == null && ui.overlay?.value == null),
             _controls(context, media.padding, shown),
             SeekPreview(session: ui.session, shown: shown && ui.chrome.barHeld, padBar: bar),
           ],
@@ -98,11 +103,7 @@ class PadFullScreenChrome extends StatelessWidget {
               left: 0,
               right: 0,
               top: 0,
-              child: ChromeSlide(
-                shown: shown,
-                from: const Offset(0, -BiliMetrics.chromeSlide),
-                child: _topRow(insets),
-              ),
+              child: ChromeSlide(shown: shown, from: const Offset(0, -BiliMetrics.chromeSlide), child: _topRow(insets)),
             ),
             Positioned(
               left: insets.left + PadFullScreenTheme.titleLeft,
@@ -908,10 +909,7 @@ class _Follow extends StatelessWidget {
         child: SizedBox(
           height: PadFullScreenTheme.chipHeight,
           child: Padding(
-            padding: const EdgeInsets.only(
-              left: PadFullScreenTheme.plusLead,
-              right: PadFullScreenTheme.followTrailing,
-            ),
+            padding: const EdgeInsets.only(left: PadFullScreenTheme.plusLead, right: PadFullScreenTheme.followTrailing),
             child: AnimatedSwitcher(
               duration: _motion(context),
               layoutBuilder: (current, previous) =>
@@ -1065,7 +1063,9 @@ class _ChapterStrip extends StatelessWidget {
             ),
           ),
         ),
-        Positioned.fill(child: PadChapterStrip(chapters: session.chapters, duration: session.duration)),
+        Positioned.fill(
+          child: PadChapterStrip(chapters: session.chapters, duration: session.duration),
+        ),
       ],
     );
   }
@@ -1095,8 +1095,7 @@ class _TickPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TickPainter oldDelegate) =>
-      oldDelegate.chapters != chapters || oldDelegate.duration != duration;
+  bool shouldRepaint(_TickPainter oldDelegate) => oldDelegate.chapters != chapters || oldDelegate.duration != duration;
 }
 
 Paint _stroke(double width) => Paint()

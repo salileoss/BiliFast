@@ -165,7 +165,11 @@ void main() {
       expect(sync.right, lessThanOrEqualTo(screen.width));
       expect(add.left, greaterThan(field.left));
       expect(sync.height, add.height);
-      expect(add.width, closeTo(BlockWordsTheme.buttonWidth, 0.01), reason: 'the buttons keep their width; only the field grows');
+      expect(
+        add.width,
+        closeTo(BlockWordsTheme.buttonWidth, 0.01),
+        reason: 'the buttons keep their width; only the field grows',
+      );
     });
   }
 

@@ -10,8 +10,10 @@ import '../../tool/hls_fixture.dart';
 void main() {
   test('the EDL counts URL bytes, as mpv expects', () {
     final url = edlUrl(Uri.parse('http://127.0.0.1:5/t/v.mp4'), Uri.parse('https://cdn.example/a.m4s?x=1'));
-    expect(url,
-        'edl://!no_chapters;%26%http://127.0.0.1:5/t/v.mp4;!new_stream;!no_chapters;%29%https://cdn.example/a.m4s?x=1');
+    expect(
+      url,
+      'edl://!no_chapters;%26%http://127.0.0.1:5/t/v.mp4;!new_stream;!no_chapters;%29%https://cdn.example/a.m4s?x=1',
+    );
   });
 
   test('User-Agent and Referer are split from other headers, whatever their case', () {
@@ -34,8 +36,13 @@ void main() {
   });
 
   test('status follows load, readiness, the end, pause and buffering', () {
-    PlayerStatus status({bool loaded = true, bool ready = true, bool completed = false, bool playing = true, bool buffering = false}) =>
-        deriveStatus(loaded: loaded, ready: ready, completed: completed, playing: playing, buffering: buffering);
+    PlayerStatus status({
+      bool loaded = true,
+      bool ready = true,
+      bool completed = false,
+      bool playing = true,
+      bool buffering = false,
+    }) => deriveStatus(loaded: loaded, ready: ready, completed: completed, playing: playing, buffering: buffering);
     expect(status(loaded: false), PlayerStatus.idle);
     expect(status(ready: false), PlayerStatus.loading);
     expect(status(completed: true), PlayerStatus.ended);
@@ -45,8 +52,10 @@ void main() {
   });
 
   test('queries are cut from URLs in mpv messages', () {
-    expect(withoutQueries('Failed to open https://upos.example/x.m4s?deadline=1&upsig=abc.'),
-        'Failed to open https://upos.example/x.m4s');
+    expect(
+      withoutQueries('Failed to open https://upos.example/x.m4s?deadline=1&upsig=abc.'),
+      'Failed to open https://upos.example/x.m4s',
+    );
     expect(withoutQueries('no url here'), 'no url here');
     expect(looksLikeFormatError("Failed to initialize a decoder for codec 'hevc'."), isTrue);
     expect(looksLikeFormatError('Failed to open http://127.0.0.1/gone/master.m3u8.'), isFalse);

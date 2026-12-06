@@ -42,7 +42,10 @@ void main() {
   test('post overrides a caller-supplied csrf', () async {
     final http = FakeHTTP();
     http.routes[togglePath] = (200, okEmpty);
-    await makeTestClient(http, cookies: {'bili_jct': 'REAL'}).postVoid(togglePath, form: {'csrf': 'forged', 'aid': '1'});
+    await makeTestClient(
+      http,
+      cookies: {'bili_jct': 'REAL'},
+    ).postVoid(togglePath, form: {'csrf': 'forged', 'aid': '1'});
     expect(http.bodyText(http.requestsTo(togglePath).first), 'aid=1&csrf=REAL');
   });
 
@@ -82,8 +85,11 @@ void main() {
     final http = FakeHTTP();
     http.routes['POST /x/web-interface/archive/like'] = (200, '{"code":0,"message":"0","data":{"like":true}}');
     final client = makeTestClient(http, cookies: {'bili_jct': 'T'});
-    final like = await client.post('/x/web-interface/archive/like',
-        form: {'bvid': 'BV1'}, decode: (json) => JsonObject.from(json).required(JsonObject.from(json).boolean('like'), 'like'));
+    final like = await client.post(
+      '/x/web-interface/archive/like',
+      form: {'bvid': 'BV1'},
+      decode: (json) => JsonObject.from(json).required(JsonObject.from(json).boolean('like'), 'like'),
+    );
     expect(like, isTrue);
   });
 
@@ -91,8 +97,10 @@ void main() {
     final http = FakeHTTP();
     http.routes[togglePath] = (200, okEmpty);
     final client = makeTestClient(http, cookies: {'bili_jct': 'T'});
-    await expectLater(client.post(togglePath, decode: (json) => JsonObject.from(json).boolean('like')),
-        throwsA(const BiliError.api(code: 0, message: '0')));
+    await expectLater(
+      client.post(togglePath, decode: (json) => JsonObject.from(json).boolean('like')),
+      throwsA(const BiliError.api(code: 0, message: '0')),
+    );
   });
 
   test('post HTTP failure throws', () async {

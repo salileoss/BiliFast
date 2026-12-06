@@ -40,7 +40,9 @@ void main() {
     expect(targets.first.url, _cos);
     expect(targets.firstWhere((target) => target.name == 'akam').url, _akamai);
     expect(
-      targets.where((target) => target.name != 'akam').every((target) => target.url.endsWith(NodeCatalog.address(_cos))),
+      targets
+          .where((target) => target.name != 'akam')
+          .every((target) => target.url.endsWith(NodeCatalog.address(_cos))),
       isTrue,
       reason: 'every node is asked the signed address byte for byte',
     );
@@ -112,63 +114,74 @@ void main() {
       logger: logger,
     );
 
-    test('fast, failing, slow and silent nodes: speed, status, a cut speed and a timeout, each logged without its address', () async {
-      final transport = _LoopbackOnly();
-      addTearDown(transport.close);
-      final fast = await node(const Complete(1 << 20));
-      final failing = await node(null);
-      final slow = await node(const Trickle(1 << 20));
-      final silent = await node(const Hang());
-      final probe = probeOf(transport, mainland: [fast, failing], overseas: [slow, silent]);
+    test(
+      'fast, failing, slow and silent nodes: speed, status, a cut speed and a timeout, each logged without its address',
+      () async {
+        final transport = _LoopbackOnly();
+        addTearDown(transport.close);
+        final fast = await node(const Complete(1 << 20));
+        final failing = await node(null);
+        final slow = await node(const Trickle(1 << 20));
+        final silent = await node(const Hang());
+        final probe = probeOf(transport, mainland: [fast, failing], overseas: [slow, silent]);
 
-      final results = await probe.run(probe.targets(primary: _origin, backups: const [])).toList();
-      expect(results.map((result) => (result.group, result.node)), [
-        (NodeGroup.mainland, '$fast'),
-        (NodeGroup.mainland, '$failing'),
-        (NodeGroup.overseas, '$slow'),
-        (NodeGroup.overseas, '$silent'),
-      ]);
-      final [quick, notFound, trickle, hung] = results;
-      expect((quick.ok, quick.complete, quick.bytes), (true, true, 256 * 1024));
-      expect(quick.firstByteMs, isNotNull);
-      expect(quick.mbps, greaterThan(1));
+        final results = await probe.run(probe.targets(primary: _origin, backups: const [])).toList();
+        expect(results.map((result) => (result.group, result.node)), [
+          (NodeGroup.mainland, '$fast'),
+          (NodeGroup.mainland, '$failing'),
+          (NodeGroup.overseas, '$slow'),
+          (NodeGroup.overseas, '$silent'),
+        ]);
+        final [quick, notFound, trickle, hung] = results;
+        expect((quick.ok, quick.complete, quick.bytes), (true, true, 256 * 1024));
+        expect(quick.firstByteMs, isNotNull);
+        expect(quick.mbps, greaterThan(1));
 
-      expect(notFound.failure, const NodeProbeFailure.status(404));
-      expect(notFound.mbps, isNull);
+        expect(notFound.failure, const NodeProbeFailure.status(404));
+        expect(notFound.mbps, isNull);
 
-      expect((trickle.ok, trickle.complete), (true, false), reason: 'the timeout cut it, so its speed is over what came');
-      expect(trickle.bytes, inExclusiveRange(0, 256 * 1024));
-      expect(trickle.mbps, inExclusiveRange(0, 1));
+        expect(
+          (trickle.ok, trickle.complete),
+          (true, false),
+          reason: 'the timeout cut it, so its speed is over what came',
+        );
+        expect(trickle.bytes, inExclusiveRange(0, 256 * 1024));
+        expect(trickle.mbps, inExclusiveRange(0, 1));
 
-      expect(hung.failure, NodeProbeFailure.timeout);
-      expect(hung.firstByteMs, isNull);
-      expect(await eventually(() => servers[3].closes(_path) == 1), isTrue, reason: 'the timeout drops the request');
+        expect(hung.failure, NodeProbeFailure.timeout);
+        expect(hung.firstByteMs, isNull);
+        expect(await eventually(() => servers[3].closes(_path) == 1), isTrue, reason: 'the timeout drops the request');
 
-      final summary = NodeProbeSummary.of(results);
-      expect(summary.medianMbps[NodeGroup.mainland], quick.mbps);
-      expect(summary.medianMbps[NodeGroup.overseas], trickle.mbps);
-      expect((summary.answered[NodeGroup.mainland], summary.asked[NodeGroup.overseas]), (1, 2));
-      expect(summary.faster, NodeGroup.mainland);
-      expect(summary.fastest, same(quick));
+        final summary = NodeProbeSummary.of(results);
+        expect(summary.medianMbps[NodeGroup.mainland], quick.mbps);
+        expect(summary.medianMbps[NodeGroup.overseas], trickle.mbps);
+        expect((summary.answered[NodeGroup.mainland], summary.asked[NodeGroup.overseas]), (1, 2));
+        expect(summary.faster, NodeGroup.mainland);
+        expect(summary.fastest, same(quick));
 
-      final lines = logs.events.where((event) => event.msg == 'node probe').toList();
-      expect(lines, hasLength(4));
-      expect(lines.map((line) => line.f['host']), [for (final result in results) LogString(result.node)]);
-      expect(lines.map((line) => line.f['group']), [
-        const LogString('mainland'),
-        const LogString('mainland'),
-        const LogString('overseas'),
-        const LogString('overseas'),
-      ]);
-      expect(lines[1].f['failure'], const LogString('http 404'));
-      expect(lines[3].f['failure'], const LogString('timeout'));
-      expect(lines.first.f['mbps'], isA<LogDouble>());
-      for (final line in lines) {
-        expect(line.f.values.whereType<LogString>().any((value) => value.value.contains('sig') || value.value.contains(_path)),
-            isFalse);
-      }
-      expect(servers.first.headers(_path).single['range'], 'bytes=0-262143');
-    });
+        final lines = logs.events.where((event) => event.msg == 'node probe').toList();
+        expect(lines, hasLength(4));
+        expect(lines.map((line) => line.f['host']), [for (final result in results) LogString(result.node)]);
+        expect(lines.map((line) => line.f['group']), [
+          const LogString('mainland'),
+          const LogString('mainland'),
+          const LogString('overseas'),
+          const LogString('overseas'),
+        ]);
+        expect(lines[1].f['failure'], const LogString('http 404'));
+        expect(lines[3].f['failure'], const LogString('timeout'));
+        expect(lines.first.f['mbps'], isA<LogDouble>());
+        for (final line in lines) {
+          expect(
+            line.f.values.whereType<LogString>().any(
+              (value) => value.value.contains('sig') || value.value.contains(_path),
+            ),
+            isFalse,
+          );
+        }
+        expect(servers.first.headers(_path).single['range'], 'bytes=0-262143');
+      },
+    );
 
     test('a node nothing listens on is refused', () async {
       final transport = _LoopbackOnly();
@@ -177,8 +190,12 @@ void main() {
       final port = closed.port;
       await closed.close();
       // Windows takes about 2 s to report a refused connect.
-      final probe = probeOf(transport, mainland: [NodeAddress('127.0.0.1', port: port)], overseas: const [],
-          timeout: const Duration(seconds: 8));
+      final probe = probeOf(
+        transport,
+        mainland: [NodeAddress('127.0.0.1', port: port)],
+        overseas: const [],
+        timeout: const Duration(seconds: 8),
+      );
       final results = await probe.run(probe.targets(primary: _origin, backups: const [])).toList();
       expect(results.single.failure?.kind, NodeProbeFailureKind.refused);
     });
@@ -190,7 +207,12 @@ void main() {
       final next = await node(const Complete(1 << 20));
       final probe = probeOf(transport, mainland: [silent], overseas: [next], timeout: const Duration(seconds: 30));
       final cancel = CancelToken();
-      final results = probe.run(probe.targets(primary: _origin, backups: const []), cancel: cancel).toList();
+      final results = probe
+          .run(
+            probe.targets(primary: _origin, backups: const []),
+            cancel: cancel,
+          )
+          .toList();
       expect(await eventually(() => servers.first.requests(_path) == 1), isTrue);
       final clock = Stopwatch()..start();
       cancel.cancel();
@@ -217,26 +239,39 @@ void main() {
     final probe = NodeProbe(
       transport: _FailingTransport(StateError('custom')),
       policy: MediaURLPolicy.any,
-      groups: {NodeGroup.mainland: CustomNodes([NodeAddress('127.0.0.1', port: 1)])},
+      groups: {
+        NodeGroup.mainland: CustomNodes([NodeAddress('127.0.0.1', port: 1)]),
+      },
       classify: (error) => const NodeProbeFailure(NodeProbeFailureKind.refused),
     );
     final results = await probe.run(probe.targets(primary: _origin, backups: const [])).toList();
     expect(results.single.failure?.kind, NodeProbeFailureKind.refused);
 
     expect(NodeProbeFailure.of(const SocketException('Connection refused')).kind, NodeProbeFailureKind.refused);
-    expect(NodeProbeFailure.of(const SocketException('x', osError: OSError('', 10061))).kind,
-        NodeProbeFailureKind.refused);
+    expect(
+      NodeProbeFailure.of(const SocketException('x', osError: OSError('', 10061))).kind,
+      NodeProbeFailureKind.refused,
+    );
     expect(NodeProbeFailure.of(const SocketException("Failed host lookup: 'x'")).kind, NodeProbeFailureKind.unresolved);
     expect(NodeProbeFailure.of(const HandshakeException('bad')).kind, NodeProbeFailureKind.tls);
     expect(NodeProbeFailure.of(const SocketException('Connection reset')).kind, NodeProbeFailureKind.network);
     expect(NodeProbeFailure.of(const RipperError.badResponse(0)), const NodeProbeFailure.status(0));
-    expect(NodeProbeFailure.of(StateError('https://x/v.m4s?sig')).toString(), 'StateError',
-        reason: 'the type, never the text');
+    expect(
+      NodeProbeFailure.of(StateError('https://x/v.m4s?sig')).toString(),
+      'StateError',
+      reason: 'the type, never the text',
+    );
   });
 
   group('the summary', () {
-    NodeProbeResult ok(NodeGroup group, String node, double mbps) =>
-        NodeProbeResult(group: group, node: node, firstByteMs: 100, bytes: 1048576, transferMs: 1000 / mbps, complete: true);
+    NodeProbeResult ok(NodeGroup group, String node, double mbps) => NodeProbeResult(
+      group: group,
+      node: node,
+      firstByteMs: 100,
+      bytes: 1048576,
+      transferMs: 1000 / mbps,
+      complete: true,
+    );
     NodeProbeResult failed(NodeGroup group, String node) =>
         NodeProbeResult(group: group, node: node, failure: NodeProbeFailure.timeout);
 
@@ -257,8 +292,10 @@ void main() {
     });
 
     test('a group with no answer loses; with none at all there is no faster group', () {
-      expect(NodeProbeSummary.of([failed(NodeGroup.overseas, 'a'), ok(NodeGroup.mainland, 'b', 0.5)]).faster,
-          NodeGroup.mainland);
+      expect(
+        NodeProbeSummary.of([failed(NodeGroup.overseas, 'a'), ok(NodeGroup.mainland, 'b', 0.5)]).faster,
+        NodeGroup.mainland,
+      );
       final none = NodeProbeSummary.of([failed(NodeGroup.overseas, 'a'), failed(NodeGroup.mainland, 'b')]);
       expect((none.faster, none.fastest, none.medianMbps[NodeGroup.mainland]), (null, null, null));
       expect(NodeProbeSummary.of(const []).faster, isNull);

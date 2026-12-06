@@ -140,56 +140,61 @@ void main() {
       if (event.msg == 'watch report') {for (final MapEntry(:key, :value) in event.f.entries) key: value.toJson()},
   ];
 
-  Future<void> flush(HistoryOutbox outbox) =>
-      outbox.flush(client.heartbeat, recent: client.history, plays: WatchReporter.playSender(client, logger: logger));
+  Future<void> flush(HistoryOutbox outbox) => outbox.flush(
+    client.heartbeat,
+    recent: client.history,
+    plays: WatchReporter.playSender(client, logger: logger),
+  );
 
-  test('a start report as playback starts; at leaving, the end report with what was watched, then the history report',
-      () async {
-    final reporter = make();
-    emit(PlayerStatus.playing);
-    await pumpEventQueue();
-    expect(official(), [mobilePath]);
-    final start = beats().single;
-    expect(start['session'], matches(RegExp(r'^[0-9a-f]{32}$')));
-    expect(start['start_ts'], '0');
-    expect(times(start), ['0', '0', '0', '0', '0', '0']);
-    expect(start['aid'], '80433022');
-    expect(start['cid'], '$cid');
-    expect(start['mid'], '7');
-    expect(start['video_duration'], '712');
-    expect(start['spmid'], 'united.player-video-detail.0.0');
-    expect(start['auto_play'], '0');
-    expect(start['quality'], '${controller.playing!.quality}');
-    expect(start['quality'], isNot('0'));
-    expect(start['from'], '');
-    expect(start['from_spmid'], '');
-    expect(start['track_id'], '');
+  test(
+    'a start report as playback starts; at leaving, the end report with what was watched, then the history report',
+    () async {
+      final reporter = make();
+      emit(PlayerStatus.playing);
+      await pumpEventQueue();
+      expect(official(), [mobilePath]);
+      final start = beats().single;
+      expect(start['session'], matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(start['start_ts'], '0');
+      expect(times(start), ['0', '0', '0', '0', '0', '0']);
+      expect(start['aid'], '80433022');
+      expect(start['cid'], '$cid');
+      expect(start['mid'], '7');
+      expect(start['video_duration'], '712');
+      expect(start['spmid'], 'united.player-video-detail.0.0');
+      expect(start['auto_play'], '0');
+      expect(start['quality'], '${controller.playing!.quality}');
+      expect(start['quality'], isNot('0'));
+      expect(start['from'], '');
+      expect(start['from_spmid'], '');
+      expect(start['track_id'], '');
 
-    playTo(5);
-    playTo(14);
-    playTo(16);
-    playTo(31);
-    await pumpEventQueue();
-    expect(official(), [mobilePath], reason: 'nothing goes out while it plays');
+      playTo(5);
+      playTo(14);
+      playTo(16);
+      playTo(31);
+      await pumpEventQueue();
+      expect(official(), [mobilePath], reason: 'nothing goes out while it plays');
 
-    await reporter.leave();
-    expect(official(), [mobilePath, mobilePath, historyPath]);
-    final end = beats().last;
-    expect(end['session'], start['session']);
-    expect(end['sessionID'], start['session']);
-    expect(end['start_ts'], '${began.millisecondsSinceEpoch ~/ 1000}');
-    expect(times(end), ['31', '31', '31', '0', '31', '31']);
-    final place = places().single;
-    expect(place['aid'], '80433022');
-    expect(place['cid'], '$cid');
-    expect(place['progress'], '31');
-    expect(place['duration'], '712');
-    expect(place['start_ts'], end['start_ts']);
-    expect(http.to(webPath), isEmpty, reason: 'no web heartbeat in this mode');
+      await reporter.leave();
+      expect(official(), [mobilePath, mobilePath, historyPath]);
+      final end = beats().last;
+      expect(end['session'], start['session']);
+      expect(end['sessionID'], start['session']);
+      expect(end['start_ts'], '${began.millisecondsSinceEpoch ~/ 1000}');
+      expect(times(end), ['31', '31', '31', '0', '31', '31']);
+      final place = places().single;
+      expect(place['aid'], '80433022');
+      expect(place['cid'], '$cid');
+      expect(place['progress'], '31');
+      expect(place['duration'], '712');
+      expect(place['start_ts'], end['start_ts']);
+      expect(http.to(webPath), isEmpty, reason: 'no web heartbeat in this mode');
 
-    await reporter.leave();
-    expect(official(), hasLength(3), reason: 'one end per play');
-  });
+      await reporter.leave();
+      expect(official(), hasLength(3), reason: 'one end per play');
+    },
+  );
 
   test('the video finishing ends the play: the history report says -1, and leaving adds nothing', () async {
     final reporter = make();
@@ -256,25 +261,26 @@ void main() {
     expect(beats().map((beat) => beat['auto_play']), ['99', '99', '0', '0'], reason: 'only the open came unasked');
   });
 
-  test('the source and auto_play: a 推荐 card\'s track data on both heartbeats, 99 for an open nobody asked for',
-      () async {
-    final reporter = make(source: () => recommended, followed: true);
-    emit(PlayerStatus.playing);
-    playTo(8);
-    await reporter.leave();
-    for (final beat in beats()) {
-      expect(beat['from'], '7');
-      expect(beat['from_spmid'], 'tm.recommend.0.0');
-      expect(beat['track_id'], 'TRACK.1.2.3');
-      expect(beat['report_flow_data'], '{"flow_card_type":"av"}');
-      expect(beat['auto_play'], '99');
-    }
-    expect(beats(), hasLength(2));
-    expect(places().single.containsKey('source'), isFalse, reason: 'the video page\'s history source is not known');
-  });
+  test(
+    'the source and auto_play: a 推荐 card\'s track data on both heartbeats, 99 for an open nobody asked for',
+    () async {
+      final reporter = make(source: () => recommended, followed: true);
+      emit(PlayerStatus.playing);
+      playTo(8);
+      await reporter.leave();
+      for (final beat in beats()) {
+        expect(beat['from'], '7');
+        expect(beat['from_spmid'], 'tm.recommend.0.0');
+        expect(beat['track_id'], 'TRACK.1.2.3');
+        expect(beat['report_flow_data'], '{"flow_card_type":"av"}');
+        expect(beat['auto_play'], '99');
+      }
+      expect(beats(), hasLength(2));
+      expect(places().single.containsKey('source'), isFalse, reason: 'the video page\'s history source is not known');
+    },
+  );
 
-  test('a video swiped to in 竖屏: the vertical page, default-value, the item\'s track data, 99, story-series',
-      () async {
+  test('a video swiped to in 竖屏: the vertical page, default-value, the item\'s track data, 99, story-series', () async {
     final swiped = PlaySource.story(entry: recommended, entered: false, trackId: 'ITEM.T', flowData: '{"i":1}');
     final reporter = make(source: () => swiped, followed: true);
     emit(PlayerStatus.playing);
@@ -712,25 +718,27 @@ void main() {
       expect(await saved(next), isEmpty);
     });
 
-    test('an end report that gets no answer waits, the history report behind it, and both go at the next flush',
-        () async {
-      final outbox = await load();
-      final reporter = make(outbox: outbox);
-      emit(PlayerStatus.playing);
-      playTo(8);
-      http.errors[mobilePath] = const SocketException('offline');
-      await reporter.leave();
-      expect(official(), [mobilePath, mobilePath], reason: 'the end got no answer');
-      expect(outbox.plays.single.report.playedTime, 8);
-      expect(outbox.holds(bv, cid), isTrue);
-      expect((await saved(outbox)).single['reported'], isFalse);
+    test(
+      'an end report that gets no answer waits, the history report behind it, and both go at the next flush',
+      () async {
+        final outbox = await load();
+        final reporter = make(outbox: outbox);
+        emit(PlayerStatus.playing);
+        playTo(8);
+        http.errors[mobilePath] = const SocketException('offline');
+        await reporter.leave();
+        expect(official(), [mobilePath, mobilePath], reason: 'the end got no answer');
+        expect(outbox.plays.single.report.playedTime, 8);
+        expect(outbox.holds(bv, cid), isTrue);
+        expect((await saved(outbox)).single['reported'], isFalse);
 
-      http.errors.remove(mobilePath);
-      await flush(outbox);
-      expect(official(), [mobilePath, mobilePath, mobilePath, historyPath]);
-      expect(places().single['progress'], '8');
-      expect(outbox.plays, isEmpty);
-    });
+        http.errors.remove(mobilePath);
+        await flush(outbox);
+        expect(official(), [mobilePath, mobilePath, mobilePath, historyPath]);
+        expect(places().single['progress'], '8');
+        expect(outbox.plays, isEmpty);
+      },
+    );
 
     test('logged out before the play ends, what was saved of it is dropped', () async {
       final outbox = await load();

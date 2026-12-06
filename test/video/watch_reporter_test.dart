@@ -119,19 +119,21 @@ void main() {
     expect(sent(), isEmpty);
   });
 
-  test('once a newer open moved the controller on, its events are ignored and leaving reports this video where it was',
-      () async {
-    final reporter = make();
-    player.emit(const StatusChanged(PlayerStatus.playing));
-    position(10);
-    await controller.openVideo('BV1GJ411x7h7', cid: 137649200, start: 0);
-    player.emit(const StatusChanged(PlayerStatus.playing));
-    position(50);
-    player.emit(const StatusChanged(PlayerStatus.paused));
-    reporter.seeked(60);
-    await settle(reporter);
-    expect(sent(), [('137649199', '0'), ('137649199', '10')]);
-  });
+  test(
+    'once a newer open moved the controller on, its events are ignored and leaving reports this video where it was',
+    () async {
+      final reporter = make();
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      position(10);
+      await controller.openVideo('BV1GJ411x7h7', cid: 137649200, start: 0);
+      player.emit(const StatusChanged(PlayerStatus.playing));
+      position(50);
+      player.emit(const StatusChanged(PlayerStatus.paused));
+      reporter.seeked(60);
+      await settle(reporter);
+      expect(sent(), [('137649199', '0'), ('137649199', '10')]);
+    },
+  );
 
   test('nothing is reported before playback starts, and a failed heartbeat does not stop the next', () async {
     final reporter = make();
@@ -151,8 +153,11 @@ void main() {
     Future<AppEnvironment> environment({required CookieLoad stored, required (int, String)? nav}) async {
       final canned = Canned.http();
       if (nav != null) canned.routes[Canned.navPath] = nav;
-      final environment =
-          await AppEnvironment.load(keychain: FakeKeychain(stored), http: canned, logger: Logger(session: 'test'));
+      final environment = await AppEnvironment.load(
+        keychain: FakeKeychain(stored),
+        http: canned,
+        logger: Logger(session: 'test'),
+      );
       if (nav != null) await environment.refreshAccount();
       return environment;
     }
@@ -164,8 +169,11 @@ void main() {
       final failed = await environment(stored: session, nav: (500, ''));
       expect(failed.account, isA<AccountUnknown>());
       expect(WatchReporter.canReport(failed), isTrue);
-      expect(WatchReporter.canReport(await environment(stored: session, nav: null)), isTrue,
-          reason: 'the launch check has not answered yet');
+      expect(
+        WatchReporter.canReport(await environment(stored: session, nav: null)),
+        isTrue,
+        reason: 'the launch check has not answered yet',
+      );
     });
 
     test('not without a session, nor with one Bilibili refused', () async {

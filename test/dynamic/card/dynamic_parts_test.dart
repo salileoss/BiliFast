@@ -387,7 +387,11 @@ void main() {
         DynamicRepostBlock(
           detail: true,
           onOpen: asked.add,
-          original: post('o6', kind: DynamicKind.draw, major: const DynamicPictures(pictures: _pictures)),
+          original: post(
+            'o6',
+            kind: DynamicKind.draw,
+            major: const DynamicPictures(pictures: _pictures),
+          ),
         ),
       );
       final block = tester.getRect(find.byKey(const ValueKey('dynamic-repost-block')));
@@ -452,7 +456,11 @@ void main() {
                 '1',
                 kind: DynamicKind.forward,
                 nodes: const [DynamicTextNode('转发说')],
-                original: post('o8', author: const DynamicAuthor(mid: 0, name: '', face: ''), nodes: const []),
+                original: post(
+                  'o8',
+                  author: const DynamicAuthor(mid: 0, name: '', face: ''),
+                  nodes: const [],
+                ),
               ),
             ),
             DynamicCard(
@@ -470,7 +478,11 @@ void main() {
             ),
             DynamicRepostBlock(
               key: const ValueKey('alone'),
-              original: post('o10', author: const DynamicAuthor(mid: 0, name: '', face: ''), nodes: const []),
+              original: post(
+                'o10',
+                author: const DynamicAuthor(mid: 0, name: '', face: ''),
+                nodes: const [],
+              ),
             ),
           ],
         ),
@@ -634,7 +646,11 @@ void main() {
                 inline: inline,
               ),
               DynamicCard(
-                item: post('2', kind: DynamicKind.draw, major: const DynamicPictures(pictures: _pictures)),
+                item: post(
+                  '2',
+                  kind: DynamicKind.draw,
+                  major: const DynamicPictures(pictures: _pictures),
+                ),
               ),
             ],
           ),

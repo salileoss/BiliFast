@@ -57,10 +57,23 @@ abstract class PlayerHostApi {
 
   bool pictureInPictureSupported();
 
-  void load(int playerId, String url, Map<String, String> headers, double startSeconds, bool autoplay);
+  /// [holdFrame]: the frame on screen stays over the video until the new item draws its first one (a switch between
+  /// the playlists and the 3× file).
+  void load(int playerId, String url, Map<String, String> headers, double startSeconds, bool autoplay, bool holdFrame);
 
   /// Drops the item, so AVPlayer stops buffering it; the player and its view stay for the next load.
   void unload(int playerId);
+
+  /// Readies [url] at [atSeconds] behind the item playing, which plays on; when its playhead reaches [atSeconds] the
+  /// player goes over to the new item without the picture or the sound stopping (`onHandedOver`), or says why it
+  /// can't (`onQueueDropped`), and the caller loads instead. The new item starts at [rate]. Both events carry
+  /// [queueId]. A load, unload or [cancelQueue] before then drops it without a word; a seek in flight holds it until
+  /// the seek lands.
+  void queue(int playerId, String url, Map<String, String> headers, double atSeconds, double rate, int queueId);
+
+  /// Drops the queued item, if any; true when it had already taken over, so the caller adopts it (its `onHandedOver`
+  /// is sent or on its way).
+  bool cancelQueue(int playerId);
 
   void play(int playerId);
 
@@ -152,4 +165,14 @@ abstract class PlayerEventApi {
   /// Access-log and error-log entries and other player diagnostics for DevLog's `player` category.
   @asyncCallback
   void onLog(int playerId, String kind, Map<String, Object?> fields);
+
+  /// Queue [queueId]'s item took over; [seconds] is the new item's playhead as this is sent, [gapMs] how long the
+  /// picture stood still across the hand-over (-1 when it couldn't be measured).
+  @asyncCallback
+  void onHandedOver(int playerId, int queueId, double seconds, double gapMs);
+
+  /// Queue [queueId]'s item won't take over: [why] names the reason (`unsupported`, `paused`, `pip`, `end`, `failed`,
+  /// ...).
+  @asyncCallback
+  void onQueueDropped(int playerId, int queueId, String why);
 }

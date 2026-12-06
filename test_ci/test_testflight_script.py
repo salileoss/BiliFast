@@ -21,9 +21,12 @@ class FakeGitHub:
         self.busy = busy
         self.title = title
         self.shipped = shipped
+        self.notes = "- 第一条\n- 第二条\n\n感谢 @someone 的反馈（#1）\n"
 
     def __call__(self, *args):
         if args[0] == "git":
+            if args[1] == "show":
+                return self.notes
             return SHA if args[1] == "rev-parse" else ""
         self.calls.append(args)
         joined = " ".join(args)
@@ -110,6 +113,42 @@ class StartTest(unittest.TestCase):
         code, fake = self.upload({SHA: "n1", "b" * 40: "n1"})
         self.assertEqual(1, code)
         self.assertEqual(1, len(fake.calls))
+
+    def test_notes_out_of_shape_start_nothing_not_even_a_dry_run(self):
+        self.stamp.write_text(SHA)
+        for argv in ((), ("--dry-run",)):
+            fake = FakeGitHub()
+            fake.notes = "- 第一条\n\n## 安装\n"
+            self.assertEqual(1, self.start(fake, *argv))
+            self.assertEqual([], fake.calls, "refused before any GitHub call")
+
+    def test_the_notes_shape(self):
+        right = ["- 第一条\n",
+                 "- 第一条\n- 回复与@ 更清楚\n",
+                 "- 第一条\n- 第二条\n\n感谢 @someone 的反馈（#5 #7）和 @other 的贡献（#15）\n"]
+        for text in right:
+            self.assertEqual([], testflight.notes_problems(text), text)
+        wrong = {"": "empty",
+                 "\n\n": "empty",
+                 "第一条\n": "isn't a `- ` line",
+                 "- 第一条\n\n## 安装\n": "isn't a `- ` line",
+                 "- 修复某问题 (#7)\n": "go in the 感谢 line",
+                 "- 感谢 @someone\n": "go in the 感谢 line",
+                 "- 第一条\n感谢 @someone 的反馈\n": "one blank line",
+                 "- 第一条\n\n\n感谢 @someone 的反馈\n": "one blank line",
+                 "- 第一条\n\n感谢大家的反馈\n": "isn't a `- ` line",
+                 "- 第一条\n\n感谢 大家的反馈\n": "names nobody",
+                 "- 第一条\n\n感谢 @a 的反馈\n感谢 @b 的贡献\n": "one line, and the last",
+                 "- 第一条\n\n感谢 @a 的反馈\n- 第二条\n": "one line, and the last",
+                 "感谢 @a 的反馈\n": "no `- ` line"}
+        for text, why in wrong.items():
+            problems = testflight.notes_problems(text)
+            self.assertTrue(any(why in p for p in problems), (text, problems))
+
+    def test_the_committed_notes_are_in_shape(self):
+        # The gate runs this, so a malformed file is caught long before a release is started.
+        text = (ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
+        self.assertEqual([], testflight.notes_problems(text))
 
     def test_an_upload_with_new_notes_starts(self):
         code, fake = self.upload({SHA: "n2", "b" * 40: "n1"})

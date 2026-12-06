@@ -69,8 +69,10 @@ class _EndScreenPortraitState extends State<EndScreenPortrait> with SingleTicker
     super.dispose();
   }
 
-  Animation<double> _stage(double from, double to) =>
-      CurvedAnimation(parent: _entrance, curve: Interval(from, to, curve: Curves.easeOutCubic));
+  Animation<double> _stage(double from, double to) => CurvedAnimation(
+    parent: _entrance,
+    curve: Interval(from, to, curve: Curves.easeOutCubic),
+  );
 
   VoidCallback _tap(VoidCallback action) => () {
     _ui.chrome.show();
@@ -88,7 +90,10 @@ class _EndScreenPortraitState extends State<EndScreenPortrait> with SingleTicker
         return Stack(
           fit: StackFit.expand,
           children: [
-            FadeTransition(opacity: _stage(0, 0.45), child: const ColoredBox(color: BiliColors.endDim)),
+            FadeTransition(
+              opacity: _stage(0, 0.45),
+              child: const ColoredBox(color: BiliColors.endDim),
+            ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -470,7 +475,10 @@ class _EndAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: BiliMetrics.endActionGap,
-          children: [glyph, Text(title, style: _style)],
+          children: [
+            glyph,
+            Text(title, style: _style),
+          ],
         ),
       ),
     );
@@ -524,10 +532,8 @@ class _ShareGlyph extends StatelessWidget {
   const _ShareGlyph();
 
   @override
-  Widget build(BuildContext context) => const CustomPaint(
-    size: Size(BiliMetrics.shareGlyphWidth, BiliMetrics.shareGlyphHeight),
-    painter: SharePainter(),
-  );
+  Widget build(BuildContext context) =>
+      const CustomPaint(size: Size(BiliMetrics.shareGlyphWidth, BiliMetrics.shareGlyphHeight), painter: SharePainter());
 }
 
 class SharePainter extends CustomPainter {

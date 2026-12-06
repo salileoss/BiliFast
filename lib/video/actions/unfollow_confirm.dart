@@ -75,7 +75,10 @@ class _Alert extends StatelessWidget {
     key: const ValueKey('unfollow-alert'),
     width: FavouriteTheme.alertWidth,
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: FavouriteTheme.sheetFill, borderRadius: BorderRadius.circular(FavouriteTheme.alertRadius)),
+    decoration: BoxDecoration(
+      color: FavouriteTheme.sheetFill,
+      borderRadius: BorderRadius.circular(FavouriteTheme.alertRadius),
+    ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

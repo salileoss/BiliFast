@@ -65,9 +65,11 @@ void main() {
     });
 
     test('whole numbers of 硬币 and B币 read as doubles', () {
-      final nav = NavInfo.fromJson(_account()
-        ..['money'] = 12
-        ..['wallet'] = {'bcoin_balance': 0});
+      final nav = NavInfo.fromJson(
+        _account()
+          ..['money'] = 12
+          ..['wallet'] = {'bcoin_balance': 0},
+      );
       expect(nav.coins, 12.0);
       expect(nav.bcoin, 0.0);
     });
@@ -83,10 +85,12 @@ void main() {
     });
 
     test('an account without a frame or label answers them empty: no frame, no label, no badge', () {
-      final nav = NavInfo.fromJson(_account()
-        ..['pendant'] = {'pid': 0, 'name': '', 'image': '', 'expire': 0}
-        ..['vip_label'] = {'path': '', 'text': '', 'label_theme': ''}
-        ..['vip_avatar_subscript'] = 0);
+      final nav = NavInfo.fromJson(
+        _account()
+          ..['pendant'] = {'pid': 0, 'name': '', 'image': '', 'expire': 0}
+          ..['vip_label'] = {'path': '', 'text': '', 'label_theme': ''}
+          ..['vip_avatar_subscript'] = 0,
+      );
       expect(nav.pendant, isNull);
       expect(nav.vipLabel, '');
       expect(nav.vipBadge, isFalse);
@@ -183,18 +187,12 @@ void main() {
 
     test('logged out throws -101', () async {
       final http = FakeHTTP()..routes[statPath] = (200, _loggedOut);
-      await expectLater(
-        makeTestClient(http).navStat(),
-        throwsA(const BiliError.api(code: -101, message: '账号未登录')),
-      );
+      await expectLater(makeTestClient(http).navStat(), throwsA(const BiliError.api(code: -101, message: '账号未登录')));
     });
 
     test('another code throws it', () async {
       final http = FakeHTTP()..routes[statPath] = (200, '{"code":-412,"message":"请求被拦截"}');
-      await expectLater(
-        makeTestClient(http).navStat(),
-        throwsA(const BiliError.api(code: -412, message: '请求被拦截')),
-      );
+      await expectLater(makeTestClient(http).navStat(), throwsA(const BiliError.api(code: -412, message: '请求被拦截')));
     });
   });
 

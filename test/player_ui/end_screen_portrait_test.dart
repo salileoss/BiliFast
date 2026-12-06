@@ -69,7 +69,11 @@ final class Rig {
       Directionality(
         textDirection: TextDirection.ltr,
         child: Center(
-          child: SizedBox(width: 440, height: 247.5, child: EndScreenPortrait(ui: ui, share: share)),
+          child: SizedBox(
+            width: 440,
+            height: 247.5,
+            child: EndScreenPortrait(ui: ui, share: share),
+          ),
         ),
       ),
     );
@@ -184,7 +188,11 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: Overlay(
-            initialEntries: [OverlayEntry(builder: (_) => EndScreenPortrait(ui: rig.ui, share: share))],
+            initialEntries: [
+              OverlayEntry(
+                builder: (_) => EndScreenPortrait(ui: rig.ui, share: share),
+              ),
+            ],
           ),
         ),
       );
@@ -243,7 +251,12 @@ void main() {
     expect(viewsCount.left - views.right, closeTo(5, 0.01));
     expect(danmaku.left - viewsCount.right, closeTo(12.3, 0.01));
     expect(danmakuCount.left - danmaku.right, closeTo(5, 0.01));
-    expect(tester.renderObject(icons.first), paints..rrect(color: BiliColors.endMeta)..path(color: BiliColors.endMeta));
+    expect(
+      tester.renderObject(icons.first),
+      paints
+        ..rrect(color: BiliColors.endMeta)
+        ..path(color: BiliColors.endMeta),
+    );
     expect(
       tester.renderObject(icons.last),
       paints
@@ -267,7 +280,11 @@ void main() {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Center(
-            child: SizedBox(width: 440, height: 247.5, child: EndScreenPortrait(ui: rig.ui, share: rig.share)),
+            child: SizedBox(
+              width: 440,
+              height: 247.5,
+              child: EndScreenPortrait(ui: rig.ui, share: rig.share),
+            ),
           ),
         ),
       ),

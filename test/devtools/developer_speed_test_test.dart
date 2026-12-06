@@ -197,7 +197,8 @@ void main() {
   testWidgets('a player that fails to start says so by the error\'s kind, never its text, and 开始 tries again', (
     tester,
   ) async {
-    final world = DeveloperWorld()..startError = StateError('https://upos-sz-mirrorcos.bilivideo.com/v.m4s?upsig=secret');
+    final world = DeveloperWorld()
+      ..startError = StateError('https://upos-sz-mirrorcos.bilivideo.com/v.m4s?upsig=secret');
     await world.show(tester, logs: quietLogs(), hooks: hooksFor({...quick, 'order': 'A'}));
     await startTest(tester);
     expect(find.text('播放器启动失败：StateError'), findsOneWidget);

@@ -272,13 +272,7 @@ class _EmotePanelState extends State<EmotePanel> {
       padding: const EdgeInsets.symmetric(horizontal: ComposerTheme.kaomojiTabPad),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: style,
-          strutStyle: BiliFonts.strutOf(context, style),
-        ),
+        child: Text(label, maxLines: 1, softWrap: false, style: style, strutStyle: BiliFonts.strutOf(context, style)),
       ),
     );
   }

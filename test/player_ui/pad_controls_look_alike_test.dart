@@ -49,7 +49,12 @@ void main() {
     return Image.memory(bytes!, fit: BoxFit.fill, gaplessPlayback: true);
   }
 
-  Future<void> render(WidgetTester tester, {required bool landscape, required Widget child, required String name}) async {
+  Future<void> render(
+    WidgetTester tester, {
+    required bool landscape,
+    required Widget child,
+    required String name,
+  }) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);
@@ -96,7 +101,12 @@ void main() {
         rig.session.dispose();
       });
       rig.session.player.emit(const StatusChanged(PlayerStatus.paused));
-      await render(tester, landscape: landscape, name: name, child: PadInlineControls(ui: rig.ui));
+      await render(
+        tester,
+        landscape: landscape,
+        name: name,
+        child: PadInlineControls(ui: rig.ui),
+      );
       expect(find.text('章节 · 开场'), findsOneWidget);
       expect(find.text('00:00/04:14'), findsOneWidget);
     });
@@ -113,7 +123,12 @@ void main() {
       rig.session.dispose();
     });
     rig.chrome.hide();
-    await render(tester, landscape: false, name: 'pad-06-hidden', child: PadInlineControls(ui: rig.ui));
+    await render(
+      tester,
+      landscape: false,
+      name: 'pad-06-hidden',
+      child: PadInlineControls(ui: rig.ui),
+    );
     expect(find.text('寻找好位置'), findsOneWidget);
   });
 
@@ -128,7 +143,12 @@ void main() {
       rig.orientation.dispose();
       rig.session.dispose();
     });
-    await render(tester, landscape: true, name: 'pad-17-end', child: PadEndInline(ui: rig.ui, share: rig.share));
+    await render(
+      tester,
+      landscape: true,
+      name: 'pad-17-end',
+      child: PadEndInline(ui: rig.ui, share: rig.share),
+    );
     expect(find.text('推荐视频'), findsOneWidget);
   });
 }

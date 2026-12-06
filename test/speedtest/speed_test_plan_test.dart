@@ -19,9 +19,9 @@ void main() {
       SpeedTestPlan.parse(jsonEncode({...smallPlan, ...changes}), check: check);
 
   void refuses(Object? json, String saying, {ConfigCheck check = acceptAll}) => expect(
-        () => SpeedTestPlan.parse(json is String ? json : jsonEncode(json), check: check),
-        throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains(saying))),
-      );
+    () => SpeedTestPlan.parse(json is String ? json : jsonEncode(json), check: check),
+    throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains(saying))),
+  );
 
   test('a plan parses, and the optional numbers default to the built-in plan\'s', () {
     final plan = parse(const {});
@@ -32,20 +32,23 @@ void main() {
     expect((plan.seeks, plan.hints, plan.backJumps), (2, 1, 1));
 
     final bare = SpeedTestPlan.parse(
-        jsonEncode({
-          'id': 'bare',
-          'qualities': [80],
-          'variants': [
-            {'name': 'A'},
-          ],
-          'order': 'A',
-        }),
-        check: acceptAll);
+      jsonEncode({
+        'id': 'bare',
+        'qualities': [80],
+        'variants': [
+          {'name': 'A'},
+        ],
+        'order': 'A',
+      }),
+      check: acceptAll,
+    );
     expect(bare.videos, isEmpty);
     expect(bare.variants.single.connectionsPerHost, 8);
     expect(bare.variants.single.overrides, isEmpty);
-    expect((bare.seeks, bare.hints, bare.backJumps, bare.dwellSeconds, bare.fastSeconds, bare.fastRate),
-        (8, 2, 2, 3.0, 20.0, 2.0));
+    expect(
+      (bare.seeks, bare.hints, bare.backJumps, bare.dwellSeconds, bare.fastSeconds, bare.fastRate),
+      (8, 2, 2, 3.0, 20.0, 2.0),
+    );
   });
 
   test('passes go video by video, quality by quality, letter by letter, counting each letter\'s repeats', () {
@@ -66,13 +69,21 @@ void main() {
       'BV1 120 A1',
     ]);
     expect(passes.last.videoIndex, 1);
-    expect(passes.where((pass) => pass.cold).map((pass) => pass.index), [1, 5, 9, 13],
-        reason: 'the first pass on each video at each quality');
+    expect(passes.where((pass) => pass.cold).map((pass) => pass.index), [
+      1,
+      5,
+      9,
+      13,
+    ], reason: 'the first pass on each video at each quality');
     expect(plan.rotate, isFalse);
   });
 
   test('rotate starts each video one letter further along, so every variant gets a cold pass at every quality', () {
-    final plan = parse(const {'order': 'AB', 'rotate': true, 'qualities': [127, 120]});
+    final plan = parse(const {
+      'order': 'AB',
+      'rotate': true,
+      'qualities': [127, 120],
+    });
     final passes = plan.passes(['BV1', 'BV2']);
     expect(passes.map((pass) => '${pass.variant.name}${pass.cold ? '*' : ''}').join(' '), 'A* B A* B B* A B* A');
     expect(passes.map((pass) => pass.repeat), everyElement(0));
@@ -84,13 +95,19 @@ void main() {
     refuses([1, 2], 'JSON 对象');
     refuses({...smallPlan, 'seek': 3}, '未知字段：seek');
     refuses({...smallPlan, 'order': 'ABC'}, '不存在的方案：C');
-    refuses({...smallPlan, 'qualities': ['127']}, 'qualities');
+    refuses({
+      ...smallPlan,
+      'qualities': ['127'],
+    }, 'qualities');
     refuses({...smallPlan, 'qualities': <int>[]}, 'qualities 不能为空');
     refuses({...smallPlan, 'seeks': -1}, 'seeks');
     refuses({...smallPlan, 'dwellSeconds': '3'}, 'dwellSeconds');
     refuses({...smallPlan, 'fastRate': 0}, 'fastRate');
     refuses({...smallPlan, 'id': ''}, 'id');
-    refuses({...smallPlan, 'videos': [42]}, 'videos');
+    refuses({
+      ...smallPlan,
+      'videos': [42],
+    }, 'videos');
     refuses({
       ...smallPlan,
       'variants': [
@@ -119,16 +136,20 @@ void main() {
   });
 
   test('a config name the engine does not know refuses the plan and names it', () {
-    refuses({
-      ...smallPlan,
-      'variants': [
-        {
-          'name': 'B',
-          'config': {'hurryKeepOffSlow': true, 'seekBurst': 'yes'},
-        },
-      ],
-      'order': 'B',
-    }, '方案 B 的 config 有引擎不认识或类型不对的项：hurryKeepOffSlow, seekBurst', check: appConfigCheck);
+    refuses(
+      {
+        ...smallPlan,
+        'variants': [
+          {
+            'name': 'B',
+            'config': {'hurryKeepOffSlow': true, 'seekBurst': 'yes'},
+          },
+        ],
+        'order': 'B',
+      },
+      '方案 B 的 config 有引擎不认识或类型不对的项：hurryKeepOffSlow, seekBurst',
+      check: appConfigCheck,
+    );
 
     final plan = parse({
       'variants': [
@@ -145,34 +166,40 @@ void main() {
     expect(config.primeStart, isTrue, reason: 'the rest is the app\'s config');
   });
 
-  test('the built-in plan is the one in tools/speedtest_plan.json: BTR on each node set against 直连, rotated, at 8K', () {
-    final file = File('tools/speedtest_plan.json').readAsStringSync();
-    expect(jsonDecode(file), jsonDecode(SpeedTestPlan.builtinJson));
-    final plan = SpeedTestPlan.parse(SpeedTestPlan.builtinJson);
-    expect(plan.variant('H')!.config.toJson(), appRipperConfig.toJson());
-    expect(plan.variant('G')!.config.toJson(), appRipperConfig.toJson());
-    expect(plan.id, 'builtin-5');
-    expect(plan.qualities, [127]);
-    expect(plan.codec, VideoCodec.avc, reason: 'one stream both modes play, as M1 asked');
-    expect((plan.order, plan.rotate), ('HGZ', true));
-    expect(plan.variants.map((variant) => (variant.name, variant.mode, variant.nodes, variant.label)), [
-      ('H', PlaybackMode.btr, NodeChoice.overseas, 'BTR·海外'),
-      ('G', PlaybackMode.btr, NodeChoice.mainland, 'BTR·国内'),
-      ('Z', PlaybackMode.direct, null, '直连'),
-    ]);
-    final passes = plan.passes(['BV1', 'BV2', 'BV3']);
-    expect(passes.map((pass) => '${pass.variant.name}${pass.cold ? '*' : ''}').join(' '), 'H* G Z G* Z H Z* H G',
-        reason: 'over three videos each variant takes the cold first pass, and each place after it, once');
-  });
+  test(
+    'the built-in plan is the one in tools/speedtest_plan.json: BTR on each node set against 直连, rotated, at 8K',
+    () {
+      final file = File('tools/speedtest_plan.json').readAsStringSync();
+      expect(jsonDecode(file), jsonDecode(SpeedTestPlan.builtinJson));
+      final plan = SpeedTestPlan.parse(SpeedTestPlan.builtinJson);
+      expect(plan.variant('H')!.config.toJson(), appRipperConfig.toJson());
+      expect(plan.variant('G')!.config.toJson(), appRipperConfig.toJson());
+      expect(plan.id, 'builtin-5');
+      expect(plan.qualities, [127]);
+      expect(plan.codec, VideoCodec.avc, reason: 'one stream both modes play, as M1 asked');
+      expect((plan.order, plan.rotate), ('HGZ', true));
+      expect(plan.variants.map((variant) => (variant.name, variant.mode, variant.nodes, variant.label)), [
+        ('H', PlaybackMode.btr, NodeChoice.overseas, 'BTR·海外'),
+        ('G', PlaybackMode.btr, NodeChoice.mainland, 'BTR·国内'),
+        ('Z', PlaybackMode.direct, null, '直连'),
+      ]);
+      final passes = plan.passes(['BV1', 'BV2', 'BV3']);
+      expect(
+        passes.map((pass) => '${pass.variant.name}${pass.cold ? '*' : ''}').join(' '),
+        'H* G Z G* Z H Z* H G',
+        reason: 'over three videos each variant takes the cold first pass, and each place after it, once',
+      );
+    },
+  );
 
   test('a variant\'s nodes pin its BTR to one node set; anything else, or nodes on 直连, refuses the plan', () {
     Map<String, Object?> withNodes(Object? nodes, {String? mode}) => {
-          ...smallPlan,
-          'variants': [
-            {'name': 'A', 'nodes': ?nodes, 'mode': ?mode},
-          ],
-          'order': 'A',
-        };
+      ...smallPlan,
+      'variants': [
+        {'name': 'A', 'nodes': ?nodes, 'mode': ?mode},
+      ],
+      'order': 'A',
+    };
     SpeedTestVariant only(Map<String, Object?> json) =>
         SpeedTestPlan.parse(jsonEncode(json), check: acceptAll).variants.single;
     expect((only(withNodes(null)).nodes, only(withNodes(null)).label), (null, 'BTR'));
@@ -189,23 +216,29 @@ void main() {
         SpeedTestPlan.parse(jsonEncode({...smallPlan, ...changes}), check: acceptAll);
     expect(parse({}).codec, isNull);
     expect(parse({'codec': 'av1'}).codec, VideoCodec.av1);
-    expect(() => parse({'codec': 'h264'}),
-        throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains('codec'))));
+    expect(
+      () => parse({'codec': 'h264'}),
+      throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains('codec'))),
+    );
   });
 
   test('a variant\'s mode is btr unless it says direct, and nothing else is taken', () {
     Map<String, Object?> withMode(Object? mode) => {
-          ...smallPlan,
-          'variants': [
-            {'name': 'A', 'mode': ?mode},
-          ],
-          'order': 'A',
-        };
+      ...smallPlan,
+      'variants': [
+        {'name': 'A', 'mode': ?mode},
+      ],
+      'order': 'A',
+    };
     expect(SpeedTestPlan.parse(jsonEncode(withMode(null)), check: acceptAll).variants.single.mode, PlaybackMode.btr);
-    expect(SpeedTestPlan.parse(jsonEncode(withMode('direct')), check: acceptAll).variants.single.mode,
-        PlaybackMode.direct);
-    expect(() => SpeedTestPlan.parse(jsonEncode(withMode('local')), check: acceptAll),
-        throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains('mode'))));
+    expect(
+      SpeedTestPlan.parse(jsonEncode(withMode('direct')), check: acceptAll).variants.single.mode,
+      PlaybackMode.direct,
+    );
+    expect(
+      () => SpeedTestPlan.parse(jsonEncode(withMode('local')), check: acceptAll),
+      throwsA(isA<SpeedTestPlanError>().having((error) => error.message, 'message', contains('mode'))),
+    );
   });
 
   group('choosing the plan', () {
@@ -213,9 +246,9 @@ void main() {
         choosePlan(at, get: get, check: acceptAll, timeout: timeout ?? const Duration(seconds: 2));
 
     PlanGet answering(int status, String body, {List<Uri>? asked}) => (url) async {
-          asked?.add(url);
-          return (status: status, body: body);
-        };
+      asked?.add(url);
+      return (status: status, body: body);
+    };
 
     test('the PC\'s plan when it serves one', () async {
       final asked = <Uri>[];
@@ -233,8 +266,10 @@ void main() {
       final unreachable = await choose((url) async => throw const SocketException('refused'));
       expect(unreachable.source, PlanSource.builtin);
       expect(unreachable.note, startsWith('连不上电脑'));
-      final silent = await choose((url) => Completer<({int status, String body})>().future,
-          timeout: const Duration(milliseconds: 20));
+      final silent = await choose(
+        (url) => Completer<({int status, String body})>().future,
+        timeout: const Duration(milliseconds: 20),
+      );
       expect(silent.note, '连不上电脑（超时）');
     });
 

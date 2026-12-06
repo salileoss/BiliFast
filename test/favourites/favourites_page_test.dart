@@ -7,6 +7,7 @@ import 'package:bilifast/favourites/favourites_page.dart';
 import 'package:bilifast/favourites/folder_page.dart';
 import 'package:bilifast/favourites/new_folder_page.dart';
 import 'package:bilifast/shared/loading_tv.dart';
+import 'package:bilifast/video/queue/play_queue.dart';
 import 'package:bilifast/video/video_route.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -397,6 +398,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('fav-videos-row-7000')));
       expect(opened.single.bvid, bvidOf(7000));
       expect(opened.single.start, isNull);
+      expect(opened.single.queue, isNull, reason: '视频 opens a video alone');
       await tester.tap(find.byKey(const ValueKey('fav-videos-more-7000')));
       await settle(tester);
       expect(find.byKey(const ValueKey('fav-sheet')), findsOneWidget);
@@ -462,6 +464,59 @@ void main() {
       }
       expect(find.text('仅展示本App中可查看的稿件'), findsOneWidget);
       expect(api.calls, ['folderVideos folder=2 page=1 size=20', 'folderVideos folder=2 page=2 size=20']);
+    });
+
+    testWidgets('303: a row opens with the folder as its queue, which pages on from what the page lists', (
+      tester,
+    ) async {
+      final folder = favFolder(2, '私密的', count: 65, private: true);
+      final api = FakeFavouritesApi(
+        folders: [folder],
+        contents: {
+          2: [for (var i = 0; i < 65; i++) favVideo(i)],
+        },
+      );
+      await show(tester, folderPage(api, folder), api);
+      final pages = api.calls.length;
+      expect(pages, lessThan(4), reason: 'the page lists only what fills its screen');
+      await tester.tap(find.byKey(const ValueKey('fav-folder-row-7003')));
+      final route = opened.single;
+      expect(route.bvid, bvidOf(7003));
+      final queue = route.queue!;
+      expect(queue.kind, QueueKind.folder);
+      expect((queue.title, queue.creator, queue.total, queue.playing), ('私密的', '测试账号', 65, bvidOf(7003)));
+      expect([for (final item in queue.items) item.bvid], [for (var i = 0; i < pages * 20; i++) bvidOf(7000 + i)]);
+      expect(queue.hasMore, isTrue);
+      final paging = queue.loadMore();
+      await tester.pump();
+      expect(api.calls, hasLength(pages), reason: 'the folder’s own last page is fresh: the queue waits its gap out');
+      await tester.pump(PlayQueue.pageGap);
+      await paging;
+      expect(api.calls.last, 'folderVideos folder=2 page=${pages + 1} size=20');
+      expect(
+        [for (final item in queue.items) item.bvid],
+        [for (var i = 0; i < (pages + 1) * 20 && i < 65; i++) bvidOf(7000 + i)],
+      );
+      // No page took it over here, and its gap after a page is a timer.
+      queue.dispose();
+    });
+
+    testWidgets('a 已失效 row opens alone, and the others’ queue leaves it out', (tester) async {
+      final api = FakeFavouritesApi(
+        folders: [favFolder(4, '有失效的', count: 3)],
+        contents: {
+          4: [favVideo(1), favVideo(2, invalid: true), favVideo(3)],
+        },
+      );
+      await show(tester, folderPage(api, favFolder(4, '有失效的', count: 3)), api);
+      await tester.tap(find.byKey(const ValueKey('fav-folder-row-7002')));
+      expect(opened.single.bvid, bvidOf(7002));
+      expect(opened.single.queue, isNull);
+      await tester.tap(find.byKey(const ValueKey('fav-folder-row-7003')));
+      final queue = opened.last.queue!;
+      expect([for (final item in queue.items) item.bvid], [bvidOf(7001), bvidOf(7003)]);
+      expect(queue.hasMore, isFalse);
+      expect(queue.next(), isNull, reason: 'the last that plays');
     });
 
     testWidgets('loading more shows the small spinner', (tester) async {

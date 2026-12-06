@@ -94,7 +94,8 @@ Future<_Load> _cache(WidgetTester tester, String url, {bool loaded = false}) asy
   return load;
 }
 
-Future<ui.Image> _image(WidgetTester tester) async => (await tester.runAsync(() => createTestImage(width: 4, height: 4)))!;
+Future<ui.Image> _image(WidgetTester tester) async =>
+    (await tester.runAsync(() => createTestImage(width: 4, height: 4)))!;
 
 void _clearImages() {
   PaintingBinding.instance.imageCache
@@ -269,8 +270,10 @@ void main() {
   });
 
   group('a vertical swipe', () {
-    double backdrop(WidgetTester tester) =>
-        tester.widget<ColoredBox>(find.descendant(of: find.byType(PictureViewer), matching: find.byType(ColoredBox)).first).color.a;
+    double backdrop(WidgetTester tester) => tester
+        .widget<ColoredBox>(find.descendant(of: find.byType(PictureViewer), matching: find.byType(ColoredBox)).first)
+        .color
+        .a;
 
     Offset carried(WidgetTester tester) =>
         _offsetOf(tester.widget<Transform>(find.byKey(const ValueKey('picture-thrown'))));
@@ -293,7 +296,10 @@ void main() {
       expect(backdrop(tester), closeTo(1 - 160 / (956 / 3), 0.08));
       final scale = tester.widget<Transform>(find.byKey(const ValueKey('picture-shrunk')));
       expect(scale.transform.entry(0, 0), closeTo(1 - 0.4 * 160 / (956 / 3), 0.04), reason: 'z keeps 1');
-      expect(tester.widget<Opacity>(find.ancestor(of: _count, matching: find.byType(Opacity)).first).opacity, lessThan(0.6));
+      expect(
+        tester.widget<Opacity>(find.ancestor(of: _count, matching: find.byType(Opacity)).first).opacity,
+        lessThan(0.6),
+      );
       await finger.up();
       await tester.pumpAndSettle();
     });
@@ -411,8 +417,9 @@ void main() {
 
     Finder image(String url) =>
         find.byWidgetPredicate((widget) => widget is Image && (widget.image as NetworkImage).url == url);
-    double thumbnailOpacity(WidgetTester tester, String url) =>
-        tester.widget<AnimatedOpacity>(find.ancestor(of: image(url), matching: find.byType(AnimatedOpacity)).first).opacity;
+    double thumbnailOpacity(WidgetTester tester, String url) => tester
+        .widget<AnimatedOpacity>(find.ancestor(of: image(url), matching: find.byType(AnimatedOpacity)).first)
+        .opacity;
     // The picture's own fade comes after the thumbnail's in the stack the picture builds while it loads.
     double pictureOpacity(WidgetTester tester) => tester
         .widget<AnimatedOpacity>(find.descendant(of: image(fullAddress), matching: find.byType(AnimatedOpacity)).last)

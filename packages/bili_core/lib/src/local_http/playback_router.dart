@@ -94,6 +94,14 @@ final class PlaybackRouter {
     return key;
   }
 
+  /// Serves [media] as [name] beside a registered playback's own files; false when [token] is not registered.
+  bool addMedia(String token, String name, MediaResource media) {
+    final assets = _entries[token];
+    if (assets == null) return false;
+    _entries[token] = PlaybackAssets(playlists: assets.playlists, media: {...assets.media, name: media});
+    return true;
+  }
+
   void unregister(String token) => _entries.remove(token);
 
   RouteResult route(HTTPRequestHead head) {

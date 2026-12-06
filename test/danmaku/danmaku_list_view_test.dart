@@ -84,7 +84,10 @@ final class Rig {
   final FakePageApi api;
 
   /// The calls the list makes; the session's own block-rule refresh is left out.
-  List<String> get likeCalls => [for (final call in api.calls) if (!call.startsWith('danmakuBlockRules')) call];
+  List<String> get likeCalls => [
+    for (final call in api.calls)
+      if (!call.startsWith('danmakuBlockRules')) call,
+  ];
   late final ListSession session;
   bool loggedIn;
   final toasts = <String>[];
@@ -299,7 +302,9 @@ void main() {
     expect(countOf(tester, '第一个'), isNull);
   });
 
-  testWidgets('a 👍 Bilibili refuses for want of a login goes back and asks for the login, not a toast', (tester) async {
+  testWidgets('a 👍 Bilibili refuses for want of a login goes back and asks for the login, not a toast', (
+    tester,
+  ) async {
     final rig = Rig()..api.failures['likeDanmaku'] = const BiliError.api(code: -101, message: '账号未登录');
     await rig.mount(tester);
     await tester.tap(inRow('秒赤', 'danmaku-list-like'));
@@ -421,7 +426,10 @@ void main() {
     rig.api.failures['likeDanmaku'] = StateError('https://api.bilibili.com/x?SESSDATA=secret');
     await tester.tap(inRow('秒赤', 'danmaku-list-like'));
     await tester.pump();
-    final events = [for (final event in logs.events) if (event.msg.startsWith('danmaku like')) event];
+    final events = [
+      for (final event in logs.events)
+        if (event.msg.startsWith('danmaku like')) event,
+    ];
     expect(events.map((event) => event.msg), ['danmaku likes failed', 'danmaku like failed', 'danmaku like failed']);
     expect(events.every((event) => event.level == LogLevel.warn), isTrue);
     expect(events[0].f['error'], LogString('${const BiliError.api(code: -400, message: '请求错误')}'));

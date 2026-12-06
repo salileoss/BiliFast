@@ -369,7 +369,10 @@ class _LoadingPicture extends StatelessWidget {
     if (height == null) return Center(child: child);
     return Align(
       alignment: Alignment.topCenter,
-      child: SizedBox(height: height, child: Center(child: child)),
+      child: SizedBox(
+        height: height,
+        child: Center(child: child),
+      ),
     );
   }
 

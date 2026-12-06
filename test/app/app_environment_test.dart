@@ -13,8 +13,11 @@ import 'fake_keychain.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<AppEnvironment> load(FakeKeychain keychain, CannedHttp http) =>
-      AppEnvironment.load(keychain: keychain, http: http, logger: Logger(session: 'test'));
+  Future<AppEnvironment> load(FakeKeychain keychain, CannedHttp http) => AppEnvironment.load(
+    keychain: keychain,
+    http: http,
+    logger: Logger(session: 'test'),
+  );
 
   test('the stored keychain login gives the account name, with no login screen', () async {
     final keychain = FakeKeychain(const StoredCookies(Canned.cookies));
@@ -31,8 +34,11 @@ void main() {
   });
 
   test('no stored login reads 未登录', () async {
-    final environment = await load(FakeKeychain(const NoStoredCookies()), Canned.http(loggedIn: false)
-      ..routes['/x/frontend/finger/spi'] = (200, '{"code":0,"message":"ok","data":{"b_3":"B3","b_4":"B4"}}'));
+    final environment = await load(
+      FakeKeychain(const NoStoredCookies()),
+      Canned.http(loggedIn: false)
+        ..routes['/x/frontend/finger/spi'] = (200, '{"code":0,"message":"ok","data":{"b_3":"B3","b_4":"B4"}}'),
+    );
     await environment.refreshAccount();
     expect(environment.account, isA<LoggedOut>());
     expect(environment.accountLabel, '未登录');
@@ -98,8 +104,7 @@ void main() {
   });
 
   test('a keychain channel that throws counts as a failed read', () async {
-    final keychain = FakeKeychain(const StoredCookies(Canned.cookies))
-      ..throws = PlatformException(code: 'unavailable');
+    final keychain = FakeKeychain(const StoredCookies(Canned.cookies))..throws = PlatformException(code: 'unavailable');
     final environment = await load(keychain, Canned.http());
     environment.cookies.set('buvid3', 'b3');
     await Future<void>.delayed(Duration.zero);
@@ -116,9 +121,10 @@ void main() {
     expect((event.level, event.msg), (LogLevel.error, 'http transport failed, using dart:io'));
 
     final environment = await AppEnvironment.load(
-        keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
-        httpFactory: () => throw StateError('no native bindings'),
-        logger: logger);
+      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
+      httpFactory: () => throw StateError('no native bindings'),
+      logger: logger,
+    );
     expect(environment.cookies.value('SESSDATA'), 's');
   });
 
@@ -156,13 +162,16 @@ void main() {
         ..routes[likePath] = ok
         ..routes[logoutPath] = ok;
       final environment = await AppEnvironment.load(
-          keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
-          http: http,
-          guarded: true,
-          logger: Logger(session: 'test'));
+        keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
+        http: http,
+        guarded: true,
+        logger: Logger(session: 'test'),
+      );
 
-      await expectLater(environment.client.like(aid: 1, bvid: 'BV1GJ411x7h7', on: true),
-          throwsA(const BiliAPIError(code: GuardedTransport.readOnlyCode, message: 'PC 只读，未发送')));
+      await expectLater(
+        environment.client.like(aid: 1, bvid: 'BV1GJ411x7h7', on: true),
+        throwsA(const BiliAPIError(code: GuardedTransport.readOnlyCode, message: 'PC 只读，未发送')),
+      );
       expect(http.to(likePath), isEmpty);
       expect(await environment.refreshAccount(), isTrue);
       expect(environment.account, isA<LoggedIn>());

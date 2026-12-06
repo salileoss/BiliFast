@@ -127,8 +127,7 @@ class _PlayerStageState extends State<PlayerStage> {
     _readout.dispose();
   }
 
-  Listenable _barListenable() =>
-      Listenable.merge([_readout.seconds, _readout.buffered, _scrubbing, widget.duration]);
+  Listenable _barListenable() => Listenable.merge([_readout.seconds, _readout.buffered, _scrubbing, widget.duration]);
 
   /// The next video resets the duration and the clock before its load; a stage kept for it would otherwise show the
   /// last video's time until the player's next event.

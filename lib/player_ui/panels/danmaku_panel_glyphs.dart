@@ -222,7 +222,11 @@ class _DanmakuGlyphPainter extends CustomPainter {
     final paint = _line(DanmakuPanelTheme.glyphStroke);
     canvas.drawCircle(centre, radius, paint);
     const reach = radius * math.sqrt1_2;
-    canvas.drawLine(centre - const Offset(reach, reach), centre + const Offset(reach, reach), paint..strokeCap = StrokeCap.butt);
+    canvas.drawLine(
+      centre - const Offset(reach, reach),
+      centre + const Offset(reach, reach),
+      paint..strokeCap = StrokeCap.butt,
+    );
   }
 
   /// ↻: two arcs on one circle, each ending in a right-angled head whose corner sits on the circle, the pair

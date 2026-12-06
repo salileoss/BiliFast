@@ -53,9 +53,9 @@ final class CodecMemory {
   Set<String> get failedKinds => Set.unmodifiable(_failed);
 
   List<VideoCodec> order({required VideoCodec preferred}) => [
-        preferred,
-        ...fallbackOrder.where((codec) => codec != preferred),
-      ].where((codec) => !_failed.contains(codec.name)).toList();
+    preferred,
+    ...fallbackOrder.where((codec) => codec != preferred),
+  ].where((codec) => !_failed.contains(codec.name)).toList();
 
   void markFailed(String kind) {
     if (_failed.add(kind)) _save();

@@ -11,6 +11,7 @@ import '../video/player_prefs.dart';
 import 'codec_memory.dart';
 import 'cupertino_transport.dart';
 import 'playback_controller.dart';
+import 'playback_tuning.dart';
 import 'shared_engine.dart';
 
 /// dart:io with Bilibili's media headers, 8 connections per host by default. Top-level: it runs in the engine
@@ -159,6 +160,7 @@ Future<PlaybackController> startPlaybackController(
       startEngine: engine.lease,
       player: player,
       transportName: platformTransportName,
+      tuning: PlaybackTuning.launch,
     );
   } catch (_) {
     await lease.dispose();

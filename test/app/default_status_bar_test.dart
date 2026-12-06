@@ -5,9 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  SystemUiOverlayStyle? styleOf(WidgetTester tester) => tester
-      .widget<AnnotatedRegion<SystemUiOverlayStyle>>(find.byType(AnnotatedRegion<SystemUiOverlayStyle>))
-      .value;
+  SystemUiOverlayStyle? styleOf(WidgetTester tester) =>
+      tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(find.byType(AnnotatedRegion<SystemUiOverlayStyle>)).value;
 
   testWidgets('pages without a region of their own get dark icons by day and light ones at night', (tester) async {
     await tester.pumpWidget(const DefaultStatusBar(child: SizedBox()));

@@ -27,12 +27,11 @@ class FakeMessageApi implements MessageApi {
        mentionList = [...mentionList],
        likeList = [...likeList],
        sessionList = [...sessionList],
-       chats = {for (final entry in (chats ?? const {}).entries) entry.key: [...entry.value]},
+       chats = {
+         for (final entry in (chats ?? const {}).entries) entry.key: [...entry.value],
+       },
        chatSettingsOf = {...?chatSettingsOf},
-       settings = {
-         for (final kind in NoticeSettingKind.values) kind: NoticeAudience.everyone,
-         ...?settings,
-       };
+       settings = {for (final kind in NoticeSettingKind.values) kind: NoticeAudience.everyone, ...?settings};
 
   /// The `--fake-account` demo, dated back from [now]: 2 replies, 1 @, 1 like and 3 私信 unread; 回复与@, 收到喜欢 and
   /// 新增粉丝 with each kind of row; 服务通知's, 社区中心's and 创作助手's cards, eight people's chats and 系统通知. Names
@@ -262,12 +261,11 @@ class FakeMessageApi implements MessageApi {
       _answer('chatSettings', 'chatSettings $talkerId', () => chatSettingsOf[talkerId] ?? const ChatSettings());
 
   @override
-  Future<void> setChatPush(int talkerId, {required bool on}) =>
-      _answer('setChatPush', 'setChatPush $talkerId $on', () {
-        pushes.add((talkerId: talkerId, on: on));
-        final was = chatSettingsOf[talkerId] ?? const ChatSettings();
-        chatSettingsOf[talkerId] = ChatSettings(following: was.following, pushOn: on, showPush: was.showPush);
-      });
+  Future<void> setChatPush(int talkerId, {required bool on}) => _answer('setChatPush', 'setChatPush $talkerId $on', () {
+    pushes.add((talkerId: talkerId, on: on));
+    final was = chatSettingsOf[talkerId] ?? const ChatSettings();
+    chatSettingsOf[talkerId] = ChatSettings(following: was.following, pushOn: on, showPush: was.showPush);
+  });
 
   @override
   Future<void> follow(int mid, {required bool on}) => _answer('follow', 'follow $mid $on', () {
@@ -557,18 +555,8 @@ class _Demo {
     ),
     _Person(
       _Chat(creator)
-        ..notice(
-          '演示稿件审核通过',
-          '你的演示稿件「第六话 | 出发」已通过审核，快去看看吧',
-          ago(days: 9),
-          links: const [(text: '查看稿件', uri: _videoUri)],
-        )
-        ..notice(
-          '演示创作周报',
-          '上周你的演示稿件新增播放 1.2万，新增粉丝 36，继续加油～',
-          ago(days: 7),
-          links: const [(text: '查看详情', uri: _link)],
-        ),
+        ..notice('演示稿件审核通过', '你的演示稿件「第六话 | 出发」已通过审核，快去看看吧', ago(days: 9), links: const [(text: '查看稿件', uri: _videoUri)])
+        ..notice('演示创作周报', '上周你的演示稿件新增播放 1.2万，新增粉丝 36，继续加油～', ago(days: 7), links: const [(text: '查看详情', uri: _link)]),
       NoticeBox.creator.label,
       box: NoticeBox.creator,
     ),

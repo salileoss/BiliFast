@@ -6,8 +6,7 @@ import 'keychain_store.dart';
 /// (BiliNative `AppEnvironment.swift`). After a failed read nothing is written until a read succeeds or the
 /// user logs in or out: a transient keychain failure must not wipe the login.
 class CookiePersistence {
-  CookiePersistence(this._keychain, {Logger? logger})
-    : _logger = logger ?? Logger.shared;
+  CookiePersistence(this._keychain, {Logger? logger}) : _logger = logger ?? Logger.shared;
 
   final KeychainStore _keychain;
   final Logger _logger;
@@ -70,16 +69,12 @@ class CookiePersistence {
         try {
           written = await _keychain.saveCookies(next);
         } catch (error) {
-          _logger.error(LogCategory.app, 'cookie save threw', {
-            'error': '$error',
-          });
+          _logger.error(LogCategory.app, 'cookie save threw', {'error': '$error'});
           ok = false;
           continue;
         }
         if (!written) {
-          _logger.error(LogCategory.app, 'cookie save refused', {
-            'count': next.length,
-          });
+          _logger.error(LogCategory.app, 'cookie save refused', {'count': next.length});
           ok = false;
         }
       }

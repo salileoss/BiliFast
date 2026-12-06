@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart' show canLaunchUrl;
 
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
+import '../app/form_factor.dart';
 import '../app/swipe_back_route.dart';
 import '../shared/image_disk_cache.dart';
 import '../shared/menu.dart';
@@ -19,6 +20,7 @@ import 'app_icon.dart';
 import 'app_icon_page.dart';
 import 'btr_page.dart';
 import 'dark_mode_page.dart';
+import 'interface_settings_page.dart';
 import 'offline_settings_page.dart';
 import 'playback/autoplay_settings_page.dart' show AutoplayLabels;
 import 'playback/home_feed_settings_page.dart';
@@ -49,8 +51,8 @@ String buildVersionLabel() => switch ((appBuildName, appBuildNumber)) {
   _ => '未知',
 };
 
-/// 设置 (50): 登录 while logged out, the playback pages, 离线缓存设置, 推送设置, 深色设置, BTR, clearing what the app keeps, 开发者 in dev
-/// builds, a sideloaded install's 签名, 退出登录 (51), and the version under it all.
+/// 设置 (50): 登录 while logged out, the playback pages, 离线缓存设置, 推送设置, 深色设置, 界面设置 on the iPhone, BTR, clearing
+/// what the app keeps, 开发者 in dev builds, a sideloaded install's 签名, 退出登录 (51), and the version under it all.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -298,6 +300,17 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                       ),
                     ],
                   ),
+                  // The glass bar is the iPhone's alone for now, so on the iPad the page would hold nothing that works.
+                  if (!FormFactor.of(context).isPad)
+                    SettingsSection(
+                      children: [
+                        SettingsRow(
+                          key: const ValueKey('settings-interface'),
+                          title: '界面设置',
+                          onTap: () => _push((_) => InterfaceSettingsPage(prefs: services.interfacePrefs)),
+                        ),
+                      ],
+                    ),
                   SettingsSection(
                     children: [
                       SettingsRow(
@@ -583,12 +596,7 @@ class SettingsSectionLook {
 }
 
 /// [child], one line, placed in a Stack so its Chinese glyphs' middle is [centre] below the Stack's top.
-Widget settingsLineAt({
-  required double centre,
-  required Widget child,
-  double left = 0,
-  double right = 0,
-}) {
+Widget settingsLineAt({required double centre, required Widget child, double left = 0, double right = 0}) {
   return Positioned(
     left: left,
     right: right,
@@ -721,11 +729,7 @@ class SettingsRow extends StatelessWidget {
   final double height;
 
   /// A row's title, set where 50's are.
-  static Widget titleText(
-    String title, {
-    Color? color,
-    double size = SettingsTheme.rowTitleText,
-  }) {
+  static Widget titleText(String title, {Color? color, double size = SettingsTheme.rowTitleText}) {
     final style = TextStyle(fontFamily: BiliFonts.family, fontSize: size, color: color ?? SettingsTheme.rowTitle);
     return Builder(
       builder: (context) => Text(

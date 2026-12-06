@@ -2,13 +2,14 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/theme.dart';
 
-/// 51's alert over the page: a title, a grey message when there is one, and [cancel] / a pink [action], over a dim
-/// that cancels when tapped. It fades in settling from slightly large.
+/// 51's alert over the page: a title, a grey message or bulleted [lines] when there are any, and [cancel] / a pink
+/// [action], over a dim that cancels when tapped. It fades in settling from slightly large.
 class SettingsConfirm extends StatelessWidget {
   const SettingsConfirm({
     super.key,
     required this.title,
     this.message,
+    this.lines = const [],
     required this.action,
     required this.onConfirm,
     required this.onCancel,
@@ -18,6 +19,9 @@ class SettingsConfirm extends StatelessWidget {
 
   final String title;
   final String? message;
+
+  /// Drawn as plain text, never read as markdown or links: a release's notes come from the network.
+  final List<String> lines;
 
   /// Null leaves [cancel] alone across the alert, pink as its only answer.
   final String? action;
@@ -68,6 +72,7 @@ class SettingsConfirm extends StatelessWidget {
             child: _Alert(
               title: title,
               message: message,
+              lines: lines,
               action: action,
               onConfirm: onConfirm,
               cancel: cancel,
@@ -84,6 +89,7 @@ class _Alert extends StatelessWidget {
   const _Alert({
     required this.title,
     required this.message,
+    required this.lines,
     required this.action,
     required this.onConfirm,
     required this.cancel,
@@ -92,10 +98,18 @@ class _Alert extends StatelessWidget {
 
   final String title;
   final String? message;
+  final List<String> lines;
   final String? action;
   final VoidCallback? onConfirm;
   final String cancel;
   final VoidCallback onCancel;
+
+  TextStyle get _messageStyle => TextStyle(
+    fontFamily: BiliFonts.family,
+    fontSize: SettingsTheme.confirmMessageText,
+    height: SettingsTheme.confirmMessageLine / SettingsTheme.confirmMessageText,
+    color: SettingsTheme.confirmMessage,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +134,7 @@ class _Alert extends StatelessWidget {
               SettingsTheme.confirmTitleTop,
               SettingsTheme.confirmSide,
               // Alone, the title sits in the middle of the space above the rule.
-              message == null ? SettingsTheme.confirmTitleTop : SettingsTheme.confirmMessageBottom,
+              message == null && lines.isEmpty ? SettingsTheme.confirmTitleTop : SettingsTheme.confirmMessageBottom,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,16 +152,24 @@ class _Alert extends StatelessWidget {
                 ),
                 if (message != null) ...[
                   const SizedBox(height: SettingsTheme.confirmMessageGap),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: BiliFonts.family,
-                      fontSize: SettingsTheme.confirmMessageText,
-                      height: SettingsTheme.confirmMessageLine / SettingsTheme.confirmMessageText,
-                      color: SettingsTheme.confirmMessage,
+                  Text(message, textAlign: TextAlign.center, style: _messageStyle),
+                ],
+                if (lines.isNotEmpty) ...[
+                  const SizedBox(height: SettingsTheme.confirmMessageGap),
+                  for (final (index, line) in lines.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: index == 0 ? 0 : SettingsTheme.confirmBulletGap),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: SettingsTheme.confirmBulletIndent,
+                            child: ExcludeSemantics(child: Text('•', style: _messageStyle)),
+                          ),
+                          Expanded(child: Text(line, style: _messageStyle)),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),

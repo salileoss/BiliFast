@@ -95,7 +95,10 @@ class SpaceHeader extends StatelessWidget {
               onSoon: onSoon,
             ),
           ),
-          SizedBox(height: SpaceTheme.nameBox, child: _NameRow(profile: profile)),
+          SizedBox(
+            height: SpaceTheme.nameBox,
+            child: _NameRow(profile: profile),
+          ),
           if (official)
             SizedBox(
               height: SpaceTheme.officialBlock,
@@ -108,11 +111,17 @@ class SpaceHeader extends StatelessWidget {
           ),
           if (profile.tagLines.isNotEmpty) ...[
             const SizedBox(height: SpaceTheme.tagGap),
-            SizedBox(height: SpaceTheme.tagBox, child: _TagRow(tags: profile.tagLines, onLink: onSoon)),
+            SizedBox(
+              height: SpaceTheme.tagBox,
+              child: _TagRow(tags: profile.tagLines, onLink: onSoon),
+            ),
           ],
           if (profile.entries.isNotEmpty) ...[
             const SizedBox(height: SpaceTheme.entriesGap),
-            SizedBox(height: SpaceTheme.entryHeight, child: _Entries(entries: profile.entries, onTap: onSoon)),
+            SizedBox(
+              height: SpaceTheme.entryHeight,
+              child: _Entries(entries: profile.entries, onTap: onSoon),
+            ),
           ],
           const SizedBox(height: SpaceTheme.bottomGap),
         ],
@@ -249,11 +258,17 @@ class _Stats extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _Count(key: const ValueKey('space-fans'), count: profile.fans, label: '粉丝')),
+        Expanded(
+          child: _Count(key: const ValueKey('space-fans'), count: profile.fans, label: '粉丝'),
+        ),
         rule,
-        Expanded(child: _Count(key: const ValueKey('space-following'), count: profile.following, label: '关注')),
+        Expanded(
+          child: _Count(key: const ValueKey('space-following'), count: profile.following, label: '关注'),
+        ),
         rule,
-        Expanded(child: _Count(key: const ValueKey('space-likes'), count: profile.likes, label: '获赞')),
+        Expanded(
+          child: _Count(key: const ValueKey('space-likes'), count: profile.likes, label: '获赞'),
+        ),
       ],
     );
   }
@@ -545,9 +560,7 @@ class _OfficialLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final disc = profile.official == SpaceOfficial.organisation
-        ? IntroTheme.badgeOrganisation
-        : IntroTheme.badgePerson;
+    final disc = profile.official == SpaceOfficial.organisation ? IntroTheme.badgeOrganisation : IntroTheme.badgePerson;
     return Stack(
       children: [
         Positioned(
@@ -630,7 +643,13 @@ class _BioLine extends StatelessWidget {
             ),
           ),
         ),
-        if (detail != null) Positioned(right: SpaceTheme.gutter, top: 0, bottom: 0, child: _Detail(onTap: detail)),
+        if (detail != null)
+          Positioned(
+            right: SpaceTheme.gutter,
+            top: 0,
+            bottom: 0,
+            child: _Detail(onTap: detail),
+          ),
       ],
     );
   }
@@ -652,7 +671,9 @@ class _TagRow extends StatelessWidget {
           children: [
             for (final (i, tag) in tags.indexed) ...[
               if (i > 0) const SizedBox(width: SpaceTheme.tagSpacing),
-              Flexible(child: _Tag(tag: tag, style: style, onLink: onLink)),
+              Flexible(
+                child: _Tag(tag: tag, style: style, onLink: onLink),
+              ),
             ],
           ],
         ),
@@ -730,7 +751,9 @@ class _Entries extends StatelessWidget {
       children: [
         for (final (i, entry) in entries.take(2).indexed) ...[
           if (i > 0) const SizedBox(width: SpaceTheme.entrySpacing),
-          Expanded(child: _Entry(entry: entry, onTap: onTap)),
+          Expanded(
+            child: _Entry(entry: entry, onTap: onTap),
+          ),
         ],
       ],
     ),

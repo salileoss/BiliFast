@@ -259,7 +259,7 @@ class ZoomBackPageRoute<T> extends SwipeBackPageRoute<T> {
     _zoom
       ..from = Offset.zero & screen
       ..fromScale = 1
-      ..fromDim = reduce ? const Color(0x00000000) : ZoomBackTheme.dim
+      ..fromDim = reduce ? BiliColors.clear : ZoomBackTheme.dim
       ..fade = reduce
       ..to = null
       ..landing = false;
@@ -309,7 +309,7 @@ class _Zoom extends ChangeNotifier {
 
   Rect from = Rect.zero;
   double fromScale = 1;
-  Color fromDim = const Color(0x00000000);
+  Color fromDim = BiliColors.clear;
 
   /// The card's rect in the page's coordinates; null flies towards the middle.
   Rect? to;
@@ -431,7 +431,7 @@ class _ZoomFrame extends StatelessWidget {
 
   Widget _frame(Size screen, Widget page) {
     final zoom = route._zoom;
-    const clear = Color(0x00000000);
+    const clear = BiliColors.clear;
     var rect = Offset.zero & screen;
     var radius = 0.0;
     var dim = clear;

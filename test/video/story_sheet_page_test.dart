@@ -451,7 +451,7 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the swipe and the drags on the picture are off, and a tap above it plays or pauses', (tester) async {
+    testWidgets('the swipe and the drags on the picture are off, and a tap above it closes the sheet', (tester) async {
       await vertical(tester);
       final feed = feeds.single.feed;
       ui(tester).onComments!();
@@ -463,15 +463,11 @@ void main() {
       expect(sessions.single.calls, isNot(contains('togglePlay')), reason: 'a drag is no tap');
 
       await tester.tapAt(const Offset(220, 150));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(sessions.single.calls.where((call) => call == 'togglePlay'), hasLength(1));
-      expect(sheet(tester).stop, SheetStop.half, reason: 'the tap leaves the sheet up');
-      await tester.tapAt(const Offset(300, 100));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(sessions.single.calls.where((call) => call == 'togglePlay'), hasLength(2));
-
-      sheet(tester).close();
       await frames(tester);
+      expect(sheet(tester).stop, SheetStop.closed, reason: 'the tap closes the sheet');
+      expect(sheet(tester).isOpen, isFalse);
+      expect(sessions.single.calls, isNot(contains('togglePlay')), reason: 'and leaves the play state');
+
       await tester.timedDragFrom(const Offset(250, 650), const Offset(0, -300), const Duration(milliseconds: 150));
       await frames(tester, 6);
       expect(feed.moves, [1], reason: 'closed, the swipe is back');
@@ -487,9 +483,7 @@ void main() {
       final inSheet = find.descendant(of: find.byType(StorySheetView), matching: find.byKey(const ValueKey(100)));
       expect(inSheet, findsOneWidget, reason: "评论's list in the sheet");
 
-      await tester.tap(
-        find.descendant(of: inSheet, matching: find.byKey(const ValueKey('comment-replies'))),
-      );
+      await tester.tap(find.descendant(of: inSheet, matching: find.byKey(const ValueKey('comment-replies'))));
       await frames(tester, 20);
       expect(find.byType(ThreadView), findsOneWidget);
       expect(
@@ -925,10 +919,7 @@ void main() {
   });
 
   group('look-alikes, saved for tools/screen_diff.py', () {
-    for (final (name, shape, tab) in [
-      ('264', _upright264, PageTab.comments),
-      ('269', _wide269, PageTab.intro),
-    ]) {
+    for (final (name, shape, tab) in [('264', _upright264, PageTab.comments), ('269', _wide269, PageTab.intro)]) {
       testWidgets('$name: the picture and the sheet', (tester) async {
         final saved = BiliFonts.family;
         addTearDown(() => BiliFonts.family = saved);

@@ -15,12 +15,24 @@ enum FitMode {
 enum PlayerStatus { idle, loading, buffering, playing, paused, ended }
 
 final class PlayerCapabilities {
-  const PlayerCapabilities({required this.pictureInPicture, required this.frameCapture});
+  const PlayerCapabilities({
+    required this.pictureInPicture,
+    required this.frameCapture,
+    this.fastNeedsFile = false,
+    this.handOver = false,
+  });
 
   static const none = PlayerCapabilities(pictureInPicture: false, frameCapture: false);
 
   final bool pictureInPicture;
   final bool frameCapture;
+
+  /// Above 2.0× the player plays every frame and the sound only from a plain file (`PlaybackEngine.prepareFast`):
+  /// from the HLS playlists AVPlayer shows keyframes only there.
+  final bool fastNeedsFile;
+
+  /// [BiliPlayer.queue] can go over to another item without the picture or the sound stopping.
+  final bool handOver;
 }
 
 final class PlayerSource {
@@ -31,9 +43,11 @@ final class PlayerSource {
     this.headers = const {},
     this.startSeconds = 0,
     this.autoplay = true,
+    this.holdFrame = false,
   });
 
-  /// The HLS master playlist on the local server.
+  /// The HLS master playlist on the local server; above 2.0× where [PlayerCapabilities.fastNeedsFile], the plain file
+  /// there instead.
   final Uri master;
 
   /// The media files behind the playlists, for a player that can't read the playlists (mpv's EDL fallback).
@@ -44,6 +58,10 @@ final class PlayerSource {
   final Map<String, String> headers;
   final double startSeconds;
   final bool autoplay;
+
+  /// The same video again on its other item (the playlists or the 3× file): the frame on screen stays up until the
+  /// new item draws, where AVPlayer would show black for about 0.3 s. Players that show no gap ignore it.
+  final bool holdFrame;
 }
 
 sealed class PlayerEvent {
@@ -91,6 +109,24 @@ final class SizeChanged extends PlayerEvent {
 
   final int width;
   final int height;
+}
+
+/// Queue [id]'s item took over; from here every event is its own. [seconds] is its playhead as the event left the
+/// player; [gapMs] is how long the picture stood still across the hand-over (-1 when it couldn't be measured).
+final class HandedOver extends PlayerEvent {
+  const HandedOver({required this.id, required this.seconds, required this.gapMs});
+
+  final int id;
+  final double seconds;
+  final double gapMs;
+}
+
+/// Queue [id]'s item won't take over, for [why]; the item playing plays on.
+final class QueueDropped extends PlayerEvent {
+  const QueueDropped(this.id, this.why);
+
+  final int id;
+  final String why;
 }
 
 final class PlayerFailed extends PlayerEvent {
@@ -198,6 +234,19 @@ abstract interface class BiliPlayer {
   Widget buildView();
 
   Future<void> load(PlayerSource source);
+
+  /// Readies [source] at [at] behind the item playing, which plays on and keeps sending its events; when its playhead
+  /// reaches [at] the player goes over to [source] without the picture or the sound stopping and emits [HandedOver],
+  /// or emits [QueueDropped] when it can't (the caller then [load]s); both carry [id], so an answer for an older queue
+  /// is told apart. [load], [unload] and [cancelQueue] drop a queued item without an event; a [seek] in flight holds
+  /// it until the seek lands. Where [PlayerCapabilities.handOver] is false it emits `QueueDropped(id, 'unsupported')`.
+  /// The new item starts at [rate], so no rate change follows the hand-over. [PlayerSource.startSeconds] and
+  /// [PlayerSource.holdFrame] are not used.
+  Future<void> queue(PlayerSource source, {required double at, required double rate, required int id});
+
+  /// Drops the queued item; true when it had already taken over (its [HandedOver] sent or on its way), so the caller
+  /// adopts it rather than going on as if the old item played.
+  Future<bool> cancelQueue();
 
   /// Drops the loaded item, so nothing more is buffered or decoded for it; the next [load] plays as usual.
   Future<void> unload();

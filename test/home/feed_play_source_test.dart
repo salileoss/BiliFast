@@ -39,9 +39,8 @@ void main() {
     HomePage.feedMinimumRefresh = Duration.zero;
     HomePage.precacheCover = (context, url, size) async => true;
     HomePage.precacheBigCover = (context, url, size) async => true;
-    HomePage.feedPages = (index) async => index == 1
-        ? [bigCard(_bv, idx: 30, trackId: 'track-big', flowData: _flow), ...smalls('a', 12)]
-        : const [];
+    HomePage.feedPages = (index) async =>
+        index == 1 ? [bigCard(_bv, idx: 30, trackId: 'track-big', flowData: _flow), ...smalls('a', 12)] : const [];
     addTearDown(() {
       HomePage.feedMinimumRefresh = FeedModel.minimumRefresh;
       HomePage.precacheCover = (context, url, size) async => false;

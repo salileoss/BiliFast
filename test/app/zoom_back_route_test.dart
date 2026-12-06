@@ -32,7 +32,10 @@ void main() {
           Hero(
             tag: 'cover',
             flightShuttleBuilder: countFlights,
-            child: const ColoredBox(color: Colors.black, child: SizedBox(height: 250, width: double.infinity)),
+            child: const ColoredBox(
+              color: Colors.black,
+              child: SizedBox(height: 250, width: double.infinity),
+            ),
           ),
           Builder(
             builder: (context) => TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('〈')),
@@ -57,9 +60,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        builder: (context, child) => still
-            ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!)
-            : child!,
+        builder: (context, child) =>
+            still ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!) : child!,
         home: Scaffold(
           body: Stack(
             children: [
@@ -67,9 +69,12 @@ void main() {
                 rect: cardRect,
                 child: ZoomSourceBox(
                   builder: (context, own) => GestureDetector(
-                    onTap: () => opened = Navigator.of(
-                      context,
-                    ).push(ZoomBackPageRoute<void>(builder: (_) => page(canPop: canPop, allowed: allowed), source: source ?? own)),
+                    onTap: () => opened = Navigator.of(context).push(
+                      ZoomBackPageRoute<void>(
+                        builder: (_) => page(canPop: canPop, allowed: allowed),
+                        source: source ?? own,
+                      ),
+                    ),
                     child: Hero(
                       tag: 'cover',
                       flightShuttleBuilder: countFlights,
@@ -223,7 +228,9 @@ void main() {
   });
 
   group('letting go', () {
-    testWidgets('a page that stops allowing pops mid-drag (turned to full screen) springs back on release', (tester) async {
+    testWidgets('a page that stops allowing pops mid-drag (turned to full screen) springs back on release', (
+      tester,
+    ) async {
       final allowed = ValueNotifier(true);
       addTearDown(allowed.dispose);
       await open(tester, allowed: allowed);

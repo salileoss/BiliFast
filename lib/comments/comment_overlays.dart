@@ -5,6 +5,7 @@ import 'package:bili_core/api.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
 import 'comment_callbacks.dart';
 import 'comments_model.dart';
@@ -223,27 +224,22 @@ class _CommentOverlaysState extends State<CommentOverlays> with TickerProviderSt
 
   double get _threadHeight => math.max(0, (context.size?.height ?? 0) - widget.threadTop);
 
-  void _swipeStarted(DragStartDetails details) {
+  /// A finger takes the thread: the edge swipe, or its list pulled down from the list's top ([SheetPull]).
+  void _take() {
     if (_shownThread == null || _away || widget.model?.thread == null) return;
     _thread.stop();
     _swiping = true;
   }
 
-  /// The finger's travel to the right lowers the thread by as much.
-  void _swipeMoved(DragUpdateDetails details) {
+  /// The finger's travel, to the right or down, lowers the thread by as much.
+  void _lower(double delta) {
     final height = _threadHeight;
     if (!_swiping || height <= 0) return;
-    _thread.value = (_thread.value - details.primaryDelta! / height).clamp(0.0, 1.0);
+    _thread.value = (_thread.value - delta / height).clamp(0.0, 1.0);
   }
 
-  void _swipeEnded(DragEndDetails details) {
-    if (!_swiping) return;
+  void _letGo(bool close) {
     _swiping = false;
-    final width = context.size?.width ?? 0;
-    final speed = width > 0 ? details.velocity.pixelsPerSecond.dx / width : 0.0;
-    final close = speed.abs() >= CommentOverlayTheme.threadFlingWidths
-        ? speed > 0
-        : 1 - _thread.value > CommentOverlayTheme.threadCloseShare;
     if (!close) {
       _rise();
       return;
@@ -252,6 +248,27 @@ class _CommentOverlaysState extends State<CommentOverlays> with TickerProviderSt
     // of their own, which must rise instead of being closed by this slide's end.
     widget.model?.closeThread();
     if (!_away) _slideDown();
+  }
+
+  void _swipeStarted(DragStartDetails details) => _take();
+
+  void _swipeMoved(DragUpdateDetails details) => _lower(details.primaryDelta!);
+
+  void _swipeEnded(DragEndDetails details) {
+    if (!_swiping) return;
+    final width = context.size?.width ?? 0;
+    final speed = width > 0 ? details.velocity.pixelsPerSecond.dx / width : 0.0;
+    _letGo(
+      speed.abs() >= CommentOverlayTheme.threadFlingWidths
+          ? speed > 0
+          : 1 - _thread.value > CommentOverlayTheme.threadCloseShare,
+    );
+  }
+
+  void _pullEnded(double velocity) {
+    if (!_swiping) return;
+    final height = _threadHeight;
+    _letGo(sheetPullCloses(pulled: (1 - _thread.value) * height, height: height, velocity: velocity));
   }
 
   void _swipeCancelled() {
@@ -353,7 +370,12 @@ class _CommentOverlaysState extends State<CommentOverlays> with TickerProviderSt
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: ThreadView(model: model, thread: thread, callbacks: widget.callbacks),
+                      child: SheetPull(
+                        onStart: _take,
+                        onUpdate: _lower,
+                        onEnd: _pullEnded,
+                        child: ThreadView(model: model, thread: thread, callbacks: widget.callbacks),
+                      ),
                     ),
                   ),
                 ),

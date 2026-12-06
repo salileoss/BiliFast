@@ -120,6 +120,7 @@ class Harness {
   final TokenAppAuth auth;
   final CannedHttp http;
   final TokenKeychain keychain;
+
   /// The confirm pages opened in the official app.
   final List<Uri> pages;
 
@@ -247,7 +248,9 @@ void main() {
       expect(h.http.to(authCodePath), isEmpty);
     });
 
-    testWidgets('on Windows (no keychain, logged out) it holds nothing, asks nothing and sends nothing', (tester) async {
+    testWidgets('on Windows (no keychain, logged out) it holds nothing, asks nothing and sends nothing', (
+      tester,
+    ) async {
       final http = CannedHttp()
         ..routes[Canned.navPath] = (200, Canned.navLoggedOut)
         ..routes[spiPath] = (200, '{"code":0,"message":"ok","data":{"b_3":"B3","b_4":"B4"}}');
@@ -363,8 +366,9 @@ void main() {
       expect(h.keychain.deletes, 0);
     });
 
-    testWidgets('a renewal Bilibili rejects drops the token, and the confirm is asked once the account is known',
-        (tester) async {
+    testWidgets('a renewal Bilibili rejects drops the token, and the confirm is asked once the account is known', (
+      tester,
+    ) async {
       final h = await mount(tester, token: stored(days: 10));
       h.http.routes[renewPath] = (200, '{"code":-101,"message":"账号未登录"}');
       await h.auth.start();
@@ -688,7 +692,8 @@ void main() {
     });
 
     testWidgets('without the official app nothing is polled and the toast says to install it', (tester) async {
-      final h = await mount(tester)..clientInstalled = false;
+      final h = await mount(tester)
+        ..clientInstalled = false;
       await h.environment.refreshAccount();
       final answer = h.auth.request(host);
       await tester.pumpAndSettle();

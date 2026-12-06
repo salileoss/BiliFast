@@ -9,13 +9,7 @@ extension BiliClientRelation on BiliClient {
   /// 最近访问.
   Future<RelationPage> relationFollowings({required int mid, required FollowingOrder order, required int page}) => get(
     '/x/relation/followings',
-    query: {
-      'vmid': '$mid',
-      'pn': '$page',
-      'ps': '$_relationPageSize',
-      'order': 'desc',
-      'order_type': order.rawValue,
-    },
+    query: {'vmid': '$mid', 'pn': '$page', 'ps': '$_relationPageSize', 'order': 'desc', 'order_type': order.rawValue},
     signed: false,
     decode: (json) => RelationDecode.page(json, page: page, pageSize: _relationPageSize),
   );

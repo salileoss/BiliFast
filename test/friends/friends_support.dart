@@ -51,9 +51,11 @@ class FriendsLauncher extends StatelessWidget {
     child: GestureDetector(
       key: const ValueKey('open-friends'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(
-        context,
-      ).push(SwipeBackPageRoute<void>(builder: (_) => FriendsPage(initialTab: tab, api: api))),
+      onTap: () => Navigator.of(context).push(
+        SwipeBackPageRoute<void>(
+          builder: (_) => FriendsPage(initialTab: tab, api: api),
+        ),
+      ),
       child: const SizedBox.square(dimension: 80),
     ),
   );

@@ -15,6 +15,7 @@ import 'app/app_environment.dart';
 import 'app/form_factor.dart';
 import 'app/app_scope.dart';
 import 'app/appearance.dart';
+import 'app/interface_prefs.dart';
 import 'app/phone_frame.dart';
 import 'app/reduce_motion.dart';
 import 'app/route_observer.dart';
@@ -49,6 +50,7 @@ import 'offline/offline_library.dart';
 import 'offline/offline_prefs.dart';
 import 'playback/codec_memory.dart';
 import 'playback/playback_setup.dart';
+import 'playback/playback_tuning.dart';
 import 'playback/shared_engine.dart';
 import 'search/fake_search_api.dart';
 import 'skin/fake_skin_api.dart';
@@ -90,6 +92,7 @@ Future<void> main(List<String> args) async {
     'devTools': devToolsEnabled,
   });
   Logger.shared.info(LogCategory.app, 'form factor', formFactor.logFields);
+  await PlaybackTuning.load();
   if (Platform.isIOS) {
     Logger.shared.info(LogCategory.ui, 'system font fallback', {'pingFang': BiliFonts.settleSystemFallback()});
   }
@@ -103,12 +106,12 @@ Future<void> main(List<String> args) async {
   final OfflinePrefs offlinePrefs;
   final FavAutoCacheStore favAutoCacheStore;
   final AppearanceModel appearance;
+  final InterfacePrefs interfacePrefs;
   final FollowBaselines followBaselines;
   final HistoryOutbox historyOutbox;
   try {
     environment = await (Platform.isWindows
-        ? loadWindowsEnvironment(
-            realAccount: args.contains('--real-account') && !args.contains('--fake-account'))
+        ? loadWindowsEnvironment(realAccount: args.contains('--real-account') && !args.contains('--fake-account'))
         : AppEnvironment.load());
     recents = await RecentStore.load(supportFilePath('recents.json'));
     PlayerPrefs.shared = await PlayerPrefs.load(supportFilePath('player_prefs.json'));
@@ -119,6 +122,7 @@ Future<void> main(List<String> args) async {
     meProfile = await MeProfileStore.load(supportFilePath('me.json'));
     messagePrefs = await MessagePrefs.load(supportFilePath('message_prefs.json'));
     offlinePrefs = await OfflinePrefs.load(supportFilePath('offline_prefs.json'));
+    interfacePrefs = await InterfacePrefs.load(supportFilePath('interface_prefs.json'));
     favAutoCacheStore = await FavAutoCacheStore.load(supportFilePath('fav_auto_cache.json'));
     appearance = await AppearanceModel.load(
       supportFilePath('appearance.json'),
@@ -161,8 +165,8 @@ Future<void> main(List<String> args) async {
   final AppAuth appAuth = fakeAccount
       ? FakeAppAuth()
       : Platform.isWindows
-          ? NoAppAuth()
-          : TokenAppAuth(environment: environment, navigator: navigator);
+      ? NoAppAuth()
+      : TokenAppAuth(environment: environment, navigator: navigator);
   final device = PlayerDevice.platform();
   applyTurnTakeover(device.orientation, PlayerPrefs.shared);
   PhoneFrame.follow(device.orientation);
@@ -181,21 +185,21 @@ Future<void> main(List<String> args) async {
   final OfflineLibrary offline = fakeAccount
       ? FakeOfflineLibrary.demo()
       : offlineFolder == null
-          ? FakeOfflineLibrary()
-          : DiskOfflineLibrary(
-              folder: offlineFolder,
-              client: () => environment.client,
-              engine: engine.lease,
-              host: Platform.isIOS ? IosOfflineHost() : const NoOfflineHost(),
-              codecMemory: codecMemory,
-              wifiGate: OfflineWifiGate.settings(prefs: offlinePrefs, network: AutoplayPolicy.shared),
-            );
+      ? FakeOfflineLibrary()
+      : DiskOfflineLibrary(
+          folder: offlineFolder,
+          client: () => environment.client,
+          engine: engine.lease,
+          host: Platform.isIOS ? IosOfflineHost() : const NoOfflineHost(),
+          codecMemory: codecMemory,
+          wifiGate: OfflineWifiGate.settings(prefs: offlinePrefs, network: AutoplayPolicy.shared),
+        );
   // The Mac's development installs carry a profile too, so they pass `--dart-define=DEV_INSTALL=true` to skip it.
   final SideloadModel sideload = Platform.isIOS && !const bool.fromEnvironment('DEV_INSTALL')
       ? iosSideloadModel(storePath: supportFilePath('sideload.json'))
       : args.contains('--fake-sideload')
-          ? fakeSideloadModel()
-          : SideloadModel.none();
+      ? fakeSideloadModel()
+      : SideloadModel.none();
   final services = AppServices(
     environment: environment,
     playback: playback,
@@ -211,6 +215,7 @@ Future<void> main(List<String> args) async {
     meProfile: meProfile,
     messagePrefs: messagePrefs,
     appearance: appearance,
+    interfacePrefs: interfacePrefs,
     followBaselines: followBaselines,
     skinApi: fakeAccount ? FakeSkinApi.demo() : null,
     // The demo skin keeps a folder of its own, so a later run never starts from it.
@@ -229,15 +234,15 @@ Future<void> main(List<String> args) async {
     notify: Platform.isIOS
         ? IosNotifyHost()
         : fakeAccount && args.contains('--fake-notify-tap')
-            // A reply notification's tap, on a real video (one live open) with the demo thread.
-            ? NoNotifyHost(
-                launchRoute: const NotifyVideo(
-                  bvid: 'BV13as367Ebh',
-                  commentRoot: FakePageApi.demoFocusRoot,
-                  comment: FakePageApi.demoFocusReply,
-                ),
-              )
-            : null,
+        // A reply notification's tap, on a real video (one live open) with the demo thread.
+        ? NoNotifyHost(
+            launchRoute: const NotifyVideo(
+              bvid: 'BV13as367Ebh',
+              commentRoot: FakePageApi.demoFocusRoot,
+              comment: FakePageApi.demoFocusReply,
+            ),
+          )
+        : null,
     historyOutbox: historyOutbox,
     logFiles: logFiles,
     logs: logs,
@@ -254,6 +259,7 @@ Future<void> main(List<String> args) async {
   }
   unawaited(sideload.start());
   NotifyTaps(host: services.notify, navigator: services.navigator).start();
+  if (args.contains('--glass') || const bool.fromEnvironment('GLASS_BAR')) interfacePrefs.forceGlassBar();
   appearance
     ..forced = args.contains('--dark') || const bool.fromEnvironment('DARK')
     ..attach();
@@ -267,10 +273,11 @@ Future<void> main(List<String> args) async {
 Future<AppEnvironment> loadWindowsEnvironment({bool realAccount = false}) {
   final loginFile = realAccount ? supportFilePath('login.bin') : null;
   return AppEnvironment.load(
-      keychain: loginFile == null ? const NoKeychainStore() : DpapiKeychainStore(loginFile),
-      guarded: true,
-      serverLogout: true,
-      pcLogin: loginFile != null);
+    keychain: loginFile == null ? const NoKeychainStore() : DpapiKeychainStore(loginFile),
+    guarded: true,
+    serverLogout: true,
+    pcLogin: loginFile != null,
+  );
 }
 
 /// The launch's account check fails without a network; as Swift's RootView did on becoming active, coming back to
@@ -322,47 +329,56 @@ class LaunchFailedApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'BiliFast',
-        debugShowCheckedModeBanner: false,
-        locale: BiliFonts.locale,
-        supportedLocales: const [BiliFonts.locale],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          fontFamily: BiliFonts.family,
-          fontFamilyFallback: BiliFonts.fallback,
-          textTheme: BiliFonts.untracked,
-        ),
-        home: Scaffold(
-          backgroundColor: BiliColors.pageGrey,
-          body: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(BiliMetrics.gutter),
-                child: Builder(builder: (context) {
-                  final title =
-                      TextStyle(fontSize: BiliMetrics.titleText, color: BiliColors.text, fontWeight: FontWeight.w600);
-                  const detail = TextStyle(fontSize: BiliMetrics.smallText, color: BiliColors.failure);
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('BiliFast 启动失败，请重启应用',
-                          textAlign: TextAlign.center,
-                          style: title,
-                          strutStyle: BiliFonts.strutOf(context, title)),
-                      const SizedBox(height: BiliMetrics.rowGap),
-                      Text(error,
-                          key: const ValueKey('launch-error'),
-                          textAlign: TextAlign.center,
-                          style: detail,
-                          strutStyle: BiliFonts.strutOf(context, detail)),
-                    ],
-                  );
-                }),
-              ),
+    title: 'BiliFast',
+    debugShowCheckedModeBanner: false,
+    locale: BiliFonts.locale,
+    supportedLocales: const [BiliFonts.locale],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: ThemeData(
+      fontFamily: BiliFonts.family,
+      fontFamilyFallback: BiliFonts.fallback,
+      textTheme: BiliFonts.untracked,
+    ),
+    home: Scaffold(
+      backgroundColor: BiliColors.pageGrey,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(BiliMetrics.gutter),
+            child: Builder(
+              builder: (context) {
+                final title = TextStyle(
+                  fontSize: BiliMetrics.titleText,
+                  color: BiliColors.text,
+                  fontWeight: FontWeight.w600,
+                );
+                const detail = TextStyle(fontSize: BiliMetrics.smallText, color: BiliColors.failure);
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'BiliFast 启动失败，请重启应用',
+                      textAlign: TextAlign.center,
+                      style: title,
+                      strutStyle: BiliFonts.strutOf(context, title),
+                    ),
+                    const SizedBox(height: BiliMetrics.rowGap),
+                    Text(
+                      error,
+                      key: const ValueKey('launch-error'),
+                      textAlign: TextAlign.center,
+                      style: detail,
+                      strutStyle: BiliFonts.strutOf(context, detail),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 String? _argument(List<String> args, String prefix) =>
@@ -420,19 +436,23 @@ class BiliFastApp extends StatelessWidget {
       builder: (context, child) => AppScope(
         services: services,
         child: PhoneFrame.wrap(
-            context, ReduceMotion(child: MediaQuery.withNoTextScaling(child: DefaultStatusBar(child: child!)))),
+          context,
+          ReduceMotion(
+            child: MediaQuery.withNoTextScaling(child: DefaultStatusBar(child: child!)),
+          ),
+        ),
       ),
       home: MainShell(
         initialLink: initialLink,
         developerPage: services.logs == null
             ? null
             : (context) => DeveloperPage(
-                  startPlayback: services.playback.create,
-                  releasePlayback: services.playback.release,
-                  logs: services.logs,
-                  speedTestHooks: appSpeedTestHooksOn(services.playback.engine),
-                  appAuth: services.appAuth,
-                ),
+                startPlayback: services.playback.create,
+                releasePlayback: services.playback.release,
+                logs: services.logs,
+                speedTestHooks: appSpeedTestHooksOn(services.playback.engine),
+                appAuth: services.appAuth,
+              ),
       ),
     );
   }

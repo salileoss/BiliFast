@@ -5,18 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 /// Swipes are dragged at about a thumb's speed (1500 px/s), not XCTest's slow `.fast`.
 void main() {
   Future<void> push(WidgetTester tester, Widget page, String shown) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
-              onPressed: () => Navigator.of(context).push(SwipeBackPageRoute<void>(builder: (_) => page)),
-              child: const Text('首页'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(SwipeBackPageRoute<void>(builder: (_) => page)),
+                child: const Text('首页'),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('首页'));
     await tester.pumpAndSettle();
     expect(find.text(shown), findsOneWidget);
@@ -24,7 +26,9 @@ void main() {
 
   Future<void> pushDetail(WidgetTester tester) => push(
     tester,
-    Scaffold(body: ListView(children: [for (var i = 0; i < 30; i++) ListTile(title: Text('评论 $i'))])),
+    Scaffold(
+      body: ListView(children: [for (var i = 0; i < 30; i++) ListTile(title: Text('评论 $i'))]),
+    ),
     '评论 0',
   );
 
@@ -114,8 +118,9 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('a clear horizontal swipe from the middle of a short page does not go back, over the player either',
-      (tester) async {
+  testWidgets('a clear horizontal swipe from the middle of a short page does not go back, over the player either', (
+    tester,
+  ) async {
     await pushShortPage(tester);
     for (final start in [playerPoint, titlesPoint]) {
       await tester.timedDragFrom(start, const Offset(300, 0), const Duration(milliseconds: 200));
@@ -140,7 +145,9 @@ void main() {
         body: Column(
           children: [
             const SizedBox(height: 200),
-            Expanded(child: ListView(children: [for (var i = 0; i < 30; i++) ListTile(title: Text('评论 $i'))])),
+            Expanded(
+              child: ListView(children: [for (var i = 0; i < 30; i++) ListTile(title: Text('评论 $i'))]),
+            ),
           ],
         ),
       ),

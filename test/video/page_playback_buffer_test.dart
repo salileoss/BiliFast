@@ -168,7 +168,9 @@ void main() {
   testWidgets("the route's cidHint asks that part's playurl beside the view, for its own open only", (tester) async {
     await host(tester);
     final view = http.gates[Canned.signedViewPath] = Completer<void>();
-    final page = playback(route: const VideoRoute(bvid: bv, cidHint: p1))..start();
+    final page = playback(
+      route: const VideoRoute(bvid: bv, cidHint: p1),
+    )..start();
     await frames(tester);
     expect(page.controller!.video, isNull, reason: 'the view is still out');
     expect(playUrlCids(), ['$p1']);

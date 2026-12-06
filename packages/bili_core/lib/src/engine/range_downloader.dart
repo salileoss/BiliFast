@@ -44,6 +44,42 @@ final class RangeDownloader {
     throw lastError;
   }
 
+  /// [range] in one request at a time at [priority] in the ordinary class, for reads beside the player's that must not
+  /// push them aside: no race and no backup copy, the next node only once a request has failed, in rounds as for
+  /// pieces.
+  Future<AttemptOutput> single(
+    ByteRange range,
+    Resolver resolver, {
+    required double priority,
+    CancelToken? cancel,
+    RequestLane lane = RequestLane.any,
+  }) async {
+    final started = ctx.clock.nowMs();
+    Object lastError = const RipperError(RipperErrorKind.noNodes);
+    for (var round = 0; round < ctx.config.pieceRounds; round++) {
+      if (round > 0 && !await ctx.pauseBeforeRound(round, startedAt: started, cancel: cancel)) break;
+      final open = resolver.rescueCandidates();
+      for (final url in (open.isEmpty ? resolver.urls() : open).take(3)) {
+        try {
+          return await pieces.runner.runAt(
+            url,
+            piece: range,
+            progress: AttemptProgress(),
+            resolver: resolver,
+            priority: priority,
+            queueClass: QueueClass.ordinary,
+            cancel: cancel,
+            lane: lane,
+          );
+        } catch (error) {
+          if (cancel?.isCancelled ?? false) throw const CancelledException();
+          lastError = error;
+        }
+      }
+    }
+    throw lastError;
+  }
+
   /// The first copy to succeed wins and the others are cancelled; when every copy fails, the last error.
   Future<AttemptOutput> _firstSuccess(
     List<String> candidates,

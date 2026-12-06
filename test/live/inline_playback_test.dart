@@ -130,7 +130,10 @@ void main() {
     await tester.pump();
     expect(inline.failed, isTrue);
     expect(inline.loading, isFalse);
-    expect([for (final call in players.last.calls) if (call.startsWith('load ')) call], isEmpty);
+    expect([
+      for (final call in players.last.calls)
+        if (call.startsWith('load ')) call,
+    ], isEmpty);
     await tester.pump(const Duration(seconds: 20));
     expect(api.calls.where((call) => call.startsWith('playInfo')), hasLength(1), reason: 'no fresh stream asked');
     inline.release();

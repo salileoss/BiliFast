@@ -627,11 +627,7 @@ class _RepliesBox extends StatelessWidget {
                         child: ExcludeSemantics(
                           child: Row(
                             children: [
-                              Text(
-                                '共$count条回复',
-                                style: moreStyle,
-                                strutStyle: BiliFonts.strutOf(context, moreStyle),
-                              ),
+                              Text('共$count条回复', style: moreStyle, strutStyle: BiliFonts.strutOf(context, moreStyle)),
                               const SizedBox(width: CommentRowTheme.chevronGap),
                               const CustomPaint(
                                 size: Size(CommentRowTheme.chevronWidth, CommentRowTheme.chevronHeight),

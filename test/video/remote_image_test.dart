@@ -11,9 +11,7 @@ void main() {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: Column(
-          children: [for (final image in images) SizedBox(width: 214, height: 160, child: image)],
-        ),
+        child: Column(children: [for (final image in images) SizedBox(width: 214, height: 160, child: image)]),
       ),
     );
   }
@@ -79,7 +77,10 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    final failures = [for (final event in sink.events) if (event.msg == 'image failed') event.f];
+    final failures = [
+      for (final event in sink.events)
+        if (event.msg == 'image failed') event.f,
+    ];
     expect(failures, [
       {
         'host': const LogString('i9.hdslb.com'),

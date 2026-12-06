@@ -68,7 +68,8 @@ void main() {
   });
 
   test('旋转动画 is written only as 系统; put back on 自绘 it leaves the file', () async {
-    final prefs = await PlayerPrefs.load(path, logger: logger)..turnTakeover = false;
+    final prefs = await PlayerPrefs.load(path, logger: logger)
+      ..turnTakeover = false;
     await prefs.settle();
     expect(jsonDecode(File(path).readAsStringSync()), containsPair('turnTakeover', false));
     prefs.turnTakeover = true;
@@ -98,7 +99,8 @@ void main() {
 
     test('the next write drops the method, picture and start, keeping 系统 as the bool', () async {
       File(path).writeAsStringSync('{"turnMethod":"system","turnPicture":"fade","turnSpinStart":"afterPicture"}');
-      final prefs = await PlayerPrefs.load(path, logger: logger)..autoplay = false;
+      final prefs = await PlayerPrefs.load(path, logger: logger)
+        ..autoplay = false;
       await prefs.settle();
       final written = jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
       expect(written.keys.where((key) => key.startsWith('turn')), ['turnTakeover']);
@@ -108,7 +110,8 @@ void main() {
 
     test('a drawn method leaves nothing behind on the next write', () async {
       File(path).writeAsStringSync('{"turnMethod":"quietRequest","turnPicture":"cut","turnSpinStart":"immediate"}');
-      final prefs = await PlayerPrefs.load(path, logger: logger)..autoplay = false;
+      final prefs = await PlayerPrefs.load(path, logger: logger)
+        ..autoplay = false;
       await prefs.settle();
       final written = jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
       expect(written.keys.where((key) => key.startsWith('turn')), isEmpty);
@@ -128,8 +131,9 @@ void main() {
 
   test('a value of the wrong type or an unknown name falls back alone', () async {
     File(path).writeAsStringSync(
-        '{"autoplay":"yes","loop":"forever","fit":"fill","quality":"high","codec":"hevc","turnTakeover":0,'
-        '"turnMethod":"system"}');
+      '{"autoplay":"yes","loop":"forever","fit":"fill","quality":"high","codec":"hevc","turnTakeover":0,'
+      '"turnMethod":"system"}',
+    );
     final prefs = await PlayerPrefs.load(path, logger: logger);
     expect(prefs.autoplay, isTrue);
     expect(prefs.loop, LoopMode.off);
@@ -174,8 +178,9 @@ void main() {
 
   test('a bad value for one of the new keys falls back alone, logged by its key only', () async {
     File(path).writeAsStringSync(
-        '{"homeAutoplay":"never","listAutoplay":2,"verticalFullScreen":"no","autoPip":0,"cellularAutoplay":false,'
-        '"bigCardSound":true}');
+      '{"homeAutoplay":"never","listAutoplay":2,"verticalFullScreen":"no","autoPip":0,"cellularAutoplay":false,'
+      '"bigCardSound":true}',
+    );
     final prefs = await PlayerPrefs.load(path, logger: logger);
     expect(prefs.homeAutoplay, AutoplayChoice.always);
     expect(prefs.listAutoplay, AutoplayChoice.always);

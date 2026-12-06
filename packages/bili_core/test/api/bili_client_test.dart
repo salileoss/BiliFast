@@ -26,25 +26,28 @@ void main() {
     expect(http.requestsTo(navPath).length, 1);
   });
 
-  test('navs asked while one is out share its request, a signed call\'s keys too; one asked later asks again', () async {
-    final http = FakeHTTP()..routes = {navPath: (200, Fixtures.navLoggedIn), playPath: (200, Fixtures.playURL)};
-    final client = makeTestClient(http, cookies: {'SESSDATA': 'abc'});
-    final answers = await Future.wait([
-      client.nav(),
-      client.nav(),
-      client.playURL(bvid: 'BV1GJ411x7h7', cid: 1, quality: 120).then((_) => client.nav()),
-    ]);
-    expect(answers.map((nav) => nav.isLogin), everyElement(isTrue));
-    expect(http.requestsTo(navPath), hasLength(2), reason: 'the third nav came after the first had answered');
+  test(
+    'navs asked while one is out share its request, a signed call\'s keys too; one asked later asks again',
+    () async {
+      final http = FakeHTTP()..routes = {navPath: (200, Fixtures.navLoggedIn), playPath: (200, Fixtures.playURL)};
+      final client = makeTestClient(http, cookies: {'SESSDATA': 'abc'});
+      final answers = await Future.wait([
+        client.nav(),
+        client.nav(),
+        client.playURL(bvid: 'BV1GJ411x7h7', cid: 1, quality: 120).then((_) => client.nav()),
+      ]);
+      expect(answers.map((nav) => nav.isLogin), everyElement(isTrue));
+      expect(http.requestsTo(navPath), hasLength(2), reason: 'the third nav came after the first had answered');
 
-    final failing = FakeHTTP()..routes = {navPath: (200, Fixtures.notFound)};
-    final failingClient = makeTestClient(failing);
-    final both = [failingClient.nav(), failingClient.nav()];
-    for (final answer in both) {
-      await expectLater(answer, throwsA(isA<BiliError>()));
-    }
-    expect(failing.requestsTo(navPath), hasLength(1), reason: 'a failure answers both');
-  });
+      final failing = FakeHTTP()..routes = {navPath: (200, Fixtures.notFound)};
+      final failingClient = makeTestClient(failing);
+      final both = [failingClient.nav(), failingClient.nav()];
+      for (final answer in both) {
+        await expectLater(answer, throwsA(isA<BiliError>()));
+      }
+      expect(failing.requestsTo(navPath), hasLength(1), reason: 'a failure answers both');
+    },
+  );
 
   test('a nav asked after the login changed doesn\'t share the one still out for the old login', () async {
     final http = FakeHTTP()..routes = {navPath: (200, Fixtures.navLoggedIn)};
@@ -126,8 +129,10 @@ void main() {
   test('resolve requests a plain-http short link over https', () async {
     final http = FakeHTTP()..routes = {viewPath: (200, Fixtures.view)};
     http.redirects['b23.tv/xyZ123a'] = Uri.parse('https://www.bilibili.com/video/BV1GJ411x7h7');
-    await makeTestClient(http, cookies: {'SESSDATA': 'abc', 'buvid3': 'b3'})
-        .resolve(VideoLink.short(Uri.parse('http://b23.tv/xyZ123a')));
+    await makeTestClient(
+      http,
+      cookies: {'SESSDATA': 'abc', 'buvid3': 'b3'},
+    ).resolve(VideoLink.short(Uri.parse('http://b23.tv/xyZ123a')));
     final first = http.requests.first;
     expect(first.url.scheme, 'https');
     expect(first.url.host, 'b23.tv');
@@ -139,14 +144,16 @@ void main() {
     const emptyKeys = '{"code":-101,"message":"账号未登录","data":{"isLogin":false,"wbi_img":{"img_url":"","sub_url":""}}}';
     http.routes = {navPath: (200, emptyKeys), playPath: (200, Fixtures.playURL)};
     await expectLater(
-        makeTestClient(http).playURL(bvid: 'BV1GJ411x7h7', cid: 1, quality: 80), throwsA(isA<BiliDecodingError>()));
+      makeTestClient(http).playURL(bvid: 'BV1GJ411x7h7', cid: 1, quality: 80),
+      throwsA(isA<BiliDecodingError>()),
+    );
     expect(http.requestsTo(playPath), isEmpty);
   });
 
   test('redirect drops the body off Bilibili hosts', () {
     Uint8List? redirected(String url) => ClientHTTPTransport.redirectedRequest(
-            HTTPRequest(url: Uri.parse(url), method: 'POST', body: utf8.encode('csrf=T')))
-        .body;
+      HTTPRequest(url: Uri.parse(url), method: 'POST', body: utf8.encode('csrf=T')),
+    ).body;
     expect(redirected('https://api.bilibili.com/x/v2/history/toview/add'), utf8.encode('csrf=T'));
     expect(redirected('https://evil.example/steal'), isNull);
   });
@@ -154,7 +161,8 @@ void main() {
   test('redirect keeps the Cookie on Bilibili hosts only', () {
     String? redirected(String url) {
       final result = ClientHTTPTransport.redirectedRequest(
-          HTTPRequest(url: Uri.parse(url), headers: {'Cookie': 'SESSDATA=abc', 'User-Agent': 'agent'}));
+        HTTPRequest(url: Uri.parse(url), headers: {'Cookie': 'SESSDATA=abc', 'User-Agent': 'agent'}),
+      );
       expect(result.headers['User-Agent'], 'agent');
       return result.headers['Cookie'];
     }
@@ -191,12 +199,14 @@ void main() {
         return http.Response('ok', 200);
       });
       final transport = ClientHTTPTransport(client: client);
-      final response = await transport.send(HTTPRequest(
-        url: Uri.parse('https://api.bilibili.com/x/v2/history/toview/add'),
-        method: 'POST',
-        headers: {'Cookie': 'SESSDATA=abc', 'User-Agent': 'agent'},
-        body: utf8.encode('csrf=T'),
-      ));
+      final response = await transport.send(
+        HTTPRequest(
+          url: Uri.parse('https://api.bilibili.com/x/v2/history/toview/add'),
+          method: 'POST',
+          headers: {'Cookie': 'SESSDATA=abc', 'User-Agent': 'agent'},
+          body: utf8.encode('csrf=T'),
+        ),
+      );
       expect(response.status, 200);
       expect(response.finalURL, Uri.parse('https://evil.example/steal'));
       expect(seen.length, 2);
@@ -215,12 +225,14 @@ void main() {
         if (request.url.path == '/a') return http.Response('', 302, headers: {'location': '/b'});
         return http.Response('done', 200, headers: {'X-Thing': '1'});
       });
-      final response = await ClientHTTPTransport(client: client).send(HTTPRequest(
-        url: Uri.parse('https://www.bilibili.com/a'),
-        method: 'POST',
-        headers: {'Cookie': 'SESSDATA=abc', 'Content-Type': 'application/x-www-form-urlencoded'},
-        body: utf8.encode('x=1'),
-      ));
+      final response = await ClientHTTPTransport(client: client).send(
+        HTTPRequest(
+          url: Uri.parse('https://www.bilibili.com/a'),
+          method: 'POST',
+          headers: {'Cookie': 'SESSDATA=abc', 'Content-Type': 'application/x-www-form-urlencoded'},
+          body: utf8.encode('x=1'),
+        ),
+      );
       expect(utf8.decode(response.body), 'done');
       expect(response.headers['x-thing'], '1');
       expect(response.finalURL, Uri.parse('https://www.bilibili.com/b'));
@@ -234,7 +246,9 @@ void main() {
       final client = MockClient((request) => Completer<http.Response>().future);
       final transport = ClientHTTPTransport(client: client, timeout: const Duration(milliseconds: 50));
       await expectLater(
-          transport.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/x'))), throwsA(isA<TimeoutException>()));
+        transport.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/x'))),
+        throwsA(isA<TimeoutException>()),
+      );
     });
 
     test("a request's own timeout replaces the transport's, for that request and its redirects only", () async {
@@ -244,15 +258,19 @@ void main() {
         return http.Response('done', 200);
       });
       final transport = ClientHTTPTransport(client: client, timeout: const Duration(milliseconds: 50));
-      final response = await transport.send(HTTPRequest(
-        url: Uri.parse('https://api.bilibili.com/a'),
-        method: 'POST',
-        body: utf8.encode('x=1'),
-        timeout: const Duration(seconds: 5),
-      ));
+      final response = await transport.send(
+        HTTPRequest(
+          url: Uri.parse('https://api.bilibili.com/a'),
+          method: 'POST',
+          body: utf8.encode('x=1'),
+          timeout: const Duration(seconds: 5),
+        ),
+      );
       expect(utf8.decode(response.body), 'done');
       await expectLater(
-          transport.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/b'))), throwsA(isA<TimeoutException>()));
+        transport.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/b'))),
+        throwsA(isA<TimeoutException>()),
+      );
       expect(
         ClientHTTPTransport.redirectedRequest(
           HTTPRequest(url: Uri.parse('https://evil.example/'), timeout: const Duration(seconds: 7)),
@@ -284,8 +302,9 @@ void main() {
       triggers.clear();
       final timed = ClientHTTPTransport(client: client, timeout: const Duration(milliseconds: 50));
       await expectLater(
-          timed.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/b'), abort: Completer<void>().future)),
-          throwsA(isA<TimeoutException>()));
+        timed.send(HTTPRequest(url: Uri.parse('https://api.bilibili.com/b'), abort: Completer<void>().future)),
+        throwsA(isA<TimeoutException>()),
+      );
       await expectLater(triggers.single, completes, reason: 'timed out, the request is aborted');
     });
   });

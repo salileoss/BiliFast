@@ -42,7 +42,12 @@ void main() {
           color: BiliColors.card,
           child: Stack(
             children: [
-              Positioned(left: 0, right: 0, top: _rowTop, child: ActionRow(actions: actions)),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: _rowTop,
+                child: ActionRow(actions: actions),
+              ),
             ],
           ),
         ),
@@ -56,7 +61,9 @@ void main() {
   }
 
   Color thumb(WidgetTester tester) => tester
-      .widget<ActionIcon>(find.byWidgetPredicate((widget) => widget is ActionIcon && widget.glyph == ActionGlyph.dislike))
+      .widget<ActionIcon>(
+        find.byWidgetPredicate((widget) => widget is ActionIcon && widget.glyph == ActionGlyph.dislike),
+      )
       .color;
 
   Color? name(WidgetTester tester) => tester.widget<Text>(find.text('不喜欢')).style?.color;

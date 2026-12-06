@@ -58,8 +58,12 @@ void main() {
     final controller = make();
     await controller.open(bv);
     final choice = engine.prepared.single.choice;
-    expect(engine.preconnects.single,
-        [choice.video.baseURL, ...choice.video.backupURLs, choice.audio.baseURL, ...choice.audio.backupURLs]);
+    expect(engine.preconnects.single, [
+      choice.video.baseURL,
+      ...choice.video.backupURLs,
+      choice.audio.baseURL,
+      ...choice.audio.backupURLs,
+    ]);
     controller.dispose();
   });
 

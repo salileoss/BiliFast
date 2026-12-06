@@ -12,8 +12,10 @@ import 'message_routes.dart';
 import 'session_row.dart' show messageStyle;
 
 /// 一键已读's alert (211): true once 清除 is pressed; 取消 or a tap on the dim gives false.
-Future<bool> confirmReadAll(BuildContext context) =>
-    showBiliAlert(context, const AlertWords(key: 'message-read-all', title: '一键已读', message: '是否清除全部新消息提醒？', action: '清除'));
+Future<bool> confirmReadAll(BuildContext context) => showBiliAlert(
+  context,
+  const AlertWords(key: 'message-read-all', title: '一键已读', message: '是否清除全部新消息提醒？', action: '清除'),
+);
 
 /// 删除 on a chat's swipe (260), the same alert as 211's: true once 确认 is pressed.
 Future<bool> confirmDeleteChat(BuildContext context) => showBiliAlert(

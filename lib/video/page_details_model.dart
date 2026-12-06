@@ -36,8 +36,8 @@ class VideoPageDetailsModel extends ChangeNotifier with WidgetsBindingObserver i
     Logger? logger,
     this._accountChanges,
     this._logins,
-  })  : _periodic = periodic ?? _systemPeriodic,
-        _logger = logger ?? Logger.shared {
+  }) : _periodic = periodic ?? _systemPeriodic,
+       _logger = logger ?? Logger.shared {
     _loggedIn = _isLoggedIn();
     _background = _inBackground(WidgetsBinding.instance.lifecycleState);
     WidgetsBinding.instance.addObserver(this);

@@ -64,18 +64,24 @@ void main() {
 
   late MemorySink memory;
 
-  Future<AppEnvironment> load(FakeKeychain keychain, CannedHttp http,
-      {FakeWebCookies? web, bool guarded = false, bool serverLogout = false}) {
+  Future<AppEnvironment> load(
+    FakeKeychain keychain,
+    CannedHttp http, {
+    FakeWebCookies? web,
+    bool guarded = false,
+    bool serverLogout = false,
+  }) {
     final logger = Logger(session: 'test');
     memory = MemorySink();
     logger.add(memory);
     return AppEnvironment.load(
-        keychain: keychain,
-        http: http,
-        webCookies: web ?? FakeWebCookies(),
-        guarded: guarded,
-        serverLogout: serverLogout,
-        logger: logger);
+      keychain: keychain,
+      http: http,
+      webCookies: web ?? FakeWebCookies(),
+      guarded: guarded,
+      serverLogout: serverLogout,
+      logger: logger,
+    );
   }
 
   String log() => memory.events.map((event) => event.encode()).join('\n');
@@ -258,8 +264,13 @@ void main() {
   });
 
   group('logout', () {
-    Future<AppEnvironment> loggedIn(FakeKeychain keychain, CannedHttp http, FakeWebCookies web,
-        {bool guarded = false, bool serverLogout = false}) async {
+    Future<AppEnvironment> loggedIn(
+      FakeKeychain keychain,
+      CannedHttp http,
+      FakeWebCookies web, {
+      bool guarded = false,
+      bool serverLogout = false,
+    }) async {
       final environment = await load(keychain, http, web: web, guarded: guarded, serverLogout: serverLogout);
       await environment.refreshAccount();
       expect(environment.account, isA<LoggedIn>());
@@ -293,23 +304,25 @@ void main() {
       expect(http.to(_webLogoutPath), isEmpty);
     });
 
-    test("with serverLogout, through the guard, the website's logout goes first while the jar holds the login",
-        () async {
-      final keychain = _Keychain(const StoredCookies(_stored));
-      final web = FakeWebCookies()..jar['SESSDATA'] = 'web-sess';
-      final http = Canned.http()..routes[_webLogoutPath] = (200, _webLogoutOk);
-      final environment = await loggedIn(keychain, http, web, guarded: true, serverLogout: true);
+    test(
+      "with serverLogout, through the guard, the website's logout goes first while the jar holds the login",
+      () async {
+        final keychain = _Keychain(const StoredCookies(_stored));
+        final web = FakeWebCookies()..jar['SESSDATA'] = 'web-sess';
+        final http = Canned.http()..routes[_webLogoutPath] = (200, _webLogoutOk);
+        final environment = await loggedIn(keychain, http, web, guarded: true, serverLogout: true);
 
-      await environment.logout();
-      final exit = http.to(_webLogoutPath).single;
-      expect((exit.method, exit.url.host), ('POST', 'passport.bilibili.com'));
-      expect(exit.headers['Cookie'], contains('SESSDATA=stored-sess'));
-      expect(memory.events.where((event) => event.msg == 'logout step failed'), isEmpty);
-      expect(environment.cookies.value('SESSDATA'), isNull);
-      expect(keychain.deletes, ['cookies', 'app token']);
-      expect(web.allClears, 1);
-      expect(environment.account, isA<LoggedOut>());
-    });
+        await environment.logout();
+        final exit = http.to(_webLogoutPath).single;
+        expect((exit.method, exit.url.host), ('POST', 'passport.bilibili.com'));
+        expect(exit.headers['Cookie'], contains('SESSDATA=stored-sess'));
+        expect(memory.events.where((event) => event.msg == 'logout step failed'), isEmpty);
+        expect(environment.cookies.value('SESSDATA'), isNull);
+        expect(keychain.deletes, ['cookies', 'app token']);
+        expect(web.allClears, 1);
+        expect(environment.account, isA<LoggedOut>());
+      },
+    );
 
     test('a server logout that fails keeps the login, so it can be tried again, and says so', () async {
       final keychain = _Keychain(const StoredCookies(_stored));
@@ -336,8 +349,7 @@ void main() {
     test('a server logout answered -101 (the session already over) goes on with the logout', () async {
       final keychain = _Keychain(const StoredCookies(_stored));
       final web = FakeWebCookies();
-      final http = Canned.http()
-        ..routes[_webLogoutPath] = (200, '{"code":-101,"message":"账号未登录","ttl":1}');
+      final http = Canned.http()..routes[_webLogoutPath] = (200, '{"code":-101,"message":"账号未登录","ttl":1}');
       final environment = await loggedIn(keychain, http, web, guarded: true, serverLogout: true);
 
       await environment.logout();
@@ -347,7 +359,8 @@ void main() {
     });
 
     test('a step that fails is logged with no values, and the rest still run', () async {
-      final keychain = _Keychain(const StoredCookies(_stored))..deleteCookiesError = PlatformException(code: 'keychain');
+      final keychain = _Keychain(const StoredCookies(_stored))
+        ..deleteCookiesError = PlatformException(code: 'keychain');
       final web = FakeWebCookies()..clearAllError = PlatformException(code: 'webkit');
       final environment = await loggedIn(keychain, Canned.http(), web);
 

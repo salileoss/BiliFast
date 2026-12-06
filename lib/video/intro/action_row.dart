@@ -73,7 +73,8 @@ final class ActionRowMetrics {
 /// 点赞 不喜欢 投币 收藏 分享 under the title (03). Holding 点赞 fills rings around 点赞, 投币 and 收藏 and does 三连.
 /// The row owns the gap above its icons and ends [ActionRowMetrics.bottom] below its counts' line.
 class ActionRow extends StatefulWidget {
-  ActionRow({super.key, required this.actions, ActionRowMetrics? metrics}) : metrics = metrics ?? ActionRowMetrics.phone;
+  ActionRow({super.key, required this.actions, ActionRowMetrics? metrics})
+    : metrics = metrics ?? ActionRowMetrics.phone;
 
   final VideoActions actions;
   final ActionRowMetrics metrics;

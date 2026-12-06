@@ -401,6 +401,46 @@ void main() {
       expect(sheet.isOpen, isFalse);
     });
 
+    testWidgets('let go slowly short of half its height, it springs back; past half, it closes', (tester) async {
+      await show(tester);
+      await open(tester);
+      final header = text('uploader-sheet-header');
+      var gesture = await tester.startGesture(const Offset(220, 600));
+      for (var i = 0; i < 25; i++) {
+        await gesture.moveBy(const Offset(0, 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.getRect(header).top, greaterThan(_top + 200));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await frames(tester);
+      expect(sheet.isOpen, isTrue);
+      expect(tester.getRect(header).top, _top);
+
+      gesture = await tester.startGesture(const Offset(220, 500));
+      for (var i = 0; i < 36; i++) {
+        await gesture.moveBy(const Offset(0, 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.getRect(header).top, greaterThan(_top + (956 - _top) / 2));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await frames(tester);
+      expect(sheet.isOpen, isFalse);
+    });
+
+    testWidgets('a drag begun down the grid stops at its top and leaves the sheet, however fast', (tester) async {
+      await show(tester);
+      await open(tester);
+      grid(tester).jumpTo(200);
+      await tester.pump();
+      await tester.timedDragFrom(const Offset(220, 500), const Offset(0, 450), const Duration(milliseconds: 150));
+      await frames(tester);
+      expect(sheet.isOpen, isTrue);
+      expect(grid(tester).pixels, 0);
+      expect(tester.getRect(text('uploader-sheet-header')).top, _top);
+    });
+
     testWidgets('a pull up scrolls the grid and leaves the sheet', (tester) async {
       await show(tester);
       await open(tester);

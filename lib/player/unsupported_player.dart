@@ -19,11 +19,11 @@ final class UnsupportedPlayer implements BiliPlayer {
 
   @override
   Widget buildView() => const ColoredBox(
-        color: BiliColors.videoBackground,
-        child: Center(
-          child: Text('这个平台还不能播放', style: TextStyle(color: BiliColors.onVideo, fontSize: 14)),
-        ),
-      );
+    color: BiliColors.videoBackground,
+    child: Center(
+      child: Text('这个平台还不能播放', style: TextStyle(color: BiliColors.onVideo, fontSize: 14)),
+    ),
+  );
 
   @override
   Future<void> load(PlayerSource source) async {
@@ -34,6 +34,18 @@ final class UnsupportedPlayer implements BiliPlayer {
 
   @override
   Future<void> unload() async => _check();
+
+  @override
+  Future<void> queue(PlayerSource source, {required double at, required double rate, required int id}) async {
+    _check();
+    _events.add(QueueDropped(id, 'unsupported'));
+  }
+
+  @override
+  Future<bool> cancelQueue() async {
+    _check();
+    return false;
+  }
 
   @override
   Future<void> play() async => _check();

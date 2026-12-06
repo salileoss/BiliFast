@@ -20,8 +20,7 @@ bool roomLoggedOut(AppServices services) => switch (services.environment.account
 };
 
 /// Bilibili's "needs a login", or the room model's own refusal of a logged-out write.
-bool liveNeedsLogin(Object error) =>
-    (error is BiliError && error.needsLogin) || error is LiveNotLoggedIn;
+bool liveNeedsLogin(Object error) => (error is BiliError && error.needsLogin) || error is LiveNotLoggedIn;
 
 /// Runs [action] for a logged-in viewer: logged out it opens the login page instead, as does a refusal that needs a
 /// login; any other failure toasts.

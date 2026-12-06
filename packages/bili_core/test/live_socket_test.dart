@@ -757,14 +757,10 @@ void main() {
     });
 
     test("a command's medal objects read as the calls' do: v2 colours first, then RGB or #hex, then medal_color", () {
-      LiveMedal medalOf(Map<String, Object?> fansMedal) =>
-          (decode({
-                    'cmd': 'INTERACT_WORD',
-                    'data': {'uid': 10007, 'uname': '牌子', 'msg_type': 1, 'fans_medal': fansMedal},
-                  })
-                  as LiveInteractEvent)
-              .user
-              .medal!;
+      LiveMedal medalOf(Map<String, Object?> fansMedal) => (decode({
+        'cmd': 'INTERACT_WORD',
+        'data': {'uid': 10007, 'uname': '牌子', 'msg_type': 1, 'fans_medal': fansMedal},
+      }) as LiveInteractEvent).user.medal!;
 
       final v2 = {
         'medal_name': '新牌',

@@ -48,7 +48,12 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          home: Stack(children: [const Placeholder(), IconNoticePrompt(notice: notice, host: host)]),
+          home: Stack(
+            children: [
+              const Placeholder(),
+              IconNoticePrompt(notice: notice, host: host),
+            ],
+          ),
         ),
       );
       await tester.pumpAndSettle();

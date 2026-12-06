@@ -468,12 +468,10 @@ void main() {
         ),
       );
       final provider = providers(tester).single;
-      expect((provider.url, provider.box, provider.preset, provider.jpegFallback), (
-        _at(516, 291),
-        const Size(516, 291),
-        CoverPreset.exact,
-        null,
-      ));
+      expect(
+        (provider.url, provider.box, provider.preset, provider.jpegFallback),
+        (_at(516, 291), const Size(516, 291), CoverPreset.exact, null),
+      );
       await arrive(tester);
       expect(painted(tester).single, isNotNull);
       expect(downloads, [_at(516, 291)]);

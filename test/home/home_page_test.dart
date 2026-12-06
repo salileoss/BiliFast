@@ -244,7 +244,11 @@ void main() {
 
     testWidgets("the search entry's default word", (tester) async {
       await useSystemFont(tester);
-      await show(tester, theme: appTheme(), search: FakeSearchApi(defaultWord: mixedLine));
+      await show(
+        tester,
+        theme: appTheme(),
+        search: FakeSearchApi(defaultWord: mixedLine),
+      );
       await settle(tester);
       expectOnChineseLine(tester, find.text(mixedLine));
     });
@@ -379,10 +383,8 @@ void main() {
     http.pages[1] = twenty();
     await show(tester);
     await settle(tester);
-    Finder spinners() => find.descendant(
-      of: find.byType(ReleaseRefreshControl),
-      matching: find.byType(CupertinoActivityIndicator),
-    );
+    Finder spinners() =>
+        find.descendant(of: find.byType(ReleaseRefreshControl), matching: find.byType(CupertinoActivityIndicator));
     final feed = find.byKey(const ValueKey('feed'));
     final pull = await tester.startGesture(tester.getCenter(feed));
     for (var i = 0; i < 4; i++) {
@@ -1051,9 +1053,7 @@ void main() {
 
     Future<void> tapHome(WidgetTester tester) => tester.tap(find.byKey(const ValueKey('home-tab-home')));
 
-    testWidgets('scrolled, goes back to the top and refreshes 推荐 once, the TV up until the new cards', (
-      tester,
-    ) async {
+    testWidgets('scrolled, goes back to the top and refreshes 推荐 once, the TV up until the new cards', (tester) async {
       http.pages[1] = twenty();
       await show(tester);
       await settle(tester);
@@ -1484,7 +1484,10 @@ void main() {
       return tester.widget<FadeTransition>(fade).opacity.value;
     }
 
-    List<LogEvent> coverLines() => [for (final event in logs.events) if (event.msg == 'feed covers') event];
+    List<LogEvent> coverLines() => [
+      for (final event in logs.events)
+        if (event.msg == 'feed covers') event,
+    ];
 
     /// Pumps 1 ms frames until the hand-off has begun (the old card [bvid] drawn over the new), so what follows counts
     /// from its first frame however many frames the covers' futures took to land.
@@ -1603,7 +1606,10 @@ void main() {
     group('a pull held past the trigger', () {
       final feedList = find.byKey(const ValueKey('feed'));
 
-      List<LogEvent> lines(String msg) => [for (final event in logs.events) if (event.msg == msg) event];
+      List<LogEvent> lines(String msg) => [
+        for (final event in logs.events)
+          if (event.msg == msg) event,
+      ];
 
       /// Down [steps] × 25 px at about 1500 px/s, a frame each; negative goes back up.
       Future<void> move(WidgetTester tester, TestGesture finger, int steps) async {
@@ -1974,7 +1980,9 @@ void main() {
       ].fold(0, (sum, count) => sum + count);
       // The slot's own card comes first; the one fading out over it, second.
       bool drawn(String bvid) =>
-          tester.widget<RawImage>(find.descendant(of: cover(bvid).first, matching: find.byType(RawImage)).first).image !=
+          tester
+              .widget<RawImage>(find.descendant(of: cover(bvid).first, matching: find.byType(RawImage)).first)
+              .image !=
           null;
 
       /// Frames, with real time between them for the disk and the decoder.
@@ -2137,6 +2145,7 @@ void main() {
         HomePage.precacheBigCover = FeedBigCardView.precacheCover;
         FeedInlineChoices.reset();
       });
+
       /// The last play or pause since the last load, or the load's own autoplay.
       bool playing(FakePlayer player) {
         final load = player.calls.lastIndexWhere((call) => call.startsWith('load'));

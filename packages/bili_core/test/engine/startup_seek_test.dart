@@ -21,14 +21,14 @@ const _single = 'upos-sz-mirrorcos.bilivideo.com';
 
 /// Twelve 2-second segments of 256 KiB after a 1 KiB header.
 List<MediaSegment> _segments() => [
-      for (var index = 0; index < 12; index++)
-        MediaSegment(
-          index: index,
-          range: ByteRange(_headerEnd + 1 + index * _segment, _headerEnd + (index + 1) * _segment),
-          startTime: index * 2.0,
-          duration: 2,
-        ),
-    ];
+  for (var index = 0; index < 12; index++)
+    MediaSegment(
+      index: index,
+      range: ByteRange(_headerEnd + 1 + index * _segment, _headerEnd + (index + 1) * _segment),
+      startTime: index * 2.0,
+      duration: 2,
+    ),
+];
 
 /// The two tracks ask for different files, so a recording can tell them apart.
 RipperSession _session(
@@ -188,8 +188,11 @@ void main() {
 
     test('with seekBurst the prefetch after a prime waits until its head is in', () async {
       final cdn = _Recorder(SimCDN(size: _size))..open = false;
-      final config =
-          TestEngine.config.copyWith(prefetchVideoBytes: 3 * _segment, prefetchOnPrime: true, seekBurst: true);
+      final config = TestEngine.config.copyWith(
+        prefetchVideoBytes: 3 * _segment,
+        prefetchOnPrime: true,
+        seekBurst: true,
+      );
       final session = _session(cdn, config: config);
       addTearDown(session.close);
       session.prime(TrackKind.video, seconds: 0);
@@ -236,19 +239,28 @@ void main() {
     ];
 
     Future<(_Timed, _Recorder)> coldSeek({required bool burst}) async {
-      final cdn = _Recorder(SimCDN(size: 10 * megabyte, behaviors: {
-        TestEngine.hk1: NodeBehavior(
-          firstByteMs: 1,
-          bytesPerSecond: 200e6,
-          coldRange: big[8].range,
-          coldRangeFirstByteMs: 1500,
+      final cdn = _Recorder(
+        SimCDN(
+          size: 10 * megabyte,
+          behaviors: {
+            TestEngine.hk1: NodeBehavior(
+              firstByteMs: 1,
+              bytesPerSecond: 200e6,
+              coldRange: big[8].range,
+              coldRangeFirstByteMs: 1500,
+            ),
+            TestEngine.cosov: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
+            TestEngine.aliov: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
+            TestEngine.hk3: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
+          },
         ),
-        TestEngine.cosov: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
-        TestEngine.aliov: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
-        TestEngine.hk3: const NodeBehavior(firstByteMs: 40, bytesPerSecond: 2e6),
-      }));
-      final config = TestEngine.config
-          .copyWith(firstByteTimeoutMs: 3000, stallTimeoutMs: 2000, prefetchVideoBytes: 0, seekBurst: burst);
+      );
+      final config = TestEngine.config.copyWith(
+        firstByteTimeoutMs: 3000,
+        stallTimeoutMs: 2000,
+        prefetchVideoBytes: 0,
+        seekBurst: burst,
+      );
       final session = RipperSession(
         sources: {TrackKind.video: (primary: TestEngine.primary, backups: const [])},
         mode: NodeMode.overseas,
@@ -276,22 +288,31 @@ void main() {
       final head = cdn.requests.where((request) => request.range.start < big[8].range.start + 512 * 1024).toList();
       expect(head.every((request) => request.range.length <= 64 * 1024), isTrue, reason: 'the head is 64 KiB pieces');
       final firstPiece = head.where((request) => request.range.start == big[8].range.start);
-      expect(firstPiece.map((request) => NodeCatalog.nodeKey(request.url)).toSet().length, greaterThanOrEqualTo(3),
-          reason: 'the first piece went to three nodes together');
+      expect(
+        firstPiece.map((request) => NodeCatalog.nodeKey(request.url)).toSet().length,
+        greaterThanOrEqualTo(3),
+        reason: 'the first piece went to three nodes together',
+      );
     });
 
     test('prefetch scheduled while a seek head is on its way waits for it', () async {
       for (final burst in [false, true]) {
         final cdn = _Recorder(SimCDN(size: _size));
-        final config = TestEngine.config
-            .copyWith(prefetchVideoBytes: 2 * _segment, prefetchAudioBytes: 2 * _segment, seekBurst: burst);
+        final config = TestEngine.config.copyWith(
+          prefetchVideoBytes: 2 * _segment,
+          prefetchAudioBytes: 2 * _segment,
+          seekBurst: burst,
+        );
         final session = _session(cdn, config: config, tracks: const [TrackKind.video, TrackKind.audio]);
         cdn.holdFrom = all[9].range.start;
         final seek = _read(session, all[9].range);
         await _until(() => session.mediaRequestCount == 1);
         await _read(session, all[0].range, TrackKind.audio);
-        expect(session.prefetchesRunning(TrackKind.audio), burst ? 0 : greaterThan(0),
-            reason: burst ? 'held behind the video head' : 'Swift prefetches at once');
+        expect(
+          session.prefetchesRunning(TrackKind.audio),
+          burst ? 0 : greaterThan(0),
+          reason: burst ? 'held behind the video head' : 'Swift prefetches at once',
+        );
         cdn.holdFrom = null;
         await seek;
         await _until(() => session.isCached(TrackKind.audio, all[1].range));
@@ -302,11 +323,11 @@ void main() {
 
   group('audio first', () {
     EngineContext context({bool audioFirst = true, int limit = 8}) => EngineContext(
-          transport: SimCDN(size: 1),
-          pool: ConnectionPool(limit),
-          config: TestEngine.config.copyWith(audioFirst: audioFirst),
-          logger: Logger(session: 'test'),
-        );
+      transport: SimCDN(size: 1),
+      pool: ConnectionPool(limit),
+      config: TestEngine.config.copyWith(audioFirst: audioFirst),
+      logger: Logger(session: 'test'),
+    );
     const video = RequestLane(track: TrackKind.video);
     const audio = RequestLane(track: TrackKind.audio, boost: 100, minClass: QueueClass.startup);
 
@@ -411,11 +432,16 @@ void main() {
 
     test('an audio read behind queued video pieces gets the next connection', () async {
       Future<int> audioFirstByte({required bool on}) async {
-        final cdn = SimCDN(size: _size, behaviors: {
-          for (final node in NodeCatalog.overseas) node: const NodeBehavior(bytesPerSecond: 1e6),
-        });
-        final config = TestEngine.slowConfig
-            .copyWith(fixedConcurrency: 2, prefetchVideoBytes: 0, prefetchAudioBytes: 0, audioFirst: on);
+        final cdn = SimCDN(
+          size: _size,
+          behaviors: {for (final node in NodeCatalog.overseas) node: const NodeBehavior(bytesPerSecond: 1e6)},
+        );
+        final config = TestEngine.slowConfig.copyWith(
+          fixedConcurrency: 2,
+          prefetchVideoBytes: 0,
+          prefetchAudioBytes: 0,
+          audioFirst: on,
+        );
         final session = _session(cdn, config: config, tracks: const [TrackKind.video, TrackKind.audio]);
         addTearDown(session.close);
         await _read(session, all[0].range);
@@ -471,8 +497,10 @@ void main() {
         expect(session.cachedBytes(TrackKind.video), ceiling == null ? _segment : 11 * _segment);
         session.close();
       }
-      final slow = _session(SimCDN(size: _size),
-          config: TestEngine.config.copyWith(prefetchVideoBytes: 64 << 20, prefetchVideoMaxBytes: 256 << 20));
+      final slow = _session(
+        SimCDN(size: _size),
+        config: TestEngine.config.copyWith(prefetchVideoBytes: 64 << 20, prefetchVideoMaxBytes: 256 << 20),
+      );
       expect(slow.prefetchCap(TrackKind.video), 64 << 20, reason: 'never below the fixed cap');
       slow.close();
     });
@@ -508,51 +536,67 @@ void main() {
 
     test('the kept bytes are capped, nearest the playhead kept, and they outlive a seek', () async {
       final cdn = SimCDN(size: _size);
-      final session =
-          await readFour(cdn, TestEngine.config.copyWith(keepBehindSeconds: 30, keepBehindBytes: 2 * _segment));
+      final session = await readFour(
+        cdn,
+        TestEngine.config.copyWith(keepBehindSeconds: 30, keepBehindBytes: 2 * _segment),
+      );
       addTearDown(session.close);
-      expect([for (final segment in all.take(4)) session.isCached(TrackKind.video, segment.range)],
-          [false, false, true, true]);
+      expect(
+        [for (final segment in all.take(4)) session.isCached(TrackKind.video, segment.range)],
+        [false, false, true, true],
+      );
       await _read(session, all[9].range);
       expect(session.isCached(TrackKind.video, all[3].range), isTrue, reason: 'a seek drops prefetch, not these');
     });
 
     test('kept segments that ended over keepBehindSeconds ago are dropped', () async {
       final session = await readFour(
-          SimCDN(size: _size), TestEngine.config.copyWith(keepBehindSeconds: 3, keepBehindBytes: 8 << 20));
+        SimCDN(size: _size),
+        TestEngine.config.copyWith(keepBehindSeconds: 3, keepBehindBytes: 8 << 20),
+      );
       addTearDown(session.close);
       session.updatePlayhead(seconds: 9, rate: 1);
-      expect([for (final segment in all.take(4)) session.isCached(TrackKind.video, segment.range)],
-          [false, false, true, true]);
+      expect(
+        [for (final segment in all.take(4)) session.isCached(TrackKind.video, segment.range)],
+        [false, false, true, true],
+      );
     });
   });
 
   group('hint', () {
-    test('a hint downloads both tracks there without seeking; the seek takes it over and leaves the old prefetch',
-        () async {
-      final cdn = _Recorder(SimCDN(size: _size));
-      final config = TestEngine.config.copyWith(prefetchVideoBytes: 2 * _segment, prefetchAudioBytes: 2 * _segment);
-      final session = _session(cdn, config: config, tracks: const [TrackKind.video, TrackKind.audio], mode: _oneNode);
-      addTearDown(session.close);
-      await _read(session, all[0].range);
-      await _read(session, all[0].range, TrackKind.audio);
-      await _until(() => session.prefetchesRunning(TrackKind.video) + session.prefetchesRunning(TrackKind.audio) == 0);
-      final seeks = session.seekCount;
-      final generation = session.seekGeneration(TrackKind.video);
+    test(
+      'a hint downloads both tracks there without seeking; the seek takes it over and leaves the old prefetch',
+      () async {
+        final cdn = _Recorder(SimCDN(size: _size));
+        final config = TestEngine.config.copyWith(prefetchVideoBytes: 2 * _segment, prefetchAudioBytes: 2 * _segment);
+        final session = _session(cdn, config: config, tracks: const [TrackKind.video, TrackKind.audio], mode: _oneNode);
+        addTearDown(session.close);
+        await _read(session, all[0].range);
+        await _read(session, all[0].range, TrackKind.audio);
+        await _until(
+          () => session.prefetchesRunning(TrackKind.video) + session.prefetchesRunning(TrackKind.audio) == 0,
+        );
+        final seeks = session.seekCount;
+        final generation = session.seekGeneration(TrackKind.video);
 
-      session.hint(all[9].startTime + 0.5);
-      expect(session.hinting(TrackKind.video, all[9].range), isTrue);
-      expect(session.hinting(TrackKind.audio, all[9].range), isTrue);
-      expect(session.seekCount, seeks, reason: 'not the player\'s seek yet');
-      expect(session.seekGeneration(TrackKind.video), generation);
-      expect(session.isCached(TrackKind.video, all[1].range), isTrue, reason: 'the old position stays until the seek');
+        session.hint(all[9].startTime + 0.5);
+        expect(session.hinting(TrackKind.video, all[9].range), isTrue);
+        expect(session.hinting(TrackKind.audio, all[9].range), isTrue);
+        expect(session.seekCount, seeks, reason: 'not the player\'s seek yet');
+        expect(session.seekGeneration(TrackKind.video), generation);
+        expect(
+          session.isCached(TrackKind.video, all[1].range),
+          isTrue,
+          reason: 'the old position stays until the seek',
+        );
 
-      expect(await _read(session, all[9].range), _bytes(cdn.cdn, all[9].range));
-      expect(cdn.requestedBytes(all[9].range), _segment, reason: 'downloaded once, by the hint');
-      expect(session.seekCount, seeks + 1);
-      expect(session.isCached(TrackKind.video, all[1].range), isFalse, reason: 'the seek left the old position');
-      expect(session.isCached(TrackKind.audio, all[1].range), isTrue, reason: 'until audio seeks too');
-    });
+        expect(await _read(session, all[9].range), _bytes(cdn.cdn, all[9].range));
+        expect(cdn.requestedBytes(all[9].range), _segment, reason: 'downloaded once, by the hint');
+        expect(session.seekCount, seeks + 1);
+        expect(session.isCached(TrackKind.video, all[1].range), isFalse, reason: 'the seek left the old position');
+        expect(session.isCached(TrackKind.audio, all[1].range), isTrue, reason: 'until audio seeks too');
+      },
+    );
 
     test('a seek onto a hint that already finished leaves the old prefetch too', () async {
       final cdn = _Recorder(SimCDN(size: _size));
@@ -618,9 +662,15 @@ void main() {
     // One node sending 256 KiB a second per request: the prime's 64 KiB probe takes 250 ms, its other three
     // pieces another 250 ms together.
     Future<_Timed> takeOver({required bool stream}) async {
-      final cdn = SimCDN(size: _size, behaviors: {_single: NodeBehavior(bytesPerSecond: _segment.toDouble())});
-      final session =
-          _session(cdn, config: TestEngine.slowConfig.copyWith(streamAdopted: stream), mode: _oneNode);
+      final cdn = SimCDN(
+        size: _size,
+        behaviors: {_single: NodeBehavior(bytesPerSecond: _segment.toDouble())},
+      );
+      final session = _session(
+        cdn,
+        config: TestEngine.slowConfig.copyWith(streamAdopted: stream),
+        mode: _oneNode,
+      );
       addTearDown(session.close);
       session.prime(TrackKind.video, seconds: 0);
       await _sleep(100);
@@ -664,8 +714,11 @@ void main() {
       await done.future;
       expect(received.takeBytes(), _bytes(cdn.cdn, segment.range));
       expect(fatal, isFalse);
-      expect(cdn.requests.where((request) => request.range.start == brokenFrom), hasLength(greaterThanOrEqualTo(2)),
-          reason: 'the prime\'s refused piece, then the read\'s own request for the rest');
+      expect(
+        cdn.requests.where((request) => request.range.start == brokenFrom),
+        hasLength(greaterThanOrEqualTo(2)),
+        reason: 'the prime\'s refused piece, then the read\'s own request for the rest',
+      );
     });
   });
 }

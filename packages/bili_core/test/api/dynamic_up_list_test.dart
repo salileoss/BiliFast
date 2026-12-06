@@ -153,9 +153,25 @@ void main() {
 
     test('an empty, null or absent live list is no live faces', () {
       expect(DynamicDecode.ups(portal([face(20000901, '测试常看一')])).liveUps, isEmpty);
-      expect(DynamicDecode.ups({'live_users': null, 'up_list': {'items': <Object?>[]}}).liveUps, isEmpty);
-      expect(DynamicDecode.ups({'live_users': {'count': 0, 'items': null}}).liveUps, isEmpty);
-      expect(DynamicDecode.ups({'live_users': {'count': 1, 'items': '不是数组'}}).liveUps, isEmpty);
+      expect(
+        DynamicDecode.ups({
+          'live_users': null,
+          'up_list': {'items': <Object?>[]},
+        }).liveUps,
+        isEmpty,
+      );
+      expect(
+        DynamicDecode.ups({
+          'live_users': {'count': 0, 'items': null},
+        }).liveUps,
+        isEmpty,
+      );
+      expect(
+        DynamicDecode.ups({
+          'live_users': {'count': 1, 'items': '不是数组'},
+        }).liveUps,
+        isEmpty,
+      );
       expect(DynamicDecode.ups({'up_list': <String, Object?>{}}).liveUps, isEmpty);
     });
   });

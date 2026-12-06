@@ -14,15 +14,16 @@ class FakeWatchLaterApi implements WatchLaterApi {
   }) : items = [...items],
        folderList = [...folderList];
 
-  /// 23 made-up videos, newest added first, so paging, both chips, both orders and every progress label show; covers
-  /// are empty so nothing is fetched.
+  /// 23 videos, newest added first, so paging, both chips, both orders and every progress label show; covers are
+  /// empty so nothing is fetched. The first rows open [demoOpens] with no part named, so 播放全部 plays on; the rest
+  /// are made up, and their pages fail.
   factory FakeWatchLaterApi.demo() {
     final rows = [
       for (var i = 1; i <= 23; i++)
         WatchLaterItem(
-          aid: 81000000 + i,
-          bvid: 'BV1later${i.toString().padLeft(4, '0')}',
-          cid: 140000000 + i,
+          aid: i <= demoOpens.length ? demoOpens[i - 1].aid : 81000000 + i,
+          bvid: i <= demoOpens.length ? demoOpens[i - 1].bvid : 'BV1later${i.toString().padLeft(4, '0')}',
+          cid: i <= demoOpens.length ? 0 : 140000000 + i,
           title: i == 1 ? '测试视频标题一！说明很长的标题！会换到第二行-再来几个字最后【演示用】' : '稍后再看演示视频 $i',
           cover: '',
           ownerMid: 700 + i,
@@ -47,6 +48,14 @@ class FakeWatchLaterApi implements WatchLaterApi {
       delay: const Duration(milliseconds: 300),
     )..invalid.add(81000000 + 23);
   }
+
+  /// Real, public videos, so their pages open on the PC: av170001, the node probe's, 热门's first demo
+  /// open and the phone rig's. Titles and counts stay made up.
+  static const demoOpens = [
+    (bvid: 'BV17x411w7KC', aid: 170001),
+    (bvid: 'BV13as367Ebh', aid: 117614407850785),
+    (bvid: 'BV1bXsh6vE1m', aid: 117642509818637),
+  ];
 
   /// The list as the server holds it, newest added first.
   final List<WatchLaterItem> items;

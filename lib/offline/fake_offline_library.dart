@@ -50,13 +50,7 @@ class FakeOfflineLibrary extends OfflineLibrary {
           totalBytes: 41943040,
         ),
         OfflineItem(
-          request: request(
-            6,
-            '绯英队伍怎么抽？虚照、真珠、爻光怎么选？对号入座直接解决！',
-            179,
-            collection: episode(2),
-            favFolder: folder,
-          ),
+          request: request(6, '绯英队伍怎么抽？虚照、真珠、爻光怎么选？对号入座直接解决！', 179, collection: episode(2), favFolder: folder),
           state: OfflineState.done,
           addedAt: added.subtract(const Duration(minutes: 1)),
           quality: 80,

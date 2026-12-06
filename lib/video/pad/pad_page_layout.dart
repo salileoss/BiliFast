@@ -227,11 +227,7 @@ class PadPlayerColumn extends StatelessWidget {
         ),
         if (head case final head?)
           SliverToBoxAdapter(
-            child: _HeightReport(
-              key: headKey,
-              height: headHeight,
-              child: head,
-            ),
+            child: _HeightReport(key: headKey, height: headHeight, child: head),
           ),
         ?comments,
         SliverToBoxAdapter(child: SizedBox(height: bottom)),

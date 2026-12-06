@@ -165,7 +165,9 @@ void main() {
         builder: (context) => MaterialApp(navigatorKey: navigator, home: const _Swatch()),
       ),
     );
-    unawaited(navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const ColoredBox(color: Color(0xFF000000)))));
+    unawaited(
+      navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const ColoredBox(color: Color(0xFF000000)))),
+    );
     await tester.pumpAndSettle();
     await model.toggle();
     await tester.pump();

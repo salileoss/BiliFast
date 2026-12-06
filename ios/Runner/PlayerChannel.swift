@@ -35,14 +35,31 @@ final class PlayerHostApiImpl: PlayerHostApi {
     MainActor.assumeIsolated { AVPictureInPictureController.isPictureInPictureSupported() }
   }
 
-  func load(playerId: Int64, url: String, headers: [String: String], startSeconds: Double, autoplay: Bool) throws {
+  func load(playerId: Int64, url: String, headers: [String: String], startSeconds: Double, autoplay: Bool,
+            holdFrame: Bool) throws {
     guard let parsed = URL(string: url) else {
       throw PlayerApiError(code: "bad-url", message: "the master playlist URL does not parse", details: nil)
     }
     let registry = self.registry
     try MainActor.assumeIsolated {
-      try registry.player(playerId).load(url: parsed, headers: headers, startSeconds: startSeconds, autoplay: autoplay)
+      try registry.player(playerId).load(url: parsed, headers: headers, startSeconds: startSeconds, autoplay: autoplay,
+                                         holdFrame: holdFrame)
     }
+  }
+
+  func queue(playerId: Int64, url: String, headers: [String: String], atSeconds: Double, rate: Double,
+             queueId: Int64) throws {
+    let registry = self.registry
+    try MainActor.assumeIsolated {
+      guard let parsed = URL(string: url) else { return try registry.refuseUnparsedQueue(playerId, queueId: queueId) }
+      try registry.player(playerId).queue(url: parsed, headers: headers, atSeconds: atSeconds, rate: rate,
+                                          id: queueId)
+    }
+  }
+
+  func cancelQueue(playerId: Int64) throws -> Bool {
+    let registry = self.registry
+    return try MainActor.assumeIsolated { try registry.player(playerId).cancelQueue() }
   }
 
   func unload(playerId: Int64) throws {

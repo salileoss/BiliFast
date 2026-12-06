@@ -56,11 +56,8 @@ String orderLabel(FollowingOrder order) => switch (order) {
 final class FollowingBarLook {
   const FollowingBarLook({required this.fill, required this.ink, required this.lightStatus});
 
-  static FollowingBarLook get stock => FollowingBarLook(
-    fill: FollowingListTheme.bar,
-    ink: FollowingListTheme.barInk,
-    lightStatus: BiliTheme.dark,
-  );
+  static FollowingBarLook get stock =>
+      FollowingBarLook(fill: FollowingListTheme.bar, ink: FollowingListTheme.barInk, lightStatus: BiliTheme.dark);
 
   factory FollowingBarLook.of(Skin? skin) {
     final page = skin?.equip.colors.colorSecondPage;

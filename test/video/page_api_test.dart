@@ -27,7 +27,11 @@ void main() {
     for (final path in [_webLike, _webCoin, _officialLike, _officialCoin, _officialDislike]) {
       http.routes[path] = (200, _ok);
     }
-    client = BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test'));
+    client = BiliClient(
+      transport: http,
+      cookies: CookieJar(Canned.cookies),
+      logger: Logger(session: 'test'),
+    );
     api = ClientPageApi(client);
   });
 
@@ -66,13 +70,18 @@ void main() {
         expect(form(request)['access_key'], 'TESTACCESS');
         expect(form(request)['aid'], '3');
       }
-      expect(form(http.to(_officialCoin).single), allOf(containsPair('multiply', '1'), containsPair('select_like', '0')));
+      expect(
+        form(http.to(_officialCoin).single),
+        allOf(containsPair('multiply', '1'), containsPair('select_like', '0')),
+      );
       expect(form(http.to(_officialDislike).single)['dislike'], '0');
     });
 
     test('三连 stays on the web, as in PiliPlus', () async {
-      http.routes['/x/web-interface/archive/like/triple'] =
-          (200, '{"code":0,"message":"0","ttl":1,"data":{"like":true,"coin":true,"fav":true,"multiply":2}}');
+      http.routes['/x/web-interface/archive/like/triple'] = (
+        200,
+        '{"code":0,"message":"0","ttl":1,"data":{"like":true,"coin":true,"fav":true,"multiply":2}}',
+      );
       await api.triple(aid: 3, bvid: 'BV1test00001');
       expect(http.requests.single.url.host, 'api.bilibili.com');
     });

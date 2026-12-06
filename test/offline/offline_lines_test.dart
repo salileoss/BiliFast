@@ -116,7 +116,12 @@ void main() {
 
   group("an offline page's playlist", () {
     test('a part on its own lists only itself', () {
-      final library = FakeOfflineLibrary(items: [_part(1), _part(2, collection: _episode(0), minute: 1)]);
+      final library = FakeOfflineLibrary(
+        items: [
+          _part(1),
+          _part(2, collection: _episode(0), minute: 1),
+        ],
+      );
       final playlist = OfflinePlaylist(library, cid: 1);
       addTearDown(playlist.dispose);
       expect(playlist.episodes.map((episode) => episode.cid), [1]);

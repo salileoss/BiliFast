@@ -38,29 +38,31 @@ final class LoginExpired extends Account {
 /// iPhone the jar starts from the Swift app's keychain item, so the app opens logged in with no login screen;
 /// Windows keeps its own login in a DPAPI-encrypted file (`DpapiKeychainStore`).
 class AppEnvironment extends ChangeNotifier {
-  AppEnvironment._(
-      {required this.cookies,
-      required this.client,
-      required this._persistence,
-      required this._keychain,
-      required this.webCookies,
-      required this._serverLogout,
-      required this.pcLogin,
-      required this._logger});
+  AppEnvironment._({
+    required this.cookies,
+    required this.client,
+    required this._persistence,
+    required this._keychain,
+    required this.webCookies,
+    required this._serverLogout,
+    required this.pcLogin,
+    required this._logger,
+  });
 
   /// `http`, `httpFactory`, `keychain` and `webCookies` are for tests; the app passes none, except the Windows
   /// build's keychain. [guarded] (Windows, where KaiC's real login is read only) sends every call through
   /// [GuardedTransport], whose only allowed write is the website's logout; [serverLogout] has 退出登录 end the
   /// session on Bilibili's side first; [pcLogin] has the PC's 登录 page offer the QR login.
-  static Future<AppEnvironment> load(
-      {KeychainStore? keychain,
-      WebCookies? webCookies,
-      HTTPTransport? http,
-      HTTPTransport Function() httpFactory = platformHttpTransport,
-      bool guarded = false,
-      bool serverLogout = false,
-      bool pcLogin = false,
-      Logger? logger}) async {
+  static Future<AppEnvironment> load({
+    KeychainStore? keychain,
+    WebCookies? webCookies,
+    HTTPTransport? http,
+    HTTPTransport Function() httpFactory = platformHttpTransport,
+    bool guarded = false,
+    bool serverLogout = false,
+    bool pcLogin = false,
+    Logger? logger,
+  }) async {
     final log = logger ?? Logger.shared;
     final store = _GuardedKeychain(keychain ?? KeychainStore.platform(), log);
     final persistence = CookiePersistence(store, logger: log);
@@ -69,25 +71,27 @@ class AppEnvironment extends ChangeNotifier {
     jar.onChange = (_) => unawaited(persistence.save(jar.all));
     final transport = http ?? httpTransportOrFallback(httpFactory, log);
     final client = BiliClient(
-        transport: guarded
-            ? GuardedTransport(
-                transport,
-                writesAllowed: {'passport.bilibili.com/login/exit/v2'},
-                uncounted: {'/x/passport-login/web/qrcode/generate', '/x/passport-login/web/qrcode/poll'},
-                logger: log,
-              )
-            : transport,
-        cookies: jar,
-        logger: log);
+      transport: guarded
+          ? GuardedTransport(
+              transport,
+              writesAllowed: {'passport.bilibili.com/login/exit/v2'},
+              uncounted: {'/x/passport-login/web/qrcode/generate', '/x/passport-login/web/qrcode/poll'},
+              logger: log,
+            )
+          : transport,
+      cookies: jar,
+      logger: log,
+    );
     return AppEnvironment._(
-        cookies: jar,
-        client: client,
-        persistence: persistence,
-        keychain: store,
-        webCookies: webCookies ?? WebCookies.platform(),
-        serverLogout: serverLogout,
-        pcLogin: pcLogin,
-        logger: log);
+      cookies: jar,
+      client: client,
+      persistence: persistence,
+      keychain: store,
+      webCookies: webCookies ?? WebCookies.platform(),
+      serverLogout: serverLogout,
+      pcLogin: pcLogin,
+      logger: log,
+    );
   }
 
   final CookieJar cookies;
@@ -133,11 +137,11 @@ class AppEnvironment extends ChangeNotifier {
   final _logins = ValueNotifier<int>(0);
 
   String get accountLabel => switch (_account) {
-        LoggedIn(:final name) => name.isEmpty ? '已登录' : name,
-        LoggedOut() => '未登录',
-        LoginExpired() => '登录已失效',
-        AccountUnknown() => _accountCheckFailed ? '账号确认失败' : '正在确认账号…',
-      };
+    LoggedIn(:final name) => name.isEmpty ? '已登录' : name,
+    LoggedOut() => '未登录',
+    LoginExpired() => '登录已失效',
+    AccountUnknown() => _accountCheckFailed ? '账号确认失败' : '正在确认账号…',
+  };
 
   /// Returns false when Bilibili could not be asked (network error); [account] then keeps its last value. A check
   /// already running answers every caller (launch, coming back to the app, returning to home) with one request.
@@ -237,9 +241,11 @@ class AppEnvironment extends ChangeNotifier {
     await _logoutStep('web data', webCookies.clearAll);
     _signedOut();
     // The fingerprint cookies went with the jar, and the web API answers 412 without them.
-    unawaited(client.ensureRiskCookies().catchError((Object error) {
-      _logger.warn(LogCategory.app, 'risk cookies failed', {'error': '$error'});
-    }));
+    unawaited(
+      client.ensureRiskCookies().catchError((Object error) {
+        _logger.warn(LogCategory.app, 'risk cookies failed', {'error': '$error'});
+      }),
+    );
     if (!jarEmptied || !keychainEmptied) {
       _logoutIncomplete = true;
       notifyListeners();

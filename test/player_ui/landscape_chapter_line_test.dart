@@ -86,7 +86,10 @@ void main() {
     final rig = await mountAt(
       tester,
       5,
-      parts: const [Chapter(from: 10, to: 100, title: '开场'), Chapter(from: 100, to: 241, title: '')],
+      parts: const [
+        Chapter(from: 10, to: 100, title: '开场'),
+        Chapter(from: 100, to: 241, title: ''),
+      ],
     );
     expect(find.text('章节'), findsOne);
     expect(_title, findsNothing);
@@ -101,9 +104,7 @@ void main() {
     expect(_title, findsNothing);
   });
 
-  testWidgets('a tap on the 章节 part opens its panel and keeps the controls up; the time opens nothing', (
-    tester,
-  ) async {
+  testWidgets('a tap on the 章节 part opens its panel and keeps the controls up; the time opens nothing', (tester) async {
     final rig = await mountAt(tester, 108);
 
     await tester.tap(find.byKey(const ValueKey('landscape-time')), warnIfMissed: false);
@@ -114,9 +115,7 @@ void main() {
     expect(rig.chrome.shows, greaterThan(0));
   });
 
-  testWidgets('the 章节 part presses through accessibility, as VoiceOver and the Windows test driver do', (
-    tester,
-  ) async {
+  testWidgets('the 章节 part presses through accessibility, as VoiceOver and the Windows test driver do', (tester) async {
     final semantics = tester.ensureSemantics();
     final rig = await mountAt(tester, 108);
 

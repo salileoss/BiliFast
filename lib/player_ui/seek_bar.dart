@@ -34,12 +34,15 @@ enum SeekBarStyle {
 
 /// The seek bar (port of BiliNative `ProgressBar.swift`): played in pink, buffered in white at 40%, the rest at 20%, a
 /// dot where each chapter starts (272), and the official TV thumb, or the 竖屏 [SeekBarStyle.dot]. It paints from
-/// [repaint] without rebuilding. As in the official app, a touch takes hold of the current position rather than
-/// jumping to the finger: a drag moves it by the distance dragged, [onCommit] comes when it lifts, and a tap seeks
-/// nowhere. While a finger is on it the bar thickens with its dots, the TV's eyes look the way it is dragged (竖屏's dot
-/// gives way to the TV), and each move across a chapter's dot ticks the hand; when a drag lifts the eyes come back and
-/// the TV blinks. The iPad keeps the dark ticks and the chapter's title over the thumb, and no tick of the hand.
-/// VoiceOver reads the time and steps it by [step] through [onCommit].
+/// [repaint] without rebuilding. As in the official app (302), a touch further than [thumbReach] from the thumb jumps
+/// it to the finger at touch-down: [onScrub] tells the readout at once, with no held look, the eyes left centred and no
+/// tick of the hand. A tap there seeks through [onCommit] when it lifts and the TV blinks; a drag after the jump moves
+/// on from the finger as any drag. A touch on the thumb takes hold of the current position: a drag moves it by the
+/// distance dragged, [onCommit] comes when it lifts, and a tap there seeks nowhere. While held (from touch-down on the
+/// thumb, from the drag's start after a jump) the bar thickens with its dots, the TV's eyes look the way it is dragged
+/// (竖屏's dot gives way to the TV), and each move across a chapter's dot ticks the hand; when a drag lifts the eyes
+/// come back and the TV blinks. The iPad keeps the dark ticks and the chapter's title over the thumb, and no tick of
+/// the hand. VoiceOver reads the time and steps it by [step] through [onCommit].
 class SeekBar extends StatefulWidget {
   const SeekBar({
     super.key,
@@ -61,6 +64,10 @@ class SeekBar extends StatefulWidget {
 
   /// A finger never stays exactly still; moving less than this many logical pixels is still resting.
   static const restSlop = 3.0;
+
+  /// How far from the thumb's centre a touch still lands on it. 302 can't show the finger: this is a square as tall as
+  /// the bar's touch area on the thumb, the TV's 15 pt of ink with a fingertip's slack either side.
+  static const thumbReach = BiliMetrics.barTouchHeight / 2;
 
   static const _grow = Duration(milliseconds: 160);
 
@@ -161,6 +168,12 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   double? _from;
   double _fromX = 0;
 
+  /// The touch landed away from the thumb and jumped it to the finger.
+  bool _jumped = false;
+
+  /// The finger has left the screen: a drag giving up now is a tap, not a touch taken by something else.
+  bool _lifting = false;
+
   /// The latest scrubbed position, committed when the finger lifts.
   double _scrubbed = 0;
 
@@ -243,6 +256,15 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 
   double get _thumbWidth => widget.style.thumbWidth;
 
+  /// The position a touch at [x] jumps to, or null when it lands on the thumb (or nothing is known to jump in).
+  double? _jumpTo(double x, double travel) {
+    final duration = widget.duration();
+    if (duration <= 0) return null;
+    final thumb = travel * _fraction(widget.position(), duration) + _thumbWidth / 2;
+    if ((x - thumb).abs() <= SeekBar.thumbReach) return null;
+    return ((x - _thumbWidth / 2) / travel * duration).clamp(0.0, duration);
+  }
+
   void _follow(double x, double seconds) {
     if (widget.onRest == null) return;
     final anchor = _anchor;
@@ -260,6 +282,7 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
     _restTimer = null;
     _anchor = null;
     _from = null;
+    _jumped = false;
     _drag.reverse();
     _settle(blink: blink);
     if (_holding) {
@@ -364,69 +387,91 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
               _follow(local.dx, _scrubbed);
             }
 
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              // Anchored where the finger lands, so the slop the drag waits for still moves the thumb.
-              onHorizontalDragDown: (details) {
-                final from = widget.position();
-                _from = from;
-                _fromX = details.localPosition.dx;
-                _scrubbed = from;
-                _ticker.reset();
-                _touched(from);
-                _drag.forward();
-              },
-              onHorizontalDragStart: (details) {
-                _holding = true;
-                widget.onHold?.call(true);
-                scrub(details.localPosition);
-              },
-              onHorizontalDragUpdate: (details) => scrub(details.localPosition),
-              onHorizontalDragEnd: (_) {
-                _lifted(blink: true);
-                widget.onCommit(_scrubbed);
-              },
-              onHorizontalDragCancel: () {
-                _lifted();
-                // A finger resting on the bar as it goes is let go while the tree is locked, so the owner hears of
-                // it just after, as with the hold in dispose.
-                if (_gone) {
-                  scheduleMicrotask(widget.onCancel);
-                } else {
-                  widget.onCancel();
-                }
-              },
-              // Held by the bar, so a tap on it neither seeks nor reaches the player under it.
-              onTapUp: (_) => _lifted(),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CustomPaint(
-                    size: Size(width, BiliMetrics.barTouchHeight),
-                    painter: _SeekBarPainter(
-                      position: widget.position,
-                      duration: widget.duration,
-                      buffered: widget.buffered,
-                      chapters: widget.chapters,
-                      ticks: pad,
-                      style: widget.style,
-                      drag: _dragCurve,
-                      faces: _TvFaces.of(widget.style),
-                      eyes: _eyes,
-                      blink: _blink,
-                      repaint: Listenable.merge([widget.repaint, _drag, _eyes, _blink]),
+            // Seen before the drag recognizer hears of the lift, which it answers by giving up.
+            return Listener(
+              onPointerUp: (_) => _lifting = true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // Anchored where the finger lands, so the slop the drag waits for still moves the thumb.
+                onHorizontalDragDown: (details) {
+                  final x = details.localPosition.dx;
+                  final jump = _jumpTo(x, travel);
+                  final from = jump ?? widget.position();
+                  _from = from;
+                  _fromX = x;
+                  _scrubbed = from;
+                  _jumped = jump != null;
+                  _lifting = false;
+                  _ticker.reset();
+                  _touched(from);
+                  if (jump == null) {
+                    _drag.forward();
+                    return;
+                  }
+                  widget.onScrub(jump);
+                  _follow(x, jump);
+                },
+                onHorizontalDragStart: (details) {
+                  _holding = true;
+                  if (_jumped) _drag.forward();
+                  widget.onHold?.call(true);
+                  scrub(details.localPosition);
+                },
+                onHorizontalDragUpdate: (details) => scrub(details.localPosition),
+                onHorizontalDragEnd: (_) {
+                  _lifted(blink: true);
+                  widget.onCommit(_scrubbed);
+                },
+                onHorizontalDragCancel: () {
+                  if (_jumped && _lifting && !_gone) {
+                    _lifted(blink: true);
+                    widget.onCommit(_scrubbed);
+                    return;
+                  }
+                  _lifted();
+                  // A finger resting on the bar as it goes is let go while the tree is locked, so the owner hears of
+                  // it just after, as with the hold in dispose.
+                  if (_gone) {
+                    scheduleMicrotask(widget.onCancel);
+                  } else {
+                    widget.onCancel();
+                  }
+                },
+                // Held by the bar, so a tap on it never reaches the player under it. The drag has given up on the lift
+                // first, seeking for a jump.
+                onTapUp: (_) {
+                  if (_from != null) _lifted();
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CustomPaint(
+                      size: Size(width, BiliMetrics.barTouchHeight),
+                      painter: _SeekBarPainter(
+                        position: widget.position,
+                        duration: widget.duration,
+                        buffered: widget.buffered,
+                        chapters: widget.chapters,
+                        ticks: pad,
+                        style: widget.style,
+                        drag: _dragCurve,
+                        faces: _TvFaces.of(widget.style),
+                        eyes: _eyes,
+                        blink: _blink,
+                        repaint: Listenable.merge([widget.repaint, _drag, _eyes, _blink]),
+                      ),
                     ),
-                  ),
-                  // The phone's bar names no chapter while held (272); the iPad's inline controls count on it.
-                  if (pad && widget.chapters.isNotEmpty)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: BiliMetrics.barTouchHeight + BiliMetrics.chapterTitleGap,
-                      height: BiliMetrics.chapterTitleHeight,
-                      child: IgnorePointer(child: _chapterLabel(width)),
-                    ),
-                ],
+                    // The phone's bar names no chapter while held (272); the iPad's inline controls count on it.
+                    if (pad && widget.chapters.isNotEmpty)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: BiliMetrics.barTouchHeight + BiliMetrics.chapterTitleGap,
+                        height: BiliMetrics.chapterTitleHeight,
+                        child: IgnorePointer(child: _chapterLabel(width)),
+                      ),
+                  ],
+                ),
               ),
             );
           },
@@ -484,13 +529,7 @@ class _ChapterTitle extends StatelessWidget {
       ),
       child: Center(
         widthFactor: 1,
-        child: Text(
-          title,
-          maxLines: 1,
-          softWrap: false,
-          style: _style,
-          strutStyle: BiliFonts.strutOf(context, _style),
-        ),
+        child: Text(title, maxLines: 1, softWrap: false, style: _style, strutStyle: BiliFonts.strutOf(context, _style)),
       ),
     );
   }
@@ -503,8 +542,11 @@ class _AboveThumb extends SingleChildLayoutDelegate {
   final double centre;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(maxWidth: constraints.maxWidth, minHeight: constraints.maxHeight, maxHeight: constraints.maxHeight);
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints(
+    maxWidth: constraints.maxWidth,
+    minHeight: constraints.maxHeight,
+    maxHeight: constraints.maxHeight,
+  );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -700,7 +742,9 @@ class HiddenProgressLine extends StatelessWidget {
       child: SizedBox(
         height: BiliMetrics.hiddenLine,
         width: double.infinity,
-        child: CustomPaint(painter: _LinePainter(position: position, duration: duration, repaint: repaint)),
+        child: CustomPaint(
+          painter: _LinePainter(position: position, duration: duration, repaint: repaint),
+        ),
       ),
     );
   }

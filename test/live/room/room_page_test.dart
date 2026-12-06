@@ -363,9 +363,7 @@ void main() {
       if (identical(painted, danmaku)) flights++;
     };
     try {
-      model.flyingFeed.add(
-        LiveChatMessage(id: 'fly', user: roomUser(1), text: '飞过的弹幕', time: roomNow),
-      );
+      model.flyingFeed.add(LiveChatMessage(id: 'fly', user: roomUser(1), text: '飞过的弹幕', time: roomNow));
       await tester.pump();
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));

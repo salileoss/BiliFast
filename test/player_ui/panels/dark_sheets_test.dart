@@ -57,10 +57,7 @@ void main() {
     final pixels = await capture(tester);
     const top = SheetRig.playerBottom;
     expect(pixels.at(4, top + 14), const Color(0xFF202123));
-    expect(
-      pixels.at(DownloadSheetTheme.tileLead + 3, top + 38),
-      const Color(0xFF242628),
-    );
+    expect(pixels.at(DownloadSheetTheme.tileLead + 3, top + 38), const Color(0xFF242628));
     expect(pixels.at(DownloadSheetTheme.cardInset + 3, tester.getCenter(find.text('倍速')).dy), const Color(0xFF242628));
     expect(inkOf(tester, '倍速'), const Color(0xFFE7E9EB));
     expect(inkOf(tester, '不感兴趣'), const Color(0xFFA2A7AE));

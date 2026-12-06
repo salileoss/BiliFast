@@ -134,7 +134,7 @@ void main() {
     harness = await liveHarness();
     harness.settings.update(
       const DanmakuSettings(
-        area: 0.25,
+        area: 0.5,
         opacity: 0.6,
         scale: 1.5,
         speed: 4,
@@ -143,7 +143,7 @@ void main() {
     );
     await pumpLayer(tester);
     final options = layer(tester).options;
-    expect(options.area, 0.25);
+    expect(options.area, 0.5);
     expect(options.scale, 1.5);
     expect(options.scrollDuration, DanmakuSettings.scrollDurations[4]);
     expect(

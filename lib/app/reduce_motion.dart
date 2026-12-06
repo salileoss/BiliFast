@@ -32,6 +32,9 @@ class _ReduceMotionState extends State<ReduceMotion> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final data = MediaQuery.of(context);
     final reduce = View.of(context).platformDispatcher.accessibilityFeatures.reduceMotion;
-    return MediaQuery(data: data.copyWith(disableAnimations: data.disableAnimations || reduce), child: widget.child);
+    return MediaQuery(
+      data: data.copyWith(disableAnimations: data.disableAnimations || reduce),
+      child: widget.child,
+    );
   }
 }

@@ -100,7 +100,7 @@ class _Pill extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                child: ColoredBox(color: Color.lerp(colour, const Color(0xFF000000), LiveRoomTheme.pillSpent)!),
+                child: ColoredBox(color: Color.lerp(colour, LiveRoomTheme.pillSpentInk, LiveRoomTheme.pillSpent)!),
               ),
               Positioned.fill(
                 child: FractionallySizedBox(

@@ -90,8 +90,12 @@ final class FileLogFiles implements LogFiles, LogSink {
     if (!_reportedDrops && sink.droppedLines > 0) {
       _reportedDrops = true;
       // Not from inside the logger's delivery, which is still handing this event to the other sinks.
-      scheduleMicrotask(() => _logger.warn(LogCategory.app, 'log file write failed, lines dropped',
-          {'dropped': sink.droppedLines, 'directory': directory.path}));
+      scheduleMicrotask(
+        () => _logger.warn(LogCategory.app, 'log file write failed, lines dropped', {
+          'dropped': sink.droppedLines,
+          'directory': directory.path,
+        }),
+      );
     }
   }
 

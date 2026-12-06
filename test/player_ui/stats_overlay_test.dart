@@ -39,7 +39,10 @@ const _sample = OverlayStats(
 Future<void> _show(WidgetTester tester, OverlayStats stats) => tester.pumpWidget(
   Directionality(
     textDirection: TextDirection.ltr,
-    child: Align(alignment: Alignment.topLeft, child: StatsOverlay(stats: stats)),
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: StatsOverlay(stats: stats),
+    ),
   ),
 );
 

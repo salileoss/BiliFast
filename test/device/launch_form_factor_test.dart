@@ -40,8 +40,11 @@ void main() {
     });
 
     test('a host that fails leaves the phone and says why', () async {
-      final launched = await launchFormFactor(const [],
-          platform: TargetPlatform.iOS, host: _Host(PlatformException(code: 'channel-error')));
+      final launched = await launchFormFactor(
+        const [],
+        platform: TargetPlatform.iOS,
+        host: _Host(PlatformException(code: 'channel-error')),
+      );
       expect(launched.kind, FormFactor.phone);
       expect(launched.logFields, {'kind': 'phone', 'via': 'default', 'error': 'PlatformException'});
     });
@@ -50,7 +53,9 @@ void main() {
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       const channel = 'dev.flutter.pigeon.bilifast.DeviceHostApi.isPad';
       messenger.setMockMessageHandler(
-          channel, (_) async => DeviceHostApi.pigeonChannelCodec.encodeMessage(<Object?>[true]));
+        channel,
+        (_) async => DeviceHostApi.pigeonChannelCodec.encodeMessage(<Object?>[true]),
+      );
       addTearDown(() => messenger.setMockMessageHandler(channel, null));
       expect((await launchFormFactor(const [], platform: TargetPlatform.iOS)).kind, FormFactor.pad);
     });

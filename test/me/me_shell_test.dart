@@ -140,7 +140,11 @@ void main() {
     await finger.up();
     await settle(tester, 20);
     expect(me.calls, hasLength(2), reason: 'joined');
-    expect(find.descendant(of: meList, matching: find.byType(LoadingTv)), findsOneWidget, reason: 'the gap holds');
+    expect(
+      find.descendant(of: meList, matching: find.byType(LoadingTv)),
+      findsOneWidget,
+      reason: 'the gap holds',
+    );
 
     hold.complete();
     await settle(tester, 30);
@@ -269,7 +273,8 @@ void main() {
       '"pendant":{"image":"https://i2.hdslb.com/bfs/garb/item/frame.png"},"vipStatus"',
     );
 
-    Finder inAvatar(Finder matching) => find.descendant(of: find.byKey(const ValueKey('me-avatar')), matching: matching);
+    Finder inAvatar(Finder matching) =>
+        find.descendant(of: find.byKey(const ValueKey('me-avatar')), matching: matching);
 
     /// The face and frame drawn whole the frame 我的 opens: pictures in, no default face, nothing fading.
     void expectDrawnAtOnce(WidgetTester tester) {
@@ -278,10 +283,18 @@ void main() {
       final face = inAvatar(find.byType(RemoteImage));
       expect(face, findsOneWidget);
       expect(tester.widget<RawImage>(find.descendant(of: face, matching: find.byType(RawImage))).image, isNotNull);
-      expect(find.descendant(of: face, matching: find.byType(AnimatedOpacity)), findsNothing, reason: 'no fade');
+      expect(
+        find.descendant(of: face, matching: find.byType(AnimatedOpacity)),
+        findsNothing,
+        reason: 'no fade',
+      );
       final frame = find.byKey(const ValueKey('me-pendant'));
       expect(tester.widget<RawImage>(find.descendant(of: frame, matching: find.byType(RawImage))).image, isNotNull);
-      expect(find.descendant(of: frame, matching: find.byType(AnimatedOpacity)), findsNothing, reason: 'no fade');
+      expect(
+        find.descendant(of: frame, matching: find.byType(AnimatedOpacity)),
+        findsNothing,
+        reason: 'no fade',
+      );
     }
 
     testWidgets('the kept account is there the moment 我的 opens, before any answer; the load then replaces it', (
@@ -311,28 +324,29 @@ void main() {
       expect(store.kept, isNull);
     });
 
-    testWidgets('hidden, 我的 loads once about 3 s in, stat only after the fresh account check; opening it asks nothing', (
-      tester,
-    ) async {
-      await show(tester);
-      await settle(tester, 58);
-      expect(me.calls, isEmpty, reason: '推荐 and playback go first');
-      await settle(tester, 4);
-      expect(me.calls, ['stat'], reason: 'the account check answered nav just now');
+    testWidgets(
+      'hidden, 我的 loads once about 3 s in, stat only after the fresh account check; opening it asks nothing',
+      (tester) async {
+        await show(tester);
+        await settle(tester, 58);
+        expect(me.calls, isEmpty, reason: '推荐 and playback go first');
+        await settle(tester, 4);
+        expect(me.calls, ['stat'], reason: 'the account check answered nav just now');
 
-      await settle(tester, 100);
-      expect(me.calls, ['stat'], reason: 'once');
-      await openMine(tester);
-      await settle(tester, 10);
-      expect(me.calls, ['stat'], reason: 'opening within 30 s asks nothing');
-      expect(find.text('测试用户'), findsOneWidget, reason: "the account check's account");
-      expect(services.meProfile.kept?.view.profile.name, '测试用户');
+        await settle(tester, 100);
+        expect(me.calls, ['stat'], reason: 'once');
+        await openMine(tester);
+        await settle(tester, 10);
+        expect(me.calls, ['stat'], reason: 'opening within 30 s asks nothing');
+        expect(find.text('测试用户'), findsOneWidget, reason: "the account check's account");
+        expect(services.meProfile.kept?.view.profile.name, '测试用户');
 
-      final finger = await pullAndHold(tester, meList);
-      await finger.up();
-      await settle(tester, 30);
-      expect(me.calls, unorderedEquals(['stat', 'nav', 'stat']), reason: 'a pull asks both');
-    });
+        final finger = await pullAndHold(tester, meList);
+        await finger.up();
+        await settle(tester, 30);
+        expect(me.calls, unorderedEquals(['stat', 'nav', 'stat']), reason: 'a pull asks both');
+      },
+    );
 
     testWidgets('logged out, the background load asks nothing', (tester) async {
       http.canned.routes[Canned.navPath] = (200, Canned.navLoggedOut);

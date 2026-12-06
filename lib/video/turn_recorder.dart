@@ -9,8 +9,8 @@ import '../device/orientation_host.dart';
 /// side's `turn native …` lines. One per page.
 class TurnRecorder {
   TurnRecorder({Logger? logger, DateTime Function()? now})
-      : _logger = logger ?? Logger.shared,
-        _now = now ?? DateTime.now;
+    : _logger = logger ?? Logger.shared,
+      _now = now ?? DateTime.now;
 
   final Logger _logger;
   final DateTime Function() _now;
@@ -22,23 +22,22 @@ class TurnRecorder {
     required bool wide,
     required bool waiting,
     required bool drawn,
-  }) =>
-      _event('presentation', {
-        'from': from.name,
-        'to': to.name,
-        'wide': wide,
-        'waiting': waiting,
-        'style': drawn ? '自绘' : '系统',
-      });
+  }) => _event('presentation', {
+    'from': from.name,
+    'to': to.name,
+    'wide': wide,
+    'waiting': waiting,
+    'style': drawn ? '自绘' : '系统',
+  });
 
   /// The host started [start]; [outcome] is `pending` (the turn the page waits for), `stale` (the other way, or
   /// overtaken) or `unasked` (none was waited for).
   void started(TurnStart start, {required String outcome}) => _event('started', {
-        'turn': start.id,
-        'angle': start.angle,
-        'ms': start.duration.inMicroseconds / 1000,
-        'outcome': outcome,
-      });
+    'turn': start.id,
+    'angle': start.angle,
+    'ms': start.duration.inMicroseconds / 1000,
+    'outcome': outcome,
+  });
 
   /// The first build at a new screen shape.
   void sized(Size size, {required Presentation layout}) =>
@@ -46,12 +45,7 @@ class TurnRecorder {
 
   /// The page started drawing [turn]: from [spinFrom] radians back to 0 over [duration], the player box from [grow].
   void began(int turn, {required double spinFrom, required Duration duration, required double grow}) =>
-      _event('began', {
-        'turn': turn,
-        'spinFrom': spinFrom,
-        'ms': duration.inMicroseconds / 1000,
-        'grow': grow,
-      });
+      _event('began', {'turn': turn, 'spinFrom': spinFrom, 'ms': duration.inMicroseconds / 1000, 'grow': grow});
 
   void drawnSent(int turn) => _event('drawn sent', {'turn': turn});
 

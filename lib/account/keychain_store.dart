@@ -36,6 +36,7 @@ abstract interface class KeychainStore {
   /// The official API's access token; null when absent or unreadable.
   Future<String?> loadAppToken();
   Future<bool> saveAppToken(String token);
+
   /// Throws as [deleteCookies].
   Future<void> deleteAppToken();
 
@@ -105,6 +106,7 @@ class NoKeychainStore implements KeychainStore {
 
   @override
   Future<CookieLoad> loadCookies() async => const NoStoredCookies();
+
   /// Nothing to store is not a failed write.
   @override
   Future<bool> saveCookies(Map<String, String> cookies) async => true;

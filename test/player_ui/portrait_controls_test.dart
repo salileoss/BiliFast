@@ -20,6 +20,7 @@ final class Rig {
   final session = FakePlayerSession();
   final chrome = ChromeState();
   final panels = PanelController();
+
   /// 竖屏模式设置's 竖屏视频全屏用竖屏模式播放, as the orientation reads it.
   bool verticalFullScreen = true;
   late final orientation = OrientationController(verticalFullScreen: () => verticalFullScreen);
@@ -108,8 +109,9 @@ void main() {
     expect(rig.panels.value, PlayerPanel.more);
   });
 
-  testWidgets('the controls press through accessibility too, as VoiceOver and the Windows test driver do',
-      (tester) async {
+  testWidgets('the controls press through accessibility too, as VoiceOver and the Windows test driver do', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final rig = Rig();
     await rig.mount(tester);
@@ -323,9 +325,7 @@ void main() {
       ),
     );
 
-    testWidgets('17: an upright video ends at 竖屏, where a wide one has 全屏, and the bar takes the room', (
-      tester,
-    ) async {
+    testWidgets('17: an upright video ends at 竖屏, where a wide one has 全屏, and the bar takes the room', (tester) async {
       final rig = Rig()
         ..session.isVertical = true
         ..session.videoShape = (width: 1080, height: 1440)

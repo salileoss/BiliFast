@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../shared/loading_tv.dart';
 import '../shared/theme.dart';
 import '../video/collapsing_player.dart';
+import '../video/queue/queue_sheet.dart' show QueueBarRoom;
 import 'comment_callbacks.dart';
 import 'comment_row.dart';
 import 'comments_model.dart';
@@ -96,6 +97,9 @@ class _CommentsTabState extends State<CommentsTab> {
                     ),
                   ),
                   ...commentListSlivers(model: model, callbacks: widget.callbacks, headerKept: _listShown),
+                  SliverToBoxAdapter(
+                    child: Builder(builder: (context) => SizedBox(height: QueueBarRoom.of(context))),
+                  ),
                   const ReserveRoom(),
                 ],
               ),
@@ -510,6 +514,9 @@ class CommentWriteBar extends StatelessWidget {
   final String? prompt;
 
   static const placeholder = CommentsModel.defaultPrompt;
+
+  /// How far the bar stands over the safe area's bottom.
+  static const raised = CommentListTheme.barTop + CommentListTheme.fieldHeight + CommentListTheme.barBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -942,13 +949,8 @@ class PadCommentsHeader extends StatelessWidget {
   final ValueChanged<bool> onWrite;
   final VoidCallback onSeeAll;
 
-  TextStyle _style(double size, Color color) => TextStyle(
-    fontFamily: BiliFonts.family,
-    fontSize: size,
-    color: color,
-    height: 1.2,
-    letterSpacing: 0,
-  );
+  TextStyle _style(double size, Color color) =>
+      TextStyle(fontFamily: BiliFonts.family, fontSize: size, color: color, height: 1.2, letterSpacing: 0);
 
   @override
   Widget build(BuildContext context) {
@@ -1057,10 +1059,7 @@ class PadCommentsHeader extends StatelessWidget {
                       onTap: toggle,
                       child: Row(
                         children: [
-                          const CustomPaint(
-                            size: Size.square(PadPageTheme.headerSortGlyph),
-                            painter: _UpDownPainter(),
-                          ),
+                          const CustomPaint(size: Size.square(PadPageTheme.headerSortGlyph), painter: _UpDownPainter()),
                           const SizedBox(width: PadPageTheme.headerSortGap),
                           Text(label, maxLines: 1, softWrap: false, style: textStyle),
                         ],

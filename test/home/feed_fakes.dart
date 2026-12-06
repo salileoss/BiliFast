@@ -185,8 +185,7 @@ FeedCard bigCard(
   int? idx,
   String? trackId,
   String? flowData,
-}) =>
-    FeedCard(
+}) => FeedCard(
   aid: 80433022,
   bvid: bvid,
   cid: 137649199,

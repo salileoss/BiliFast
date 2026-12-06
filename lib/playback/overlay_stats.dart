@@ -40,16 +40,15 @@ final class OverlayStats {
     int? stalls,
     double? downloadBps,
     EngineSnapshot? engine,
-  }) =>
-      OverlayStats(
-        mode: mode ?? this.mode,
-        stream: stream ?? this.stream,
-        transport: transport ?? this.transport,
-        firstFrameMs: firstFrameMs ?? this.firstFrameMs,
-        lastSeekMs: lastSeekMs ?? this.lastSeekMs,
-        worstSeekMs: worstSeekMs ?? this.worstSeekMs,
-        stalls: stalls ?? this.stalls,
-        downloadBps: downloadBps ?? this.downloadBps,
-        engine: engine ?? this.engine,
-      );
+  }) => OverlayStats(
+    mode: mode ?? this.mode,
+    stream: stream ?? this.stream,
+    transport: transport ?? this.transport,
+    firstFrameMs: firstFrameMs ?? this.firstFrameMs,
+    lastSeekMs: lastSeekMs ?? this.lastSeekMs,
+    worstSeekMs: worstSeekMs ?? this.worstSeekMs,
+    stalls: stalls ?? this.stalls,
+    downloadBps: downloadBps ?? this.downloadBps,
+    engine: engine ?? this.engine,
+  );
 }

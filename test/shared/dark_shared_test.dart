@@ -13,7 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// The shared pieces in 深色模式: each takes its night colours, and a change of mode while it shows redraws it.
 void main() {
   Future<void> mount(WidgetTester tester, Widget child) => tester.pumpWidget(
-    MaterialApp(home: Material(color: BiliColors.pageGrey, child: Center(child: child))),
+    MaterialApp(
+      home: Material(
+        color: BiliColors.pageGrey,
+        child: Center(child: child),
+      ),
+    ),
   );
 
   BoxDecoration decorationOf(WidgetTester tester, Finder finder) =>

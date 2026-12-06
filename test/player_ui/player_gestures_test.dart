@@ -255,8 +255,9 @@ void main() {
       expect(rig.calls, isEmpty);
     });
 
-    testWidgets('the picture is a button VoiceOver and the test driver can tap, which toggles the controls',
-        (tester) async {
+    testWidgets('the picture is a button VoiceOver and the test driver can tap, which toggles the controls', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await rig.mountInline(tester);
       expect(
@@ -570,8 +571,9 @@ void main() {
   });
 
   group("竖屏's swipe right from the left edge is its ‹", () {
-    testWidgets('flung right, or let go past half the width, it goes back with nothing else from that touch',
-        (tester) async {
+    testWidgets('flung right, or let go past half the width, it goes back with nothing else from that touch', (
+      tester,
+    ) async {
       rig.playing();
       await rig.mountVertical(tester);
       await tester.timedDragFrom(const Offset(5, 300), const Offset(150, 0), thumb(150));
@@ -707,7 +709,10 @@ void main() {
                         canPop: false,
                         child: Stack(
                           fit: StackFit.expand,
-                          children: [rig.player(), const Positioned(top: 0, right: 0, child: Text('简介'))],
+                          children: [
+                            rig.player(),
+                            const Positioned(top: 0, right: 0, child: Text('简介')),
+                          ],
                         ),
                       ),
                     ),
@@ -936,17 +941,20 @@ void main() {
   });
 
   group('seek', () {
-    testWidgets('a sideways drag at 1500 pt/s seeks a share of the player width that grows with the video, from where it started', (tester) async {
-      await rig.mountInline(tester);
-      await rig.startAt(tester, 100);
-      await tester.timedDragFrom(const Offset(600, 200), const Offset(-400, 0), thumb(400));
-      expect(rig.callsStarting('scrub'), isNotEmpty);
-      expect(rig.calls.last, 'commitSeek ${thumbSeek(-400, start: 100)}');
-      expect(rig.calls, isNot(contains('cancelScrub')));
-      expect(rig.chrome.hud.value, isNull);
-      expect(rig.chrome.visible, isTrue, reason: 'a seek is not a tap');
-      await tester.pump(_tapSettles);
-    });
+    testWidgets(
+      'a sideways drag at 1500 pt/s seeks a share of the player width that grows with the video, from where it started',
+      (tester) async {
+        await rig.mountInline(tester);
+        await rig.startAt(tester, 100);
+        await tester.timedDragFrom(const Offset(600, 200), const Offset(-400, 0), thumb(400));
+        expect(rig.callsStarting('scrub'), isNotEmpty);
+        expect(rig.calls.last, 'commitSeek ${thumbSeek(-400, start: 100)}');
+        expect(rig.calls, isNot(contains('cancelScrub')));
+        expect(rig.chrome.hud.value, isNull);
+        expect(rig.chrome.visible, isTrue, reason: 'a seek is not a tap');
+        await tester.pump(_tapSettles);
+      },
+    );
 
     testWidgets('the HUD shows the target while dragging, and seeks clamp to the video', (tester) async {
       rig.session.duration.value = 30;
@@ -1101,9 +1109,7 @@ void main() {
       expect(rig.chrome.visible, isTrue, reason: 'no tap');
     });
 
-    testWidgets('down on the right half lowers the volume, holding the volume view for the drag alone', (
-      tester,
-    ) async {
+    testWidgets('down on the right half lowers the volume, holding the volume view for the drag alone', (tester) async {
       await rig.mountInline(tester);
       final gesture = await dragUp(tester, const Offset(600, 200), dy: 25);
       expect(rig.device.sets.last, 'volume ${0.5 - 150 / 450}');

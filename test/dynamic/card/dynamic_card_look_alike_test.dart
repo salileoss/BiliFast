@@ -309,11 +309,16 @@ void main() {
     showAsPhone(tester, dark: true);
     await tester.pump();
     final text = find.byKey(const ValueKey('dynamic-text-a243'));
-    final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)).first);
-    double top(int at) => paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: text, matching: find.byType(RichText)).first,
+    );
+    double top(int at) =>
+        paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
     expect(top(24) - top(0), closeTo(29, 0.01), reason: "the emote's line, 29 under the first as on 243");
     final shots = Platform.environment['BILIFAST_SHOTS'];
-    if (shots != null) await saveShot(tester, find.byKey(const ValueKey('shot-243')), '$shots/dynamic-243-dark-ours.png');
+    if (shots != null) {
+      await saveShot(tester, find.byKey(const ValueKey('shot-243')), '$shots/dynamic-243-dark-ours.png');
+    }
   });
 
   testWidgets("⋮'s sheet (137) under the system font", (tester) async {

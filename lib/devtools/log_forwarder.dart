@@ -26,9 +26,9 @@ class LogForwarder extends ChangeNotifier {
     this._statusInterval = const Duration(seconds: 1),
     this.prefsPath,
     LogServerPrefs? saved,
-  })  : _logger = logger ?? Logger.shared,
-        _discovery = discovery ?? LogServerDiscovery.platform(),
-        _poster = poster ?? _httpPoster {
+  }) : _logger = logger ?? Logger.shared,
+       _discovery = discovery ?? LogServerDiscovery.platform(),
+       _poster = poster ?? _httpPoster {
     _logger.add(_history);
     if (initialTarget.trim().isNotEmpty) {
       _manual = initialTarget.trim();
@@ -113,12 +113,15 @@ class LogForwarder extends ChangeNotifier {
     if (on == _enabled) return;
     _enabled = on;
     if (on) {
-      _browsing = _discovery.browse().listen((servers) {
-        _discovered = servers;
-        notifyListeners();
-      }, onError: (Object error) {
-        _logger.warn(LogCategory.app, 'log server discovery failed', {'error': '$error'});
-      });
+      _browsing = _discovery.browse().listen(
+        (servers) {
+          _discovered = servers;
+          notifyListeners();
+        },
+        onError: (Object error) {
+          _logger.warn(LogCategory.app, 'log server discovery failed', {'error': '$error'});
+        },
+      );
     } else {
       unawaited(_browsing?.cancel());
       _browsing = null;

@@ -21,8 +21,11 @@ import '../search/results/video_row.dart' show searchLogReason;
 import '../search/search_page.dart';
 import '../shared/loading_tv.dart';
 import '../shared/release_refresh.dart';
+import '../shared/sideways_pager.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
+import '../sideload/expiry_banner.dart';
+import '../sideload/release_banner.dart';
 import '../skin/skin.dart';
 import '../video/intro/collection_row.dart' show PlayingBars;
 import '../video/link_opener.dart';
@@ -62,8 +65,7 @@ class HomePage extends StatefulWidget {
   /// Gets a 推荐 cover ready before its card shows; tests stand in for [FeedCardView.precacheCover], as they have no
   /// network.
   @visibleForTesting
-  static Future<bool> Function(BuildContext context, String? url, Size size) precacheCover =
-      FeedCardView.precacheCover;
+  static Future<bool> Function(BuildContext context, String? url, Size size) precacheCover = FeedCardView.precacheCover;
 
   /// [FeedBigCardView.precacheCover], the big cards' own, for tests as [precacheCover].
   @visibleForTesting
@@ -211,7 +213,7 @@ class _HomePageState extends State<HomePage> {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pages.jumpToPage(page);
     } else {
-      unawaited(_pages.animateToPage(page, duration: HomeTabRowTheme.pageTurn, curve: HomeTabRowTheme.pageCurve));
+      unawaited(_pages.slideToPage(page, duration: HomeTabRowTheme.pageTurn, curve: HomeTabRowTheme.pageCurve));
     }
   }
 
@@ -479,30 +481,30 @@ class _HomePageState extends State<HomePage> {
                       ? feed
                       : NotificationListener<ScrollNotification>(
                           onNotification: _headerReveal.onScroll,
-                          child: PageView(
-                          key: const ValueKey('home-pages'),
-                          controller: _pages,
-                          // Nothing lies left of 直播 or right of 热门 to bounce into.
-                          physics: const ClampingScrollPhysics(),
-                          children: [
-                            _HomeTabPage(
-                              shown: liveShown,
-                              child: LiveTab(
-                                active: placeShown && liveShown,
-                                scrollOffset: _liveOffset,
-                                reloads: _liveReloads,
+                          child: SidewaysPager(
+                            viewKey: const ValueKey('home-pages'),
+                            controller: _pages,
+                            // Nothing lies left of 直播 or right of 热门 to bounce into.
+                            physics: const ClampingScrollPhysics(),
+                            children: [
+                              _HomeTabPage(
+                                shown: liveShown,
+                                child: LiveTab(
+                                  active: placeShown && liveShown,
+                                  scrollOffset: _liveOffset,
+                                  reloads: _liveReloads,
+                                ),
                               ),
-                            ),
-                            _HomeTabPage(shown: !hotShown && !liveShown, child: feed),
-                            _HomeTabPage(
-                              shown: hotShown,
-                              child: HotList(
-                                active: placeShown && hotShown,
-                                scrollOffset: _hotOffset,
-                                reloads: _hotReloads,
+                              _HomeTabPage(shown: !hotShown && !liveShown, child: feed),
+                              _HomeTabPage(
+                                shown: hotShown,
+                                child: HotList(
+                                  active: placeShown && hotShown,
+                                  scrollOffset: _hotOffset,
+                                  reloads: _hotReloads,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
                           ),
                         ),
                 ),
@@ -752,8 +754,11 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   bool _still = false;
   bool _ticking = true;
 
-  late final _inline =
-      FeedInlineHost(viewport: _feedArea, pip: AppScope.of(context).pipKeeper, autoplay: InlineAutoplay.home);
+  late final _inline = FeedInlineHost(
+    viewport: _feedArea,
+    pip: AppScope.of(context).pipKeeper,
+    autoplay: InlineAutoplay.home,
+  );
 
   @override
   void initState() {
@@ -1190,10 +1195,20 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
           onArmed: _reloadHeader ? null : widget.onPullArmed,
           onDisarmed: widget.onPullDisarmed,
         );
+        // The sideload banners' room: the first cards' sides and the gap above them.
+        final bannerPadding = pad
+            ? EdgeInsets.fromLTRB(
+                PadHomeTheme.margin,
+                PadHomeTheme.firstRow,
+                PadHomeTheme.rightMargin(constraints.maxWidth),
+                0,
+              )
+            : const EdgeInsets.fromLTRB(spacing, spacing, spacing, 0);
+        final bannerRadius = pad ? PadHomeTheme.coverRadius : BiliMetrics.cardRadius;
+        final sideload = AppScope.of(context).sideload;
         return _laidOut = AnimatedSwitcher(
           duration: still ? Duration.zero : const Duration(milliseconds: 320),
-          layoutBuilder: (current, previous) =>
-              Stack(fit: StackFit.expand, children: [...previous, ?current]),
+          layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
           child: loadingFirst
               ? CustomScrollView(
                   key: const ValueKey('feed-skeleton'),
@@ -1243,6 +1258,12 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
                           ),
                         ),
                       ),
+                      // No cards of the feed's: refreshes, their hand-off and 刚刚看到这里 leave them where they are.
+                      // One shows at a time, the expiry first.
+                      SliverToBoxAdapter(
+                        child: ExpiryBanner(model: sideload, padding: bannerPadding, radius: bannerRadius),
+                      ),
+                      ReleaseBanner(model: sideload, padding: bannerPadding, radius: bannerRadius),
                       if (cards.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,

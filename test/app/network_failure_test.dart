@@ -40,7 +40,12 @@ void main() {
     final events = _Events();
     final logger = Logger(session: 'test')..add(events);
     final transport = _Offline();
-    final token = AppToken(accessToken: 'SECRET', refreshToken: 'SECRET-REFRESH', mid: 7, expiresAt: DateTime.utc(2099));
+    final token = AppToken(
+      accessToken: 'SECRET',
+      refreshToken: 'SECRET-REFRESH',
+      mid: 7,
+      expiresAt: DateTime.utc(2099),
+    );
     final client = BiliClient(transport: transport, cookies: CookieJar(), logger: logger)..appToken = token;
     final feed = FeedModel(client: client, logger: logger, officialWanted: () => true);
     addTearDown(feed.dispose);

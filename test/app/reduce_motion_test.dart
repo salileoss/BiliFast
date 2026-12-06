@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets("iOS's Reduce Motion reaches disableAnimationsOf and follows the setting, keeping the tree below",
-      (tester) async {
+  testWidgets("iOS's Reduce Motion reaches disableAnimationsOf and follows the setting, keeping the tree below", (
+    tester,
+  ) async {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final key = GlobalKey();
     late bool still;

@@ -83,19 +83,16 @@ void main() {
     logger = Logger(session: 'test')..add(memory);
   });
 
-  GuardedTransport guard({
-    Set<String> writesAllowed = const {},
-    Set<String> uncounted = const {},
-    int cap = 200,
-  }) => GuardedTransport(
-    inner,
-    writesAllowed: writesAllowed,
-    uncounted: uncounted,
-    cap: cap,
-    logger: logger,
-    clock: () => time.now,
-    wait: time.wait,
-  );
+  GuardedTransport guard({Set<String> writesAllowed = const {}, Set<String> uncounted = const {}, int cap = 200}) =>
+      GuardedTransport(
+        inner,
+        writesAllowed: writesAllowed,
+        uncounted: uncounted,
+        cap: cap,
+        logger: logger,
+        clock: () => time.now,
+        wait: time.wait,
+      );
 
   String log() => memory.events.map((event) => event.encode()).join('\n');
 
@@ -354,10 +351,7 @@ void main() {
     });
 
     test("the refusals tell the user they never reached Bilibili", () {
-      expect(
-        const BiliError.api(code: GuardedTransport.readOnlyCode, message: 'PC 只读，未发送').userMessage,
-        'PC 只读，未发送',
-      );
+      expect(const BiliError.api(code: GuardedTransport.readOnlyCode, message: 'PC 只读，未发送').userMessage, 'PC 只读，未发送');
       expect(
         const BiliError.api(code: GuardedTransport.capCode, message: 'PC 本次调用已达上限，请重启应用').userMessage,
         'PC 本次调用已达上限，请重启应用',

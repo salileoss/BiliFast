@@ -158,10 +158,7 @@ class _DynamicRepostBlockState extends State<DynamicRepostBlock> {
             children: [
               if (!deleted)
                 Padding(
-                  padding: EdgeInsets.only(
-                    left: detail ? DynamicCardTheme.repostDetailNameInset : inset,
-                    right: inset,
-                  ),
+                  padding: EdgeInsets.only(left: detail ? DynamicCardTheme.repostDetailNameInset : inset, right: inset),
                   child: SizedBox(
                     height: DynamicCardTheme.repostNameLine,
                     child: Row(

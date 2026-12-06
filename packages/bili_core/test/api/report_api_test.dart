@@ -249,14 +249,15 @@ void main() {
 
   test('the log names the path and the answer, never the token, the track data or the device', () async {
     final logs = MemorySink();
-    final logged = BiliClient(
-      transport: http,
-      cookies: CookieJar(const {}),
-      now: () => testNow,
-      logger: Logger(session: 'test')..add(logs),
-    )
-      ..appToken = tokenOf(OfficialIdentity.iphone)
-      ..appIdfv = idfv;
+    final logged =
+        BiliClient(
+            transport: http,
+            cookies: CookieJar(const {}),
+            now: () => testNow,
+            logger: Logger(session: 'test')..add(logs),
+          )
+          ..appToken = tokenOf(OfficialIdentity.iphone)
+          ..appIdfv = idfv;
     await logged.mobileHeartbeat(report(end: true));
     await logged.historyReport(aid: 80433022, cid: 137649199, progress: 7, duration: 10, startTs: 1702204161);
     http.routes[heartbeatPath] = (200, '{"code":-400,"message":"请求错误","ttl":1}');

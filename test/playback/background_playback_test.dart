@@ -43,9 +43,9 @@ void main() {
   }
 
   List<String> callsOf(String kind) => [
-        for (final call in player.calls)
-          if (call.startsWith(kind)) call,
-      ];
+    for (final call in player.calls)
+      if (call.startsWith(kind)) call,
+  ];
 
   const first = NowPlayingInfo(title: 'one', artist: 'up', artworkPath: '/covers/1.jpg', hasNext: true);
   const second = NowPlayingInfo(title: 'two', artist: 'up');
@@ -76,32 +76,31 @@ void main() {
   });
 
   group('now playing', () {
-    test('every info reaches the player, so a page can take the lock screen back; a second clear sends nothing',
-        () async {
-      final controller = make();
-      await controller.setNowPlaying(first);
-      await controller.setNowPlaying(const NowPlayingInfo(
-        title: 'one',
-        artist: 'up',
-        artworkPath: '/covers/1.jpg',
-        hasNext: true,
-      ));
-      await controller.setNowPlaying(second);
-      await controller.setNowPlaying(second);
-      await controller.setNowPlaying(null);
-      await controller.setNowPlaying(null);
-      await controller.setNowPlaying(first);
-      expect(callsOf('now playing'), [
-        'now playing one',
-        'now playing one',
-        'now playing two',
-        'now playing two',
-        'now playing null',
-        'now playing one',
-      ]);
-      expect(player.nowPlaying, first);
-      controller.dispose();
-    });
+    test(
+      'every info reaches the player, so a page can take the lock screen back; a second clear sends nothing',
+      () async {
+        final controller = make();
+        await controller.setNowPlaying(first);
+        await controller.setNowPlaying(
+          const NowPlayingInfo(title: 'one', artist: 'up', artworkPath: '/covers/1.jpg', hasNext: true),
+        );
+        await controller.setNowPlaying(second);
+        await controller.setNowPlaying(second);
+        await controller.setNowPlaying(null);
+        await controller.setNowPlaying(null);
+        await controller.setNowPlaying(first);
+        expect(callsOf('now playing'), [
+          'now playing one',
+          'now playing one',
+          'now playing two',
+          'now playing two',
+          'now playing null',
+          'now playing one',
+        ]);
+        expect(player.nowPlaying, first);
+        controller.dispose();
+      },
+    );
 
     test('dispose takes it off the lock screen before the player goes', () async {
       final controller = make();
@@ -186,8 +185,8 @@ void main() {
 
   group('in the background', () {
     List<String> segments() => [
-          for (final request in http.to(Canned.segmentPath)) request.url.queryParameters['segment_index']!,
-        ];
+      for (final request in http.to(Canned.segmentPath)) request.url.queryParameters['segment_index']!,
+    ];
 
     void emitPosition(double seconds) =>
         player.emit(PositionChanged(seconds: seconds, hostMs: time.clock.nowMs(), rate: 1));

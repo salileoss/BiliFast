@@ -370,9 +370,11 @@ void main() {
     services.pipKeeper.release();
     await tester.pump();
     expect(first.disposed, isTrue);
-    services.navigator.currentState!.push(RestoredPageRoute<void>(builder: (_) => page(
-      VideoRoute(bvid: kept.bvid, playback: kept),
-    )));
+    services.navigator.currentState!.push(
+      RestoredPageRoute<void>(
+        builder: (_) => page(VideoRoute(bvid: kept.bvid, playback: kept)),
+      ),
+    );
     await frames(tester, 20);
     expect(players, hasLength(2));
     expect(controllers.last.page?.cid, p2);
@@ -389,8 +391,10 @@ void main() {
     onCreate = () => keptAtCreate ??= [...first.calls];
     push(const VideoRoute(bvid: other, start: 0));
     await tester.pump();
-    expect(keptAtCreate, ['restorable false', 'pip stop'],
-        reason: 'the small window closed before the new page asked for its player');
+    expect(keptAtCreate, [
+      'restorable false',
+      'pip stop',
+    ], reason: 'the small window closed before the new page asked for its player');
     expect(services.pipKeeper.kept, isNull);
     expect(first.calls, contains('unload'));
     expect(first.disposed, isTrue);
@@ -423,8 +427,9 @@ void main() {
   });
 
   group('the lock screen', () {
-    testWidgets('kept for the small window, the page\'s video keeps it; ✕ clears it before the player goes',
-        (tester) async {
+    testWidgets('kept for the small window, the page\'s video keeps it; ✕ clears it before the player goes', (
+      tester,
+    ) async {
       await host(tester);
       final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
       expect(first.nowPlaying?.title, '测试视频');
@@ -441,8 +446,9 @@ void main() {
       expect(first.nowPlaying, isNull);
     });
 
-    testWidgets('a page popped, or covered by another video, gives it up; the page on top takes it as it plays',
-        (tester) async {
+    testWidgets('a page popped, or covered by another video, gives it up; the page on top takes it as it plays', (
+      tester,
+    ) async {
       await host(tester);
       final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
       http.routes[Canned.signedViewPath] = (200, otherView);
@@ -464,8 +470,9 @@ void main() {
     });
   });
 
-  testWidgets('后台连播: in the background the next part opens on the same page and player, with no page pushed',
-      (tester) async {
+  testWidgets('后台连播: in the background the next part opens on the same page and player, with no page pushed', (
+    tester,
+  ) async {
     prefs.autoplay = false;
     await host(tester);
     final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
@@ -543,22 +550,24 @@ void main() {
     expect(playback.live, 0);
   });
 
-  testWidgets('item 42: the shown page\'s rotation rules apply: a vertical video, a landscape one above it, then back',
-      (tester) async {
-    await host(tester);
-    final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
-    first.emit(const SizeChanged(width: 1080, height: 1920));
-    await frames(tester, 2);
-    expect(orientation.videoIsVertical, isTrue);
-    http.routes[Canned.signedViewPath] = (200, otherView);
-    final second = await open(tester, const VideoRoute(bvid: other, start: 0));
-    second.emit(const SizeChanged(width: 1920, height: 1080));
-    await frames(tester, 2);
-    expect(orientation.videoIsVertical, isFalse);
-    await back(tester);
-    expect(orientation.videoIsVertical, isTrue);
-    await back(tester);
-  });
+  testWidgets(
+    'item 42: the shown page\'s rotation rules apply: a vertical video, a landscape one above it, then back',
+    (tester) async {
+      await host(tester);
+      final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
+      first.emit(const SizeChanged(width: 1080, height: 1920));
+      await frames(tester, 2);
+      expect(orientation.videoIsVertical, isTrue);
+      http.routes[Canned.signedViewPath] = (200, otherView);
+      final second = await open(tester, const VideoRoute(bvid: other, start: 0));
+      second.emit(const SizeChanged(width: 1920, height: 1080));
+      await frames(tester, 2);
+      expect(orientation.videoIsVertical, isFalse);
+      await back(tester);
+      expect(orientation.videoIsVertical, isTrue);
+      await back(tester);
+    },
+  );
 
   group('the back swipe at a thumb\'s speed (about 1500 px/s)', () {
     /// From the left edge, 24 px every 16 ms, then held still for [hold] before letting go. Answers how far the top page
@@ -779,18 +788,19 @@ void main() {
     await back(tester);
     expect(first.calls, ['play']);
     first.emit(const StatusChanged(PlayerStatus.playing));
-    expect(
-      first.calls,
-      ['play', 'pip auto true', 'now playing 测试视频'],
-      reason: 'its first play shown turns it on, and takes the lock screen',
-    );
+    expect(first.calls, [
+      'play',
+      'pip auto true',
+      'now playing 测试视频',
+    ], reason: 'its first play shown turns it on, and takes the lock screen');
     expect(onlineAsks(p1), greaterThan(asked), reason: 'shown, it polls');
     await back(tester);
     expect(playback.live, 0);
   });
 
-  testWidgets('a page the user paused, covered while a quality change reloads it, stays paused when shown',
-      (tester) async {
+  testWidgets('a page the user paused, covered while a quality change reloads it, stays paused when shown', (
+    tester,
+  ) async {
     await host(tester);
     final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
     ui(tester).session.togglePlay();
@@ -840,8 +850,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('with 后台听视频 off, a page made after the app went to the background pauses its load once it plays',
-      (tester) async {
+  testWidgets('with 后台听视频 off, a page made after the app went to the background pauses its load once it plays', (
+    tester,
+  ) async {
     prefs.backgroundListen = false;
     await host(tester);
     final gate = createGate = Completer<void>();
@@ -855,18 +866,18 @@ void main() {
     await tester.pump(PagePlayerSession.backgroundGrace);
     player.calls.clear();
     player.emit(const StatusChanged(PlayerStatus.playing));
-    expect(
-      player.calls.where((call) => !call.startsWith('now playing')),
-      ['pip auto true', 'pause'],
-      reason: 'no sound from a page the user left for home',
-    );
+    expect(player.calls.where((call) => !call.startsWith('now playing')), [
+      'pip auto true',
+      'pause',
+    ], reason: 'no sound from a page the user left for home');
     toForeground(tester);
     await back(tester);
     expect(playback.live, 0);
   });
 
-  testWidgets('the small window\'s video is released after the next page\'s first build, before its video loads',
-      (tester) async {
+  testWidgets('the small window\'s video is released after the next page\'s first build, before its video loads', (
+    tester,
+  ) async {
     await host(tester);
     services.recents.add(const RecentVideo(bvid: bv, cid: p1, title: '测试视频', part: '', page: 1, pageCount: 2));
     final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
@@ -962,8 +973,9 @@ void main() {
     expect(playback.live, 0);
   });
 
-  testWidgets('小窗播放 on a page that stays closes when a related page opens on top; back resumes it inline',
-      (tester) async {
+  testWidgets('小窗播放 on a page that stays closes when a related page opens on top; back resumes it inline', (
+    tester,
+  ) async {
     await host(tester);
     final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
     first.emit(const PictureInPictureChanged(true));
@@ -987,8 +999,9 @@ void main() {
     expect(playback.live, 0);
   });
 
-  testWidgets('a page the user paused stays paused when the page above leaves, on the app\'s own session',
-      (tester) async {
+  testWidgets('a page the user paused stays paused when the page above leaves, on the app\'s own session', (
+    tester,
+  ) async {
     await host(tester);
     final first = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
     ui(tester).session.togglePlay();
@@ -1037,8 +1050,9 @@ void main() {
     expect(playback.live, 0);
   });
 
-  testWidgets('⏭ tapped again while its part or 合集 episode loads opens nothing more: one load, one view asked for',
-      (tester) async {
+  testWidgets('⏭ tapped again while its part or 合集 episode loads opens nothing more: one load, one view asked for', (
+    tester,
+  ) async {
     await host(tester);
     final player = await open(tester, const VideoRoute(bvid: bv, cid: p1, start: 0));
     final session = ui(tester).session;
@@ -1078,22 +1092,23 @@ void main() {
     const home = Center(child: Text('首页'));
 
     /// 简介's related row tapped on the page shown.
-    void openRelated(WidgetTester tester, String bvid) => tester.widget<IntroTab>(find.byType(IntroTab).last)
+    void openRelated(WidgetTester tester, String bvid) => tester
+        .widget<IntroTab>(find.byType(IntroTab).last)
         .onOpenRelated(
-      VideoCard(
-        aid: 2,
-        bvid: bvid,
-        cid: 3,
-        title: '相关视频',
-        cover: '',
-        duration: 60,
-        ownerMid: 4,
-        ownerName: 'UP',
-        views: 1,
-        danmaku: 1,
-        likes: 1,
-      ),
-    );
+          VideoCard(
+            aid: 2,
+            bvid: bvid,
+            cid: 3,
+            title: '相关视频',
+            cover: '',
+            duration: 60,
+            ownerMid: 4,
+            ownerName: 'UP',
+            views: 1,
+            danmaku: 1,
+            likes: 1,
+          ),
+        );
 
     testWidgets('a video from 首页 goes on top of it; a related video there replaces that page, whose player is '
         'released and its watch progress reported as on a pop; back goes straight to 首页', (tester) async {
@@ -1144,8 +1159,10 @@ void main() {
 
       openRelated(tester, other);
       await frames(tester, 20);
-      expect(keptAtCreate, ['pip kept', 'pip released'],
-          reason: 'kept as on a pop, then released before the new page asked for its player');
+      expect(keptAtCreate, [
+        'pip kept',
+        'pip released',
+      ], reason: 'kept as on a pop, then released before the new page asked for its player');
       expect(services.pipKeeper.kept, isNull);
       expect(first.disposed, isTrue);
       expect(playback.live, 1);

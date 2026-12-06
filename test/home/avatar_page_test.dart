@@ -682,6 +682,7 @@ final class _PageGate implements LoginGate {
 
   void close({required bool loggedIn}) => _navigator.pop(loggedIn);
 }
+
 Future<void> settle(WidgetTester tester, [int frames = 10]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 50));

@@ -227,6 +227,7 @@ class CommentsModel extends ChangeNotifier {
     _upMid = value;
     notifyListeners();
   }
+
   final PageApi api;
   final CommentDrafts drafts;
 
@@ -639,7 +640,13 @@ class CommentsModel extends ChangeNotifier {
     _thread = state.copyWith(loading: true, error: () => null);
     _notify();
     try {
-      final page = await api.thread(aid: aid, root: state.root.rpid, page: state.page + 1, sort: state.sort, type: type);
+      final page = await api.thread(
+        aid: aid,
+        root: state.root.rpid,
+        page: state.page + 1,
+        sort: state.sort,
+        type: type,
+      );
       final thread = _thread;
       if (started != _threadGeneration || thread == null || _disposed) return;
       final seen = {for (final reply in thread.replies) reply.rpid};

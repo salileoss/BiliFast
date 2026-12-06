@@ -6,6 +6,8 @@ import 'package:bilifast/favourites/fake_favourites_api.dart';
 import 'package:bilifast/favourites/folder_page.dart';
 import 'package:bilifast/offline/auto/folder_cache.dart';
 import 'package:bilifast/offline/offline_models.dart';
+import 'package:bilifast/video/queue/play_queue.dart';
+import 'package:bilifast/video/video_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,30 +40,39 @@ FolderCacheOutcome _outcome(FolderCacheStop stop, {int queued = 0, int alreadyCa
 void main() {
   late FakeLoginGate gate;
   late _FakeFolderCache cache;
+  late List<VideoRoute> opened;
 
   setUp(() {
     gate = FakeLoginGate();
     cache = _FakeFolderCache();
+    opened = [];
   });
 
   FakeFavouritesApi demo() => FakeFavouritesApi(
-    folders: [favFolder(1, '默认收藏夹', isDefault: true), favFolder(3, '公开的', count: 2)],
+    folders: [favFolder(1, '默认收藏夹', isDefault: true), favFolder(3, '公开的', count: 2), favFolder(5, '都失效了', count: 2)],
     contents: {
       1: const [],
       3: [favVideo(100, title: '公开视频 一'), favVideo(101, title: '公开视频 二')],
+      5: [favVideo(200, invalid: true), favVideo(201, invalid: true)],
     },
   );
 
   Widget folderPage(FakeFavouritesApi api, FavFolder folder) =>
-      FolderPage(folder: folder, api: api, loginGate: gate, open: (context, route) {});
+      FolderPage(folder: folder, api: api, loginGate: gate, open: (context, route) => opened.add(route));
 
-  Future<AppServices> show(WidgetTester tester, {bool loggedIn = true, FavFolder? folder, bool pushed = false}) async {
+  Future<AppServices> show(
+    WidgetTester tester, {
+    bool loggedIn = true,
+    FavFolder? folder,
+    bool pushed = false,
+    FakeFavouritesApi? api,
+  }) async {
     tester.view
       ..physicalSize = const Size(440, 956)
       ..devicePixelRatio = 1
       ..padding = const FakeViewPadding(top: 62, bottom: 34);
     addTearDown(tester.view.reset);
-    final api = demo();
+    api ??= demo();
     final services = await favouritesServices(loggedIn: loggedIn, api: api, gate: gate, folderCache: cache);
     final page = folderPage(api, folder ?? favFolder(3, '公开的', count: 2));
     await tester.pumpWidget(
@@ -105,7 +116,7 @@ void main() {
   testWidgets('⋮ opens 275’s rows with ours after 清除所有失效视频', (tester) async {
     await show(tester);
     await openMore(tester);
-    final names = ['置顶收藏夹', '清除所有失效视频', '缓存全部', '编辑信息', '删除收藏夹'];
+    final names = ['置顶收藏夹', '清除所有失效视频', '播放全部', '缓存全部', '编辑信息', '删除收藏夹'];
     for (final name in names) {
       expect(find.text(name), findsOneWidget);
     }
@@ -113,6 +124,161 @@ void main() {
     final tops = [for (final name in names) tester.getTopLeft(find.text(name)).dy];
     expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('暂未开放'), findsNothing);
+  });
+
+  testWidgets('播放全部 closes the sheet and opens the folder’s first video with the folder as its queue', (tester) async {
+    await show(tester);
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('fav-more-sheet')), findsNothing);
+    final route = opened.single;
+    expect(route.bvid, bvidOf(7100));
+    final queue = route.queue!;
+    expect(
+      (queue.kind, queue.title, queue.creator, queue.total, queue.playing),
+      (QueueKind.folder, '公开的', '测试账号', 2, bvidOf(7100)),
+    );
+    expect([for (final item in queue.items) item.bvid], [bvidOf(7100), bvidOf(7101)]);
+    expect(find.text('暂未开放'), findsNothing);
+  });
+
+  testWidgets('播放全部 skips 已失效 videos to the first that plays', (tester) async {
+    final api = FakeFavouritesApi(
+      folders: [favFolder(6, '先失效', count: 3)],
+      contents: {
+        6: [favVideo(300, invalid: true), favVideo(301), favVideo(302)],
+      },
+    );
+    await show(tester, api: api, folder: favFolder(6, '先失效', count: 3));
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    expect(opened.single.bvid, bvidOf(7301));
+    expect([for (final item in opened.single.queue!.items) item.bvid], [bvidOf(7301), bvidOf(7302)]);
+  });
+
+  testWidgets('播放全部 tapped before the first page lands opens once it does', (tester) async {
+    final api = demo();
+    final hold = api.holds['folderVideos'] = Completer<void>();
+    await show(tester, api: api);
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    expect(opened, isEmpty);
+    hold.complete();
+    await settle(tester);
+    expect(opened.single.bvid, bvidOf(7100));
+    expect(api.calls, ['folderVideos folder=3 page=1 size=20'], reason: 'the page’s own call, not another');
+  });
+
+  testWidgets('a second 播放全部 while the first waits does nothing more', (tester) async {
+    final api = demo();
+    final hold = api.holds['folderVideos'] = Completer<void>();
+    await show(tester, api: api);
+    for (var tap = 0; tap < 2; tap++) {
+      await openMore(tester);
+      await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+      await settle(tester);
+    }
+    hold.complete();
+    await settle(tester);
+    expect(opened, hasLength(1));
+    expect(api.calls, ['folderVideos folder=3 page=1 size=20']);
+  });
+
+  testWidgets('播放全部 answered under another page opens nothing over it', (tester) async {
+    final api = demo();
+    final hold = api.holds['folderVideos'] = Completer<void>();
+    final services = await show(tester, api: api, pushed: true);
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    unawaited(
+      services.navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ColoredBox(key: ValueKey('over'), color: Colors.black),
+        ),
+      ),
+    );
+    await settle(tester, 20);
+    expect(find.byKey(const ValueKey('over')), findsOneWidget);
+    hold.complete();
+    await settle(tester);
+    expect(opened, isEmpty);
+    expect(find.text('没有可播放的视频'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester, 20);
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    expect(opened.single.bvid, bvidOf(7100), reason: 'shown again, 播放全部 works again');
+  });
+
+  for (final folder in [favFolder(1, '默认收藏夹', isDefault: true), favFolder(5, '都失效了', count: 2)]) {
+    testWidgets('${folder.title}: nothing that plays, so it says so and opens nothing', (tester) async {
+      await show(tester, folder: folder);
+      await openMore(tester);
+      await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('没有可播放的视频'), findsOneWidget);
+      expect(opened, isEmpty);
+      await toastGone(tester);
+    });
+  }
+
+  testWidgets('every page listed and the next one all 已失效, with more to come: it says to tap again, and that '
+      'tap plays', (tester) async {
+    final folder = favFolder(7, '大半失效', count: 85);
+    final api = FakeFavouritesApi(
+      folders: [folder],
+      contents: {
+        7: [for (var i = 0; i < 85; i++) favVideo(300 + i, invalid: i < 60)],
+      },
+    );
+    await show(tester, api: api, folder: folder);
+    expect(api.calls, hasLength(2), reason: 'the page lists two pages of these short rows');
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester, 30);
+    expect(api.calls, hasLength(3));
+    expect(find.text('前面的视频已失效，再点一次继续找'), findsOneWidget);
+    expect(find.text('没有可播放的视频'), findsNothing);
+    expect(opened, isEmpty);
+    await toastGone(tester);
+
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester, 30);
+    expect(opened.single.bvid, bvidOf(7360));
+  });
+
+  testWidgets('a first page that failed says why instead', (tester) async {
+    final api = demo()..failures['folderVideos'] = const BiliError.http(500);
+    await show(tester, api: api);
+    final asked = api.calls.length;
+    const why = '网络请求失败（HTTP 500）';
+    expect(find.text(why), findsOneWidget, reason: 'the page’s own state');
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(why), findsNWidgets(2), reason: 'and the toast');
+    expect(api.calls, hasLength(asked), reason: 'nothing asks again by itself');
+    expect(opened, isEmpty);
+    await toastGone(tester);
+  });
+
+  testWidgets('logged out, 播放全部 asks for the login and opens nothing', (tester) async {
+    await show(tester, loggedIn: false);
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester);
+    expect(gate.requests, 1);
+    expect(opened, isEmpty);
+    expect(find.text('没有可播放的视频'), findsNothing);
   });
 
   testWidgets('every row but 缓存全部 closes the sheet and says 暂未开放', (tester) async {

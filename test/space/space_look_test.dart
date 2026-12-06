@@ -174,7 +174,9 @@ Future<void> _show(
   );
   unawaited(
     navigator.currentState!.push(
-      SwipeBackPageRoute<void>(builder: (_) => SpacePage(uploader: UploaderRef(mid: profile.mid))),
+      SwipeBackPageRoute<void>(
+        builder: (_) => SpacePage(uploader: UploaderRef(mid: profile.mid)),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -199,7 +201,10 @@ void main() {
     await _show(tester, _jojo);
     await _shoot(tester, '63');
     // 63's measures, in pt.
-    expect(_rect(tester, 'space-follow'), rectMoreOrLessEquals(const Rect.fromLTRB(156, 232.67, 428, 262.67), epsilon: 0.5));
+    expect(
+      _rect(tester, 'space-follow'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(156, 232.67, 428, 262.67), epsilon: 0.5),
+    );
     expect(_rect(tester, 'space-fans').center.dx, closeTo(199.5, 0.5));
     expect(_rect(tester, 'space-following').center.dx, closeTo(292, 0.5));
     expect(_rect(tester, 'space-likes').center.dx, closeTo(384, 1));
@@ -210,7 +215,10 @@ void main() {
       rectMoreOrLessEquals(const Rect.fromLTRB(12, 366.67, 428, 406.67), epsilon: 0.5),
     );
     expect(_rect(tester, 'space-tabs').top, closeTo(422.67, 0.5));
-    expect(_rect(tester, 'space-tab-indicator'), rectMoreOrLessEquals(const Rect.fromLTRB(213, 456.67, 227, 458.67), epsilon: 0.5));
+    expect(
+      _rect(tester, 'space-tab-indicator'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(213, 456.67, 227, 458.67), epsilon: 0.5),
+    );
     for (final (kind, centre) in [('home', 40.33), ('dynamic', 130.17), ('shop', 309.17), ('favourite', 399.0)]) {
       expect(_rect(tester, 'space-tab-$kind').center.dx, closeTo(centre, 1), reason: kind);
     }
@@ -228,13 +236,22 @@ void main() {
   testWidgets('70: followed, with 充电, 已关注 and ▽', (tester) async {
     await _show(tester, _wallpaper, following: true);
     await _shoot(tester, '70');
-    expect(_rect(tester, 'space-charge'), rectMoreOrLessEquals(const Rect.fromLTRB(156, 232.67, 239, 262.67), epsilon: 0.5));
-    expect(_rect(tester, 'space-followed'), rectMoreOrLessEquals(const Rect.fromLTRB(243, 232.67, 396, 262.67), epsilon: 0.5));
+    expect(
+      _rect(tester, 'space-charge'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(156, 232.67, 239, 262.67), epsilon: 0.5),
+    );
+    expect(
+      _rect(tester, 'space-followed'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(243, 232.67, 396, 262.67), epsilon: 0.5),
+    );
     expect(
       _rect(tester, 'space-follow-more'),
       rectMoreOrLessEquals(const Rect.fromLTRB(398, 232.67, 428, 262.67), epsilon: 0.5),
     );
-    expect(_rect(tester, 'space-face-badge'), rectMoreOrLessEquals(const Rect.fromLTRB(90, 225.67, 114, 249.67), epsilon: 0.5));
+    expect(
+      _rect(tester, 'space-face-badge'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(90, 225.67, 114, 249.67), epsilon: 0.5),
+    );
   });
 
   testWidgets('71: 已关注 opens its sheet over the dimmed page', (tester) async {
@@ -286,7 +303,10 @@ void main() {
     expect(_rect(tester, 'space-bar').bottom, 94);
     expect(_rect(tester, 'space-tabs').top, closeTo(94, 0.01));
     expect(_rect(tester, 'space-tabs').bottom, closeTo(134, 0.6));
-    expect(_rect(tester, 'space-tab-indicator'), rectMoreOrLessEquals(const Rect.fromLTRB(157, 128, 171, 130), epsilon: 0.5));
+    expect(
+      _rect(tester, 'space-tab-indicator'),
+      rectMoreOrLessEquals(const Rect.fromLTRB(157, 128, 171, 130), epsilon: 0.5),
+    );
     for (final (kind, centre) in [('home', 51.5), ('dynamic', 163.5), ('contribute', 275.5), ('bangumi', 387.67)]) {
       expect(_rect(tester, 'space-tab-$kind').center.dx, closeTo(centre, 1), reason: kind);
     }

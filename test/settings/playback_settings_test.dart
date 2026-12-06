@@ -126,8 +126,10 @@ void main() {
       ];
       expect(sections, orderedEquals([...sections]..sort()), reason: 'between 大卡默认声音 and 首页推荐自动刷新');
       for (final size in FeedRefreshSize.values) {
-        expect(find.descendant(of: row('home-feed-refresh-size-${size.name}'), matching: find.text(size.label)),
-            findsOneWidget);
+        expect(
+          find.descendant(of: row('home-feed-refresh-size-${size.name}'), matching: find.text(size.label)),
+          findsOneWidget,
+        );
       }
       expect(checkOf('home-feed-refresh-size-one'), findsOneWidget);
       for (final size in [FeedRefreshSize.three, FeedRefreshSize.two, FeedRefreshSize.one, FeedRefreshSize.three]) {

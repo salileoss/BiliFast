@@ -139,9 +139,7 @@ class NotifyTaps {
     // A login finishing removes its own page, which would leave a page pushed over it next to the video page under
     // it; the tap waits until the login has gone, then opens as any other.
     if (top is ModalRoute<Object?> && top.settings.name == LoginPageGate.routeSettings.name) {
-      unawaited(
-        top.popped.then((_) => WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open(route)))),
-      );
+      unawaited(top.popped.then((_) => WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open(route)))));
       return;
     }
     switch (route) {

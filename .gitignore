@@ -58,3 +58,4 @@ app.*.map.json
 
 # Claude Code's project notes, with KaiC's own setup (machines, local paths) in them: kept on the PC only.
 /CLAUDE.md
+/.claude/rules/

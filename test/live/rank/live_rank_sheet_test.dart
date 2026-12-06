@@ -226,6 +226,25 @@ void main() {
       expect(byKey('rank-sheet'), findsNothing);
     });
 
+    testWidgets("its list pulled down closes it only when the drag began at the list's top", (tester) async {
+      final harness = await open(tester, api(rank: LiveRankPage(entries: rankEntries(20), hasMore: false)));
+      final list = tester
+          .state<ScrollableState>(find.descendant(of: byKey('rank-audience-list'), matching: find.byType(Scrollable)))
+          .position;
+      final top = tester.getRect(byKey('rank-sheet')).top;
+      list.jumpTo(100);
+      await tester.pump();
+      await tester.timedDrag(byKey('rank-audience-list'), const Offset(0, 450), const Duration(milliseconds: 150));
+      await settle(tester);
+      expect(harness.overlays.value, LiveOverlay.rank, reason: 'a drag begun down the list moves no sheet');
+      expect(tester.getRect(byKey('rank-sheet')).top, top);
+      expect(list.pixels, 0);
+
+      await tester.timedDrag(byKey('rank-audience-list'), const Offset(0, 300), const Duration(milliseconds: 200));
+      await settle(tester);
+      expect(harness.overlays.value, LiveOverlay.none);
+    });
+
     testWidgets("a tap on the sheet stays on it", (tester) async {
       final harness = await open(tester, api());
       await tester.tapAt(const Offset(300, 380));

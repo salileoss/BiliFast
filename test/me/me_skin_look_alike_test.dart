@@ -32,11 +32,7 @@ void main() {
         (canvas) => canvas.drawColor(const Color(0xFF292323), BlendMode.src),
       ),
     ))!;
-    final harness = await showMe(
-      tester,
-      pixelRatio: 3,
-      theme: appTheme(),
-    );
+    final harness = await showMe(tester, pixelRatio: 3, theme: appTheme());
 
     Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
     const keys = [

@@ -119,23 +119,27 @@ void main() {
       expect(lines('story warm').single.keys.toSet(), {'ms', 'segmentBytes'});
     });
 
-    test('the playback on screen keeps its stats and engine reports while the warm exists; promoted, its are shown',
-        () async {
-      final controller = await withPlaying();
-      await controller.warm(next, cid: nextCid, detail: nextDetail());
-      engine.statsController
-        ..add(const EngineSnapshot(token: 'tok1', downloadBps: 1000))
-        ..add(const EngineSnapshot(token: 'tok2', downloadBps: 9999));
-      expect(controller.stats.value.downloadBps, 1000, reason: 'the warm session is not this playback');
-      time.advance(PlaybackClock.jumpSettleMs);
-      player.emit(PositionChanged(seconds: 3, hostMs: time.clock.nowMs(), rate: 1));
-      expect([...engine.playheads.map((report) => report.token), ...engine.buffers.map((report) => report.token)],
-          everyElement('tok1'));
+    test(
+      'the playback on screen keeps its stats and engine reports while the warm exists; promoted, its are shown',
+      () async {
+        final controller = await withPlaying();
+        await controller.warm(next, cid: nextCid, detail: nextDetail());
+        engine.statsController
+          ..add(const EngineSnapshot(token: 'tok1', downloadBps: 1000))
+          ..add(const EngineSnapshot(token: 'tok2', downloadBps: 9999));
+        expect(controller.stats.value.downloadBps, 1000, reason: 'the warm session is not this playback');
+        time.advance(PlaybackClock.jumpSettleMs);
+        player.emit(PositionChanged(seconds: 3, hostMs: time.clock.nowMs(), rate: 1));
+        expect([
+          ...engine.playheads.map((report) => report.token),
+          ...engine.buffers.map((report) => report.token),
+        ], everyElement('tok1'));
 
-      await controller.openVideo(next, cid: nextCid);
-      engine.statsController.add(const EngineSnapshot(token: 'tok2', downloadBps: 5000));
-      expect(controller.stats.value.downloadBps, 5000);
-    });
+        await controller.openVideo(next, cid: nextCid);
+        engine.statsController.add(const EngineSnapshot(token: 'tok2', downloadBps: 5000));
+        expect(controller.stats.value.downloadBps, 5000);
+      },
+    );
 
     test('a warm still on its way is waited for, not asked again', () async {
       final controller = await withPlaying();
@@ -171,7 +175,10 @@ void main() {
     test('the open starts where the account left the video, and the warm primed there', () async {
       http.routes[Canned.playUrlPath] = (
         200,
-        Canned.playUrl().replaceFirst('"quality":120,', '"quality":120,"last_play_time":30000,"last_play_cid":$nextCid,'),
+        Canned.playUrl().replaceFirst(
+          '"quality":120,',
+          '"quality":120,"last_play_time":30000,"last_play_cid":$nextCid,',
+        ),
       );
       final controller = await withPlaying();
       await controller.warm(next, detail: nextDetail());
@@ -285,23 +292,25 @@ void main() {
       expect(lastWarmField(), 'miss restarted');
     });
 
-    test('the open took the warm while it prepared, and another page\'s probe restarted the server meanwhile',
-        () async {
-      final controller = await withPlaying();
-      engine.prepareGate = Completer<void>();
-      final warming = controller.warm(next, cid: nextCid, detail: nextDetail());
-      await settle();
-      final opening = controller.openVideo(next, cid: nextCid);
-      await settle();
-      engine.serverGeneration++;
-      await controller.appResumed();
-      engine.prepareGate!.complete();
-      await Future.wait([warming, opening]);
-      expect(engine.prepared.last.warm, isFalse);
-      expect(engine.promoted, isEmpty);
-      expect(engine.released, contains('tok2'));
-      expect(lastWarmField(), 'miss restarted');
-    });
+    test(
+      'the open took the warm while it prepared, and another page\'s probe restarted the server meanwhile',
+      () async {
+        final controller = await withPlaying();
+        engine.prepareGate = Completer<void>();
+        final warming = controller.warm(next, cid: nextCid, detail: nextDetail());
+        await settle();
+        final opening = controller.openVideo(next, cid: nextCid);
+        await settle();
+        engine.serverGeneration++;
+        await controller.appResumed();
+        engine.prepareGate!.complete();
+        await Future.wait([warming, opening]);
+        expect(engine.prepared.last.warm, isFalse);
+        expect(engine.promoted, isEmpty);
+        expect(engine.released, contains('tok2'));
+        expect(lastWarmField(), 'miss restarted');
+      },
+    );
   });
 
   group('the warm is let go', () {
@@ -314,23 +323,39 @@ void main() {
       ('when the page is covered', 'covered', (controller) async => controller.dropPrefetch()),
       ('when the feed lets go of it', 'dropped', (controller) async => controller.dropWarm()),
       ('on a new engine', 'engine', (controller) => controller.useEngine(() async => FakeEngine())),
-      ('when the local server restarted', 'restarted', (controller) async {
-        engine.restartOnEnsure = true;
-        await controller.appResumed();
-      }),
-      ('when another page\'s probe restarted the local server', 'restarted', (controller) async {
-        engine.serverGeneration++;
-        await controller.appResumed();
-      }),
+      (
+        'when the local server restarted',
+        'restarted',
+        (controller) async {
+          engine.restartOnEnsure = true;
+          await controller.appResumed();
+        },
+      ),
+      (
+        'when another page\'s probe restarted the local server',
+        'restarted',
+        (controller) async {
+          engine.serverGeneration++;
+          await controller.appResumed();
+        },
+      ),
       ('for a cached part', 'local', (controller) => controller.openLocal(() async => null)),
-      ('for the next warm', 'replaced', (controller) async {
-        await controller.warm('BV1Other4y1z', cid: 9, detail: VideoDetail.fromJson({
-          'bvid': 'BV1Other4y1z',
-          'pages': [
-            {'cid': 9, 'page': 1, 'part': '', 'duration': 10},
-          ],
-        }));
-      }),
+      (
+        'for the next warm',
+        'replaced',
+        (controller) async {
+          await controller.warm(
+            'BV1Other4y1z',
+            cid: 9,
+            detail: VideoDetail.fromJson({
+              'bvid': 'BV1Other4y1z',
+              'pages': [
+                {'cid': 9, 'page': 1, 'part': '', 'duration': 10},
+              ],
+            }),
+          );
+        },
+      ),
     ];
     for (final (name, reason, act) in paths) {
       test('$name, and the open of its video says why it missed', () async {
@@ -397,7 +422,12 @@ void main() {
         controller.warm(next, cid: nextCid, detail: nextDetail()),
         throwsA(isA<BiliAPIError>().having((error) => error.code, 'code', -352)),
       );
-      expect(lines('story warm').single, {'ms': isA<int>(), 'error': 'BiliAPIError', 'code': -352, 'skipped': 'failed'});
+      expect(lines('story warm').single, {
+        'ms': isA<int>(),
+        'error': 'BiliAPIError',
+        'code': -352,
+        'skipped': 'failed',
+      });
       expect(engine.warmed, isEmpty);
       http.routes[Canned.playUrlPath] = (200, Canned.playUrl());
       final asked = playUrls();

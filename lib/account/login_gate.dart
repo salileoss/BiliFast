@@ -32,8 +32,8 @@ class LoginPageGate implements LoginGate {
         )
         .then((loggedIn) => loggedIn ?? false)
         .whenComplete(() {
-      _showing[environment] = null;
-    });
+          _showing[environment] = null;
+        });
     _showing[environment] = shown;
     return shown;
   }

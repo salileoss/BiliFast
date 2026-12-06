@@ -185,8 +185,12 @@ void main() {
     }
     final probe = await open('c');
     final ack = await AckStore.load(child('ack.json'));
-    final unsent =
-        await ReplayPlanner.unsent(files: await probe.sessionFiles(), currentSession: 'c', ack: ack, limit: 4);
+    final unsent = await ReplayPlanner.unsent(
+      files: await probe.sessionFiles(),
+      currentSession: 'c',
+      ack: ack,
+      limit: 4,
+    );
     expect(unsent.map((e) => e.msg), ['a3', 'b1', 'b2', 'b3']);
   });
 }

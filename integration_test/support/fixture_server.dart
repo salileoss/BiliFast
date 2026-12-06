@@ -51,7 +51,9 @@ final class FixtureServer {
       response.statusCode = HttpStatus.notFound;
     } else {
       response.headers
-        ..contentType = name.endsWith('.m3u8') ? ContentType('application', 'vnd.apple.mpegurl') : ContentType('video', 'mp4')
+        ..contentType = name.endsWith('.m3u8')
+            ? ContentType('application', 'vnd.apple.mpegurl')
+            : ContentType('video', 'mp4')
         ..set(HttpHeaders.acceptRangesHeader, 'bytes');
       var start = 0, end = body.length - 1;
       final range = request.headers.value('range');

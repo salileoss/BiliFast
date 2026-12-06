@@ -473,7 +473,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
                 right: 0,
                 top: chatTop,
                 bottom: padding.bottom + LiveRoomTheme.barHeight + LiveRoomTheme.chatBottomGap,
-                child: RepaintBoundary(child: RoomChatList(chat: _model.chat, now: _model.now)),
+                child: RepaintBoundary(
+                  child: RoomChatList(chat: _model.chat, now: _model.now),
+                ),
               ),
               Positioned(
                 left: 0,

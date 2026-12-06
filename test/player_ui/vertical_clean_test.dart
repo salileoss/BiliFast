@@ -289,7 +289,9 @@ void main() {
       await tester.pumpAndSettle();
       const moved = ['vertical-like', 'vertical-uploader', 'vertical-title', 'vertical-bar', 'vertical-detail'];
       const still = ['vertical-back', 'vertical-online', 'vertical-more'];
-      final before = {for (final key in [...moved, ...still]) key: centre(tester, key)};
+      final before = {
+        for (final key in [...moved, ...still]) key: centre(tester, key),
+      };
 
       rig.storyDrag!
         ..start()

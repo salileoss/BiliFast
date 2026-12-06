@@ -329,7 +329,10 @@ class _LiveFullScreenState extends State<LiveFullScreen> {
           ),
           Positioned(
             right:
-                insets.right + LivePlayerTheme.giftCentre + LivePlayerTheme.popularityStep - LivePlayerTheme.giftDisc / 2,
+                insets.right +
+                LivePlayerTheme.giftCentre +
+                LivePlayerTheme.popularityStep -
+                LivePlayerTheme.giftDisc / 2,
             bottom: LivePlayerTheme.giftRowCentre - LivePlayerTheme.giftDisc / 2,
             child: _Popularity(onTap: _touch(toast)),
           ),
@@ -777,10 +780,7 @@ class _SendCapsule extends StatelessWidget {
     return Container(
       key: const ValueKey('live-full-capsule'),
       height: height,
-      decoration: BoxDecoration(
-        color: LivePlayerTheme.capsuleFill,
-        borderRadius: BorderRadius.circular(height / 2),
-      ),
+      decoration: BoxDecoration(color: LivePlayerTheme.capsuleFill, borderRadius: BorderRadius.circular(height / 2)),
       child: Row(
         children: [
           ChromeTap(
@@ -932,7 +932,7 @@ class _Shades extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [LivePlayerTheme.topShadeInk, Color(0x00000000)],
+              colors: [LivePlayerTheme.topShadeInk, BiliColors.clear],
             ),
           ),
         ),
@@ -947,7 +947,7 @@ class _Shades extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
               end: Alignment.topCenter,
-              colors: [LivePlayerTheme.bottomShadeInk, Color(0x00000000)],
+              colors: [LivePlayerTheme.bottomShadeInk, BiliColors.clear],
             ),
           ),
         ),

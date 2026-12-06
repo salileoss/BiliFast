@@ -63,44 +63,33 @@ void main() {
   });
 
   group('a write the keychain refuses', () {
-    test(
-      'is logged as an error with no values, and save and flush answer false',
-      () async {
-        final keychain = FakeKeychain(const NoStoredCookies())..saveOk = false;
-        final persistence = persistenceOver(keychain);
-        await persistence.load();
-        final saving = persistence.save({'SESSDATA': 'secret-sess'});
-        expect(await persistence.flush(), isFalse);
-        expect(await saving, isFalse);
-        expect(errors(), ['cookie save refused']);
-        expect(
-          memory.events.map((event) => event.encode()).join(),
-          isNot(contains('secret-sess')),
-        );
+    test('is logged as an error with no values, and save and flush answer false', () async {
+      final keychain = FakeKeychain(const NoStoredCookies())..saveOk = false;
+      final persistence = persistenceOver(keychain);
+      await persistence.load();
+      final saving = persistence.save({'SESSDATA': 'secret-sess'});
+      expect(await persistence.flush(), isFalse);
+      expect(await saving, isFalse);
+      expect(errors(), ['cookie save refused']);
+      expect(memory.events.map((event) => event.encode()).join(), isNot(contains('secret-sess')));
 
-        keychain.saveOk = true;
-        expect(await persistence.save({'SESSDATA': 'x'}), isTrue);
-        expect(await persistence.flush(), isTrue);
-      },
-    );
+      keychain.saveOk = true;
+      expect(await persistence.save({'SESSDATA': 'x'}), isTrue);
+      expect(await persistence.flush(), isTrue);
+    });
 
-    test(
-      'that throws is logged too, and the writes after it still go out',
-      () async {
-        final keychain = _ThrowingOnce(const NoStoredCookies());
-        final persistence = persistenceOver(keychain);
-        expect(await persistence.save({'a': '1'}), isFalse);
-        expect(errors(), ['cookie save threw']);
-        expect(await persistence.save({'a': '2'}), isTrue);
-        expect(keychain.saved.last, {'a': '2'});
-      },
-    );
+    test('that throws is logged too, and the writes after it still go out', () async {
+      final keychain = _ThrowingOnce(const NoStoredCookies());
+      final persistence = persistenceOver(keychain);
+      expect(await persistence.save({'a': '1'}), isFalse);
+      expect(errors(), ['cookie save threw']);
+      expect(await persistence.save({'a': '2'}), isTrue);
+      expect(keychain.saved.last, {'a': '2'});
+    });
   });
 
   test('held back after a failed read, save answers false', () async {
-    final persistence = persistenceOver(
-      FakeKeychain(const CookieLoadFailed(-25308)),
-    );
+    final persistence = persistenceOver(FakeKeychain(const CookieLoadFailed(-25308)));
     await persistence.load();
     expect(await persistence.save({'a': '1'}), isFalse);
   });

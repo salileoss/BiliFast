@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../dynamic/following/following_page.dart' show followingStyle;
 import '../shared/loading_tv.dart';
 import '../shared/menu.dart' show PressHighlight;
+import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
 import 'friends_api.dart';
 import 'friends_glyphs.dart';
@@ -15,7 +16,13 @@ import 'group_sheet_model.dart';
 /// An in-page sheet over everything under the bar: [open] holds the person it is up for, and setting it null (取消, a
 /// tap on the dim, back) closes it. While it goes down it keeps drawing the last person.
 class FriendsSheetLayer extends StatefulWidget {
-  const FriendsSheetLayer({super.key, required this.open, required this.name, required this.builder});
+  const FriendsSheetLayer({
+    super.key,
+    required this.open,
+    required this.name,
+    required this.builder,
+    this.pullable = false,
+  });
 
   final ValueNotifier<RelationUser?> open;
 
@@ -24,6 +31,9 @@ class FriendsSheetLayer extends StatefulWidget {
 
   /// The sheet for one opening; a new opening builds it afresh.
   final Widget Function(BuildContext context, RelationUser user, VoidCallback close) builder;
+
+  /// A sheet with a list: the finger pulls it down ([SheetPullDown]).
+  final bool pullable;
 
   @override
   State<FriendsSheetLayer> createState() => _FriendsSheetLayerState();
@@ -124,10 +134,12 @@ class _FriendsSheetLayerState extends State<FriendsSheetLayer> with SingleTicker
                 bottom: 0,
                 child: SlideTransition(
                   position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(_curve),
-                  child: ColoredBox(
-                    key: ValueKey('friends-${widget.name}'),
-                    color: FriendsTheme.sheetFill,
-                    child: KeyedSubtree(key: ValueKey(_openings), child: widget.builder(context, user, _close)),
+                  child: _pulled(
+                    ColoredBox(
+                      key: ValueKey('friends-${widget.name}'),
+                      color: FriendsTheme.sheetFill,
+                      child: KeyedSubtree(key: ValueKey(_openings), child: widget.builder(context, user, _close)),
+                    ),
                   ),
                 ),
               ),
@@ -137,6 +149,17 @@ class _FriendsSheetLayerState extends State<FriendsSheetLayer> with SingleTicker
       ),
     );
   }
+
+  /// Keyed by the opening, so a sheet pulled away and opened again starts from its place.
+  Widget _pulled(Widget sheet) => widget.pullable
+      ? SheetPullDown(
+          key: ValueKey(_openings),
+          open: true,
+          onClose: _close,
+          physics: const BouncingScrollPhysics(),
+          child: sheet,
+        )
+      : sheet;
 }
 
 /// 已关注's sheet (166): 设置分组 and 取消关注, then 取消 in its own block.
@@ -174,7 +197,10 @@ class FollowedSheet extends StatelessWidget {
         ),
         onTap: onUnfollow,
       ),
-      SizedBox(height: FriendsTheme.actionGap, child: ColoredBox(color: FriendsTheme.actionGapFill)),
+      SizedBox(
+        height: FriendsTheme.actionGap,
+        child: ColoredBox(color: FriendsTheme.actionGapFill),
+      ),
       const _Rule(),
       PressHighlight(
         onTap: onCancel,
@@ -203,8 +229,10 @@ class _Rule extends StatelessWidget {
   const _Rule();
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: FriendsTheme.actionRule, child: ColoredBox(color: FriendsTheme.actionRuleInk));
+  Widget build(BuildContext context) => SizedBox(
+    height: FriendsTheme.actionRule,
+    child: ColoredBox(color: FriendsTheme.actionRuleInk),
+  );
 }
 
 class _ActionRow extends StatelessWidget {
@@ -407,14 +435,9 @@ class _GroupSheetState extends State<GroupSheet> {
     }
     return ListView(
       padding: EdgeInsets.zero,
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       children: [
         for (final group in groups)
-          _GroupRow(
-            group: group,
-            ticked: _model.chosen.contains(group.id),
-            onTap: () => _model.toggle(group.id),
-          ),
+          _GroupRow(group: group, ticked: _model.chosen.contains(group.id), onTap: () => _model.toggle(group.id)),
       ],
     );
   }
@@ -472,7 +495,8 @@ class _GroupRow extends StatelessWidget {
               Positioned(
                 left: FriendsTheme.fieldInset,
                 right: textRight,
-                top: (hasTip ? FriendsTheme.groupNameCentre : FriendsTheme.groupRow / 2) -
+                top:
+                    (hasTip ? FriendsTheme.groupNameCentre : FriendsTheme.groupRow / 2) -
                     FriendsTheme.groupNameLine / 2,
                 height: FriendsTheme.groupNameLine,
                 child: Align(alignment: Alignment.centerLeft, child: friendsLine(group.name, name)),

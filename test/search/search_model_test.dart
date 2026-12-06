@@ -589,26 +589,29 @@ void main() {
   });
 
   group('stalled', () {
-    test('40 pages the cut empties: the automatic check stops after one load, an explicit load asks one more', () async {
-      final api = FakeSearchApi(videos: [for (var i = 1; i <= 40; i++) video(i, duration: 60)], pageSize: 1);
-      final model = make(api)
-        ..setFilters(over120)
-        ..search('猫');
-      await pumpEventQueue();
-      // What the results view does by itself while the end is on screen.
-      for (var round = 0; round < 50 && model.videos.canLoadMore; round++) {
-        await model.loadMore();
-      }
-      expect(api.calls, hasLength(SearchModel.pagesPerLoad));
-      expect(model.videos.stalled, isTrue);
-      expect(model.videos.exhausted, isFalse);
+    test(
+      '40 pages the cut empties: the automatic check stops after one load, an explicit load asks one more',
+      () async {
+        final api = FakeSearchApi(videos: [for (var i = 1; i <= 40; i++) video(i, duration: 60)], pageSize: 1);
+        final model = make(api)
+          ..setFilters(over120)
+          ..search('猫');
+        await pumpEventQueue();
+        // What the results view does by itself while the end is on screen.
+        for (var round = 0; round < 50 && model.videos.canLoadMore; round++) {
+          await model.loadMore();
+        }
+        expect(api.calls, hasLength(SearchModel.pagesPerLoad));
+        expect(model.videos.stalled, isTrue);
+        expect(model.videos.exhausted, isFalse);
 
-      await model.loadMore();
-      expect(api.calls, hasLength(2 * SearchModel.pagesPerLoad));
-      expect(api.calls.last, 'videos 猫 6');
-      expect(model.videos.stalled, isTrue);
-      expect(model.videos.canLoadMore, isFalse);
-    });
+        await model.loadMore();
+        expect(api.calls, hasLength(2 * SearchModel.pagesPerLoad));
+        expect(api.calls.last, 'videos 猫 6');
+        expect(model.videos.stalled, isTrue);
+        expect(model.videos.canLoadMore, isFalse);
+      },
+    );
 
     test('a new search and a 筛选 change clear it, and a failure is not a stall', () async {
       final api = FakeSearchApi(videos: [for (var i = 1; i <= 40; i++) video(i, duration: 60)], pageSize: 1);

@@ -13,6 +13,7 @@ import '../shared/loading_tv.dart';
 import '../shared/release_refresh.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
+import '../video/queue/play_queue.dart';
 import '../video/video_route.dart';
 import 'watch_later_api.dart';
 import 'watch_later_glyphs.dart';
@@ -22,9 +23,9 @@ import 'watch_later_sheets.dart';
 import 'watch_later_text.dart';
 
 /// 稍后再看 (85, 86), from the shortcut on the avatar page (49) and 我的 (87): the bar with 管理, the chips with the
-/// sort and 播放全部, the list and its note, or the empty TV. 管理 opens 93's sheet, a row's ⋮ 94's; 批量管理 is the
-/// edit mode (95, 96) with its bar, whose 复制到 and 移动到 open the folders (97, 98). Sheets close first on back, then
-/// the edit mode.
+/// sort and 播放全部 (the first row, with the rows shown as the page's queue: 304), the list and its note, or the empty
+/// TV. 管理 opens 93's sheet, a row's ⋮ 94's; 批量管理 is the edit mode (95, 96) with its bar, whose 复制到 and 移动到
+/// open the folders (97, 98). Sheets close first on back, then the edit mode.
 class WatchLaterPage extends StatefulWidget {
   const WatchLaterPage({super.key, this.api, this.loginGate, this.open});
 
@@ -103,8 +104,8 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
     if (message != null && mounted) showToast(context, message);
   }
 
-  void _open(WatchLaterItem item) {
-    final route = WatchLaterModel.route(item);
+  void _open(WatchLaterItem item, {PlayQueue? queue}) {
+    final route = WatchLaterModel.route(item, queue: queue);
     final open = widget.open;
     if (open != null) {
       open(context, route);
@@ -116,7 +117,7 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
   void _playAll() {
     if (_m.editing) return;
     final first = _m.items.firstOrNull;
-    if (first != null) _open(first);
+    if (first != null) _open(first, queue: _m.queueFrom(first));
   }
 
   void _manage() {

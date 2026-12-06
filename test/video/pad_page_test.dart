@@ -173,7 +173,13 @@ void main() {
 
   /// A page with its video known, its detail and related videos in, playing.
   Future<void> opened(WidgetTester tester) async {
-    unawaited(nav.currentState!.push(SwipeBackPageRoute<void>(builder: (_) => page(const VideoRoute(bvid: bv, cid: p1, start: 0)))));
+    unawaited(
+      nav.currentState!.push(
+        SwipeBackPageRoute<void>(
+          builder: (_) => page(const VideoRoute(bvid: bv, cid: p1, start: 0)),
+        ),
+      ),
+    );
     await frames(tester, 20);
     sessions.single
       ..video = controller.video
@@ -203,12 +209,16 @@ void main() {
   }
 
   group('sideways (03, 05)', () {
-    testWidgets('two columns: the 16:9 player over 简介 and 热门评论 on the left, the related videos on the right',
-        (tester) async {
+    testWidgets('two columns: the 16:9 player over 简介 and 热门评论 on the left, the related videos on the right', (
+      tester,
+    ) async {
       await host(tester);
       await opened(tester);
       expect(area(tester), const Rect.fromLTWH(0, band, column, column / BiliMetrics.videoAspect));
-      expect(tester.getRect(find.byKey(const ValueKey('pad-related-column'))), const Rect.fromLTRB(column, band, 1194, 834));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('pad-related-column'))),
+        const Rect.fromLTRB(column, band, 1194, 834),
+      );
       expect(find.byType(PadRelatedColumn), findsOneWidget);
       expect(find.byType(PadIntroHead), findsOneWidget);
       expect(find.byType(PadCommentsHeader), findsOneWidget, reason: '热门评论 inline under 简介');
@@ -253,14 +263,21 @@ void main() {
       final scrolled = columnScroll(tester).pixels;
       final box = tester.getRect(find.byKey(const ValueKey('page-player')));
       expect(box.height, closeTo(band + full - scrolled, 0.01));
-      expect(area(tester).height, closeTo(full, 0.01), reason: 'the video keeps its size, its top going under the band');
+      expect(
+        area(tester).height,
+        closeTo(full, 0.01),
+        reason: 'the video keeps its size, its top going under the band',
+      );
       expect(area(tester).bottom, closeTo(box.bottom, 0.01));
       expect(find.text('立即播放'), findsOneWidget);
       await gesture.moveBy(const Offset(0, -500));
       await tester.pump();
       await gesture.up();
       await frames(tester);
-      expect(tester.getRect(find.byKey(const ValueKey('collapse-bar'))), const Rect.fromLTWH(0, band, column, PadPageTheme.barHeight));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('collapse-bar'))),
+        const Rect.fromLTWH(0, band, column, PadPageTheme.barHeight),
+      );
       expect(find.byKey(const ValueKey('pad-pinned-strip')), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const ValueKey('pad-pinned-strip'))),
@@ -322,13 +339,17 @@ void main() {
   });
 
   group('upright (06, 07)', () {
-    testWidgets('one column: the player the screen\'s width, 简介 / 评论 (N) with 点我发弹幕, 简介 then the related videos',
-        (tester) async {
+    testWidgets('one column: the player the screen\'s width, 简介 / 评论 (N) with 点我发弹幕, 简介 then the related videos', (
+      tester,
+    ) async {
       await host(tester, landscape: false);
       await opened(tester);
       const full = 834 / BiliMetrics.videoAspect;
       expect(area(tester), const Rect.fromLTWH(0, band, 834, full));
-      expect(tester.getRect(find.byType(PadPageTabRow)), const Rect.fromLTWH(0, band + full, 834, PadPageTheme.tabRowHeight));
+      expect(
+        tester.getRect(find.byType(PadPageTabRow)),
+        const Rect.fromLTWH(0, band + full, 834, PadPageTheme.tabRowHeight),
+      );
       expect(find.byType(PageTabRow), findsNothing);
       expect(find.byType(IntroTab), findsOneWidget);
       expect(find.byType(PadIntroHead), findsOneWidget);
@@ -352,7 +373,10 @@ void main() {
       await frames(tester, 2);
       await tester.timedDragFrom(const Offset(400, 1000), const Offset(0, -700), const Duration(milliseconds: 300));
       await frames(tester);
-      expect(tester.getRect(find.byKey(const ValueKey('collapse-bar'))), const Rect.fromLTWH(0, band, 834, PadPageTheme.barHeight));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('collapse-bar'))),
+        const Rect.fromLTWH(0, band, 834, PadPageTheme.barHeight),
+      );
       expect(tester.getRect(find.byType(PadPageTabRow)).top, band + PadPageTheme.barHeight);
       expect(find.text('立即播放'), findsOneWidget);
       await back(tester);
@@ -360,8 +384,9 @@ void main() {
   });
 
   group('turning the iPad (23)', () {
-    testWidgets('reflows between one column and two, keeping the session, the player and the native view',
-        (tester) async {
+    testWidgets('reflows between one column and two, keeping the session, the player and the native view', (
+      tester,
+    ) async {
       await host(tester, landscape: false);
       await opened(tester);
       final video = tester.element(find.byKey(const ValueKey('fake-video')));
@@ -492,7 +517,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the sideways column keeps its place through a turn upright and back, upright 简介 its own', (tester) async {
+    testWidgets('the sideways column keeps its place through a turn upright and back, upright 简介 its own', (
+      tester,
+    ) async {
       await host(tester);
       await opened(tester);
       columnScroll(tester).jumpTo(300);
@@ -518,8 +545,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('paused sideways as the bar with the strip, two turns keep the bar, the strip and the scroll',
-        (tester) async {
+    testWidgets('paused sideways as the bar with the strip, two turns keep the bar, the strip and the scroll', (
+      tester,
+    ) async {
       await host(tester);
       await opened(tester);
       player.emit(const StatusChanged(PlayerStatus.paused));
@@ -544,8 +572,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('paused upright on 简介 as the bar, sideways shows the bar over a column scrolled to match',
-        (tester) async {
+    testWidgets('paused upright on 简介 as the bar, sideways shows the bar over a column scrolled to match', (
+      tester,
+    ) async {
       await host(tester, landscape: false);
       await opened(tester);
       player.emit(const StatusChanged(PlayerStatus.paused));
@@ -661,11 +690,12 @@ void main() {
 
   group('the page\'s sheets and the send bar (a guess: no iPad screenshot has one open)', () {
     Finder dimIn(Type layer) => find.descendant(of: find.byType(layer), matching: find.byType(PadSheetDim));
-    Finder relatedCard(String bvid) =>
-        find.byWidgetPredicate((widget) => switch (widget.key) {
-          ValueKey<(int, String)>(value: (_, final b)) => b == bvid,
-          _ => false,
-        });
+    Finder relatedCard(String bvid) => find.byWidgetPredicate(
+      (widget) => switch (widget.key) {
+        ValueKey<(int, String)>(value: (_, final b)) => b == bvid,
+        _ => false,
+      },
+    );
     final otherPage = find.byWidgetPredicate((widget) => widget is VideoPage && widget.route.bvid != bv);
     ActionOverlayController actionOverlays(WidgetTester tester) =>
         tester.widget<ActionOverlays>(find.byType(ActionOverlays)).controller;
@@ -694,8 +724,9 @@ void main() {
         return Offset(card.center.dx, (card.top + math.min(card.bottom, area(tester).bottom)) / 2);
       }
 
-      testWidgets('$name: the send bar is the column\'s width, all but the player dims, and a tap there closes it',
-          (tester) async {
+      testWidgets('$name: the send bar is the column\'s width, all but the player dims, and a tap there closes it', (
+        tester,
+      ) async {
         await openWithActions(tester, size);
         if (size == wide) {
           expect(tester.getRect(relatedCard('BV1r0')).top, lessThan(area(tester).bottom), reason: 'beside the player');
@@ -751,7 +782,9 @@ void main() {
       expect(otherPage, findsOneWidget, reason: 'so the taps above reached the dim, not the card');
     });
 
-    testWidgets('the iPhone\'s sheets and send bar keep the full width and dim nothing above the player', (tester) async {
+    testWidgets('the iPhone\'s sheets and send bar keep the full width and dim nothing above the player', (
+      tester,
+    ) async {
       withActions = true;
       addTearDown(() => withActions = false);
       await host(tester, phone: true);
@@ -802,7 +835,9 @@ void main() {
       await back(tester);
     });
 
-    testWidgets('the bar: the rule at 788.5, the 32 pt field, the face inside it and ↑ back to the top', (tester) async {
+    testWidgets('the bar: the rule at 788.5, the 32 pt field, the face inside it and ↑ back to the top', (
+      tester,
+    ) async {
       await collapsed(tester);
       final bar = find.byKey(const ValueKey('pad-comment-bar'));
       expect(tester.getRect(bar), const Rect.fromLTWH(0, 788.5, column, 45.5));
@@ -823,65 +858,77 @@ void main() {
     });
   });
 
-  group('look-alike (03, 05, 06): with BILIFAST_SHOTS naming a folder outside the repo, the 2× shots are saved there',
-      () {
-    Future<void> shot(WidgetTester tester, String name) async {
-      final shots = Platform.environment['BILIFAST_SHOTS'];
-      if (shots != null) await saveShot(tester, find.byKey(const ValueKey('screen')), '$shots/$name.png', pixelRatio: 2);
-    }
+  group(
+    'look-alike (03, 05, 06): with BILIFAST_SHOTS naming a folder outside the repo, the 2× shots are saved there',
+    () {
+      Future<void> shot(WidgetTester tester, String name) async {
+        final shots = Platform.environment['BILIFAST_SHOTS'];
+        if (shots != null) {
+          await saveShot(tester, find.byKey(const ValueKey('screen')), '$shots/$name.png', pixelRatio: 2);
+        }
+      }
 
-    testWidgets('03: the columns, the player box and the 热门评论 header', (tester) async {
-      await host(tester, systemFont: true);
-      await opened(tester);
-      player.emit(const StatusChanged(PlayerStatus.paused));
-      await frames(tester, 4);
-      ui(tester).chrome.hide();
-      await frames(tester, 4);
-      final header = tester.getRect(find.byType(PadCommentsHeader));
-      expect(tester.getCenter(find.text('热门评论')).dy - header.top, closeTo(PadPageTheme.headerCentre, 0.5));
-      expect(tester.getTopLeft(find.text('热门评论')).dx, 20);
-      expect(tester.getRect(find.byKey(const ValueKey('comments-see-all'))).right, closeTo(column - PadPageTheme.headerRight, 0.01));
-      await shot(tester, 'pad-03');
-    });
+      testWidgets('03: the columns, the player box and the 热门评论 header', (tester) async {
+        await host(tester, systemFont: true);
+        await opened(tester);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        await frames(tester, 4);
+        ui(tester).chrome.hide();
+        await frames(tester, 4);
+        final header = tester.getRect(find.byType(PadCommentsHeader));
+        expect(tester.getCenter(find.text('热门评论')).dy - header.top, closeTo(PadPageTheme.headerCentre, 0.5));
+        expect(tester.getTopLeft(find.text('热门评论')).dx, 20);
+        expect(
+          tester.getRect(find.byKey(const ValueKey('comments-see-all'))).right,
+          closeTo(column - PadPageTheme.headerRight, 0.01),
+        );
+        await shot(tester, 'pad-03');
+      });
 
-    testWidgets('05: the bar and the pinned strip', (tester) async {
-      await host(tester, systemFont: true);
-      await opened(tester);
-      player.emit(const StatusChanged(PlayerStatus.paused));
-      await frames(tester, 2);
-      await tester.timedDragFrom(const Offset(300, 700), const Offset(0, -560), const Duration(milliseconds: 400));
-      await frames(tester, 10);
-      final label = tester.getRect(find.text('立即播放'));
-      expect(label.center.dy, closeTo(band + PadPageTheme.barRowCentre, 0.5));
-      await shot(tester, 'pad-05');
-    });
+      testWidgets('05: the bar and the pinned strip', (tester) async {
+        await host(tester, systemFont: true);
+        await opened(tester);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        await frames(tester, 2);
+        await tester.timedDragFrom(const Offset(300, 700), const Offset(0, -560), const Duration(milliseconds: 400));
+        await frames(tester, 10);
+        final label = tester.getRect(find.text('立即播放'));
+        expect(label.center.dy, closeTo(band + PadPageTheme.barRowCentre, 0.5));
+        await shot(tester, 'pad-05');
+      });
 
-    testWidgets('06: one column, the tab row', (tester) async {
-      await host(tester, landscape: false, systemFont: true);
-      await opened(tester);
-      player.emit(const StatusChanged(PlayerStatus.paused));
-      await frames(tester, 4);
-      ui(tester).chrome.hide();
-      await frames(tester, 4);
-      expect(tester.getCenter(find.text('简介')).dy, closeTo(band + 834 / BiliMetrics.videoAspect + 30, 0.5));
-      await shot(tester, 'pad-06');
-    });
-  });
+      testWidgets('06: one column, the tab row', (tester) async {
+        await host(tester, landscape: false, systemFont: true);
+        await opened(tester);
+        player.emit(const StatusChanged(PlayerStatus.paused));
+        await frames(tester, 4);
+        ui(tester).chrome.hide();
+        await frames(tester, 4);
+        expect(tester.getCenter(find.text('简介')).dy, closeTo(band + 834 / BiliMetrics.videoAspect + 30, 0.5));
+        await shot(tester, 'pad-06');
+      });
+    },
+  );
 
   group('opening (21)', () {
     for (final phone in [false, true]) {
-      testWidgets(phone ? 'a 推荐 card on the iPhone still zooms back into its card' : 'a 推荐 card on the iPad opens '
-          'and swipes back with the plain slide', (tester) async {
-        await host(tester, phone: phone);
-        unawaited(openVideoPage(nav.currentContext!, VideoRoute(bvid: bv, zoomSource: () => null)));
-        await tester.pump();
-        await tester.pump();
-        final route = ModalRoute.of(tester.element(find.byType(VideoPage)));
-        expect(route, isA<SwipeBackPageRoute<void>>());
-        expect(route is ZoomBackPageRoute<void>, phone);
-        await frames(tester, 20);
-        await back(tester);
-      });
+      testWidgets(
+        phone
+            ? 'a 推荐 card on the iPhone still zooms back into its card'
+            : 'a 推荐 card on the iPad opens '
+                  'and swipes back with the plain slide',
+        (tester) async {
+          await host(tester, phone: phone);
+          unawaited(openVideoPage(nav.currentContext!, VideoRoute(bvid: bv, zoomSource: () => null)));
+          await tester.pump();
+          await tester.pump();
+          final route = ModalRoute.of(tester.element(find.byType(VideoPage)));
+          expect(route, isA<SwipeBackPageRoute<void>>());
+          expect(route is ZoomBackPageRoute<void>, phone);
+          await frames(tester, 20);
+          await back(tester);
+        },
+      );
     }
 
     testWidgets('the iPhone keeps its own page: no iPad piece at 440 × 956', (tester) async {

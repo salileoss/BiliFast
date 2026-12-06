@@ -115,10 +115,8 @@ class ClientPageApi implements PageApi {
       _client.onlineCount(aid: aid, bvid: bvid, cid: cid);
 
   @override
-  Future<void> like({required int aid, required String bvid, required bool on}) => _officialFirst(
-    () => _client.officialLike(aid: aid, on: on),
-    () => _client.like(aid: aid, bvid: bvid, on: on),
-  );
+  Future<void> like({required int aid, required String bvid, required bool on}) =>
+      _officialFirst(() => _client.officialLike(aid: aid, on: on), () => _client.like(aid: aid, bvid: bvid, on: on));
 
   @override
   Future<TripleResult> triple({required int aid, required String bvid}) => _client.triple(aid: aid, bvid: bvid);

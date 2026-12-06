@@ -64,13 +64,11 @@ class SearchFilters {
   final FilterLength length;
 
   /// 综合 without 筛选 asks the mixed search; any filter asks the video search.
-  bool get isDefault => order == FilterOrder.relevance && published == FilterPublished.any && length == FilterLength.any;
+  bool get isDefault =>
+      order == FilterOrder.relevance && published == FilterPublished.any && length == FilterLength.any;
 
-  SearchFilters copyWith({FilterOrder? order, FilterPublished? published, FilterLength? length}) => SearchFilters(
-    order: order ?? this.order,
-    published: published ?? this.published,
-    length: length ?? this.length,
-  );
+  SearchFilters copyWith({FilterOrder? order, FilterPublished? published, FilterLength? length}) =>
+      SearchFilters(order: order ?? this.order, published: published ?? this.published, length: length ?? this.length);
 
   @override
   bool operator ==(Object other) =>

@@ -64,7 +64,7 @@ class _RoomChatListState extends State<RoomChatList> {
       shaderCallback: (bounds) => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: const [Color(0x00000000), Color(0xFF000000)],
+        colors: const [BiliColors.clear, BiliColors.maskKeep],
         stops: [0, (LiveRoomTheme.chatFade / bounds.height).clamp(0, 1)],
       ).createShader(bounds),
       child: ListView.builder(

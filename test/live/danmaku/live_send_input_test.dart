@@ -49,12 +49,7 @@ void main() {
       ValueListenableBuilder<LiveOverlay>(
         valueListenable: overlays,
         builder: (context, overlay, _) => overlay == LiveOverlay.send
-            ? LiveSendInput(
-                room: room,
-                overlays: overlays,
-                landscape: landscape,
-                startOnEmotes: overlays.sendOnEmotes,
-              )
+            ? LiveSendInput(room: room, overlays: overlays, landscape: landscape, startOnEmotes: overlays.sendOnEmotes)
             : const SizedBox.expand(key: ValueKey('room')),
       ),
       size: size,
@@ -445,7 +440,10 @@ void main() {
       await open(tester, size: _landscape, keyboard: false);
       expect(tester.testTextInput.isVisible, isFalse, reason: 'the panel, not the keyboard');
       expect(tester.getRect(byKey('live-emote-panel')), const Rect.fromLTRB(0, 208, 956, 440));
-      expect(tester.getRect(find.ancestor(of: byKey('live-send-field'), matching: find.byType(Container)).first).top, 140);
+      expect(
+        tester.getRect(find.ancestor(of: byKey('live-send-field'), matching: find.byType(Container)).first).top,
+        140,
+      );
       expect(tester.getTopLeft(byKey('live-emote-title')).dx, 78);
       // Cells (832 - 24) / 16 = 50.5 wide from 74, rows 50 tall under the 25 pt title.
       expect(tester.getCenter(byKey('live-emote-emoji_0')), const Offset(99.25, 258));

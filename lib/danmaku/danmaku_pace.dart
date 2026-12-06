@@ -21,19 +21,11 @@ final class DanmakuPace {
   double? _lastFrame;
 
   /// The time to draw at for a frame [frameSeconds] into the ticker's run, the playhead at [target] moving at [rate].
-  double follow(
-    double target, {
-    required double rate,
-    required bool running,
-    required double frameSeconds,
-  }) {
+  double follow(double target, {required double rate, required bool running, required double frameSeconds}) {
     final shown = _shown;
     final last = _lastFrame;
     _lastFrame = frameSeconds;
-    if (shown == null ||
-        last == null ||
-        !running ||
-        (target - shown).abs() > snapSeconds) {
+    if (shown == null || last == null || !running || (target - shown).abs() > snapSeconds) {
       _rate = rate;
       return _shown = target;
     }

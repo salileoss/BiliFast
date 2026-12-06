@@ -12,8 +12,10 @@ void main() {
   });
 
   test('prefers requested codec at requested quality', () {
-    expect(TrackSelector.choose(dash, quality: 120, codecOrder: [VideoCodec.hevc, VideoCodec.avc])?.video.codecs,
-        'hev1.1.6.L153.90');
+    expect(
+      TrackSelector.choose(dash, quality: 120, codecOrder: [VideoCodec.hevc, VideoCodec.avc])?.video.codecs,
+      'hev1.1.6.L153.90',
+    );
     expect(TrackSelector.choose(dash, quality: 120, codecOrder: [VideoCodec.avc])?.video.codecs, 'avc1.640034');
   });
 
@@ -48,19 +50,19 @@ void main() {
   test('best audio ignores order and non-AAC', () {
     final template = dash.audio.first;
     DashStream audio(int id, {required int bandwidth, String codecs = 'mp4a.40.2'}) => DashStream(
-          id: id,
-          baseURL: template.baseURL,
-          backupURLs: const [],
-          bandwidth: bandwidth,
-          mimeType: 'audio/mp4',
-          codecs: codecs,
-          codecid: 0,
-          width: 0,
-          height: 0,
-          frameRate: null,
-          initialization: template.initialization,
-          indexRange: template.indexRange,
-        );
+      id: id,
+      baseURL: template.baseURL,
+      backupURLs: const [],
+      bandwidth: bandwidth,
+      mimeType: 'audio/mp4',
+      codecs: codecs,
+      codecid: 0,
+      width: 0,
+      height: 0,
+      frameRate: null,
+      initialization: template.initialization,
+      indexRange: template.indexRange,
+    );
     final flac = audio(30251, bandwidth: 999999, codecs: 'fLaC');
     final streams = [
       audio(30232, bandwidth: 132000),
@@ -109,7 +111,12 @@ void main() {
     setUp(() => hdr = offering([126, 125, 120, 80]));
 
     test('only 真彩 HDR and 杜比视界 count as HDR', () {
-      expect([for (final qn in [127, 126, 125, 120, 116]) TrackSelector.isHdr(qn)], [false, true, true, false, false]);
+      expect(
+        [
+          for (final qn in [127, 126, 125, 120, 116]) TrackSelector.isHdr(qn),
+        ],
+        [false, true, true, false, false],
+      );
     });
 
     test('off, the best below HDR plays', () {
@@ -121,8 +128,11 @@ void main() {
     test('on, as before: HDR when the ceiling reaches it', () {
       expect(picked(hdr, 127, preferHdr: true), 126);
       expect(picked(dash, 127, preferHdr: true), 126);
-      expect(TrackSelector.choose(hdr, quality: 127, codecOrder: [VideoCodec.hevc])?.video.id, 126,
-          reason: 'on unless asked');
+      expect(
+        TrackSelector.choose(hdr, quality: 127, codecOrder: [VideoCodec.hevc])?.video.id,
+        126,
+        reason: 'on unless asked',
+      );
     });
 
     test('a hand pick of 125 or 126 still wins with it off', () {

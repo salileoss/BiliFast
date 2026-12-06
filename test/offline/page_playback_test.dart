@@ -329,14 +329,16 @@ void main() {
       await settle();
     }
 
-    test('in the background the last cached part ends: the end screen, nothing opens, no ⏭ on the lock screen',
-        () async {
-      final session = offlineSession();
-      await endInBackground(session, 7001);
-      expect(opened, isEmpty);
-      expect(session.ended, isTrue);
-      expect(player.nowPlaying?.hasNext, isFalse);
-    });
+    test(
+      'in the background the last cached part ends: the end screen, nothing opens, no ⏭ on the lock screen',
+      () async {
+        final session = offlineSession();
+        await endInBackground(session, 7001);
+        expect(opened, isEmpty);
+        expect(session.ended, isTrue);
+        expect(player.nowPlaying?.hasNext, isFalse);
+      },
+    );
 
     test('后台连播 goes to the next cached part with 自动连播 off, and 列表循环 wraps to the first', () async {
       final session = offlineSession(prefs: PlayerPrefs.memory()..autoplay = false);
@@ -472,29 +474,27 @@ void main() {
       expect(opened, ['BV1multi 11']);
     });
 
-    test("with a 合集's last episode playing, the lock screen's ▶▶ comes once a later episode finishes downloading",
-        () async {
-      library = FakeOfflineLibrary(
-        items: [
-          _part(1, episode: 0, minute: 0),
-          _part(2, episode: 1, minute: 1),
-          _part(3, episode: 2, minute: 2),
-        ],
-      );
-      library.put(library.item(3)!.copyWith(state: OfflineState.downloading));
-      offlineSession(cid: 2);
-      await controller.openLocal(() => part(2));
-      await settle();
-      player
-        ..emit(const DurationChanged(100))
-        ..emit(const StatusChanged(PlayerStatus.playing));
-      await settle();
-      expect(player.nowPlaying?.hasNext, isFalse);
+    test(
+      "with a 合集's last episode playing, the lock screen's ▶▶ comes once a later episode finishes downloading",
+      () async {
+        library = FakeOfflineLibrary(
+          items: [_part(1, episode: 0, minute: 0), _part(2, episode: 1, minute: 1), _part(3, episode: 2, minute: 2)],
+        );
+        library.put(library.item(3)!.copyWith(state: OfflineState.downloading));
+        offlineSession(cid: 2);
+        await controller.openLocal(() => part(2));
+        await settle();
+        player
+          ..emit(const DurationChanged(100))
+          ..emit(const StatusChanged(PlayerStatus.playing));
+        await settle();
+        expect(player.nowPlaying?.hasNext, isFalse);
 
-      library.put(library.item(3)!.copyWith(state: OfflineState.done));
-      await settle();
-      expect(player.nowPlaying?.hasNext, isTrue);
-    });
+        library.put(library.item(3)!.copyWith(state: OfflineState.done));
+        await settle();
+        expect(player.nowPlaying?.hasNext, isTrue);
+      },
+    );
   });
 
   test('DanmakuFeed.loadLocal with no folder asks nothing even when told it has segments', () async {

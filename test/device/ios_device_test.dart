@@ -195,8 +195,11 @@ void main() {
 
     test("the iPad's refusal reverts a move the phone's rules made", () async {
       final logs = MemorySink();
-      final orientation =
-          OrientationController(controls: RecordingDeviceControls(), host: host, logger: Logger(session: 'test')..add(logs));
+      final orientation = OrientationController(
+        controls: RecordingDeviceControls(),
+        host: host,
+        logger: Logger(session: 'test')..add(logs),
+      );
       addTearDown(orientation.dispose);
       orientation.begin(Object(), videoIsVertical: false);
       orientation.enterLandscape();
@@ -207,7 +210,10 @@ void main() {
       await native.send('onOrientationRefused', [request, 'pad']);
       await settle();
       expect(orientation.presentation, Presentation.inline);
-      expect(logs.events.singleWhere((event) => event.msg == 'orientation request refused').f['error']?.toJson(), 'pad');
+      expect(
+        logs.events.singleWhere((event) => event.msg == 'orientation request refused').f['error']?.toJson(),
+        'pad',
+      );
     });
   });
 

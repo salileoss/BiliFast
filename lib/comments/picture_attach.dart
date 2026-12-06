@@ -317,11 +317,7 @@ class _Thumbnail extends StatelessWidget {
                     width: MentionTheme.removeSize,
                     height: MentionTheme.removeSize,
                     decoration: const BoxDecoration(color: MentionTheme.removeFill, shape: BoxShape.circle),
-                    child: Icon(
-                      Icons.close,
-                      size: MentionTheme.removeGlyph,
-                      color: MentionTheme.removeGlyphColor,
-                    ),
+                    child: Icon(Icons.close, size: MentionTheme.removeGlyph, color: MentionTheme.removeGlyphColor),
                   ),
                 ),
               ),

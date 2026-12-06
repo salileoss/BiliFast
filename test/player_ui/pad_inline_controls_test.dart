@@ -62,7 +62,10 @@ final class PadRig {
               OverlayEntry(
                 builder: (_) => Align(
                   alignment: Alignment.topLeft,
-                  child: SizedBox.fromSize(size: box, child: PadInlineControls(ui: ui)),
+                  child: SizedBox.fromSize(
+                    size: box,
+                    child: PadInlineControls(ui: ui),
+                  ),
                 ),
               ),
             ],
@@ -138,7 +141,11 @@ void main() {
     expect(off.session.calls, isEmpty);
     expect(off.chrome.visible, isTrue, reason: 'the tap started the hide timer again');
     expect(
-      tester.widget<Opacity>(find.descendant(of: find.byKey(const ValueKey('pad-inline-float')), matching: find.byType(Opacity))).opacity,
+      tester
+          .widget<Opacity>(
+            find.descendant(of: find.byKey(const ValueKey('pad-inline-float')), matching: find.byType(Opacity)),
+          )
+          .opacity,
       PadInlineControlsTheme.previousOffOpacity,
     );
     await tester.pump(const Duration(seconds: 2));
@@ -158,7 +165,8 @@ void main() {
   testWidgets('⏮ plays the part before; with none before it is half white and plays nothing', (tester) async {
     final rig = PadRig();
     await rig.mount(tester);
-    Finder dimmed() => find.descendant(of: find.byKey(const ValueKey('pad-inline-previous')), matching: find.byType(Opacity));
+    Finder dimmed() =>
+        find.descendant(of: find.byKey(const ValueKey('pad-inline-previous')), matching: find.byType(Opacity));
     expect(dimmed(), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pad-inline-previous')));
     expect(rig.session.calls, isEmpty);

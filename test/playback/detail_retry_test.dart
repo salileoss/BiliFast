@@ -12,11 +12,16 @@ import 'fakes.dart';
 const bv = 'BV1GJ411x7h7';
 const other = 'BV1AA411a1aa';
 
-const onePartView = '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
+const onePartView =
+    '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
     '"pages":[{"cid":137649199,"page":1,"part":"","duration":712}]}}';
 
-const view =
-    VideoView(bvid: bv, aid: 1, title: '单P', pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)]);
+const view = VideoView(
+  bvid: bv,
+  aid: 1,
+  title: '单P',
+  pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)],
+);
 
 void main() {
   late CannedHttp http;
@@ -222,8 +227,10 @@ void main() {
     expect(dropped.single.level, LogLevel.info);
     expect(dropped.single.f['answered'], isA<LogString>().having((value) => value.value, 'value', other));
 
-    http.routes[Canned.signedViewPath] =
-        (200, onePartView.replaceFirst('"pages"', '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages"'));
+    http.routes[Canned.signedViewPath] = (
+      200,
+      onePartView.replaceFirst('"pages"', '"redirect_url":"https://www.bilibili.com/bangumi/play/ep1","pages"'),
+    );
     await controller.openVideo(bv, cid: 137649199, view: view);
     await settle();
     expect(controller.detail, isNull);

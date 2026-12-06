@@ -7,12 +7,12 @@ import '../support/stand_in_fonts.dart';
 const _fallback = ['PingFang SC'];
 
 TextPainter _laid(String text, {double size = 20, String family = BiliFonts.system}) => TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(fontFamily: family, fontFamilyFallback: _fallback, fontSize: size),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+  text: TextSpan(
+    text: text,
+    style: TextStyle(fontFamily: family, fontFamilyFallback: _fallback, fontSize: size),
+  ),
+  textDirection: TextDirection.ltr,
+)..layout();
 
 void main() {
   setUpAll(loadSystemFontStandIns);
@@ -27,7 +27,8 @@ void main() {
   // Lines are whole points, as on the phone.
   test('Chinese is one em a glyph and sits on PingFang\'s 1.4 em line', () {
     final line = _laid('设置版本', size: 16);
-    expect(line.width, 64);
+    // Not exactly 64 everywhere: Linux lays the same glyphs out a ten-thousandth of a point wider.
+    expect(line.width, closeTo(64, 0.01));
     expect(line.height, (16 * 1.4).roundToDouble());
   });
 
@@ -80,13 +81,17 @@ void main() {
       addTearDown(() => BiliFonts.family = saved);
       BiliFonts.family = BiliFonts.system;
       StrutStyle? found;
-      await tester.pumpWidget(DefaultTextStyle(
-        style: const TextStyle(fontSize: 14, height: 1.43),
-        child: Builder(builder: (context) {
-          found = BiliFonts.strutOf(context, const TextStyle(fontSize: 16));
-          return const SizedBox.shrink();
-        }),
-      ));
+      await tester.pumpWidget(
+        DefaultTextStyle(
+          style: const TextStyle(fontSize: 14, height: 1.43),
+          child: Builder(
+            builder: (context) {
+              found = BiliFonts.strutOf(context, const TextStyle(fontSize: 16));
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
       expect(found?.fontSize, 16);
       expect(found?.height, 1.43);
       expect(found?.fontFamily, 'PingFang SC');

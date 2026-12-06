@@ -112,7 +112,8 @@ void main() {
       "official grey with its 小电视, as 01's and 14's", (tester) async {
     await _showHome(tester, _feed());
     await tester.runAsync(
-      () => precacheImage(const AssetImage(CoverPlaceholder.asset), tester.element(find.byType(CoverPlaceholder).first)),
+      () =>
+          precacheImage(const AssetImage(CoverPlaceholder.asset), tester.element(find.byType(CoverPlaceholder).first)),
     );
     await tester.pump();
 

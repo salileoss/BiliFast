@@ -34,7 +34,10 @@ void main() {
         children: [
           ColoredBox(color: Colors.black),
           Center(
-            child: AspectRatio(aspectRatio: 16 / 9, child: ColoredBox(color: Color(0xFF8A7563))),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ColoredBox(color: Color(0xFF8A7563)),
+            ),
           ),
         ],
       );

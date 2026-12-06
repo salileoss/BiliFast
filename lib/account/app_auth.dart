@@ -170,9 +170,7 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
 
   static String _randomHex(Random? random) {
     final source = random ?? Random.secure();
-    return [
-      for (var i = 0; i < 16; i++) source.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join().toUpperCase();
+    return [for (var i = 0; i < 16; i++) source.nextInt(256).toRadixString(16).padLeft(2, '0')].join().toUpperCase();
   }
 
   bool _started = false;

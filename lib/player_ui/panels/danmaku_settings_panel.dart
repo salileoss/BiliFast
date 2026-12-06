@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../danmaku/danmaku_settings.dart';
 import '../../danmaku/danmaku_settings_store.dart';
+import '../../device/orientation.dart';
 import '../../shared/theme.dart';
 import '../player_ui.dart';
 import 'danmaku_panel_glyphs.dart';
@@ -22,8 +23,9 @@ final class PanelConfirm {
   final VoidCallback onConfirm;
 }
 
-/// 弹幕设置 (port of BiliNative `DanmakuSettingsPanel.swift`): a right-side strip in landscape (07, 08, 24, 29), the
-/// light sheet in portrait (40, 41), each change showing at once through `ui.danmaku.settings` (字体大小 once it holds).
+/// 弹幕设置 (port of BiliNative `DanmakuSettingsPanel.swift`): a right-side strip in landscape (07, 08, 24, 29, 292,
+/// 294), the light sheet under the small player (293, 295) and in 竖屏 (40, 41), each change showing at once through
+/// `ui.danmaku.settings` (字体大小 once it holds, and only for the presentation it is open in).
 class DanmakuSettingsPanel extends StatefulWidget {
   const DanmakuSettingsPanel({
     super.key,
@@ -61,6 +63,7 @@ final class _Look {
       text = DanmakuPanelTheme.text,
       value = DanmakuPanelTheme.value,
       secondary = DanmakuPanelTheme.secondary,
+      more = DanmakuPanelTheme.secondary,
       reset = DanmakuPanelTheme.reset,
       switchOff = BiliColors.panelTrackOff,
       knobShadow = null;
@@ -77,6 +80,7 @@ final class _Look {
       text = DanmakuPanelTheme.lightText,
       value = DanmakuPanelTheme.lightText,
       secondary = DanmakuPanelTheme.lightSecondary,
+      more = DanmakuPanelTheme.lightMore,
       reset = DanmakuPanelTheme.lightReset,
       switchOff = DanmakuPanelTheme.lightSwitchOff,
       knobShadow = DanmakuPanelTheme.lightKnobShadow;
@@ -92,6 +96,9 @@ final class _Look {
   final Color text;
   final Color value;
   final Color secondary;
+
+  /// 查看更多 and its ⌄.
+  final Color more;
   final Color reset;
   final Color switchOff;
   final Color? knobShadow;
@@ -130,23 +137,55 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
   /// How long 字体大小 must hold under the finger before the danmaku take it.
   static const scaleHold = Duration(milliseconds: 100);
 
-  /// 查看更多 adds 字体大小 and 弹幕速度 to the landscape card until the panel closes.
-  bool _expanded = false;
+  /// 查看更多 adds 字体大小 and 弹幕速度 to the first card until the panel closes. Kept by the page's panels rather
+  /// than here, as a turn of the phone builds the panel afresh.
+  static final _unfolded = Expando<bool>();
+
+  late final PanelController _panels = widget.ui.panels;
+
+  bool get _expanded => _unfolded[_panels] ?? false;
 
   /// 字体大小 under the finger, not stored yet: each stored step re-lays every danmaku on screen, which empties it for
   /// as long as the drag goes on, so the store hears only once the value holds [scaleHold] or the finger lifts.
   double? _scaleDraft;
+
+  /// The presentation [_scaleDraft] was dragged in, which a turn mid-drag must not move it to.
+  Presentation _draftIn = Presentation.inline;
   Timer? _scaleTimer;
 
   @override
+  void initState() {
+    super.initState();
+    _panels.addListener(_panelChanged);
+  }
+
+  @override
   void dispose() {
+    _panels.removeListener(_panelChanged);
     _commitScale();
     super.dispose();
   }
 
+  void _panelChanged() {
+    if (_panels.value != PlayerPanel.danmakuSettings) _unfolded[_panels] = null;
+  }
+
+  Presentation get _presentation => widget.ui.presentation;
+
+  /// 292-295: 显示区域, 底部字幕区域防挡 and the 查看更多 fold. 竖屏's only screenshots (40, 41) are older and show
+  /// none of them, so it keeps that sheet until a newer one says otherwise.
+  bool get _current => _presentation != Presentation.vertical;
+
+  double? get _shownDraft => _draftIn == _presentation ? _scaleDraft : null;
+
   void _dragScale(double scale) {
-    if (scale == (_scaleDraft ?? widget.ui.danmaku?.settings.value.scale)) return;
-    setState(() => _scaleDraft = scale);
+    final presentation = _presentation;
+    if (_scaleDraft != null && _draftIn != presentation) _commitScale();
+    if (scale == (_scaleDraft ?? widget.ui.danmaku?.settings.value.scaleIn(presentation))) return;
+    setState(() {
+      _scaleDraft = scale;
+      _draftIn = presentation;
+    });
     _scaleTimer?.cancel();
     _scaleTimer = Timer(scaleHold, _commitScale);
   }
@@ -158,7 +197,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
     final store = widget.ui.danmaku?.settings;
     _scaleDraft = null;
     if (scale == null || store == null) return;
-    store.update(store.value.copyWith(scale: scale));
+    store.update(store.value.withScaleIn(_draftIn, scale));
   }
 
   bool get _light => widget.light;
@@ -180,14 +219,15 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
       );
     }
     final insets = MediaQuery.paddingOf(context);
+    // 293, 295: the cards are cut flat above the home indicator, the sheet's plain fill below, so the scroll view
+    // ends there rather than scrolling them into the band.
     return Padding(
-      padding: const EdgeInsets.only(top: DanmakuPanelTheme.sheetTop),
+      padding: EdgeInsets.only(top: DanmakuPanelTheme.sheetTop, bottom: insets.bottom),
       child: SingleChildScrollView(
         key: const ValueKey('danmaku-settings-scroll'),
         padding: EdgeInsets.only(
           left: insets.left + DanmakuPanelTheme.inset,
           right: insets.right + DanmakuPanelTheme.inset,
-          bottom: insets.bottom,
         ),
         child: body,
       ),
@@ -199,6 +239,8 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
     void filter(DanmakuFilterOptions next) => store.update(settings.copyWith(filter: next));
     final options = settings.filter;
     final full = !_light;
+    final current = _current;
+    final unfolded = !current || _expanded;
     const areas = DanmakuSettings.areas;
     const speeds = DanmakuSettings.speedNames;
     double area(double position) => areas[(position * (areas.length - 1)).round()];
@@ -206,7 +248,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
     double scale(double position) => _hundredths(DanmakuSettings.minScale, DanmakuSettings.maxScale, position);
     int speed(double position) => (position * (speeds.length - 1)).round();
     final sliders = <Widget>[
-      if (full)
+      if (current)
         _SliderRow(
           title: '显示区域',
           describe: (position) => _percent(area(position)),
@@ -221,27 +263,31 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
         title: '不透明度',
         describe: (position) => _percent(opacity(position)),
         look: look,
-        divider: _light || _expanded,
+        divider: unfolded,
         position: _share(settings.opacity, DanmakuSettings.minOpacity, DanmakuSettings.maxOpacity),
         onChanged: (position) {
           if (opacity(position) != settings.opacity) store.update(settings.copyWith(opacity: opacity(position)));
         },
       ),
-      if (_light || _expanded) ...[
+      if (unfolded) ...[
         _Appear(
-          animate: !_light,
+          animate: current,
           child: _SliderRow(
             title: '字体大小',
             describe: (position) => _percent(scale(position)),
             look: look,
             divider: true,
-            position: _share(_scaleDraft ?? settings.scale, DanmakuSettings.minScale, DanmakuSettings.maxScale),
+            position: _share(
+              _shownDraft ?? settings.scaleIn(_presentation),
+              DanmakuSettings.minScale,
+              DanmakuSettings.maxScale,
+            ),
             onChanged: (position) => _dragScale(scale(position)),
             onChangeEnd: _commitScale,
           ),
         ),
         _Appear(
-          animate: !_light,
+          animate: current,
           child: _SliderRow(
             title: '弹幕速度',
             describe: (position) => speeds[speed(position)],
@@ -291,7 +337,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
                   on: options.dedupe,
                   onTap: () => filter(options.copyWith(dedupe: !options.dedupe)),
                 ),
-                if (full)
+                if (current)
                   _ToggleRow(
                     title: '底部字幕区域防挡',
                     subtitle: '底部弹幕会被隐藏',
@@ -359,7 +405,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
               child: Text('弹幕设置', style: style),
             ),
           ),
-          if (!_light)
+          if (_current)
             Positioned(
               right: 0,
               top: DanmakuPanelTheme.headerCentre - BiliMetrics.panelHitBox / 2,
@@ -390,17 +436,17 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
           children: [
             Text(
               '查看更多',
-              style: TextStyle(fontSize: DanmakuPanelTheme.detailText, color: look.secondary),
+              style: TextStyle(fontSize: DanmakuPanelTheme.detailText, color: look.more),
             ),
             const SizedBox(width: DanmakuPanelTheme.moreGap),
-            DanmakuPanelGlyph(DanmakuGlyphKind.chevronDown, color: look.secondary),
+            DanmakuPanelGlyph(DanmakuGlyphKind.chevronDown, color: look.more),
           ],
         ),
       ),
     ),
   );
 
-  void _expand() => setState(() => _expanded = true);
+  void _expand() => setState(() => _unfolded[_panels] = true);
 
   Widget _typeBlock(_Look look, DanmakuFilterOptions options, ValueChanged<DanmakuFilterOptions> filter) => Container(
     height: DanmakuPanelTheme.typeBlock,

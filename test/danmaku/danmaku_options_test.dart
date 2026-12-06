@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:bili_core/api.dart';
 import 'package:bili_core/danmaku.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/shared.dart';
+import 'package:bilifast/app/phone_frame.dart';
 import 'package:bilifast/danmaku/block_rule_store.dart';
 import 'package:bilifast/danmaku/danmaku_layer.dart';
 import 'package:bilifast/danmaku/danmaku_scene.dart';
@@ -26,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../playback/fakes.dart';
 import '../support/fake_player_session.dart';
+import '../support/look_alike.dart';
 
 DisplayDanmaku item(String text, int ms, {int mode = 1}) => DisplayDanmaku(
   elem: DanmakuElem(progressMs: ms, mode: mode, content: text),
@@ -122,33 +126,74 @@ void main() {
     expect(settings.display(presentation: Presentation.vertical).presentation, Presentation.vertical);
   });
 
-  test('竖屏 draws them at the size 118 shows, 15 pt a character and lanes 23 apart; landscape keeps 22 pt, the '
-      'small player 12.5', () {
-    DanmakuScene laidOut(Presentation presentation) {
+  test('each presentation has its own size and lane pitch: 竖屏 lanes 23 apart from the top of the area, landscape 32, '
+      'the small player 24', () {
+    // A Han character is as wide as the font is big; a sprite's width is rounded up to a point, so a hundred of them
+    // measure it.
+    final ruler = '弹' * 100;
+    Map<String, Rect> laidOut(Presentation presentation, {required double lane}) {
       final timeline = DanmakuTimeline()
-        ..add([for (final text in ['今夕是何年', '快带上耳机', '首页通知书', '一二三四']) item(text, 4500, mode: 5)]);
+        ..add([
+          for (final text in ['今夕是何年', '快带上耳机', '首页通知书', ruler]) item(text, 4500, mode: 5),
+        ]);
       final scene = DanmakuScene()..size = const Size(440, 422.5);
       addTearDown(scene.dispose);
-      scene.step(5, timeline: timeline, options: DanmakuOptions(presentation: presentation));
+      scene.step(
+        5,
+        timeline: timeline,
+        options: DanmakuOptions(presentation: presentation),
+      );
+      expect(scene.laneHeight, lane);
+      return {for (final danmaku in scene.visible) danmaku.text: danmaku.rect};
+    }
+
+    double fontOf(Map<String, Rect> shown) => (shown[ruler]!.width - BiliMetrics.danmakuPad * 2) / 100;
+
+    final vertical = laidOut(Presentation.vertical, lane: BiliMetrics.danmakuLaneVertical);
+    expect(vertical, hasLength(4));
+    expect(fontOf(vertical), closeTo(BiliMetrics.danmakuFontVertical, 0.011));
+    final centres = [
+      for (final text in ['今夕是何年', '快带上耳机', '首页通知书']) vertical[text]!.center.dy,
+    ]..sort();
+    expect(centres, [11.5, 34.5, 57.5], reason: '23 apart from the top of the area');
+
+    final landscape = laidOut(Presentation.landscape, lane: BiliMetrics.danmakuLaneFullScreen);
+    expect(fontOf(landscape), closeTo(BiliMetrics.danmakuFontFullScreen, 0.011));
+    final inline = laidOut(Presentation.inline, lane: BiliMetrics.danmakuLane);
+    expect(fontOf(inline), closeTo(BiliMetrics.danmakuFont, 0.011));
+  });
+
+  test('lanes keep their pitch at a bigger 字体大小, and a tiny one still holds the em, outline and own box', () {
+    DanmakuScene laidOut(Presentation presentation, double scale) {
+      final scene = DanmakuScene()..size = const Size(956, 440);
+      addTearDown(scene.dispose);
+      scene.step(
+        5,
+        timeline: DanmakuTimeline(),
+        options: DanmakuOptions(presentation: presentation, scale: scale),
+      );
       return scene;
     }
 
-    final vertical = laidOut(Presentation.vertical);
-    expect(vertical.laneHeight, BiliMetrics.danmakuLaneVertical);
-    final shown = {for (final danmaku in vertical.visible) danmaku.text: danmaku.rect};
-    expect(shown, hasLength(4));
-    expect(shown['今夕是何年']!.width - shown['一二三四']!.width, closeTo(BiliMetrics.danmakuFontVertical, 0.01));
-    final centres = [for (final text in ['今夕是何年', '快带上耳机', '首页通知书']) shown[text]!.center.dy]..sort();
-    expect(centres, [11.5, 34.5, 57.5], reason: '23 apart from the top of the area');
-
-    // PingFang's line, 31 at 22 pt in whole points, and an own danmaku's box outgrow 1.44 of the size.
-    expect(laidOut(Presentation.landscape).laneHeight, 31 + BiliMetrics.danmakuOwnPadY * 2);
-    expect(laidOut(Presentation.inline).laneHeight, greaterThanOrEqualTo(12.5 * BiliMetrics.danmakuLaneHeight));
+    expect(laidOut(Presentation.landscape, 2).laneHeight, 2 * BiliMetrics.danmakuLaneFullScreen);
+    expect(laidOut(Presentation.inline, 0.5).laneHeight, 0.5 * BiliMetrics.danmakuLane);
+    for (final presentation in Presentation.values) {
+      for (final scale in [0.5, 1.0, 2.0]) {
+        final scene = laidOut(presentation, scale);
+        final font =
+            scale *
+            switch (presentation) {
+              Presentation.inline => BiliMetrics.danmakuFont,
+              Presentation.landscape => BiliMetrics.danmakuFontFullScreen,
+              Presentation.vertical => BiliMetrics.danmakuFontVertical,
+            };
+        final outline = font * BiliMetrics.danmakuOutlineShare;
+        expect(scene.laneHeight, greaterThanOrEqualTo(font + (outline + BiliMetrics.danmakuOwnPadY) * 2));
+      }
+    }
   });
 
-  testWidgets('the layer follows the store, and nothing rebuilds per frame or for a change but 不透明度', (
-    tester,
-  ) async {
+  testWidgets('the layer follows the store, and nothing rebuilds per frame or for a change but 不透明度', (tester) async {
     final rig = Rig()..fill();
     await rig.mount(tester);
     rig.play(0);
@@ -160,7 +205,7 @@ void main() {
     expect(rig.visible(tester), isNotEmpty);
     expect(painter(), same(first), reason: 'frames only repaint');
 
-    rig.store.update(rig.store.value.copyWith(speed: 4, area: 1, scale: 1.2));
+    rig.store.update(rig.store.value.copyWith(speed: 4, area: 1, scale: 1.2, scaleLandscape: 1.2, scaleVertical: 1.2));
     await rig.run(tester, 0.5);
     expect(rig.state(tester).options, rig.store.value.display(presentation: Presentation.landscape));
     expect(painter(), same(first), reason: 'the scene takes these on its next step');
@@ -251,7 +296,7 @@ void main() {
     final before = rig.rects(tester);
     expect(before.values.any((rect) => rect.top >= laneHeight), isTrue);
 
-    // 10% of 440 is one lane of 22 pt text.
+    // 10% of 440 is one lane of landscape's text.
     rig.store.update(rig.store.value.copyWith(area: 0.1));
     await tester.pump();
     await tester.pump();
@@ -276,7 +321,7 @@ void main() {
     await rig.run(tester, 4);
     final before = rig.rects(tester);
 
-    rig.store.update(rig.store.value.copyWith(scale: 1.5));
+    rig.store.update(rig.store.value.copyWith(scale: 1.5, scaleLandscape: 1.5, scaleVertical: 1.5));
     await rig.run(tester, 1 / 120);
     final bigger = rig.rects(tester);
     expect(bigger, isNotEmpty, reason: 'not cleared');
@@ -291,7 +336,7 @@ void main() {
         expect(progressAfter, closeTo(progressBefore, 0.01));
       }
     }
-    expect(rig.state(tester).scene.laneHeight, closeTo(22 * 1.5 * BiliMetrics.danmakuLaneHeight, 2));
+    expect(rig.state(tester).scene.laneHeight, 1.5 * BiliMetrics.danmakuLaneFullScreen);
   });
 
   group('a bigger 字体大小 keeps everything that was showing', () {
@@ -301,7 +346,9 @@ void main() {
         item('${'密集' * (1 + i % 5)}$i', 250 + i * every, mode: i % 9 == 4 ? 5 : (i % 9 == 7 ? 4 : 1)),
     ]);
 
-    Future<void> grow(WidgetTester tester, Rig rig, {
+    Future<void> grow(
+      WidgetTester tester,
+      Rig rig, {
       required double area,
       required double scale,
       required int every,
@@ -316,7 +363,7 @@ void main() {
       final before = rig.visible(tester).map((shown) => shown.text).toSet();
       expect(before.length, greaterThan(15));
 
-      rig.store.update(rig.store.value.copyWith(scale: scale));
+      rig.store.update(rig.store.value.copyWith(scale: scale, scaleLandscape: scale, scaleVertical: scale));
       await rig.run(tester, 0.5);
       final after = rig.visible(tester);
       expect(after.map((shown) => shown.text).toSet(), before);
@@ -354,61 +401,195 @@ void main() {
   });
 
   testWidgets('the page\'s player feeds its danmaku the 弹幕设置 store, for the presentation it is in', (tester) async {
-    final session = FakePlayerSession();
-    final chrome = ChromeState();
-    final panels = PanelController();
-    final orientation = OrientationController();
     final store = DanmakuSettingsStore.memory(const DanmakuSettings(area: 0.25, opacity: 0.5, speed: 0));
-    final logger = Logger(session: 'test');
-    final feed = DanmakuFeed(
-      client: BiliClient(transport: Canned.http(), cookies: CookieJar(Canned.cookies), logger: logger),
-      logger: logger,
-    );
-    final api = FakePageApi();
-    final danmaku = DanmakuSession(
-      feed: feed,
-      settings: store,
-      rules: BlockRuleStore(api: api, isLoggedIn: () => false),
-      api: api,
-      target: () => null,
-      position: () => 0,
-      isLoggedIn: () => false,
-      isVip: () => false,
-      accountMid: () => 0,
-      requestLogin: () {},
-    );
-    addTearDown(() {
-      danmaku.dispose();
-      feed.dispose();
-      session.dispose();
-      chrome.dispose();
-      panels.dispose();
-      orientation.dispose();
-    });
-    final ui = PlayerUi(
-      session: session,
-      chrome: chrome,
-      panels: panels,
-      orientation: orientation,
-      device: NoDeviceControls(),
-      onBack: () {},
-      danmaku: danmaku,
-    );
-    final video = session.player.buildView();
-    Future<void> show(Presentation presentation) => tester.pumpWidget(
-      MaterialApp(
-        home: VideoPlayerArea(presentation: presentation, onBack: () {}, ui: ui, video: video),
-      ),
-    );
-    DanmakuOptions options() => tester.state<DanmakuLayerState>(find.byType(DanmakuLayer)).options;
+    final (:show, :options) = _pageArea(tester, store);
 
     await show(Presentation.inline);
     expect(options(), store.value.display(presentation: Presentation.inline));
     await show(Presentation.landscape);
     expect(options(), store.value.display(presentation: Presentation.landscape));
 
-    store.update(store.value.copyWith(scale: 1.3));
+    store.update(store.value.copyWith(scale: 1.3, scaleLandscape: 1.3, scaleVertical: 1.3));
     await tester.pump();
     expect(options().scale, 1.3);
   });
+
+  testWidgets('each presentation\'s 字体大小 reaches the layer in it', (tester) async {
+    final store = DanmakuSettingsStore.memory(
+      const DanmakuSettings(scale: 1.25, scaleLandscape: 1.5, scaleVertical: 0.75),
+    );
+    final (:show, :options) = _pageArea(tester, store);
+
+    await show(Presentation.inline);
+    expect(options().scale, 1.25);
+    await show(Presentation.landscape);
+    expect(options().scale, 1.5);
+    await show(Presentation.vertical);
+    expect(options().scale, 0.75);
+
+    store.update(store.value.withScaleIn(Presentation.landscape, 2));
+    await tester.pump();
+    expect(options().scale, 0.75);
+    await show(Presentation.landscape);
+    expect(options().scale, 2);
+  });
+
+  group('竖屏 takes 显示区域 of the room down to the safe area (291)', () {
+    /// The lanes a full screen of top danmaku shows, each on a lane of its own, and where.
+    List<Rect> lanes(Presentation presentation, Size size, {double? shareOf, double area = 0.25}) {
+      final scene = DanmakuScene()
+        ..size = size
+        ..shareOf = shareOf;
+      addTearDown(scene.dispose);
+      final timeline = DanmakuTimeline()..add([for (var i = 0; i < 40; i++) item('顶部$i', 4500, mode: 5)]);
+      scene.step(
+        5,
+        timeline: timeline,
+        options: DanmakuOptions(area: area, presentation: presentation),
+      );
+      return [for (final shown in scene.visible) shown.rect]..sort((a, b) => a.top.compareTo(b.top));
+    }
+
+    /// The page's 竖屏 on the phone, with a [shape] video: the layer's box on screen and its share's height.
+    Future<(Rect, double?)> phoneVertical(WidgetTester tester, {required Size shape, required bool upright}) async {
+      showAsPhone(tester);
+      final session = FakePlayerSession()
+        ..isVertical = upright
+        ..videoShape = (width: shape.width.toInt(), height: shape.height.toInt());
+      final (:show, options: _) = _pageArea(tester, DanmakuSettingsStore.memory(), player: session);
+      await show(Presentation.vertical);
+      final layer = find.byType(DanmakuLayer);
+      return (tester.getRect(layer), tester.widget<DanmakuLayer>(layer).shareOf);
+    }
+
+    for (final (name, shape, upright) in [
+      ('a 16:9 video', const Size(1920, 1080), false),
+      ('an upright video', const Size(1080, 1440), true),
+    ]) {
+      testWidgets('$name: 8 lanes at 25%, 23 apart from under the top row, none past the video\'s bottom', (
+        tester,
+      ) async {
+        final (box, shareOf) = await phoneVertical(tester, shape: shape, upright: upright);
+        expect(shareOf, closeTo(956 - box.top - PhoneFrame.portraitPadding.bottom, 0.01));
+        expect(shareOf, closeTo(823, 0.5), reason: '291: 956 less the top row\'s 99 and the home indicator\'s 34');
+
+        final quarter = lanes(Presentation.vertical, box.size, shareOf: shareOf);
+        expect(quarter, hasLength(8));
+        // 291: lane centres from about 110 to 271 pt.
+        expect(box.top + quarter.first.center.dy, closeTo(110.5, 1));
+        expect(box.top + quarter.last.center.dy, closeTo(271.5, 1));
+
+        for (final area in DanmakuSettings.areas) {
+          final shown = lanes(Presentation.vertical, box.size, shareOf: shareOf, area: area);
+          expect(shown.last.bottom, lessThanOrEqualTo(box.height + 0.01), reason: 'at $area');
+          final fit = (box.height / BiliMetrics.danmakuLaneVertical).floor();
+          expect(shown.length, math.min((shareOf! * area / BiliMetrics.danmakuLaneVertical).floor(), fit));
+        }
+      });
+    }
+
+    test('the old limit: a 16:9 video\'s lanes fill down to its bottom and stop', () {
+      const area = Size(440, 421.5);
+      expect(lanes(Presentation.vertical, area, shareOf: 823, area: 1), hasLength(18));
+      expect(lanes(Presentation.vertical, area, shareOf: 823, area: 0.5), hasLength(17));
+    });
+
+    test('without it, the share is the area\'s own: the small player 2 lanes at 25%, landscape 3', () {
+      expect(lanes(Presentation.inline, const Size(440, 247.5)), hasLength(2));
+      expect(lanes(Presentation.landscape, const Size(956, 440)), hasLength(3));
+      expect(lanes(Presentation.vertical, const Size(440, 421.5)), hasLength(4));
+    });
+
+    testWidgets('the small player and landscape give the layer no share of their own', (tester) async {
+      showAsPhone(tester);
+      final (:show, options: _) = _pageArea(tester, DanmakuSettingsStore.memory());
+      await show(Presentation.inline);
+      expect(tester.widget<DanmakuLayer>(find.byType(DanmakuLayer)).shareOf, isNull);
+      await show(Presentation.landscape);
+      expect(tester.widget<DanmakuLayer>(find.byType(DanmakuLayer)).shareOf, isNull);
+    });
+
+    testWidgets('the layer hands a new share to its scene', (tester) async {
+      final rig = Rig();
+      rig.fill();
+      await rig.mount(tester);
+      rig.play(0);
+      await rig.run(tester, 3);
+      final scene = rig.state(tester).scene;
+      expect(scene.shareOf, isNull);
+      await tester.pumpWidget(
+        Center(
+          child: SizedBox.fromSize(
+            size: Rig.size,
+            child: DanmakuLayer(
+              clock: rig.clock,
+              timeline: rig.timeline,
+              wake: rig.wake,
+              sprites: rig.sprites,
+              settings: rig.store,
+              presentation: Presentation.landscape,
+              shareOf: 2000,
+            ),
+          ),
+        ),
+      );
+      expect(scene.shareOf, 2000);
+    });
+  });
+}
+
+/// The page's player area over a fake session, its danmaku on [store].
+({Future<void> Function(Presentation) show, DanmakuOptions Function() options}) _pageArea(
+  WidgetTester tester,
+  DanmakuSettingsStore store, {
+  FakePlayerSession? player,
+}) {
+  final session = player ?? FakePlayerSession();
+  final chrome = ChromeState();
+  final panels = PanelController();
+  final orientation = OrientationController();
+  final logger = Logger(session: 'test');
+  final feed = DanmakuFeed(
+    client: BiliClient(transport: Canned.http(), cookies: CookieJar(Canned.cookies), logger: logger),
+    logger: logger,
+  );
+  final api = FakePageApi();
+  final danmaku = DanmakuSession(
+    feed: feed,
+    settings: store,
+    rules: BlockRuleStore(api: api, isLoggedIn: () => false),
+    api: api,
+    target: () => null,
+    position: () => 0,
+    isLoggedIn: () => false,
+    isVip: () => false,
+    accountMid: () => 0,
+    requestLogin: () {},
+  );
+  addTearDown(() {
+    danmaku.dispose();
+    feed.dispose();
+    session.dispose();
+    chrome.dispose();
+    panels.dispose();
+    orientation.dispose();
+  });
+  final ui = PlayerUi(
+    session: session,
+    chrome: chrome,
+    panels: panels,
+    orientation: orientation,
+    device: NoDeviceControls(),
+    onBack: () {},
+    danmaku: danmaku,
+  );
+  final video = session.player.buildView();
+  return (
+    show: (presentation) => tester.pumpWidget(
+      MaterialApp(
+        home: VideoPlayerArea(presentation: presentation, onBack: () {}, ui: ui, video: video),
+      ),
+    ),
+    options: () => tester.state<DanmakuLayerState>(find.byType(DanmakuLayer)).options,
+  );
 }

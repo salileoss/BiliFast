@@ -21,30 +21,31 @@ class FakePageApi implements PageApi {
 
   /// What the PC run shows: an uploader with fans, two folders (one private), coins to give, topic and BGM chips,
   /// and 评论 with threads, pictures, emotes and people to @, dated back from [now].
-  factory FakePageApi.demo({DateTime? now}) => FakePageApi(
-        uploader: const UploaderCard(
-          mid: 1,
-          name: '',
-          face: '',
-          fans: 475000,
-          videos: 410,
-          isVip: true,
-          following: false,
-          official: OfficialKind.person,
-        ),
-        tagsValue: const [
-          VideoTag(id: 1, name: '《グランドエスケープ》', kind: VideoTagKind.bgm),
-          VideoTag(id: 2, name: '动漫二创激励计划', kind: VideoTagKind.topic),
-          VideoTag(id: 3, name: '必剪创作', kind: VideoTagKind.normal),
-        ],
-        online: '53',
-        balance: 873,
-        folders: const [
-          FavFolder(id: 11, title: '默认收藏夹', count: 0, isPrivate: false, contains: false, isDefault: true),
-          FavFolder(id: 12, title: '二乃', count: 8, isPrivate: true, contains: false, isDefault: false),
-        ],
-        delay: const Duration(milliseconds: 300),
-      )
+  factory FakePageApi.demo({DateTime? now}) =>
+      FakePageApi(
+          uploader: const UploaderCard(
+            mid: 1,
+            name: '',
+            face: '',
+            fans: 475000,
+            videos: 410,
+            isVip: true,
+            following: false,
+            official: OfficialKind.person,
+          ),
+          tagsValue: const [
+            VideoTag(id: 1, name: '《グランドエスケープ》', kind: VideoTagKind.bgm),
+            VideoTag(id: 2, name: '动漫二创激励计划', kind: VideoTagKind.topic),
+            VideoTag(id: 3, name: '必剪创作', kind: VideoTagKind.normal),
+          ],
+          online: '53',
+          balance: 873,
+          folders: const [
+            FavFolder(id: 11, title: '默认收藏夹', count: 0, isPrivate: false, contains: false, isDefault: true),
+            FavFolder(id: 12, title: '二乃', count: 8, isPrivate: true, contains: false, isDefault: false),
+          ],
+          delay: const Duration(milliseconds: 300),
+        )
         ..unknownRootsDeleted = true
         .._fillDemoComments(now ?? DateTime.now())
         .._fillDemoHistory(now ?? DateTime.now());
@@ -123,20 +124,20 @@ class FakePageApi implements PageApi {
 
   @override
   Future<void> like({required int aid, required String bvid, required bool on}) => _answer('like', 'like on=$on', () {
-        relationValue = _relation(like: on, dislike: on ? false : relationValue.dislike);
-      });
+    relationValue = _relation(like: on, dislike: on ? false : relationValue.dislike);
+  });
 
   @override
   Future<TripleResult> triple({required int aid, required String bvid}) => _answer('triple', 'triple', () {
-        final multiply = 2 - relationValue.coins;
-        relationValue = _relation(like: true, dislike: false, favorite: true, coins: relationValue.coins + multiply);
-        return TripleResult(like: true, coin: multiply > 0, favorite: true, multiply: multiply);
-      });
+    final multiply = 2 - relationValue.coins;
+    relationValue = _relation(like: true, dislike: false, favorite: true, coins: relationValue.coins + multiply);
+    return TripleResult(like: true, coin: multiply > 0, favorite: true, multiply: multiply);
+  });
 
   @override
   Future<void> dislike({required int aid, required bool on}) => _answer('dislike', 'dislike on=$on', () {
-        relationValue = _relation(dislike: on, like: on ? false : relationValue.like);
-      });
+    relationValue = _relation(dislike: on, like: on ? false : relationValue.like);
+  });
 
   @override
   Future<void> coin({required int aid, required String bvid, required int multiply, required bool alsoLike}) =>
@@ -197,21 +198,21 @@ class FakePageApi implements PageApi {
 
   @override
   Future<void> follow({required int mid, required bool on}) => _answer('follow', 'follow on=$on', () {
-        relationValue = _relation(attention: on);
-        // The card answers for every uploader, so a space opened again shows the change too.
-        if (uploader case final card?) {
-          uploader = UploaderCard(
-            mid: card.mid,
-            name: card.name,
-            face: card.face,
-            fans: card.fans,
-            videos: card.videos,
-            isVip: card.isVip,
-            following: on,
-            official: card.official,
-          );
-        }
-      });
+    relationValue = _relation(attention: on);
+    // The card answers for every uploader, so a space opened again shows the change too.
+    if (uploader case final card?) {
+      uploader = UploaderCard(
+        mid: card.mid,
+        name: card.name,
+        face: card.face,
+        fans: card.fans,
+        videos: card.videos,
+        isVip: card.isVip,
+        following: on,
+        official: card.official,
+      );
+    }
+  });
 
   @override
   Future<void> favSeason({required int seasonId, required bool on}) =>
@@ -300,24 +301,23 @@ class FakePageApi implements PageApi {
     required int page,
     required CommentSort sort,
     int type = 1,
-  }) =>
-      _answer('thread', 'thread root=$root page=$page sort=${sort.name}', () {
-        final found = _find(root);
-        if (found == null && unknownRootsDeleted) throw const BiliError.api(code: 12022, message: '已经被删除了');
-        final rootComment = found ?? Comment(rpid: root, member: const CommentMember(mid: 0), message: '');
-        final replies = threadReplies[root] ?? rootComment.previewReplies;
-        final ordered = sort == CommentSort.time
-            ? _ordered(replies, (a, b) => a.ctime.compareTo(b.ctime))
-            : _ordered(replies, (a, b) => b.likes.compareTo(a.likes));
-        final start = (page - 1) * threadPageSize;
-        final end = min(ordered.length, start + threadPageSize);
-        return ThreadPage(
-          root: rootComment,
-          replies: start >= end ? const [] : ordered.sublist(start, end),
-          total: rootComment.replyCount,
-          isEnd: end >= ordered.length,
-        );
-      });
+  }) => _answer('thread', 'thread root=$root page=$page sort=${sort.name}', () {
+    final found = _find(root);
+    if (found == null && unknownRootsDeleted) throw const BiliError.api(code: 12022, message: '已经被删除了');
+    final rootComment = found ?? Comment(rpid: root, member: const CommentMember(mid: 0), message: '');
+    final replies = threadReplies[root] ?? rootComment.previewReplies;
+    final ordered = sort == CommentSort.time
+        ? _ordered(replies, (a, b) => a.ctime.compareTo(b.ctime))
+        : _ordered(replies, (a, b) => b.likes.compareTo(a.likes));
+    final start = (page - 1) * threadPageSize;
+    final end = min(ordered.length, start + threadPageSize);
+    return ThreadPage(
+      root: rootComment,
+      replies: start >= end ? const [] : ordered.sublist(start, end),
+      total: rootComment.replyCount,
+      isEnd: end >= ordered.length,
+    );
+  });
 
   @override
   Future<Comment> postComment({
@@ -387,13 +387,25 @@ class FakePageApi implements PageApi {
       _answer('deleteComment', 'deleteComment rpid=$rpid', () {
         final root = _find(rpid)?.root ?? 0;
         Comment withoutReply(Comment comment) => comment.previewReplies.any((reply) => reply.rpid == rpid)
-            ? comment.copyWith(previewReplies: [for (final reply in comment.previewReplies) if (reply.rpid != rpid) reply])
+            ? comment.copyWith(
+                previewReplies: [
+                  for (final reply in comment.previewReplies)
+                    if (reply.rpid != rpid) reply,
+                ],
+              )
             : comment;
-        commentList = [for (final comment in commentList) if (comment.rpid != rpid) withoutReply(comment)];
+        commentList = [
+          for (final comment in commentList)
+            if (comment.rpid != rpid) withoutReply(comment),
+        ];
         if (pinnedComment case final pinned?) pinnedComment = pinned.rpid == rpid ? null : withoutReply(pinned);
         threadReplies = {
           for (final MapEntry(key: thread, value: replies) in threadReplies.entries)
-            if (thread != rpid) thread: [for (final reply in replies) if (reply.rpid != rpid) reply],
+            if (thread != rpid)
+              thread: [
+                for (final reply in replies)
+                  if (reply.rpid != rpid) reply,
+              ],
         };
         if (root != 0) _change(root, (comment) => comment.copyWith(replyCount: max(0, comment.replyCount - 1)));
       });
@@ -404,7 +416,10 @@ class FakePageApi implements PageApi {
   @override
   Future<List<MentionCandidate>> mentionCandidates({required int mid, String query = ''}) =>
       _answer('mentionCandidates', 'mentionCandidates query=$query', () {
-        return [for (final who in followed) if (who.name.contains(query)) who];
+        return [
+          for (final who in followed)
+            if (who.name.contains(query)) who,
+        ];
       });
 
   @override
@@ -444,14 +459,17 @@ class FakePageApi implements PageApi {
 
   @override
   Future<void> deleteBlockRule({required int id}) => _answer('deleteBlockRule', 'deleteBlockRule id=$id', () {
-        blockRules = [for (final rule in blockRules) if (rule.id != id) rule];
-      });
+    blockRules = [
+      for (final rule in blockRules)
+        if (rule.id != id) rule,
+    ];
+  });
 
   @override
   Future<int> postDanmaku(DanmakuDraft draft) => _answer('postDanmaku', 'postDanmaku ${draft.text}', () {
-        postedDanmaku.add(draft);
-        return _nextDmid++;
-      });
+    postedDanmaku.add(draft);
+    return _nextDmid++;
+  });
 
   @override
   Future<void> likeDanmaku({required int cid, required int dmid, required bool on}) =>
@@ -462,32 +480,38 @@ class FakePageApi implements PageApi {
       });
 
   @override
-  Future<Map<int, DanmakuLikeStat>> danmakuLikes({required int cid, required List<int> dmids}) =>
-      _answer('danmakuLikes', 'danmakuLikes ${dmids.length}', () => {
-            for (final id in dmids) id: ?danmakuLikeStats[id],
-          });
+  Future<Map<int, DanmakuLikeStat>> danmakuLikes({required int cid, required List<int> dmids}) => _answer(
+    'danmakuLikes',
+    'danmakuLikes ${dmids.length}',
+    () => {for (final id in dmids) id: ?danmakuLikeStats[id]},
+  );
 
   /// 历史记录, newest first, answered [historyPageSize] at a time; the page after the last is empty, as Bilibili's.
   List<HistoryItem> historyItems = [];
   int historyPageSize = 20;
 
   @override
-  Future<HistoryPage> history({HistoryCursor? after}) =>
-      _answer('history', 'history after=${after?.max ?? 0}', () {
-        final start = after == null
-            ? 0
-            : historyItems.indexWhere((item) => item.aid == after.max && item.viewAt == after.viewAt) + 1;
-        final rows = start <= 0 && after != null
-            ? const <HistoryItem>[]
-            : historyItems.skip(start).take(historyPageSize).toList();
-        final last = rows.isEmpty ? null : rows.last;
-        return HistoryPage(items: rows, next: last == null ? null : HistoryCursor(max: last.aid, viewAt: last.viewAt));
-      });
+  Future<HistoryPage> history({HistoryCursor? after}) => _answer('history', 'history after=${after?.max ?? 0}', () {
+    final start = after == null
+        ? 0
+        : historyItems.indexWhere((item) => item.aid == after.max && item.viewAt == after.viewAt) + 1;
+    final rows = start <= 0 && after != null
+        ? const <HistoryItem>[]
+        : historyItems.skip(start).take(historyPageSize).toList();
+    final last = rows.isEmpty ? null : rows.last;
+    return HistoryPage(
+      items: rows,
+      next: last == null ? null : HistoryCursor(max: last.aid, viewAt: last.viewAt),
+    );
+  });
 
   @override
   Future<void> deleteHistory(HistoryItem item) => _answer('deleteHistory', 'deleteHistory aid=${item.aid}', () {
-        historyItems = [for (final row in historyItems) if (row.id != item.id) row];
-      });
+    historyItems = [
+      for (final row in historyItems)
+        if (row.id != item.id) row,
+    ];
+  });
 
   /// The comment with [rpid] wherever the fake holds it: the list, the pinned comment, a preview or a thread.
   Comment? _find(int rpid) {
@@ -721,8 +745,18 @@ final class _DemoComments {
     ('小电视_太太喜欢', 'eb41a8c04840e4f77e76a4bff7a29ac89c432f4e'),
   ];
   static const _kaomoji = [
-    '(⌒▽⌒)', '（￣▽￣）', '(=・ω・=)', '(｀・ω・´)', '(〜￣△￣)〜', '(･∀･)', '(°∀°)ﾉ', '(￣3￣)', '╮(￣▽￣)╭',
-    '_(:3」∠)_', '(；¬＿¬)', '(ﾟДﾟ≡ﾟдﾟ)!?',
+    '(⌒▽⌒)',
+    '（￣▽￣）',
+    '(=・ω・=)',
+    '(｀・ω・´)',
+    '(〜￣△￣)〜',
+    '(･∀･)',
+    '(°∀°)ﾉ',
+    '(￣3￣)',
+    '╮(￣▽￣)╭',
+    '_(:3」∠)_',
+    '(；¬＿¬)',
+    '(ﾟДﾟ≡ﾟдﾟ)!?',
   ];
 
   static final emotes = [
@@ -759,8 +793,16 @@ final class _DemoComments {
   ];
 
   static const _replyTexts = [
-    '同感', '确实，这段我也看了好几遍[吃瓜]', '前排', '02:15 那里真的绝了', '求BGM', '已三连，等下一期', '哈哈哈哈哈哈哈哈',
-    '有没有人知道这是用什么剪的', '这个转场我学会了(=・ω・=)', '路过，顺便点个赞',
+    '同感',
+    '确实，这段我也看了好几遍[吃瓜]',
+    '前排',
+    '02:15 那里真的绝了',
+    '求BGM',
+    '已三连，等下一期',
+    '哈哈哈哈哈哈哈哈',
+    '有没有人知道这是用什么剪的',
+    '这个转场我学会了(=・ω・=)',
+    '路过，顺便点个赞',
   ];
 
   /// Portrait and square ones are cropped by the CDN (`@…_1c`), so each size is the one served.
@@ -804,13 +846,7 @@ final class _DemoComments {
     );
     comments = [
       _thread(
-        _comment(
-          '前方高能 02:15 这里的转场太丝滑了，反复看了好几遍[妙啊]',
-          member: _hoshino,
-          likes: 3021,
-          minutesAgo: 300,
-          upLiked: true,
-        ),
+        _comment('前方高能 02:15 这里的转场太丝滑了，反复看了好几遍[妙啊]', member: _hoshino, likes: 3021, minutesAgo: 300, upLiked: true),
         (root) {
           final replies = [
             for (var index = 0; index < 25; index++)

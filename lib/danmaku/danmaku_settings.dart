@@ -13,10 +13,13 @@ final class DanmakuSettings {
     this.area = 0.5,
     this.opacity = 1,
     this.scale = 1,
+    double? scaleLandscape,
+    double? scaleVertical,
     this.speed = 2,
     this.filter = const DanmakuFilterOptions(),
     this.peopleShield = true,
-  });
+  }) : scaleLandscape = scaleLandscape ?? scale,
+       scaleVertical = scaleVertical ?? scale;
 
   /// 显示区域's five stops: the share of the video's height the lanes may use.
   static const areas = [0.1, 0.25, 0.5, 0.75, 1.0];
@@ -35,7 +38,12 @@ final class DanmakuSettings {
 
   final double area;
   final double opacity;
+
+  /// 字体大小 is kept for each presentation (GitHub issue 5; the official app keeps one): [scale] is the small
+  /// player's, and full screen's two start from it.
   final double scale;
+  final double scaleLandscape;
+  final double scaleVertical;
 
   /// Index into [scrollDurations].
   final int speed;
@@ -48,11 +56,23 @@ final class DanmakuSettings {
 
   String get speedName => speedNames[speed.clamp(0, speedNames.length - 1)];
 
+  double scaleIn(Presentation presentation) => switch (presentation) {
+    Presentation.inline => scale,
+    Presentation.landscape => scaleLandscape,
+    Presentation.vertical => scaleVertical,
+  };
+
+  DanmakuSettings withScaleIn(Presentation presentation, double value) => switch (presentation) {
+    Presentation.inline => copyWith(scale: value),
+    Presentation.landscape => copyWith(scaleLandscape: value),
+    Presentation.vertical => copyWith(scaleVertical: value),
+  };
+
   DanmakuOptions display({required Presentation presentation, FormFactor formFactor = FormFactor.phone}) =>
       DanmakuOptions(
         area: area,
         opacity: opacity,
-        scale: scale,
+        scale: scaleIn(presentation),
         scrollDuration: scrollDuration,
         presentation: presentation,
         formFactor: formFactor,
@@ -62,6 +82,8 @@ final class DanmakuSettings {
     double? area,
     double? opacity,
     double? scale,
+    double? scaleLandscape,
+    double? scaleVertical,
     int? speed,
     DanmakuFilterOptions? filter,
     bool? peopleShield,
@@ -69,6 +91,8 @@ final class DanmakuSettings {
     area: area ?? this.area,
     opacity: opacity ?? this.opacity,
     scale: scale ?? this.scale,
+    scaleLandscape: scaleLandscape ?? this.scaleLandscape,
+    scaleVertical: scaleVertical ?? this.scaleVertical,
     speed: speed ?? this.speed,
     filter: filter ?? this.filter,
     peopleShield: peopleShield ?? this.peopleShield,
@@ -78,12 +102,18 @@ final class DanmakuSettings {
   /// wrong type, alone.
   factory DanmakuSettings.fromJson(Map<String, Object?> json) {
     const fallback = DanmakuSettings();
-    double number(String key, double value, double low, double high) =>
-        (switch (json[key]) { final num n => n.toDouble(), _ => value }).clamp(low, high);
+    double number(String key, double value, double low, double high) => (switch (json[key]) {
+      final num n => n.toDouble(),
+      _ => value,
+    }).clamp(low, high);
+    // Saved before 字体大小 was kept per presentation: full screen takes the one size there was.
+    final scale = number('scale', fallback.scale, minScale, maxScale);
     return DanmakuSettings(
       area: number('area', fallback.area, areas.first, areas.last),
       opacity: number('opacity', fallback.opacity, minOpacity, maxOpacity),
-      scale: number('scale', fallback.scale, minScale, maxScale),
+      scale: scale,
+      scaleLandscape: number('scaleLandscape', scale, minScale, maxScale),
+      scaleVertical: number('scaleVertical', scale, minScale, maxScale),
       speed: (switch (json['speed']) {
         final num n => n.toInt(),
         _ => fallback.speed,
@@ -103,6 +133,8 @@ final class DanmakuSettings {
     'area': area,
     'opacity': opacity,
     'scale': scale,
+    'scaleLandscape': scaleLandscape,
+    'scaleVertical': scaleVertical,
     'speed': speed,
     'filter': filter.toJson(),
     'peopleShield': peopleShield,
@@ -114,12 +146,14 @@ final class DanmakuSettings {
       other.area == area &&
       other.opacity == opacity &&
       other.scale == scale &&
+      other.scaleLandscape == scaleLandscape &&
+      other.scaleVertical == scaleVertical &&
       other.speed == speed &&
       other.filter == filter &&
       other.peopleShield == peopleShield;
 
   @override
-  int get hashCode => Object.hash(area, opacity, scale, speed, filter, peopleShield);
+  int get hashCode => Object.hash(area, opacity, scale, scaleLandscape, scaleVertical, speed, filter, peopleShield);
 
   @override
   String toString() => 'DanmakuSettings(${toJson()})';

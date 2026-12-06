@@ -126,7 +126,10 @@ void main() {
 
   testWidgets('under the system font a row\'s mixed title, uploader and time sit on the Chinese line', (tester) async {
     await useSystemFont(tester);
-    await show(tester, items: [historyItem(1, viewAt: wall(19, 3, 2), title: mixedLines)]);
+    await show(
+      tester,
+      items: [historyItem(1, viewAt: wall(19, 3, 2), title: mixedLines)],
+    );
     expectOnChineseLine(tester, find.text(mixedLines));
     expectOnChineseLine(tester, find.text('UP1'));
     expectOnChineseLine(tester, find.text('2026年10月19日 03:02'));

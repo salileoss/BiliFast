@@ -40,7 +40,7 @@ void main() {
     expect(store.reminderAnswered, isFalse);
     expect(store.reminderOn, isFalse);
     expect(store.announced, isNull);
-    expect(store.warnedOn, isNull);
+    expect(store.warnedFor, isNull);
     expect(File(path).existsSync(), isFalse);
   });
 
@@ -50,20 +50,20 @@ void main() {
       ..reminderAnswered = true
       ..reminderOn = true
       ..announced = '1.3.0-8'
-      ..warnedOn = '2026-11-04';
+      ..warnedFor = '2026-11-10T08:00:00.000Z';
     await first.settle();
     expect(jsonDecode(File(path).readAsStringSync()), {
       'reminderAnswered': true,
       'reminderOn': true,
       'announced': '1.3.0-8',
-      'warnedOn': '2026-11-04',
+      'warnedFor': '2026-11-10T08:00:00.000Z',
     });
 
     final second = await open();
     expect(second.reminderAnswered, isTrue);
     expect(second.reminderOn, isTrue);
     expect(second.announced, '1.3.0-8');
-    expect(second.warnedOn, '2026-11-04');
+    expect(second.warnedFor, '2026-11-10T08:00:00.000Z');
 
     second.reminderOn = false;
     await second.settle();
@@ -83,12 +83,12 @@ void main() {
   });
 
   test('fields of the wrong type read as unanswered', () async {
-    File(path).writeAsStringSync('{"reminderAnswered": "yes", "reminderOn": 1, "announced": 8, "warnedOn": false}');
+    File(path).writeAsStringSync('{"reminderAnswered": "yes", "reminderOn": 1, "announced": 8, "warnedFor": false}');
     final store = await open();
     expect(store.reminderAnswered, isFalse);
     expect(store.reminderOn, isFalse);
     expect(store.announced, isNull);
-    expect(store.warnedOn, isNull);
+    expect(store.warnedFor, isNull);
   });
 
   test('load reads the file once', () async {

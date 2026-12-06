@@ -10,12 +10,8 @@ const _edge = 'https://ccf958o.edge.mountaintoys.cn:4483/v1/resource$_file?e=1&o
 const _estgoss = 'https://upos-sz-estgoss.bilivideo.com$_file?e=1&os=estgoss&upsig=x';
 const _akamai = 'https://upos-hz-mirrorakam.akamaized.net$_file?e=1&os=akam&hdnts=x';
 
-List<String> _urls(String primary, List<String> backups, NodeMode mode) => NodeCatalog.representationURLs(
-  primary: primary,
-  backups: backups,
-  mode: mode,
-  policy: MediaURLPolicy.bilibili,
-);
+List<String> _urls(String primary, List<String> backups, NodeMode mode) =>
+    NodeCatalog.representationURLs(primary: primary, backups: backups, mode: mode, policy: MediaURLPolicy.bilibili);
 
 void main() {
   test('relay addresses are told apart', () {
@@ -69,12 +65,7 @@ void main() {
   });
 
   test('the resolver hands out its own copy of the addresses', () {
-    final resolver = Resolver(
-      primary: _estgoss,
-      backups: const [],
-      mode: NodeMode.overseas,
-      bans: BanList(),
-    );
+    final resolver = Resolver(primary: _estgoss, backups: const [], mode: NodeMode.overseas, bans: BanList());
     final first = resolver.allURLs()..clear();
     expect(first, isEmpty);
     expect(resolver.allURLs(), hasLength(4));

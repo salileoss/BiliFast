@@ -26,14 +26,14 @@ HTTPRequestHead head(String path, {String? range, String method = 'GET'}) =>
     HTTPRequestHead(method: method, target: path, path: path, headers: range == null ? {} : {'range': range});
 
 Future<(int, List<(String, String)>, List<int>)> body(RouteResult result) async => switch (result) {
-      RouteText(:final status, :final body) => (status, <(String, String)>[], body),
-      RouteFailure(:final status, :final headers) => (status, headers, <int>[]),
-      RouteMedia(:final status, :final headers, :final body) => (
-          status,
-          headers,
-          await body.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk)),
-        ),
-    };
+  RouteText(:final status, :final body) => (status, <(String, String)>[], body),
+  RouteFailure(:final status, :final headers) => (status, headers, <int>[]),
+  RouteMedia(:final status, :final headers, :final body) => (
+    status,
+    headers,
+    await body.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk)),
+  ),
+};
 
 String? header(List<(String, String)> headers, String name) {
   for (final (key, value) in headers) {
@@ -75,7 +75,10 @@ void main() {
 
   test('header cap applies even when the terminator arrives', () {
     final padding = 'a' * HTTPRequestParser.maxHeaderBytes;
-    expect(HTTPRequestParser.parse(utf8.encode('GET /a HTTP/1.1\r\nX-Pad: $padding\r\n\r\n')), const HTTPParseInvalid());
+    expect(
+      HTTPRequestParser.parse(utf8.encode('GET /a HTTP/1.1\r\nX-Pad: $padding\r\n\r\n')),
+      const HTTPParseInvalid(),
+    );
 
     const prefix = 'GET /a HTTP/1.1\r\nX-Pad: ';
     final padFits = HTTPRequestParser.maxHeaderBytes - utf8.encode(prefix).length - 4;
@@ -136,6 +139,25 @@ void main() {
     router.unregister(token);
     final afterUnregister = await body(router.route(head('/$token/master.m3u8')));
     expect(afterUnregister.$1, 404);
+  });
+
+  test('media added to a registered playback is served beside its own, and goes with it', () async {
+    final router = PlaybackRouter();
+    // Direct mode registers its playlists with a const media map.
+    final token = router.register(const PlaybackAssets(playlists: {'master.m3u8': '#EXTM3U\n'}, media: {}));
+    final fast = MediaResource(
+      totalSize: 4,
+      prefix: Uint8List.fromList([1, 2, 3, 4]),
+      read: (_) => const Stream.empty(),
+    );
+    expect(router.addMedia('unknown', 'fast.mp4', fast), isFalse);
+    expect(router.addMedia(token, 'fast.mp4', fast), isTrue);
+    final served = await body(router.route(head('/$token/fast.mp4')));
+    expect(served.$1, 200);
+    expect(served.$3, [1, 2, 3, 4]);
+    expect((await body(router.route(head('/$token/master.m3u8')))).$1, 200);
+    router.unregister(token);
+    expect((await body(router.route(head('/$token/fast.mp4')))).$1, 404);
   });
 
   test('ranges inside, across and after the prefix', () async {

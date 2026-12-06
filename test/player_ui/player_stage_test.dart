@@ -68,8 +68,7 @@ final class Rig {
 
   void status(PlayerStatus status) => player.emit(StatusChanged(status));
 
-  void position(double seconds) =>
-      player.emit(PositionChanged(seconds: seconds, hostMs: time.clock.nowMs(), rate: 1));
+  void position(double seconds) => player.emit(PositionChanged(seconds: seconds, hostMs: time.clock.nowMs(), rate: 1));
 
   Rect stage(WidgetTester tester) => tester.getRect(find.byType(PlayerStage));
 
@@ -127,15 +126,15 @@ void main() {
     final travel = bar.width - BiliMetrics.thumbWidth;
     Offset at(double seconds) => Offset(bar.left + BiliMetrics.thumbWidth / 2 + travel * seconds / 120, bar.center.dy);
 
-    // Landing at 40 s on the bar takes hold of 00:05; 25 s of bar later it reads 00:30.
-    final finger = await tester.startGesture(at(40));
+    // Landing on the TV takes hold of 00:05; 25 s of bar later it reads 00:30.
+    final finger = await tester.startGesture(at(5));
     await tester.pump();
     expect(rig.timeLabel(tester), '00:05/02:00');
-    await finger.moveTo(at(65));
+    await finger.moveTo(at(30) + const Offset(0.01, 0));
     await tester.pump();
     expect(rig.timeLabel(tester), '00:30/02:00');
     // A hair past, so a sum like 59.9999 still reads as the minute.
-    await finger.moveTo(at(95) + const Offset(0.01, 0));
+    await finger.moveTo(at(60) + const Offset(0.01, 0));
     await tester.pump();
     expect(rig.timeLabel(tester), '01:00/02:00');
     expect(rig.seekCalls(), isEmpty, reason: 'nothing seeks until the finger lifts');
@@ -160,7 +159,8 @@ void main() {
     await tester.pump();
     final bar = tester.getRect(find.byKey(const ValueKey('player-bar')));
     final travel = bar.width - BiliMetrics.thumbWidth;
-    await tester.dragFrom(bar.center, Offset(travel * 55 / 120, 0));
+    final tv = Offset(bar.left + BiliMetrics.thumbWidth / 2 + travel * 5 / 120, bar.center.dy);
+    await tester.dragFrom(tv, Offset(travel * 55 / 120, 0));
     await tester.pump();
     expect(rig.clock.seconds, closeTo(60, 0.01));
     // The keyframe before 60 s is at 56.5 s, further than a precise seek's 1.5 s.
@@ -205,7 +205,7 @@ void main() {
     final rig = Rig();
     await rig.mount(tester);
     final bar = tester.getRect(find.byKey(const ValueKey('player-bar')));
-    final finger = await tester.startGesture(bar.center);
+    final finger = await tester.startGesture(Offset(bar.left + BiliMetrics.thumbWidth / 2, bar.center.dy));
     await tester.pump(const Duration(milliseconds: 200));
     expect(rig.hints, isEmpty, reason: 'it holds the current spot, which is already loaded');
     await finger.cancel();
@@ -214,15 +214,28 @@ void main() {
     expect(rig.seekCalls(), isEmpty);
   });
 
-  testWidgets('a tap on the bar seeks nowhere', (tester) async {
+  testWidgets('a tap on the TV seeks nowhere; one away from it seeks there, to a keyframe, as it lifts', (
+    tester,
+  ) async {
     final rig = Rig();
     await rig.mount(tester);
     final bar = tester.getRect(find.byKey(const ValueKey('player-bar')));
     final travel = bar.width - BiliMetrics.thumbWidth;
-    await tester.tapAt(Offset(bar.left + BiliMetrics.thumbWidth / 2 + travel / 4, bar.center.dy));
+    Offset at(double seconds) => Offset(bar.left + BiliMetrics.thumbWidth / 2 + travel * seconds / 120, bar.center.dy);
+    await tester.tapAt(at(0));
     await tester.pump(_tapSettles);
     expect(rig.seekCalls(), isEmpty);
     expect(rig.seeks, isEmpty);
+
+    final finger = await tester.startGesture(at(30));
+    await tester.pump();
+    expect(rig.timeLabel(tester), '00:30/02:00', reason: 'the time follows the jump at once');
+    expect(rig.seekCalls(), isEmpty);
+    await finger.up();
+    await tester.pump(_tapSettles);
+    expect(rig.seeks.single, closeTo(30, 0.01));
+    expect(rig.precise.single, isFalse);
+    expect(rig.timeLabel(tester), '00:30/02:00');
   });
 
   testWidgets('a page scroll that starts on the bar scrolls, seeks nothing and lets go of the target', (tester) async {
@@ -403,7 +416,11 @@ void main() {
     final rig = Rig();
     final timeline = DanmakuTimeline()
       ..add([
-        const DisplayDanmaku(elem: DanmakuElem(progressMs: 500, content: '前面'), text: '前面', isOwn: false),
+        const DisplayDanmaku(
+          elem: DanmakuElem(progressMs: 500, content: '前面'),
+          text: '前面',
+          isOwn: false,
+        ),
       ]);
     await rig.mount(tester, danmaku: timeline);
     final layer = tester.state<DanmakuLayerState>(find.byType(DanmakuLayer));

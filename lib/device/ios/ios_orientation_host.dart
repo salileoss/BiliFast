@@ -20,22 +20,20 @@ final class IosOrientationHost implements OrientationHost {
 
   @override
   Future<ScreenOrientation> interfaceOrientation() async => switch (await _host.interfaceOrientation()) {
-        NativeInterfaceOrientation.portrait => ScreenOrientation.portrait,
-        NativeInterfaceOrientation.landscapeLeft => ScreenOrientation.landscapeLeft,
-        NativeInterfaceOrientation.landscapeRight => ScreenOrientation.landscapeRight,
-        NativeInterfaceOrientation.unknown => ScreenOrientation.unknown,
-      };
+    NativeInterfaceOrientation.portrait => ScreenOrientation.portrait,
+    NativeInterfaceOrientation.landscapeLeft => ScreenOrientation.landscapeLeft,
+    NativeInterfaceOrientation.landscapeRight => ScreenOrientation.landscapeRight,
+    NativeInterfaceOrientation.unknown => ScreenOrientation.unknown,
+  };
 
   @override
-  Future<void> requestOrientations(int request, OrientationMask mask) => _host.requestOrientations(
-        request,
-        switch (mask) {
-          OrientationMask.portrait => NativeOrientationMask.portrait,
-          OrientationMask.landscape => NativeOrientationMask.landscape,
-          OrientationMask.landscapeLeft => NativeOrientationMask.landscapeLeft,
-          OrientationMask.landscapeRight => NativeOrientationMask.landscapeRight,
-        },
-      );
+  Future<void> requestOrientations(int request, OrientationMask mask) =>
+      _host.requestOrientations(request, switch (mask) {
+        OrientationMask.portrait => NativeOrientationMask.portrait,
+        OrientationMask.landscape => NativeOrientationMask.landscape,
+        OrientationMask.landscapeLeft => NativeOrientationMask.landscapeLeft,
+        OrientationMask.landscapeRight => NativeOrientationMask.landscapeRight,
+      });
 
   @override
   Stream<OrientationRefusal> get refusals => _events.refusals;
@@ -50,12 +48,12 @@ final class IosOrientationHost implements OrientationHost {
   Future<void> turnDrawn(int turn) => _host.turnDrawn(turn);
 
   static PhoneOrientation _phone(NativeDeviceOrientation orientation) => switch (orientation) {
-        NativeDeviceOrientation.portrait => PhoneOrientation.portrait,
-        NativeDeviceOrientation.portraitUpsideDown => PhoneOrientation.portraitUpsideDown,
-        NativeDeviceOrientation.landscapeLeft => PhoneOrientation.landscapeLeft,
-        NativeDeviceOrientation.landscapeRight => PhoneOrientation.landscapeRight,
-        NativeDeviceOrientation.faceUp => PhoneOrientation.faceUp,
-        NativeDeviceOrientation.faceDown => PhoneOrientation.faceDown,
-        NativeDeviceOrientation.unknown => PhoneOrientation.unknown,
-      };
+    NativeDeviceOrientation.portrait => PhoneOrientation.portrait,
+    NativeDeviceOrientation.portraitUpsideDown => PhoneOrientation.portraitUpsideDown,
+    NativeDeviceOrientation.landscapeLeft => PhoneOrientation.landscapeLeft,
+    NativeDeviceOrientation.landscapeRight => PhoneOrientation.landscapeRight,
+    NativeDeviceOrientation.faceUp => PhoneOrientation.faceUp,
+    NativeDeviceOrientation.faceDown => PhoneOrientation.faceDown,
+    NativeDeviceOrientation.unknown => PhoneOrientation.unknown,
+  };
 }

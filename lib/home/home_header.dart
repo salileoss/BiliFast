@@ -123,23 +123,18 @@ class HomeHeader extends StatefulWidget {
   State<HomeHeader> createState() => _HomeHeaderState();
 }
 
-class _HomeHeaderState extends State<HomeHeader>
-    with SingleTickerProviderStateMixin {
+class _HomeHeaderState extends State<HomeHeader> with SingleTickerProviderStateMixin {
   late bool _folded = _shouldFold;
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: HomeHeaderTheme.duration,
     value: _folded ? 1 : 0,
   )..addStatusListener(_statusChanged);
-  late final CurvedAnimation _fold = CurvedAnimation(
-    parent: _controller,
-    curve: HomeHeaderTheme.curve,
-  );
+  late final CurvedAnimation _fold = CurvedAnimation(parent: _controller, curve: HomeHeaderTheme.curve);
   late final Animation<double> _shown = ReverseAnimation(_fold);
   bool _still = false;
 
-  bool get _shouldFold =>
-      widget.feedOffset.value >= HomeHeaderTheme.trigger && !(widget.reveal?.value ?? false);
+  bool get _shouldFold => widget.feedOffset.value >= HomeHeaderTheme.trigger && !(widget.reveal?.value ?? false);
 
   @override
   void initState() {
@@ -177,8 +172,7 @@ class _HomeHeaderState extends State<HomeHeader>
     final fold = _shouldFold;
     if (fold == _folded) return;
     // The feed's notifications can come mid-layout, and the fold itself resizes the feed.
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _offsetChanged();
       });
@@ -268,11 +262,7 @@ class _HomeHeaderState extends State<HomeHeader>
                       _TabRow(
                         page: widget.page,
                         chosen: colour ?? BiliColors.pink,
-                        ink:
-                            colour?.withValues(
-                              alpha: HomeTabRowTheme.skinInkOpacity,
-                            ) ??
-                            HomeTabRowTheme.ink,
+                        ink: colour?.withValues(alpha: HomeTabRowTheme.skinInkOpacity) ?? HomeTabRowTheme.ink,
                         onPage: widget.onPage,
                       ),
                       if (!_controller.isDismissed)
@@ -284,9 +274,7 @@ class _HomeHeaderState extends State<HomeHeader>
                             fold: _fold,
                             enabled: _folded,
                             colour:
-                                colour?.withValues(
-                                  alpha: HomeHeaderTheme.skinSearchOpacity,
-                                ) ??
+                                colour?.withValues(alpha: HomeHeaderTheme.skinSearchOpacity) ??
                                 HomeHeaderTheme.searchInk,
                             onTap: widget.onSearch,
                           ),
@@ -301,16 +289,13 @@ class _HomeHeaderState extends State<HomeHeader>
         Divider(
           height: HomeTabBarTheme.hairlineWidth,
           thickness: HomeTabBarTheme.hairlineWidth,
-          color: head != null
-              ? HomeTabBarTheme.headDivider
-              : BiliColors.divider,
+          color: head != null ? HomeTabBarTheme.headDivider : BiliColors.divider,
         ),
       ],
     );
     return AnimatedBuilder(
       animation: _fold,
-      builder: (context, child) =>
-          _Fold(by: HomeHeaderTheme.fold * _fold.value, child: child),
+      builder: (context, child) => _Fold(by: HomeHeaderTheme.fold * _fold.value, child: child),
       child: content,
     );
   }
@@ -318,12 +303,7 @@ class _HomeHeaderState extends State<HomeHeader>
 
 /// The tab row's magnifier (121), riding in from the right as the header folds; it takes taps only while folded.
 class _TabSearch extends StatelessWidget {
-  const _TabSearch({
-    required this.fold,
-    required this.enabled,
-    required this.colour,
-    required this.onTap,
-  });
+  const _TabSearch({required this.fold, required this.enabled, required this.colour, required this.onTap});
 
   final Animation<double> fold;
   final bool enabled;
@@ -332,16 +312,11 @@ class _TabSearch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const lead =
-        HomeHeaderTheme.searchTarget -
-        HomeHeaderTheme.searchSize -
-        HomeHeaderTheme.searchRight;
+    const lead = HomeHeaderTheme.searchTarget - HomeHeaderTheme.searchSize - HomeHeaderTheme.searchRight;
     return AnimatedBuilder(
       animation: fold,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(HomeHeaderTheme.searchSlide * (1 - fold.value), 0),
-        child: child,
-      ),
+      builder: (context, child) =>
+          Transform.translate(offset: Offset(HomeHeaderTheme.searchSlide * (1 - fold.value), 0), child: child),
       child: IgnorePointer(
         ignoring: !enabled,
         child: ExcludeSemantics(
@@ -358,15 +333,8 @@ class _TabSearch extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topLeft,
                   child: Padding(
-                    padding: const EdgeInsets.only(
-                      left: lead,
-                      top: HomeHeaderTheme.searchTop,
-                    ),
-                    child: SearchGlyphIcon(
-                      SearchGlyph.magnifier,
-                      size: HomeHeaderTheme.searchSize,
-                      color: colour,
-                    ),
+                    padding: const EdgeInsets.only(left: lead, top: HomeHeaderTheme.searchTop),
+                    child: SearchGlyphIcon(SearchGlyph.magnifier, size: HomeHeaderTheme.searchSize, color: colour),
                   ),
                 ),
               ),
@@ -389,8 +357,7 @@ class _Fold extends SingleChildRenderObjectWidget {
   _RenderFold createRenderObject(BuildContext context) => _RenderFold(by);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderFold renderObject) =>
-      renderObject.by = by;
+  void updateRenderObject(BuildContext context, _RenderFold renderObject) => renderObject.by = by;
 }
 
 class _RenderFold extends RenderShiftedBox {
@@ -410,12 +377,10 @@ class _RenderFold extends RenderShiftedBox {
       constraints.copyWith(minHeight: 0, maxHeight: double.infinity);
 
   @override
-  double computeMinIntrinsicHeight(double width) =>
-      math.max(super.computeMinIntrinsicHeight(width) - _by, 0);
+  double computeMinIntrinsicHeight(double width) => math.max(super.computeMinIntrinsicHeight(width) - _by, 0);
 
   @override
-  double computeMaxIntrinsicHeight(double width) =>
-      math.max(super.computeMaxIntrinsicHeight(width) - _by, 0);
+  double computeMaxIntrinsicHeight(double width) => math.max(super.computeMaxIntrinsicHeight(width) - _by, 0);
 
   Size _sizeFor(BoxConstraints constraints, Size child) =>
       constraints.constrain(Size(child.width, math.max(child.height - _by, 0)));
@@ -424,10 +389,7 @@ class _RenderFold extends RenderShiftedBox {
   Size computeDryLayout(covariant BoxConstraints constraints) {
     final child = this.child;
     if (child == null) return constraints.smallest;
-    return _sizeFor(
-      constraints,
-      child.getDryLayout(_childConstraints(constraints)),
-    );
+    return _sizeFor(constraints, child.getDryLayout(_childConstraints(constraints)));
   }
 
   @override
@@ -439,10 +401,7 @@ class _RenderFold extends RenderShiftedBox {
     }
     child.layout(_childConstraints(constraints), parentUsesSize: true);
     size = _sizeFor(constraints, child.size);
-    (child.parentData! as BoxParentData).offset = Offset(
-      0,
-      size.height - child.size.height,
-    );
+    (child.parentData! as BoxParentData).offset = Offset(0, size.height - child.size.height);
   }
 
   @override
@@ -458,8 +417,7 @@ class _RenderFold extends RenderShiftedBox {
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      size.contains(position) &&
-      super.hitTestChildren(result, position: position);
+      size.contains(position) && super.hitTestChildren(result, position: position);
 
   @override
   Rect? describeApproximatePaintClip(RenderObject child) => Offset.zero & size;
@@ -488,11 +446,7 @@ class _AccountAvatar extends StatelessWidget {
             ? RemoteImage.avatar(url)
             : ColoredBox(
                 color: BiliColors.pageGrey,
-                child: Icon(
-                  Icons.person,
-                  size: size * 0.55,
-                  color: BiliColors.divider,
-                ),
+                child: Icon(Icons.person, size: size * 0.55, color: BiliColors.divider),
               ),
       ),
     );
@@ -517,8 +471,7 @@ class _Head extends StatelessWidget {
     final head = skin?.headBg;
     if (head == null) return ColoredBox(color: BiliColors.card, child: child);
     final tab = whole ? null : skin?.headTabBg;
-    final rowBottom =
-        MediaQuery.paddingOf(context).top + BiliMetrics.topRowHeight;
+    final rowBottom = MediaQuery.paddingOf(context).top + BiliMetrics.topRowHeight;
     return Stack(
       children: [
         Positioned(
@@ -570,9 +523,7 @@ class _TopRow extends StatelessWidget {
     return SizedBox(
       height: BiliMetrics.topRowHeight,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BiliMetrics.topRowMargin,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: BiliMetrics.topRowMargin),
         child: Row(
           children: [
             Semantics(
@@ -595,11 +546,7 @@ class _TopRow extends StatelessWidget {
 
 /// The search entry: the magnifier and the grey word in a stadium, greyed while pressed.
 class _SearchField extends StatefulWidget {
-  const _SearchField({
-    required this.word,
-    required this.filled,
-    required this.onTap,
-  });
+  const _SearchField({required this.word, required this.filled, required this.onTap});
 
   final String? word;
   final bool filled;
@@ -620,8 +567,7 @@ class _SearchFieldState extends State<_SearchField> {
   Widget build(BuildContext context) {
     final ink = widget.filled ? HomeTabBarTheme.headFieldInk : HomeTabBarTheme.fieldInk;
     final word = TextStyle(fontSize: HomeTabBarTheme.fieldText, color: ink);
-    const glyphLead =
-        HomeTabBarTheme.fieldGlyphCentre - HomeTabBarTheme.fieldGlyph / 2;
+    const glyphLead = HomeTabBarTheme.fieldGlyphCentre - HomeTabBarTheme.fieldGlyph / 2;
     return Semantics(
       button: true,
       label: '搜索',
@@ -641,20 +587,14 @@ class _SearchFieldState extends State<_SearchField> {
             width: HomeTabBarTheme.fieldWidth,
             height: BiliMetrics.linkFieldHeight,
             decoration: widget.filled
-                ? ShapeDecoration(
-                    color: HomeTabBarTheme.headField,
-                    shape: const StadiumBorder(),
-                  )
+                ? ShapeDecoration(color: HomeTabBarTheme.headField, shape: const StadiumBorder())
                 : null,
             foregroundDecoration: ShapeDecoration(
               color: _pressed ? (widget.filled ? HomeTabBarTheme.headFieldPressed : BiliColors.pressedFill) : null,
               shape: widget.filled
                   ? const StadiumBorder()
                   : StadiumBorder(
-                      side: BorderSide(
-                        color: HomeTabBarTheme.fieldOutline,
-                        width: HomeTabBarTheme.fieldOutlineWidth,
-                      ),
+                      side: BorderSide(color: HomeTabBarTheme.fieldOutline, width: HomeTabBarTheme.fieldOutlineWidth),
                     ),
             ),
             child: Row(
@@ -662,18 +602,9 @@ class _SearchFieldState extends State<_SearchField> {
                 const SizedBox(width: glyphLead),
                 Transform.translate(
                   offset: const Offset(0, -HomeTabBarTheme.fieldGlyphRise),
-                  child: SearchGlyphIcon(
-                    SearchGlyph.magnifier,
-                    size: HomeTabBarTheme.fieldGlyph,
-                    color: ink,
-                  ),
+                  child: SearchGlyphIcon(SearchGlyph.magnifier, size: HomeTabBarTheme.fieldGlyph, color: ink),
                 ),
-                const SizedBox(
-                  width:
-                      HomeTabBarTheme.fieldTextStart -
-                      glyphLead -
-                      HomeTabBarTheme.fieldGlyph,
-                ),
+                const SizedBox(width: HomeTabBarTheme.fieldTextStart - glyphLead - HomeTabBarTheme.fieldGlyph),
                 Expanded(
                   child: Text(
                     widget.word ?? '',
@@ -698,12 +629,7 @@ class _SearchFieldState extends State<_SearchField> {
 /// indicator, the others in [ink]. While the pages slide, the indicator moves between 直播, 推荐 and 热门 with them and
 /// the labels it passes trade size, weight and colour.
 class _TabRow extends StatelessWidget {
-  const _TabRow({
-    required this.page,
-    required this.chosen,
-    required this.ink,
-    required this.onPage,
-  });
+  const _TabRow({required this.page, required this.chosen, required this.ink, required this.onPage});
 
   final ValueListenable<double> page;
   final Color chosen;
@@ -741,18 +667,12 @@ class _TabRow extends StatelessWidget {
             bottom: BiliMetrics.tabRowBottom,
             child: Center(
               child: Transform.translate(
-                offset: Offset(
-                  (at - _middle.index) * HomeTabRowTheme.pitch,
-                  0,
-                ),
+                offset: Offset((at - _middle.index) * HomeTabRowTheme.pitch, 0),
                 child: Container(
                   key: const ValueKey('home-tab-indicator'),
                   width: BiliMetrics.tabIndicatorWidth,
                   height: BiliMetrics.tabIndicatorHeight,
-                  decoration: BoxDecoration(
-                    color: chosen,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: chosen, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
             ),
@@ -765,13 +685,7 @@ class _TabRow extends StatelessWidget {
 
 /// One label in its slot, which takes taps across the whole row's height. [share] is how far it is the chosen one.
 class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.tab,
-    required this.share,
-    required this.chosen,
-    required this.ink,
-    required this.onTap,
-  });
+  const _Tab({required this.tab, required this.share, required this.chosen, required this.ink, required this.onTap});
 
   final HomeTopTab tab;
   final double share;
@@ -795,16 +709,12 @@ class _Tab extends StatelessWidget {
         child: SizedBox(
           width: HomeTabRowTheme.pitch,
           child: Padding(
-            padding: const EdgeInsets.only(
-              top: BiliMetrics.tabRowTop,
-              bottom: BiliMetrics.tabRowBottom,
-            ),
+            padding: const EdgeInsets.only(top: BiliMetrics.tabRowTop, bottom: BiliMetrics.tabRowBottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Transform.scale(
-                  scale: HomeTabRowTheme.restingScale +
-                      (1 - HomeTabRowTheme.restingScale) * share,
+                  scale: HomeTabRowTheme.restingScale + (1 - HomeTabRowTheme.restingScale) * share,
                   alignment: Alignment.bottomCenter,
                   child: Text(
                     tab.label,
@@ -812,11 +722,7 @@ class _Tab extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontSize: BiliMetrics.tabText,
-                      fontWeight: FontWeight.lerp(
-                        HomeTabRowTheme.weight,
-                        HomeTabRowTheme.chosenWeight,
-                        share,
-                      ),
+                      fontWeight: FontWeight.lerp(HomeTabRowTheme.weight, HomeTabRowTheme.chosenWeight, share),
                       color: colour,
                     ),
                   ),
@@ -871,7 +777,9 @@ class _PadRow extends StatelessWidget {
           key: ValueKey(key),
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Center(child: SizedBox.square(dimension: PadHomeTheme.icon, child: glyph)),
+          child: Center(
+            child: SizedBox.square(dimension: PadHomeTheme.icon, child: glyph),
+          ),
         ),
       ),
     );
@@ -1110,11 +1018,7 @@ class _PadGlyphPainter extends CustomPainter {
         Path()
           ..moveTo(x, 10 - sy * legEnd)
           ..lineTo(x, y + sy * radius)
-          ..arcToPoint(
-            Offset(x + sx * radius, y),
-            radius: const Radius.circular(radius),
-            clockwise: sx * sy > 0,
-          )
+          ..arcToPoint(Offset(x + sx * radius, y), radius: const Radius.circular(radius), clockwise: sx * sy > 0)
           ..lineTo(10 - sx * armEnd, y),
         line,
       );

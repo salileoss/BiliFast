@@ -31,7 +31,11 @@ HeaderFixture headerFixture({
       for (final nal in nalTypes) ...[nal, 0, 1, 0, 2, 0xAA, 0xBB],
     ];
     final hvcC = box('hvcC', [...List.filled(22, 0), nalTypes.length, ...parameterSets]);
-    final stsd = box('stsd', [...uint32(0), ...uint32(1), ...box(type, [...List.filled(78, 0), ...hvcC])]);
+    final stsd = box('stsd', [
+      ...uint32(0),
+      ...uint32(1),
+      ...box(type, [...List.filled(78, 0), ...hvcC]),
+    ]);
     return box('trak', box('mdia', box('minf', box('stbl', stsd))));
   }
 
@@ -39,27 +43,37 @@ HeaderFixture headerFixture({
   final moov = withMoov ? box('moov', videoEntry == null ? [] : sampleEntry(videoEntry)) : <int>[];
   final sidx = withSidx
       ? box('sidx', [
-          ...uint32(0), ...uint32(1), ...uint32(1000), ...uint32(0), ...uint32(0), 0, 0, 0, 1,
-          ...uint32(1000), ...uint32(2000), ...uint32(0),
+          ...uint32(0),
+          ...uint32(1),
+          ...uint32(1000),
+          ...uint32(0),
+          ...uint32(0),
+          0,
+          0,
+          0,
+          1,
+          ...uint32(1000),
+          ...uint32(2000),
+          ...uint32(0),
         ])
       : box('free', List.filled(36, 0));
   final initEnd = ftyp.length + moov.length - 1;
   final bytes = Uint8List.fromList([...ftyp, ...moov, ...sidx]);
   final total = bytes.length + 1000;
   DashStream stream(int id, String codecs) => DashStream(
-        id: id,
-        baseURL: 'https://primary.invalid/upgcxcode/$id.m4s?deadline=1&upsig=sig',
-        backupURLs: [for (final host in backupHosts) 'https://$host/upgcxcode/$id.m4s?deadline=1&upsig=sig'],
-        bandwidth: 1000000,
-        mimeType: 'video/mp4',
-        codecs: codecs,
-        codecid: 7,
-        width: 1920,
-        height: 1080,
-        frameRate: frameRate,
-        initialization: ByteRange(0, initEnd),
-        indexRange: ByteRange(initEnd + 1, bytes.length - 1),
-      );
+    id: id,
+    baseURL: 'https://primary.invalid/upgcxcode/$id.m4s?deadline=1&upsig=sig',
+    backupURLs: [for (final host in backupHosts) 'https://$host/upgcxcode/$id.m4s?deadline=1&upsig=sig'],
+    bandwidth: 1000000,
+    mimeType: 'video/mp4',
+    codecs: codecs,
+    codecid: 7,
+    width: 1920,
+    height: 1080,
+    frameRate: frameRate,
+    initialization: ByteRange(0, initEnd),
+    indexRange: ByteRange(initEnd + 1, bytes.length - 1),
+  );
   return (
     choice: TrackChoice(video: stream(videoId, videoCodecs), audio: stream(30280, audioCodecs)),
     bytes: bytes,
@@ -138,16 +152,26 @@ final class FixtureTransport implements RangeTransport {
     return switch (answers[host]) {
       FixtureAnswer.refuse => Future.value(_response(403, {}, host, [], close: false)),
       FixtureAnswer.wholeFile => Future.value(_response(200, {'content-length': '$total'}, host, bytes, close: false)),
-      FixtureAnswer.wrongRange => Future.value(_response(
-          206, {'content-range': 'bytes ${range.start + 1}-${range.end + 1}/$total'}, host, slice, close: false)),
+      FixtureAnswer.wrongRange => Future.value(
+        _response(
+          206,
+          {'content-range': 'bytes ${range.start + 1}-${range.end + 1}/$total'},
+          host,
+          slice,
+          close: false,
+        ),
+      ),
       FixtureAnswer.noTotal => Future.value(
-          _response(206, {'content-range': 'bytes ${range.start}-${range.end}/*'}, host, slice, close: false)),
-      FixtureAnswer.shortBody =>
-        Future.value(_response(206, {'content-range': good}, host, slice.sublist(0, slice.length - 1))),
+        _response(206, {'content-range': 'bytes ${range.start}-${range.end}/*'}, host, slice, close: false),
+      ),
+      FixtureAnswer.shortBody => Future.value(
+        _response(206, {'content-range': good}, host, slice.sublist(0, slice.length - 1)),
+      ),
       FixtureAnswer.longBody => Future.value(_response(206, {'content-range': good}, host, [...slice, 0])),
       FixtureAnswer.hang => _hang(host, cancel),
-      FixtureAnswer.stallBody =>
-        Future.value(_response(206, {'content-range': good}, host, slice.sublist(0, 1), close: false)),
+      FixtureAnswer.stallBody => Future.value(
+        _response(206, {'content-range': good}, host, slice.sublist(0, 1), close: false),
+      ),
       null => Future.value(_response(206, {'content-range': good}, host, slice)),
     };
   }
@@ -161,8 +185,13 @@ final class FixtureTransport implements RangeTransport {
     return completer.future;
   }
 
-  TransportResponse _response(int status, Map<String, String> headers, String host, List<int> body,
-      {bool close = true}) {
+  TransportResponse _response(
+    int status,
+    Map<String, String> headers,
+    String host,
+    List<int> body, {
+    bool close = true,
+  }) {
     var ended = false;
     late final StreamController<List<int>> controller;
     controller = StreamController<List<int>>(

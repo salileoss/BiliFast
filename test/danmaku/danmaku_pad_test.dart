@@ -101,15 +101,16 @@ void main() {
       expect(fontOf(scene), closeTo(PadDanmakuTheme.fontFullScreen * 1.5, 0.011));
     });
 
-    test('the phone keeps 22 pt in landscape and 12.5 on the small player, whatever its width', () {
+    test("the phone keeps its own landscape and small player sizes, whatever the player's width", () {
       expect(const DanmakuOptions().formFactor, FormFactor.phone);
       expect(const DanmakuSettings().display(presentation: Presentation.inline).formFactor, FormFactor.phone);
       final landscape = laidOut(const Size(956, 440), const DanmakuOptions(presentation: Presentation.landscape));
       expect(fontOf(landscape), closeTo(BiliMetrics.danmakuFontFullScreen, 0.011));
-      // PingFang's line, 31 at 22 pt in whole points, and an own danmaku's box outgrow 1.44 of the size.
-      expect(landscape.laneHeight, 31 + BiliMetrics.danmakuOwnPadY * 2);
+      expect(landscape.laneHeight, BiliMetrics.danmakuLaneFullScreen);
       for (final width in [440.0, 834.0]) {
-        expect(fontOf(laidOut(Size(width, 247.5), const DanmakuOptions())), closeTo(BiliMetrics.danmakuFont, 0.011));
+        final inline = laidOut(Size(width, 247.5), const DanmakuOptions());
+        expect(fontOf(inline), closeTo(BiliMetrics.danmakuFont, 0.011));
+        expect(inline.laneHeight, BiliMetrics.danmakuLane);
       }
     });
   });
@@ -243,8 +244,7 @@ void main() {
     showAsPad(tester, landscape: true);
     final time = ManualClock(10000);
     final clock = PlaybackClock(clock: time.clock);
-    final store = DanmakuSettingsStore.memory()
-      ..update(const DanmakuSettings(area: 0.25, opacity: 0.7));
+    final store = DanmakuSettingsStore.memory()..update(const DanmakuSettings(area: 0.25, opacity: 0.7));
     addTearDown(store.dispose);
     final timeline = DanmakuTimeline()
       ..add([

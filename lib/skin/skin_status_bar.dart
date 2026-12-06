@@ -34,10 +34,7 @@ final class StatusBarPlacement {
   /// 我的's header: from the screen's top down to the list's top, [MeTheme.listCut] under a 大会员 card (109) or, without
   /// one, under where the card would start, cropped at the bottom.
   factory StatusBarPlacement.me({required bool card}) => StatusBarPlacement(
-    box: Size(
-      _screenWidth,
-      _statusBar + MeTheme.cardTop + (card ? MeTheme.cardHeight : 0) + MeTheme.listCut,
-    ),
+    box: Size(_screenWidth, _statusBar + MeTheme.cardTop + (card ? MeTheme.cardHeight : 0) + MeTheme.listCut),
     alignment: Alignment.topCenter,
     backdrop: MeTheme.background,
   );
@@ -51,13 +48,14 @@ final class StatusBarPlacement {
     return width > 0 ? width : PhoneFrame.padPortrait.width;
   }
 
-  static double get _statusBar =>
-      FormFactor.device.isPad ? PhoneFrame.padPadding.top : PhoneFrame.portraitPadding.top;
+  static double get _statusBar => FormFactor.device.isPad ? PhoneFrame.padPadding.top : PhoneFrame.portraitPadding.top;
   static const _homeHairline = 141 + 2 / 3;
 
   /// Behind the clock and behind the icons on the right, the status bar's height.
-  List<Rect> get areas =>
-      [Rect.fromLTRB(24, 0, 140, _statusBar), Rect.fromLTRB(box.width - 140, 0, box.width - 24, _statusBar)];
+  List<Rect> get areas => [
+    Rect.fromLTRB(24, 0, 140, _statusBar),
+    Rect.fromLTRB(box.width - 140, 0, box.width - 24, _statusBar),
+  ];
 
   final Size box;
   final Alignment alignment;

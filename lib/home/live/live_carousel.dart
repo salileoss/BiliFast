@@ -12,6 +12,7 @@ import '../../live/live_entry.dart';
 import '../../player_ui/landscape_chrome.dart' show DanmakuGlyph;
 import '../../player_ui/player_loading.dart';
 import '../../shared/remote_image.dart';
+import '../../shared/sideways_pager.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../feed_big_card.dart' show FeedBigCardView;
@@ -108,7 +109,7 @@ class _LiveCarouselState extends State<LiveCarousel> {
         return SizedBox(
           key: const ValueKey('live-carousel'),
           height: LiveCarousel.height(screen),
-          child: PageView.builder(
+          child: SidewaysPager.builder(
             key: ObjectKey(pages),
             controller: pages,
             itemCount: _loops ? cards.length * _laps * 2 : cards.length,

@@ -45,6 +45,7 @@ final class GuardedTransport implements HTTPTransport {
   static const haltCode = -9003;
 
   final HTTPTransport _inner;
+
   /// `host/path`, e.g. `passport.bilibili.com/login/exit/v2`.
   final Set<String> writesAllowed;
 

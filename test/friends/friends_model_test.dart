@@ -34,7 +34,6 @@ final class _Harness {
   final sink = MemorySink();
   int logins = 0;
   late final FriendsModel model;
-
 }
 
 Future<void> _settle() async {
@@ -84,7 +83,13 @@ void main() {
 
   test('the search waits for a pause, goes one at a time, and only the latest text goes next', () {
     fakeAsync((async) {
-      final api = FakeFriendsApi(following: [friend(1, name: '甲一'), friend(2, name: '甲二'), friend(3, name: '乙')]);
+      final api = FakeFriendsApi(
+        following: [
+          friend(1, name: '甲一'),
+          friend(2, name: '甲二'),
+          friend(3, name: '乙'),
+        ],
+      );
       final harness = _Harness(api);
       final model = harness.model..start();
       async.flushMicrotasks();
@@ -276,7 +281,12 @@ void main() {
       model.loggedIn();
       await _settle();
       expect(model.needsLogin, isFalse);
-      expect(api.calls, ['followings recent page=1', 'followings recent page=1', 'fans page=1', 'searchFollowings page=1']);
+      expect(api.calls, [
+        'followings recent page=1',
+        'followings recent page=1',
+        'fans page=1',
+        'searchFollowings page=1',
+      ]);
       expect(model.following.users, hasLength(3));
     });
 
@@ -306,7 +316,12 @@ void main() {
 
     test('设置分组: the load and the save hand over to the login instead of saying 需要登录', () async {
       final api = FakeFriendsApi()..failures['tagsOf'] = expired;
-      final loading = GroupSheetModel(api: api, mid: 7, groups: api.tags, logger: Logger(session: 'test'));
+      final loading = GroupSheetModel(
+        api: api,
+        mid: 7,
+        groups: api.tags,
+        logger: Logger(session: 'test'),
+      );
       await loading.load();
       expect(loading.needsLogin, isTrue);
       expect(loading.error, isNull);
@@ -314,7 +329,12 @@ void main() {
       api.failures
         ..remove('tagsOf')
         ..['setTags'] = expired;
-      final saving = GroupSheetModel(api: api, mid: 7, groups: api.tags, logger: Logger(session: 'test'));
+      final saving = GroupSheetModel(
+        api: api,
+        mid: 7,
+        groups: api.tags,
+        logger: Logger(session: 'test'),
+      );
       await saving.load();
       expect(saving.needsLogin, isFalse);
       saving.toggle(RelationTag.special);
@@ -325,8 +345,12 @@ void main() {
   });
 
   group('设置分组', () {
-    GroupSheetModel sheet(FakeFriendsApi api) =>
-        GroupSheetModel(api: api, mid: 7, groups: api.tags, logger: Logger(session: 'test'));
+    GroupSheetModel sheet(FakeFriendsApi api) => GroupSheetModel(
+      api: api,
+      mid: 7,
+      groups: api.tags,
+      logger: Logger(session: 'test'),
+    );
 
     test('lists the 分组 but 默认分组, ticked as Bilibili has them', () async {
       final api = FakeFriendsApi(

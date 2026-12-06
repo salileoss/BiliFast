@@ -121,7 +121,9 @@ class _SpaceUnfollowSheetState extends State<SpaceUnfollowSheet> with SingleTick
                     key: const ValueKey('space-sheet'),
                     decoration: BoxDecoration(
                       color: SpaceTheme.sheetFill,
-                      boxShadow: const [BoxShadow(color: SpaceTheme.sheetShadow, blurRadius: SpaceTheme.sheetShadowBlur)],
+                      boxShadow: const [
+                        BoxShadow(color: SpaceTheme.sheetShadow, blurRadius: SpaceTheme.sheetShadowBlur),
+                      ],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -144,7 +146,10 @@ class _SpaceUnfollowSheetState extends State<SpaceUnfollowSheet> with SingleTick
                           onTap: () => _then(widget.onUnfollow),
                           rule: true,
                         ),
-                        SizedBox(height: SpaceTheme.sheetGap, child: ColoredBox(color: SpaceTheme.sheetGapFill)),
+                        SizedBox(
+                          height: SpaceTheme.sheetGap,
+                          child: ColoredBox(color: SpaceTheme.sheetGapFill),
+                        ),
                         PressHighlight(
                           onTap: _close,
                           child: Semantics(
@@ -158,7 +163,11 @@ class _SpaceUnfollowSheetState extends State<SpaceUnfollowSheet> with SingleTick
                               child: Center(
                                 child: spaceLine(
                                   '取消',
-                                  spaceStyle(SpaceTheme.sheetCancelText, SpaceTheme.sheetInk, line: SpaceTheme.sheetCancel),
+                                  spaceStyle(
+                                    SpaceTheme.sheetCancelText,
+                                    SpaceTheme.sheetInk,
+                                    line: SpaceTheme.sheetCancel,
+                                  ),
                                 ),
                               ),
                             ),
@@ -206,7 +215,10 @@ class _Row extends StatelessWidget {
               bottom: 0,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: spaceLine(label, spaceStyle(SpaceTheme.sheetText, SpaceTheme.sheetInk, line: SpaceTheme.sheetRow)),
+                child: spaceLine(
+                  label,
+                  spaceStyle(SpaceTheme.sheetText, SpaceTheme.sheetInk, line: SpaceTheme.sheetRow),
+                ),
               ),
             ),
             if (rule)

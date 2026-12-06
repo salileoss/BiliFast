@@ -118,16 +118,19 @@ void main() {
       final stats = _phone(exploreInHurry: true);
       final urls = [_hk, _unknown, _aliov, _akamai];
       // Akamai about 33 ms for 64 KiB; unknown twice that; aliov about 247 ms.
-      expect(
-        HurryPlacement.byExpectedFinish(urls, pieceBytes: _piece, nodes: stats, delivered: _always),
-        [_akamai, _unknown, _aliov, _hk],
-        reason: 'Swift',
-      );
+      expect(HurryPlacement.byExpectedFinish(urls, pieceBytes: _piece, nodes: stats, delivered: _always), [
+        _akamai,
+        _unknown,
+        _aliov,
+        _hk,
+      ], reason: 'Swift');
       stats.exploreInHurry = false;
-      expect(
-        HurryPlacement.byExpectedFinish(urls, pieceBytes: _piece, nodes: stats, delivered: _always),
-        [_akamai, _aliov, _unknown, _hk],
-      );
+      expect(HurryPlacement.byExpectedFinish(urls, pieceBytes: _piece, nodes: stats, delivered: _always), [
+        _akamai,
+        _aliov,
+        _unknown,
+        _hk,
+      ]);
     });
 
     group('Resolver', () {
@@ -183,14 +186,8 @@ void main() {
         _measure(ctx.nodes, TestEngine.on(TestEngine.aliov), ttfbMs: 100, bytesPerSecond: 20e6);
         final range = ByteRange(1000, 1000000);
         final bytes = BytesBuilder(copy: false);
-        await RangeDownloader(ctx).stream(
-          range,
-          TestEngine.resolver(),
-          startup: false,
-          priority: 50,
-          hurry: () => true,
-          emit: bytes.add,
-        );
+        await RangeDownloader(ctx)
+            .stream(range, TestEngine.resolver(), startup: false, priority: 50, hurry: () => true, emit: bytes.add);
         expect(bytes.length, range.length);
         return cdn;
       }
@@ -233,7 +230,11 @@ void main() {
       // cosov: 558 ms more to its usual first byte and 44 ms of body; Akamai about 33 ms.
       expect(due(stats, url: _cosov, backup: _akamai, elapsedMs: 100), isTrue);
       expect(due(stats, url: _hk, backup: _akamai, elapsedMs: 0), isTrue);
-      expect(due(stats, url: _akamai, backup: _aliov, elapsedMs: 0), isFalse, reason: 'already the fastest');
+      expect(
+        due(stats, url: _akamai, backup: _aliov, elapsedMs: 0),
+        isFalse,
+        reason: 'already the fastest',
+      );
     });
 
     test('a node late past its usual first byte still owes the transfer', () {

@@ -20,7 +20,8 @@ import '../../support/fake_video_actions.dart';
 const bv = 'BV1GJ411x7h7';
 const retryLabel = '加载失败，点击重试';
 
-const onePartView = '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
+const onePartView =
+    '{"code":0,"data":{"bvid":"$bv","aid":1,"title":"单P","owner":{"mid":1,"name":"UP"},'
     '"pages":[{"cid":137649199,"page":1,"part":"","duration":712}]}}';
 
 VideoDetail detail() => const VideoDetail(
@@ -166,8 +167,12 @@ void main() {
     });
 
     test("carries the page session's failure and its retry, which fills the detail in", () async {
-      const view =
-          VideoView(bvid: bv, aid: 1, title: '单P', pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)]);
+      const view = VideoView(
+        bvid: bv,
+        aid: 1,
+        title: '单P',
+        pages: [VideoPage(cid: 137649199, page: 1, part: '', duration: 712)],
+      );
       final seen = <IntroContent>[];
       session.addListener(() => seen.add(IntroContent.of(session)));
       await controller.openVideo(bv, cid: 137649199, view: view);

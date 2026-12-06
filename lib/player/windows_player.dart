@@ -51,7 +51,9 @@ final class WindowsPlayer implements BiliPlayer {
   /// [muted] starts at volume 0, before anything can play: tests must make no sound.
   static Future<WindowsPlayer> create({MpvSource source = MpvSource.auto, bool muted = false}) async {
     mk.MediaKit.ensureInitialized();
-    final player = mk.Player(configuration: mk.PlayerConfiguration(logLevel: mk.MPVLogLevel.warn, muted: muted));
+    final player = mk.Player(
+      configuration: mk.PlayerConfiguration(logLevel: mk.MPVLogLevel.warn, muted: muted),
+    );
     final controller = VideoController(player);
     // The controller sets itself up after the next frame, and every player command waits for it; an idle app
     // draws none.
@@ -109,24 +111,24 @@ final class WindowsPlayer implements BiliPlayer {
 
   @override
   Widget buildView() => IgnorePointer(
-        child: ValueListenableBuilder(
-          valueListenable: _view,
-          builder: (context, view, _) {
-            final (:fit, :aspectRatio) = videoFit(view.fit);
-            return Transform.flip(
-              flipX: view.mirrored,
-              child: Video(
-                controller: _controller,
-                controls: null,
-                fit: fit,
-                aspectRatio: aspectRatio,
-                fill: BiliColors.videoBackground,
-                pauseUponEnteringBackgroundMode: false,
-              ),
-            );
-          },
-        ),
-      );
+    child: ValueListenableBuilder(
+      valueListenable: _view,
+      builder: (context, view, _) {
+        final (:fit, :aspectRatio) = videoFit(view.fit);
+        return Transform.flip(
+          flipX: view.mirrored,
+          child: Video(
+            controller: _controller,
+            controls: null,
+            fit: fit,
+            aspectRatio: aspectRatio,
+            fill: BiliColors.videoBackground,
+            pauseUponEnteringBackgroundMode: false,
+          ),
+        );
+      },
+    ),
+  );
 
   @override
   Future<void> load(PlayerSource source) async {
@@ -149,6 +151,18 @@ final class WindowsPlayer implements BiliPlayer {
       _emit(const BufferedChanged([]));
     }
     await _open(source, edl: _mode != MpvSource.hls && _hasFiles(source));
+  }
+
+  @override
+  Future<void> queue(PlayerSource source, {required double at, required double rate, required int id}) async {
+    _check();
+    _events.add(QueueDropped(id, 'unsupported'));
+  }
+
+  @override
+  Future<bool> cancelQueue() async {
+    _check();
+    return false;
   }
 
   @override
@@ -282,7 +296,10 @@ final class WindowsPlayer implements BiliPlayer {
       if (generation != _generation || _disposed) return;
       _emit(PlayerLog('open', {'mode': edl ? 'edl' : 'hls'}));
       final uri = edl ? edlUrl(source.video!, source.audio!) : source.master.toString();
-      await _player.open(mk.Media(uri, httpHeaders: headers.others, start: start), play: source.autoplay);
+      await _player.open(
+        mk.Media(uri, httpHeaders: headers.others, start: start),
+        play: source.autoplay,
+      );
     } finally {
       if (generation == _generation) _opening = false;
     }

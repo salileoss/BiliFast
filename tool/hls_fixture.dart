@@ -92,9 +92,11 @@ Track readTrack(Uint8List bytes) {
 String avcCodec(Uint8List bytes) {
   for (var index = 0; index + 8 <= bytes.length; index++) {
     if (bytes[index] == 0x61 && bytes[index + 1] == 0x76 && bytes[index + 2] == 0x63 && bytes[index + 3] == 0x43) {
-      final hex = [bytes[index + 5], bytes[index + 6], bytes[index + 7]]
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join();
+      final hex = [
+        bytes[index + 5],
+        bytes[index + 6],
+        bytes[index + 7],
+      ].map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
       return 'avc1.$hex';
     }
   }

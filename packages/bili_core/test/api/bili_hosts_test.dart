@@ -3,7 +3,13 @@ import 'package:test/test.dart';
 
 void main() {
   test('accepts bilibili and subdomains', () {
-    for (final host in ['.bilibili.com', 'bilibili.com', 'www.bilibili.com', 'BILIBILI.COM', '.Passport.Bilibili.com']) {
+    for (final host in [
+      '.bilibili.com',
+      'bilibili.com',
+      'www.bilibili.com',
+      'BILIBILI.COM',
+      '.Passport.Bilibili.com',
+    ]) {
       expect(BiliHosts.isBilibili(host), isTrue, reason: host);
     }
   });

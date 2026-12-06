@@ -1,7 +1,7 @@
 # PiliPlus map: where to look, and what not to take
 
-PiliPlus is a GPL-3.0 Flutter Bilibili client. Its local checkout is `D:\Repos\Apps\PiliPlus`, at commit `bb2d86ca`
-(2026-10-16, "jump to reply source page instead"). Paths below are relative to that folder. It was surveyed read-only
+PiliPlus is a GPL-3.0 Flutter Bilibili client. This map was made from its commit `bb2d86ca`
+(2026-10-16, "jump to reply source page instead"). Paths below are relative to its root. It was surveyed read-only
 on 2026-10-17.
 
 ## The rule

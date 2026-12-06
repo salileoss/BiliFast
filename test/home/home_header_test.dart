@@ -136,9 +136,8 @@ void main() {
       .value;
 
   /// The fold's share [elapsed] into it.
-  double eased(Duration elapsed) => HomeHeaderTheme.curve.transform(
-    elapsed.inMicroseconds / HomeHeaderTheme.duration.inMicroseconds,
-  );
+  double eased(Duration elapsed) =>
+      HomeHeaderTheme.curve.transform(elapsed.inMicroseconds / HomeHeaderTheme.duration.inMicroseconds);
 
   /// Where the magnifier's box sits folded: at the tab row's end, under the status bar.
   const foldedGlyph = Rect.fromLTWH(
@@ -350,8 +349,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-tab-home')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
-    expect(header(tester).bottom, moreOrLessEquals(open.bottom - _fold * 0.5),
-        reason: 'half open half way, as the official app (differences/23), not after the scroll');
+    expect(
+      header(tester).bottom,
+      moreOrLessEquals(open.bottom - _fold * 0.5),
+      reason: 'half open half way, as the official app (differences/23), not after the scroll',
+    );
     expect(feedScroll(tester).pixels, greaterThan(HomeHeaderTheme.trigger), reason: 'the scroll is still on its way');
     await tester.pump(const Duration(milliseconds: 75));
     expect(header(tester).bottom, greaterThan(open.bottom - _fold * 0.5), reason: 'it keeps opening; no fold back');
@@ -380,7 +382,9 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
-  testWidgets('dressed at night, the search field and its ink stay as by day, as the official app keeps them', (tester) async {
+  testWidgets('dressed at night, the search field and its ink stay as by day, as the official app keeps them', (
+    tester,
+  ) async {
     await show(tester, phone: true, skin: _pictures.skin());
     BiliTheme.dark = true;
     redrawAll(tester.element(find.byType(MainShell)));

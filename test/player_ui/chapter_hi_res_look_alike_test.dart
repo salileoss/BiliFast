@@ -64,7 +64,10 @@ void main() {
       MaterialApp(
         theme: appTheme(),
         builder: (context, child) => RepaintBoundary(key: const ValueKey('screen'), child: child!),
-        home: ColoredBox(color: ground, child: LandscapeChrome(ui: playerUi)),
+        home: ColoredBox(
+          color: ground,
+          child: LandscapeChrome(ui: playerUi),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -227,7 +230,10 @@ final class _Shot {
     final out = <_Run>[];
     int? left, right, top, bottom;
     for (var x = x0; x < x1; x++) {
-      final ys = [for (var y = y0; y < y1; y++) if (lit(pixel(x, y))) y];
+      final ys = [
+        for (var y = y0; y < y1; y++)
+          if (lit(pixel(x, y))) y,
+      ];
       if (ys.isNotEmpty) {
         if (left != null && x - right! <= merge + 1) {
           right = x;

@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../../app/app_scope.dart';
 import '../../home/feed_inline_player.dart';
 import '../../shared/loading_tv.dart';
+import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import 'follow_feed_model.dart';
 import 'follow_parts.dart';
@@ -295,7 +296,7 @@ class _FaceSheetLayerState extends State<FaceSheetLayer> with SingleTickerProvid
             ],
           );
         },
-        child: _sheet(context, up),
+        child: SheetPullDown(open: open, onClose: widget.controller.close, child: _sheet(context, up)),
       ),
     );
   }
@@ -417,7 +418,6 @@ class _FaceSheetLayerState extends State<FaceSheetLayer> with SingleTickerProvid
         child: CustomScrollView(
           key: const ValueKey('face-sheet-list'),
           controller: _scroll,
-          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
           slivers: [
             SliverList.builder(
               itemCount: items.length,

@@ -491,22 +491,24 @@ void main() {
       });
     }
 
-    test('a list Bilibili refused (a removed video) is never asked again; the next swipe asks another entry\'s',
-        () async {
-      final feed = make(useOfficial: false);
-      relatedAnswers.last.completeError(const BiliAPIError(code: -404, message: ''));
-      await pumpEventQueue();
-      feed
-        ..wantMore()
-        ..wantMore();
-      expect(relatedAsks, [entered], reason: 'no other entry to ask by');
-      expect(feedLines().single, {'source': 'related', 'page': 1, 'error': 'BiliAPIError', 'code': -404});
+    test(
+      'a list Bilibili refused (a removed video) is never asked again; the next swipe asks another entry\'s',
+      () async {
+        final feed = make(useOfficial: false);
+        relatedAnswers.last.completeError(const BiliAPIError(code: -404, message: ''));
+        await pumpEventQueue();
+        feed
+          ..wantMore()
+          ..wantMore();
+        expect(relatedAsks, [entered], reason: 'no other entry to ask by');
+        expect(feedLines().single, {'source': 'related', 'page': 1, 'error': 'BiliAPIError', 'code': -404});
 
-      host
-        ..playing = enteredEntry(cid: 12)
-        ..changed();
-      expect(relatedAsks, [entered], reason: 'the entered video\'s part changing asks nothing of a stalled feed');
-    });
+        host
+          ..playing = enteredEntry(cid: 12)
+          ..changed();
+        expect(relatedAsks, [entered], reason: 'the entered video\'s part changing asks nothing of a stalled feed');
+      },
+    );
 
     test('a refused list among others: the move after it asks the next entry\'s', () async {
       final feed = make(useOfficial: false);
@@ -615,43 +617,45 @@ void main() {
       source: source,
     );
 
-    test('starts the feed over from it: one entry, its own feed asked from page 1, where 竖屏 was entered from kept',
-        () async {
-      final feed = make();
-      await answerOfficial([item(entered), item('BV1a'), item('BV1b')]);
-      feed.moveNext();
-      expect(officialAsks, hasLength(2));
-      final before = notified;
+    test(
+      'starts the feed over from it: one entry, its own feed asked from page 1, where 竖屏 was entered from kept',
+      () async {
+        final feed = make();
+        await answerOfficial([item(entered), item('BV1a'), item('BV1b')]);
+        feed.moveNext();
+        expect(officialAsks, hasLength(2));
+        final before = notified;
 
-      const trackOfIt = PlaySource(fromSpmid: 'united.player-video-detail.relatedvideo.0', trackId: 'T.auto');
-      host.plays('BV1autonext0');
-      expect(feed.entries, isEmpty, reason: 'its details are not in yet');
-      expect(feed.current, isNull);
-      expect(feed.index, 0);
-      expect(notified, greaterThan(before));
-      host
-        ..playing = other(source: trackOfIt)
-        ..changed();
-      expect(bvids(feed), ['BV1autonext0']);
-      expect(feed.previous, isNull);
-      final source = feed.current!.source;
-      expect(source.historySource, 'story-single');
-      expect(source.fromSpmid, 'tm.recommend.0.0');
-      expect(source.trackId, 'T.auto');
-      expect(officialAsks, hasLength(3));
-      final ask = officialAsks.last;
-      expect((ask.aid, ask.cid, ask.page, ask.trackId), (200, 21, 1, 'TRACK.E'));
-      expect(identical(ask.entry, recommended), isTrue);
+        const trackOfIt = PlaySource(fromSpmid: 'united.player-video-detail.relatedvideo.0', trackId: 'T.auto');
+        host.plays('BV1autonext0');
+        expect(feed.entries, isEmpty, reason: 'its details are not in yet');
+        expect(feed.current, isNull);
+        expect(feed.index, 0);
+        expect(notified, greaterThan(before));
+        host
+          ..playing = other(source: trackOfIt)
+          ..changed();
+        expect(bvids(feed), ['BV1autonext0']);
+        expect(feed.previous, isNull);
+        final source = feed.current!.source;
+        expect(source.historySource, 'story-single');
+        expect(source.fromSpmid, 'tm.recommend.0.0');
+        expect(source.trackId, 'T.auto');
+        expect(officialAsks, hasLength(3));
+        final ask = officialAsks.last;
+        expect((ask.aid, ask.cid, ask.page, ask.trackId), (200, 21, 1, 'TRACK.E'));
+        expect(identical(ask.entry, recommended), isTrue);
 
-      officialAnswers[1].complete([item('BV1old')]);
-      await pumpEventQueue();
-      expect(bvids(feed), ['BV1autonext0'], reason: 'an answer asked before the start over is dropped');
-      expect(feed.loading, isTrue, reason: 'the new page 1 is still out');
-      await answerOfficial([item('BV1autonext0'), item('BV1c')]);
-      expect(bvids(feed), ['BV1autonext0', 'BV1c']);
-      expect(officialAsks.last.page, 2);
-      expect(logs.events.where((event) => event.msg == 'story feed restarted'), hasLength(1));
-    });
+        officialAnswers[1].complete([item('BV1old')]);
+        await pumpEventQueue();
+        expect(bvids(feed), ['BV1autonext0'], reason: 'an answer asked before the start over is dropped');
+        expect(feed.loading, isTrue, reason: 'the new page 1 is still out');
+        await answerOfficial([item('BV1autonext0'), item('BV1c')]);
+        expect(bvids(feed), ['BV1autonext0', 'BV1c']);
+        expect(officialAsks.last.page, 2);
+        expect(logs.events.where((event) => event.msg == 'story feed restarted'), hasLength(1));
+      },
+    );
 
     test('with its details in already, at once; the related lists are asked from it', () async {
       final feed = make(useOfficial: false);
@@ -811,36 +815,38 @@ void main() {
       expect(lines('story detail ahead'), isEmpty);
     });
 
-    test('each arrival logs the time from the move to its first frame and whether its details were in, no ids',
-        () async {
-      host.loaded[entered] = [card('BV1r1'), card('BV1r2')];
-      final feed = make(useOfficial: false, ahead: true);
-      await answerDetail(0, details('BV1r1'));
-      feed.moveNext();
-      host
-        ..framed = entered
-        ..changed();
-      expect(lines('story arrival'), isEmpty, reason: "the last video's frame doesn't count");
-      host
-        ..framed = 'BV1r1'
-        ..changed()
-        ..changed();
-      expect(lines('story arrival').single.keys.toSet(), {'ms', 'prefetched'});
-      expect(lines('story arrival').single['ms'], isA<int>());
-      expect(lines('story arrival').single['prefetched'], isTrue);
+    test(
+      'each arrival logs the time from the move to its first frame and whether its details were in, no ids',
+      () async {
+        host.loaded[entered] = [card('BV1r1'), card('BV1r2')];
+        final feed = make(useOfficial: false, ahead: true);
+        await answerDetail(0, details('BV1r1'));
+        feed.moveNext();
+        host
+          ..framed = entered
+          ..changed();
+        expect(lines('story arrival'), isEmpty, reason: "the last video's frame doesn't count");
+        host
+          ..framed = 'BV1r1'
+          ..changed()
+          ..changed();
+        expect(lines('story arrival').single.keys.toSet(), {'ms', 'prefetched'});
+        expect(lines('story arrival').single['ms'], isA<int>());
+        expect(lines('story arrival').single['prefetched'], isTrue);
 
-      feed.moveNext();
-      host
-        ..framed = 'BV1r2'
-        ..changed();
-      expect(lines('story arrival').last['prefetched'], isFalse, reason: 'moved before its answer');
-      expect(lines('story arrival'), hasLength(2));
-      for (final line in [...lines('story arrival'), ...lines('story detail ahead')]) {
-        for (final value in line.values) {
-          expect('$value', isNot(contains('BV1')));
+        feed.moveNext();
+        host
+          ..framed = 'BV1r2'
+          ..changed();
+        expect(lines('story arrival').last['prefetched'], isFalse, reason: 'moved before its answer');
+        expect(lines('story arrival'), hasLength(2));
+        for (final line in [...lines('story arrival'), ...lines('story detail ahead')]) {
+          for (final value in line.values) {
+            expect('$value', isNot(contains('BV1')));
+          }
         }
-      }
-    });
+      },
+    );
   });
 
   group('the next video loaded ahead', () {
@@ -858,33 +864,35 @@ void main() {
 
     List<String> warmed() => [for (final (entry, _) in host.warms) entry.bvid];
 
-    test('once for each video settled on: after its first frame, with enough held ahead and the next details in hand',
-        () async {
-      host.loaded[entered] = [card('BV1r1'), card('BV1r2'), card('BV1r3')];
-      final feed = make(useOfficial: false, ahead: true, warms: true);
-      final first = details('BV1r1');
-      await answerDetail(0, first);
-      expect(host.warms, isEmpty, reason: 'the entered video has not shown its first frame');
-      plays(entered, comfortable: false);
-      expect(host.warms, isEmpty, reason: 'not enough of it held ahead');
-      plays(entered);
-      expect(warmed(), ['BV1r1']);
-      expect(identical(host.warms.single.$2, first), isTrue, reason: 'with the details asked ahead');
-      host.changed();
-      feed.wantMore();
-      expect(warmed(), ['BV1r1'], reason: 'once for the video settled on');
+    test(
+      'once for each video settled on: after its first frame, with enough held ahead and the next details in hand',
+      () async {
+        host.loaded[entered] = [card('BV1r1'), card('BV1r2'), card('BV1r3')];
+        final feed = make(useOfficial: false, ahead: true, warms: true);
+        final first = details('BV1r1');
+        await answerDetail(0, first);
+        expect(host.warms, isEmpty, reason: 'the entered video has not shown its first frame');
+        plays(entered, comfortable: false);
+        expect(host.warms, isEmpty, reason: 'not enough of it held ahead');
+        plays(entered);
+        expect(warmed(), ['BV1r1']);
+        expect(identical(host.warms.single.$2, first), isTrue, reason: 'with the details asked ahead');
+        host.changed();
+        feed.wantMore();
+        expect(warmed(), ['BV1r1'], reason: 'once for the video settled on');
 
-      expect(feed.moveNext(), isTrue);
-      expect(identical(host.openedWith.single, first), isTrue);
-      plays('BV1r1');
-      expect(warmed(), ['BV1r1'], reason: 'the next details are not in yet');
-      await answerDetail(1, details('BV1r2'));
-      expect(warmed(), ['BV1r1', 'BV1r2'], reason: 'their answer loads it');
+        expect(feed.moveNext(), isTrue);
+        expect(identical(host.openedWith.single, first), isTrue);
+        plays('BV1r1');
+        expect(warmed(), ['BV1r1'], reason: 'the next details are not in yet');
+        await answerDetail(1, details('BV1r2'));
+        expect(warmed(), ['BV1r1', 'BV1r2'], reason: 'their answer loads it');
 
-      expect(feed.movePrevious(), isTrue);
-      plays(entered);
-      expect(warmed(), ['BV1r1', 'BV1r2', 'BV1r1'], reason: 'swiped back, the next one again, never the one before');
-    });
+        expect(feed.movePrevious(), isTrue);
+        plays(entered);
+        expect(warmed(), ['BV1r1', 'BV1r2', 'BV1r1'], reason: 'swiped back, the next one again, never the one before');
+      },
+    );
 
     test('none while halted', () async {
       host.loaded[entered] = [card('BV1r1')];
@@ -914,7 +922,10 @@ void main() {
       expect(warmed(), ['BV1r1', 'BV1r2']);
       expect(host.halted, isTrue);
       final halted = logs.events.singleWhere((event) => event.msg == 'story feed halted');
-      expect({for (final MapEntry(:key, :value) in halted.f.entries) key: value.toJson()}, {'by': 'warm', 'code': -352});
+      expect(
+        {for (final MapEntry(:key, :value) in halted.f.entries) key: value.toJson()},
+        {'by': 'warm', 'code': -352},
+      );
     });
 
     test('a warm the page could not start (covered) leaves the slot: asked again once it can, still once', () async {
@@ -982,27 +993,29 @@ void main() {
     });
 
     group('let go towards a neighbour', () {
-      test('with none loaded ahead, it is loaded at once, before a first frame or enough held, and its open takes it',
-          () async {
-        host.loaded[entered] = [card('BV1r1'), card('BV1r2'), card('BV1r3')];
-        final feed = make(useOfficial: false, ahead: true, warms: true);
-        final first = details('BV1r1');
-        await answerDetail(0, first);
-        expect(host.warms, isEmpty);
-        feed.settling(feed.next);
-        expect(warmed(), ['BV1r1']);
-        expect(identical(host.warms.single.$2, first), isTrue);
-        expect(feed.moveNext(), isTrue);
-        expect(host.warmDrops, 0, reason: 'the open takes it');
+      test(
+        'with none loaded ahead, it is loaded at once, before a first frame or enough held, and its open takes it',
+        () async {
+          host.loaded[entered] = [card('BV1r1'), card('BV1r2'), card('BV1r3')];
+          final feed = make(useOfficial: false, ahead: true, warms: true);
+          final first = details('BV1r1');
+          await answerDetail(0, first);
+          expect(host.warms, isEmpty);
+          feed.settling(feed.next);
+          expect(warmed(), ['BV1r1']);
+          expect(identical(host.warms.single.$2, first), isTrue);
+          expect(feed.moveNext(), isTrue);
+          expect(host.warmDrops, 0, reason: 'the open takes it');
 
-        feed.settling(feed.next);
-        expect(warmed(), ['BV1r1'], reason: "the next one's details are not in yet: its open asks for them");
-        feed.settling(null);
-        await answerDetail(1, details('BV1r2'));
-        expect(feed.moveNext(), isTrue);
-        feed.settling(feed.previous);
-        expect(warmed(), ['BV1r1', 'BV1r1'], reason: 'the one before too, its details kept as a neighbour');
-      });
+          feed.settling(feed.next);
+          expect(warmed(), ['BV1r1'], reason: "the next one's details are not in yet: its open asks for them");
+          feed.settling(null);
+          await answerDetail(1, details('BV1r2'));
+          expect(feed.moveNext(), isTrue);
+          feed.settling(feed.previous);
+          expect(warmed(), ['BV1r1', 'BV1r1'], reason: 'the one before too, its details kept as a neighbour');
+        },
+      );
 
       test('not when that video is loaded ahead already', () async {
         host.loaded[entered] = [card('BV1r1')];

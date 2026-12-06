@@ -46,15 +46,9 @@ class _LoginPageState extends State<LoginPage> {
       title: Text('登录', style: LoginTheme.titleStyle),
     ),
     body: Platform.isIOS
-        ? _WebLogin(
-            environment: AppScope.of(context).environment,
-            onLoggedIn: _loggedIn,
-          )
+        ? _WebLogin(environment: AppScope.of(context).environment, onLoggedIn: _loggedIn)
         : AppScope.of(context).environment.pcLogin
-        ? QrLogin(
-            environment: AppScope.of(context).environment,
-            onLoggedIn: _loggedIn,
-          )
+        ? QrLogin(environment: AppScope.of(context).environment, onLoggedIn: _loggedIn)
         : Center(
             child: Text('请在手机上登录', key: const ValueKey('login-on-phone'), style: LoginTheme.messageStyle),
           ),
@@ -187,7 +181,10 @@ class _WebLoginState extends State<_WebLogin> {
         children: [
           WebViewWidget(controller: _web),
           if (cover != null)
-            ColoredBox(color: LoginTheme.page, child: Center(child: cover))
+            ColoredBox(
+              color: LoginTheme.page,
+              child: Center(child: cover),
+            )
           else if (_loading)
             const Center(child: CupertinoActivityIndicator(radius: LoginTheme.spinnerRadius)),
         ],
@@ -333,7 +330,9 @@ class _Retry extends StatelessWidget {
             height: LoginTheme.retryHeight,
             padding: const EdgeInsets.symmetric(horizontal: LoginTheme.retryPadX),
             alignment: Alignment.center,
-            decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: LoginTheme.retry))),
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(side: BorderSide(color: LoginTheme.retry)),
+            ),
             child: Text('重试', style: LoginTheme.retryStyle),
           ),
         ),

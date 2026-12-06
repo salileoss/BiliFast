@@ -9,22 +9,14 @@ import 'dart:typed_data' show Float64List, Int32List, Int64List;
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
-Object? _extractReplyValueOrThrow(
-    List<Object?>? replyList,
-    String channelName, {
-    required bool isNullValid,
-}) {
+Object? _extractReplyValueOrThrow(List<Object?>? replyList, String channelName, {required bool isNullValid}) {
   if (replyList == null) {
     throw PlatformException(
       code: 'channel-error',
       message: 'Unable to establish connection on channel: "$channelName".',
     );
   } else if (replyList.length > 1) {
-    throw PlatformException(
-      code: replyList[0]! as String,
-      message: replyList[1] as String?,
-      details: replyList[2],
-    );
+    throw PlatformException(code: replyList[0]! as String, message: replyList[1] as String?, details: replyList[2]);
   } else if (!isNullValid && (replyList.isNotEmpty && replyList[0] == null)) {
     throw PlatformException(
       code: 'null-error',
@@ -33,7 +25,6 @@ Object? _extractReplyValueOrThrow(
   }
   return replyList.firstOrNull;
 }
-
 
 List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
   if (empty) {
@@ -44,6 +35,7 @@ List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty
   }
   return <Object?>[error.code, error.message, error.details];
 }
+
 bool _deepEquals(Object? a, Object? b) {
   if (identical(a, b)) {
     return true;
@@ -55,9 +47,7 @@ bool _deepEquals(Object? a, Object? b) {
     return a == b;
   }
   if (a is List && b is List) {
-    return a.length == b.length &&
-        a.indexed
-            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+    return a.length == b.length && a.indexed.every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) {
@@ -106,7 +96,6 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-
 /// A byte range of one track for the background session (lib/offline/offline_host.dart's BackgroundRange).
 class NativeBackgroundRange {
   NativeBackgroundRange({
@@ -141,21 +130,12 @@ class NativeBackgroundRange {
   int total;
 
   List<Object?> _toList() {
-    return <Object?>[
-      id,
-      video,
-      url,
-      headers,
-      partPath,
-      backgroundRangesPath,
-      start,
-      end,
-      total,
-    ];
+    return <Object?>[id, video, url, headers, partPath, backgroundRangesPath, start, end, total];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeBackgroundRange decode(Object result) {
     result as List<Object?>;
@@ -181,7 +161,15 @@ class NativeBackgroundRange {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(video, other.video) && _deepEquals(url, other.url) && _deepEquals(headers, other.headers) && _deepEquals(partPath, other.partPath) && _deepEquals(backgroundRangesPath, other.backgroundRangesPath) && _deepEquals(start, other.start) && _deepEquals(end, other.end) && _deepEquals(total, other.total);
+    return _deepEquals(id, other.id) &&
+        _deepEquals(video, other.video) &&
+        _deepEquals(url, other.url) &&
+        _deepEquals(headers, other.headers) &&
+        _deepEquals(partPath, other.partPath) &&
+        _deepEquals(backgroundRangesPath, other.backgroundRangesPath) &&
+        _deepEquals(start, other.start) &&
+        _deepEquals(end, other.end) &&
+        _deepEquals(total, other.total);
   }
 
   @override
@@ -221,19 +209,12 @@ class NativeBackgroundRangeResult {
   int received;
 
   List<Object?> _toList() {
-    return <Object?>[
-      id,
-      video,
-      start,
-      end,
-      done,
-      status,
-      received,
-    ];
+    return <Object?>[id, video, start, end, done, status, received];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeBackgroundRangeResult decode(Object result) {
     result as List<Object?>;
@@ -257,7 +238,13 @@ class NativeBackgroundRangeResult {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(video, other.video) && _deepEquals(start, other.start) && _deepEquals(end, other.end) && _deepEquals(done, other.done) && _deepEquals(status, other.status) && _deepEquals(received, other.received);
+    return _deepEquals(id, other.id) &&
+        _deepEquals(video, other.video) &&
+        _deepEquals(start, other.start) &&
+        _deepEquals(end, other.end) &&
+        _deepEquals(done, other.done) &&
+        _deepEquals(status, other.status) &&
+        _deepEquals(received, other.received);
   }
 
   @override
@@ -270,7 +257,6 @@ class NativeBackgroundRangeResult {
   }
 }
 
-
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -278,10 +264,10 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is NativeBackgroundRange) {
+    } else if (value is NativeBackgroundRange) {
       buffer.putUint8(129);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeBackgroundRangeResult) {
+    } else if (value is NativeBackgroundRangeResult) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
     } else {
@@ -308,18 +294,14 @@ class OfflineHostApi {
   /// Constructor for [OfflineHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  OfflineHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  OfflineHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
-
 
   /// volumeAvailableCapacityForImportantUsage of the app's container; null when iOS doesn't say.
   Future<int?> freeBytes() async {
@@ -333,17 +315,17 @@ class OfflineHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
     return pigeonVar_replyValue as int?;
   }
 
   /// UIApplication's applicationState is background: iOS launched the app for the background session.
   Future<bool> inBackground() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.inBackground$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.inBackground$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -353,16 +335,16 @@ class OfflineHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 
   Future<void> excludeFromBackup(String path) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.excludeFromBackup$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.excludeFromBackup$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -371,17 +353,13 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes from its expiration handler.
   Future<void> beginGrace() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.beginGrace$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.beginGrace$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -390,12 +368,7 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> endGrace() async {
@@ -408,12 +381,7 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// On the background session that runs [connections] at a time per host (2, 3 or 6; each its own identifier).
@@ -427,12 +395,7 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ranges, connections]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<List<NativeBackgroundRangeResult>> takeBack() async {
@@ -446,18 +409,18 @@ class OfflineHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return (pigeonVar_replyValue! as List<Object?>).cast<NativeBackgroundRangeResult>();
   }
 
   /// Submits a BGContinuedProcessingTaskRequest (`com.kaichuan.bilifast.offline.continued`, strategy fail): null when
   /// iOS took it ([OfflineEventApi.onContinuedStarted] follows once it runs), else why not.
   Future<String?> beginContinued(String title, String subtitle) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.beginContinued$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.beginContinued$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -467,17 +430,17 @@ class OfflineHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
     return pigeonVar_replyValue as String?;
   }
 
   /// The task's progress in bytes, and its Live Activity's subtitle.
   Future<void> updateContinued(int done, int total, String subtitle) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.updateContinued$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.updateContinued$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -486,17 +449,13 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[done, total, subtitle]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// setTaskCompleted, or the request withdrawn when it hasn't started.
   Future<void> endContinued(bool success) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.bilifast.OfflineHostApi.endContinued$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bilifast.OfflineHostApi.endContinued$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -505,12 +464,7 @@ class OfflineHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[success]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 }
 
@@ -527,16 +481,14 @@ abstract class OfflineEventApi {
   /// protected data was unavailable.
   void onContinuedEnded(bool locked);
 
-  static void setUp(OfflineEventApi? api, {
-    BinaryMessenger? binaryMessenger, 
-    String messageChannelSuffix = '',
-  }) 
-{
+  static void setUp(OfflineEventApi? api, {BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''}) {
     messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.bilifast.OfflineEventApi.onGraceEnding$messageChannelSuffix', pigeonChannelCodec,
-          binaryMessenger: binaryMessenger);
+        'dev.flutter.pigeon.bilifast.OfflineEventApi.onGraceEnding$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -546,16 +498,20 @@ abstract class OfflineEventApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          }          catch (e) {
-            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.bilifast.OfflineEventApi.onRangeFinished$messageChannelSuffix', pigeonChannelCodec,
-          binaryMessenger: binaryMessenger);
+        'dev.flutter.pigeon.bilifast.OfflineEventApi.onRangeFinished$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -567,16 +523,20 @@ abstract class OfflineEventApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          }          catch (e) {
-            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.bilifast.OfflineEventApi.onContinuedStarted$messageChannelSuffix', pigeonChannelCodec,
-          binaryMessenger: binaryMessenger);
+        'dev.flutter.pigeon.bilifast.OfflineEventApi.onContinuedStarted$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -586,16 +546,20 @@ abstract class OfflineEventApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          }          catch (e) {
-            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
           }
         });
       }
     }
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-          'dev.flutter.pigeon.bilifast.OfflineEventApi.onContinuedEnded$messageChannelSuffix', pigeonChannelCodec,
-          binaryMessenger: binaryMessenger);
+        'dev.flutter.pigeon.bilifast.OfflineEventApi.onContinuedEnded$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
       if (api == null) {
         pigeonVar_channel.setMessageHandler(null);
       } else {
@@ -607,8 +571,10 @@ abstract class OfflineEventApi {
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
-          }          catch (e) {
-            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
           }
         });
       }

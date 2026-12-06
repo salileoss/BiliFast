@@ -43,28 +43,28 @@ void main() {
   });
 
   /// The full-screen player of the official app's 25: 956 × 440.
-  Future<void> mount(
-    WidgetTester tester, {
-    VoidCallback? onTapUnder,
-    Size size = const Size(956, 440),
-  }) => tester.pumpWidget(
-    Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(
-        child: SizedBox(
-          width: size.width,
-          height: size.height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              GestureDetector(onTap: onTapUnder, child: const ColoredBox(color: BiliColors.videoBackground)),
-              PlayerHud(ui: ui),
-            ],
+  Future<void> mount(WidgetTester tester, {VoidCallback? onTapUnder, Size size = const Size(956, 440)}) =>
+      tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    onTap: onTapUnder,
+                    child: const ColoredBox(color: BiliColors.videoBackground),
+                  ),
+                  PlayerHud(ui: ui),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   Rect player(WidgetTester tester) => tester.getRect(find.byType(PlayerHud));
 

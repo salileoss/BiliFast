@@ -39,7 +39,7 @@ to Flutter too.
 - No other workflow (KaiC, 2026-10-18). Tests run locally in `scripts/gate.py`; the Mac (`mac.py`) is the iOS compile
   check.
 - `test_ci/test_testflight_workflow.py`: Kazumi's static workflow tests, adapted. Also checks Flutter is pinned the
-  same in `.fvmrc`, the pubspec and the workflow, and that `testflight.yml` is the only workflow.
+  same in `.fvmrc`, the pubspec and the workflow, and that `testflight.yml` and `check.yml` (the check on pull requests) are the only workflows.
 - `test_ci/test_testflight_script.py`: `testflight.py` against a fake `gh`, including how many calls it makes.
 - `scripts/testflight.py`: `start [--testflight] [--dry-run] [--create-signing] [--again]`, `status [RUN_ID]`. It refuses to start unless the local gate passed on the commit, and the
   `testflight` environment is limited to `main` and holds all five secrets.

@@ -409,7 +409,7 @@ final class AttemptRunner {
         ctx.logger.debug(LogCategory.engine, 'attempt failed', {
           'node': node,
           'range': '$part',
-          'error': '$error',
+          'error': loggableError(error),
           'bytes': received,
           'ms': elapsed.roundToDouble(),
           if (busy) 'busy': true,

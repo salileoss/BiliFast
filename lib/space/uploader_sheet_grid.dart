@@ -285,21 +285,3 @@ class UploaderSheetFirstLoad extends StatelessWidget {
     );
   }
 }
-
-/// The grid stops at its top, so a pull there drags the sheet down instead (its overscroll); it still bounces at the
-/// end.
-class SheetGridPhysics extends BouncingScrollPhysics {
-  const SheetGridPhysics({super.parent});
-
-  @override
-  SheetGridPhysics applyTo(ScrollPhysics? ancestor) => SheetGridPhysics(parent: buildParent(ancestor));
-
-  @override
-  double applyBoundaryConditions(ScrollMetrics position, double value) {
-    if (value < position.pixels && position.pixels <= position.minScrollExtent) return value - position.pixels;
-    if (value < position.minScrollExtent && position.minScrollExtent < position.pixels) {
-      return value - position.minScrollExtent;
-    }
-    return super.applyBoundaryConditions(position, value);
-  }
-}

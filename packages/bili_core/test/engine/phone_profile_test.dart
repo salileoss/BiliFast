@@ -103,14 +103,19 @@ Future<_Run> _seeks(RipperConfig config) async {
 final _simSkip = Platform.environment['SIM'] == '1' ? false : 'real-time simulation; SIM=1 to run';
 
 void main() {
-  test('on the phone profile, keepsOffSlow and median estimates keep seeks off the slow nodes', () async {
-    final before = await _seeks(_app);
-    final after = await _seeks(_app.copyWith(hurryKeepsOffSlow: true, medianEstimates: true));
-    printOnFailure('before: $before\nafter: $after');
-    // The start races every node to measure them; the seeks after it are what changed.
-    // A slow node may still take a third copy when both faster copies of a piece are late, at most about one a seek.
-    expect(after.seekSlowRequests, lessThanOrEqualTo(before.seekSlowRequests));
-    expect(after.seekSlowRequests, lessThanOrEqualTo(after.seekMs.length));
-    expect(after.totalMs, lessThan(before.totalMs * 1.1));
-  }, timeout: const Timeout(Duration(seconds: 60)), skip: _simSkip);
+  test(
+    'on the phone profile, keepsOffSlow and median estimates keep seeks off the slow nodes',
+    () async {
+      final before = await _seeks(_app);
+      final after = await _seeks(_app.copyWith(hurryKeepsOffSlow: true, medianEstimates: true));
+      printOnFailure('before: $before\nafter: $after');
+      // The start races every node to measure them; the seeks after it are what changed.
+      // A slow node may still take a third copy when both faster copies of a piece are late, at most about one a seek.
+      expect(after.seekSlowRequests, lessThanOrEqualTo(before.seekSlowRequests));
+      expect(after.seekSlowRequests, lessThanOrEqualTo(after.seekMs.length));
+      expect(after.totalMs, lessThan(before.totalMs * 1.1));
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+    skip: _simSkip,
+  );
 }

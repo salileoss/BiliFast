@@ -26,9 +26,9 @@ void main() {
   tearDown(() => orientation.dispose());
 
   List<Map<String, Object>> presentationLogs() => [
-        for (final event in logs.events.where((event) => event.msg == 'presentation'))
-          event.f.map((key, value) => MapEntry(key, value.toJson())),
-      ];
+    for (final event in logs.events.where((event) => event.msg == 'presentation'))
+      event.f.map((key, value) => MapEntry(key, value.toJson())),
+  ];
 
   group('without a host', () {
     test('every move applies at once', () {
@@ -369,24 +369,26 @@ void main() {
       expect(host.takeovers, [true, false]);
     });
 
-    test('the switch flipped while a page owns the orientation reaches the host at once; off, nothing is armed',
-        () async {
-      orientation.begin(page, videoIsVertical: false);
-      await settle();
-      expect(host.takeovers, isEmpty);
-      await orientation.setTurnTakeover(true);
-      expect(host.takeovers, [true]);
-      await orientation.setTurnTakeover(false);
-      expect(host.takeovers, [true, false]);
+    test(
+      'the switch flipped while a page owns the orientation reaches the host at once; off, nothing is armed',
+      () async {
+        orientation.begin(page, videoIsVertical: false);
+        await settle();
+        expect(host.takeovers, isEmpty);
+        await orientation.setTurnTakeover(true);
+        expect(host.takeovers, [true]);
+        await orientation.setTurnTakeover(false);
+        expect(host.takeovers, [true, false]);
 
-      orientation
-        ..end(page)
-        ..begin(page, videoIsVertical: false)
-        ..enterLandscape();
-      await settle();
-      expect(host.takeovers, [true, false]);
-      expect(orientation.turnTakeover, isFalse);
-    });
+        orientation
+          ..end(page)
+          ..begin(page, videoIsVertical: false)
+          ..enterLandscape();
+        await settle();
+        expect(host.takeovers, [true, false]);
+        expect(orientation.turnTakeover, isFalse);
+      },
+    );
 
     test("the owner's end hands the turns back before its exit to inline goes out, so the system turns it", () async {
       await orientation.setTurnTakeover(true);

@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('a format refusal is a format failure whatever the domain', () {
-    expect(classifyFailure(const PlayerFailed('x', domain: 'NSURLErrorDomain', formatRejected: true)),
-        ItemFailure.format);
+    expect(
+      classifyFailure(const PlayerFailed('x', domain: 'NSURLErrorDomain', formatRejected: true)),
+      ItemFailure.format,
+    );
   });
 
   test('an NSURLErrorDomain error is a network failure', () {
@@ -18,8 +20,10 @@ void main() {
   });
 
   test('anything else is unknown', () {
-    expect(classifyFailure(const PlayerFailed('x', domain: 'AVFoundationErrorDomain', code: -11800)),
-        ItemFailure.unknown);
+    expect(
+      classifyFailure(const PlayerFailed('x', domain: 'AVFoundationErrorDomain', code: -11800)),
+      ItemFailure.unknown,
+    );
     expect(classifyFailure(const PlayerFailed('x')), ItemFailure.unknown);
   });
 }

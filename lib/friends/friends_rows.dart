@@ -202,11 +202,7 @@ class FriendsRow extends StatelessWidget {
             top: FriendsTheme.pillTop,
             width: FriendsTheme.pillWidth,
             height: FriendsTheme.pillHeight,
-            child: RelationPill(
-              key: ValueKey('friends-pill-${user.mid}'),
-              kind: pill,
-              onTap: busy ? null : onPill,
-            ),
+            child: RelationPill(key: ValueKey('friends-pill-${user.mid}'), kind: pill, onTap: busy ? null : onPill),
           ),
         ],
       ),

@@ -443,7 +443,20 @@ final class HistoryItem {
 
   @override
   int get hashCode => Object.hash(
-      aid, bvid, cid, title, cover, ownerName, ownerMid, ownerFace, progress, duration, viewAt, device, part);
+    aid,
+    bvid,
+    cid,
+    title,
+    cover,
+    ownerName,
+    ownerMid,
+    ownerFace,
+    progress,
+    duration,
+    viewAt,
+    device,
+    part,
+  );
 }
 
 /// Where the next page of history starts: the last row's target id and view time.

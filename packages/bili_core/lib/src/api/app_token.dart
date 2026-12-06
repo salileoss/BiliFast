@@ -21,18 +21,16 @@ final class AppToken {
       accessToken: access,
       refreshToken: refresh,
       mid: object.required(object.integer('mid'), 'mid'),
-      expiresAt: DateTime.fromMillisecondsSinceEpoch(object.required(object.integer('expires_at'), 'expires_at') * 1000,
-          isUtc: true),
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(
+        object.required(object.integer('expires_at'), 'expires_at') * 1000,
+        isUtc: true,
+      ),
       identity: OfficialIdentity.named(object.string('identity')),
     );
   }
 
   /// The passport's answer (`token_info`, or the TV login's flat `data`), whose `expires_in` counts from [now].
-  factory AppToken.issued(
-    Object? json, {
-    required DateTime now,
-    OfficialIdentity identity = OfficialIdentity.android,
-  }) {
+  factory AppToken.issued(Object? json, {required DateTime now, OfficialIdentity identity = OfficialIdentity.android}) {
     final object = JsonObject.from(json);
     final access = object.required(object.string('access_token'), 'access_token');
     final refresh = object.required(object.string('refresh_token'), 'refresh_token');

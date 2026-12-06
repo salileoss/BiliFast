@@ -19,11 +19,11 @@ extension BiliClientSpace on BiliClient {
       _officialGet(_spacePath, {'vmid': '$mid'}, (json) => SpaceProfile.fromJson(json, own: true));
 
   /// Page [page] (from 1) of the account's own 追番.
-  Future<SpaceBangumiPage> spaceBangumi({required int mid, required int page}) => _officialGet(
-    _spaceBangumiPath,
-    {'vmid': '$mid', 'pn': '$page', 'ps': _spacePageSize},
-    (json) => SpaceBangumiPage.fromJson(json, page: page, pageSize: _spacePageCount),
-  );
+  Future<SpaceBangumiPage> spaceBangumi({required int mid, required int page}) => _officialGet(_spaceBangumiPath, {
+    'vmid': '$mid',
+    'pn': '$page',
+    'ps': _spacePageSize,
+  }, (json) => SpaceBangumiPage.fromJson(json, page: page, pageSize: _spacePageCount));
 
   /// 投稿's videos by [order]; [next] is the last page's `SpaceVideoPage.next`.
   Future<SpaceVideoPage> spaceVideos({required int mid, required SpaceOrder order, String? next}) => _guestGet(

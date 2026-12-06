@@ -90,41 +90,44 @@ void main() {
     );
   });
 
-  test('the hand-off starts as the app goes inactive, and logs its time and whether it ended in the background', () async {
-    final library = await rig.started();
-    await library.enqueue([offlineRequest()]);
-    await library.settled();
-    rig.engine.gaps['$cid'] = gaps();
+  test(
+    'the hand-off starts as the app goes inactive, and logs its time and whether it ended in the background',
+    () async {
+      final library = await rig.started();
+      await library.enqueue([offlineRequest()]);
+      await library.settled();
+      rig.engine.gaps['$cid'] = gaps();
 
-    lifecycle([AppLifecycleState.inactive]);
-    await library.settled();
+      lifecycle([AppLifecycleState.inactive]);
+      await library.settled();
 
-    expect(rig.host.handedOff, hasLength(1));
-    final handed = rig.logs.events.where((event) => event.msg == 'offline handed off').single;
-    expect(handed.f['ms']?.toJson(), isA<int>());
-    expect(handed.f['late']?.toJson(), isFalse);
+      expect(rig.host.handedOff, hasLength(1));
+      final handed = rig.logs.events.where((event) => event.msg == 'offline handed off').single;
+      expect(handed.f['ms']?.toJson(), isA<int>());
+      expect(handed.f['late']?.toJson(), isFalse);
 
-    // Control Center or the app switcher, then straight back: the transfers are taken back and the engine resumes.
-    rig.host.results = [
-      const BackgroundRangeResult(
-        id: '$cid',
-        video: true,
-        start: 0,
-        end: 16 * mib - 1,
-        done: false,
-        status: 0,
-        received: 3 * mib,
-      ),
-    ];
-    lifecycle([AppLifecycleState.resumed]);
-    await library.settled();
+      // Control Center or the app switcher, then straight back: the transfers are taken back and the engine resumes.
+      rig.host.results = [
+        const BackgroundRangeResult(
+          id: '$cid',
+          video: true,
+          start: 0,
+          end: 16 * mib - 1,
+          done: false,
+          status: 0,
+          received: 3 * mib,
+        ),
+      ];
+      lifecycle([AppLifecycleState.resumed]);
+      await library.settled();
 
-    expect(rig.host.calls.last, 'takeBack');
-    expect(rig.engine.downloadsStarted, hasLength(2));
-    final takenBack = rig.logs.events.where((event) => event.msg == 'offline taken back').single;
-    expect(takenBack.f['started']?.toJson(), 1);
-    expect(takenBack.f['partialMb']?.toJson(), 3);
-  });
+      expect(rig.host.calls.last, 'takeBack');
+      expect(rig.engine.downloadsStarted, hasLength(2));
+      final takenBack = rig.logs.events.where((event) => event.msg == 'offline taken back').single;
+      expect(takenBack.f['started']?.toJson(), 1);
+      expect(takenBack.f['partialMb']?.toJson(), 3);
+    },
+  );
 
   test('leaving again while the return is still taking back hands the part off again', () async {
     final library = await rig.started();

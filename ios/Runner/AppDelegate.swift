@@ -13,6 +13,10 @@ import UIKit
     } catch {
       print("audio session category failed: \(error)")
     }
+    // Each rate change (holding for 2×, picking a speed) stops AVPlayer's clock, picture and sound, for about
+    // 30 ms + 1.6 audio IO buffers while sound plays: 59 ms at the system's 21 ms buffer, 38 ms at 5 ms (iPhone 16 Pro,
+    // iOS 27.2.1). The audio path then wakes four times as often, a small power cost.
+    try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.005)
     OfflineTransfers.shared.resume()
     NotifyHost.shared.launch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -55,6 +59,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SkinVideoView") {
       SkinVideoView.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "GlassBarView") {
+      GlassBarView.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LegacyDefaults") {
       LegacyDefaults.register(with: registrar.messenger())
     }
@@ -73,6 +80,19 @@ import UIKit
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NotifyHost") {
       NotifyHost.register(with: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LaunchVariables") {
+      registerLaunchVariables(with: registrar.messenger())
+    }
+  }
+
+  /// Dart's Platform.environment is empty on iOS, so the measuring runs' BILIFAST_* launch variables reach
+  /// PlaybackTuning through this; nothing else from the environment leaves Swift.
+  private func registerLaunchVariables(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "bilifast/launch", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "env" else { return result(FlutterMethodNotImplemented) }
+      result(ProcessInfo.processInfo.environment.filter { $0.key.hasPrefix("BILIFAST_") })
     }
   }
 }

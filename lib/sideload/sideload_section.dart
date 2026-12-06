@@ -23,16 +23,22 @@ Future<bool> tryLink(Uri link, Future<bool> Function(Uri link) canOpen) async {
   }
 }
 
-/// Opens [link] with [open], and says so when nothing takes it: launchUrl answers false, or throws where no app has
-/// the scheme.
-Future<void> openOrToast(BuildContext context, Uri link, Future<bool> Function(Uri link) open) async {
+/// Opens [link] with [open]; false, logged by its scheme, when nothing takes it: launchUrl answers false, or throws
+/// where no app has the scheme.
+Future<bool> tryOpen(Uri link, Future<bool> Function(Uri link) open) async {
   final fields = <String, Object>{'scheme': link.scheme, 'opened': false};
   try {
-    if (await open(link)) return;
+    if (await open(link)) return true;
   } catch (error) {
     fields['error'] = '${error.runtimeType}';
   }
   Logger.shared.warn(LogCategory.ui, 'link not opened', fields);
+  return false;
+}
+
+/// Opens [link] with [open], and says so when nothing takes it.
+Future<void> openOrToast(BuildContext context, Uri link, Future<bool> Function(Uri link) open) async {
+  if (await tryOpen(link, open)) return;
   if (context.mounted) showToast(context, '打不开链接');
 }
 
@@ -62,13 +68,55 @@ Future<List<SourceApp>> installedSourceApps(Future<bool> Function(Uri link) canO
   ];
 }
 
+/// Where a newer release was offered: the pink button of the change list 首页's release banner opens, or 设置's
+/// 检查更新.
+enum UpdateFrom { alert, settings }
+
+typedef UpdateOffer = ({ReleaseInfo release, UpdateFrom from});
+
+/// Takes a newer release to where it installs, for the change list and 检查更新 alike: the one signer on the phone through
+/// its add-source link for BiliFast's source, where the update is a tap; the release page with none; with two or
+/// more, [choice]'s 在哪里更新. iOS can't say which signer installed the app, only which ones are there.
+void sendToUpdate(
+  BuildContext context, {
+  required UpdateOffer offer,
+  required List<SourceApp> apps,
+  required SourceChoiceController choice,
+  required Future<bool> Function(Uri link) openLink,
+}) {
+  if (apps.length > 1) {
+    choice.askWhere(apps, offer);
+  } else {
+    unawaited(openUpdate(context, apps.firstOrNull, offer: offer, openLink: openLink));
+  }
+}
+
+/// Opens [app]'s add-source link, else the release page, which a link that doesn't open falls back to as well.
+Future<void> openUpdate(
+  BuildContext context,
+  SourceApp? app, {
+  required UpdateOffer offer,
+  required Future<bool> Function(Uri link) openLink,
+}) async {
+  final String to;
+  if (app != null && await tryOpen(app.addSource, openLink)) {
+    to = app.name.toLowerCase();
+  } else if (await tryOpen(offer.release.page, openLink)) {
+    to = 'github';
+  } else {
+    if (context.mounted) showToast(context, '打不开链接');
+    return;
+  }
+  Logger.shared.info(LogCategory.ui, 'sideload update opened', {'to': to, 'from': offer.from.name});
+}
+
 /// 签名到期's value: "11月10日 · 还剩 3 天", or "11月10日 · 今天到期".
 String expiryLabel(DateTime expires, int daysLeft) {
   final day = expires.toLocal();
   return '${day.month}月${day.day}日 · ${daysLeft == 0 ? '今天到期' : '还剩 $daysLeft 天'}';
 }
 
-/// A release as 设置 and the alert name it: "1.3.0 (9)".
+/// A release as 设置, the banner and the change list name it: "1.3.0 (9)".
 String releaseLabel(ReleaseInfo release) => '${release.version} (${release.build})';
 
 /// 设置's 签名 section for a sideloaded install: when the signature lapses, the reminder the day before, updates,
@@ -126,7 +174,7 @@ class SideloadSection extends StatelessWidget {
                   },
             onTap: () {
               if (model.newer case final newer?) {
-                unawaited(openOrToast(context, newer.page, openLink));
+                unawaited(_update(context, newer));
               } else {
                 unawaited(model.checkNow());
               }
@@ -146,33 +194,59 @@ class SideloadSection extends StatelessWidget {
     if (await model.setReminder(on) || !context.mounted) return;
     showToast(context, refusedToast);
   }
+
+  Future<void> _update(BuildContext context, ReleaseInfo release) async {
+    final apps = await installedSourceApps(canOpenLink);
+    if (!context.mounted) return;
+    sendToUpdate(
+      context,
+      offer: (release: release, from: UpdateFrom.settings),
+      apps: apps,
+      choice: sources,
+      openLink: openLink,
+    );
+  }
 }
 
-/// Whether 添加更新源's choice is up, and the signers it lists.
+/// A choice of installed signers: 添加更新源's, or 在哪里更新's when it carries an [UpdateOffer].
+typedef SourceChoice = ({List<SourceApp> apps, UpdateOffer? update});
+
+/// Whether a choice of signers is up, and which: 添加更新源's, or 在哪里更新's for a newer release.
 class SourceChoiceController extends ChangeNotifier {
+  /// The choice while it is up, else null.
+  SourceChoice? get choice => _choice;
+  SourceChoice? _choice;
+
   /// The installed signers while the choice is up, else null.
-  List<SourceApp>? get apps => _apps;
-  List<SourceApp>? _apps;
+  List<SourceApp>? get apps => _choice?.apps;
 
   bool _asking = false;
   bool _disposed = false;
 
+  /// 添加更新源's, listing the signers [canOpen] finds.
   Future<void> ask(Future<bool> Function(Uri link) canOpen) async {
-    if (_asking || _apps != null) return;
+    if (_asking || _choice != null) return;
     _asking = true;
     try {
       final apps = await installedSourceApps(canOpen);
-      if (_disposed) return;
-      _apps = apps;
+      if (_disposed || _choice != null) return;
+      _choice = (apps: apps, update: null);
       notifyListeners();
     } finally {
       _asking = false;
     }
   }
 
+  /// 在哪里更新, listing [apps] and then GitHub.
+  void askWhere(List<SourceApp> apps, UpdateOffer offer) {
+    if (_disposed || _choice != null) return;
+    _choice = (apps: apps, update: offer);
+    notifyListeners();
+  }
+
   void close() {
-    if (_apps == null) return;
-    _apps = null;
+    if (_choice == null) return;
+    _choice = null;
     notifyListeners();
   }
 
@@ -183,8 +257,8 @@ class SourceChoiceController extends ChangeNotifier {
   }
 }
 
-/// 添加更新源's choice over the page, in 51's alert: each installed signer, 复制源地址 and 取消, one under another.
-/// Back and the dim close it.
+/// The choice over the page, in 51's alert, one row under another: 添加更新源's installed signers, 复制源地址 and 取消;
+/// 在哪里更新's installed signers, GitHub 下载 and 取消. Back and the dim close it.
 class SourceChoiceLayer extends StatefulWidget {
   const SourceChoiceLayer({super.key, required this.controller, required this.openLink});
 
@@ -208,7 +282,7 @@ class _SourceChoiceLayerState extends State<SourceChoiceLayer> with SingleTicker
   );
 
   /// What is drawn, still while it fades out.
-  List<SourceApp>? _shown;
+  SourceChoice? _shown;
 
   @override
   void initState() {
@@ -242,29 +316,35 @@ class _SourceChoiceLayerState extends State<SourceChoiceLayer> with SingleTicker
   }
 
   void _changed() {
-    final apps = widget.controller.apps;
-    if (apps != null) {
-      setState(() => _shown = apps);
+    final choice = widget.controller.choice;
+    if (choice != null) {
+      setState(() => _shown = choice);
       unawaited(_motion.forward());
       return;
     }
     setState(() {});
     unawaited(
       _motion.reverse().then((_) {
-        if (mounted && widget.controller.apps == null) setState(() => _shown = null);
+        if (mounted && widget.controller.choice == null) setState(() => _shown = null);
       }),
     );
   }
 
-  void _pick(SourceApp app) {
-    if (widget.controller.apps == null) return;
-    Logger.shared.info(LogCategory.ui, 'settings add source', {'app': app.name});
+  /// A signer's row, or GitHub 下载's as a null [app].
+  void _pick(SourceApp? app) {
+    final choice = widget.controller.choice;
+    if (choice == null) return;
     widget.controller.close();
-    unawaited(openOrToast(context, app.addSource, widget.openLink));
+    if (choice.update case final offer?) {
+      unawaited(openUpdate(context, app, offer: offer, openLink: widget.openLink));
+    } else if (app != null) {
+      Logger.shared.info(LogCategory.ui, 'settings add source', {'app': app.name});
+      unawaited(openOrToast(context, app.addSource, widget.openLink));
+    }
   }
 
   Future<void> _copy() async {
-    if (widget.controller.apps == null) return;
+    if (widget.controller.choice == null) return;
     widget.controller.close();
     try {
       await Clipboard.setData(const ClipboardData(text: sourceUrl));
@@ -280,7 +360,7 @@ class _SourceChoiceLayerState extends State<SourceChoiceLayer> with SingleTicker
   Widget build(BuildContext context) {
     final shown = _shown;
     if (shown == null) return const SizedBox.shrink();
-    final open = widget.controller.apps != null;
+    final open = widget.controller.choice != null;
     return PopScope(
       canPop: !open,
       onPopInvokedWithResult: (didPop, _) {
@@ -293,13 +373,25 @@ class _SourceChoiceLayerState extends State<SourceChoiceLayer> with SingleTicker
           // Up, it is modal: VoiceOver reads only it, not the rows under it.
           child: BlockSemantics(
             blocking: open,
-            child: _SourceChoice(
-              apps: shown,
-              motion: _curve,
-              onPick: _pick,
-              onCopy: () => unawaited(_copy()),
-              onCancel: widget.controller.close,
-            ),
+            child: shown.update == null
+                ? _SourceChoice(
+                    title: '添加更新源',
+                    apps: shown.apps,
+                    motion: _curve,
+                    onPick: _pick,
+                    last: '复制源地址',
+                    onLast: () => unawaited(_copy()),
+                    onCancel: widget.controller.close,
+                  )
+                : _SourceChoice(
+                    title: '在哪里更新',
+                    apps: shown.apps,
+                    motion: _curve,
+                    onPick: _pick,
+                    last: 'GitHub 下载',
+                    onLast: () => _pick(null),
+                    onCancel: widget.controller.close,
+                  ),
           ),
         ),
       ),
@@ -309,17 +401,23 @@ class _SourceChoiceLayerState extends State<SourceChoiceLayer> with SingleTicker
 
 class _SourceChoice extends StatelessWidget {
   const _SourceChoice({
+    required this.title,
     required this.apps,
     required this.motion,
     required this.onPick,
-    required this.onCopy,
+    required this.last,
+    required this.onLast,
     required this.onCancel,
   });
 
+  final String title;
   final List<SourceApp> apps;
   final Animation<double> motion;
   final ValueChanged<SourceApp> onPick;
-  final VoidCallback onCopy;
+
+  /// The row after the signers'.
+  final String last;
+  final VoidCallback onLast;
   final VoidCallback onCancel;
 
   @override
@@ -384,7 +482,7 @@ class _SourceChoice extends StatelessWidget {
                         SettingsTheme.confirmTitleTop,
                       ),
                       child: Text(
-                        '添加更新源',
+                        title,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: BiliFonts.family,
@@ -400,7 +498,7 @@ class _SourceChoice extends StatelessWidget {
                       _ChoiceButton(label: app.label, color: SettingsTheme.confirmAction, onTap: () => onPick(app)),
                     ],
                     rule,
-                    _ChoiceButton(label: '复制源地址', color: SettingsTheme.confirmAction, onTap: onCopy),
+                    _ChoiceButton(label: last, color: SettingsTheme.confirmAction, onTap: onLast),
                     rule,
                     _ChoiceButton(label: '取消', color: SettingsTheme.confirmCancel, onTap: onCancel),
                   ],

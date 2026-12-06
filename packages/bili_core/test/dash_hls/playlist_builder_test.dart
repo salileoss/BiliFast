@@ -5,15 +5,24 @@ import 'package:test/test.dart';
 
 void main() {
   test('codec mapping', () {
-    expect(CodecMapper.video(codecs: 'hev1.1.6.L153.90', qualityId: 120, sampleEntry: 'hvc1'),
-        const HLSVideoCodec(codecs: 'hvc1.1.6.L153.90', supplemental: null, videoRange: 'SDR'));
-    expect(CodecMapper.video(codecs: 'hev1.1.6.L153.90', qualityId: 120, sampleEntry: 'hev1').codecs, 'hev1.1.6.L153.90');
+    expect(
+      CodecMapper.video(codecs: 'hev1.1.6.L153.90', qualityId: 120, sampleEntry: 'hvc1'),
+      const HLSVideoCodec(codecs: 'hvc1.1.6.L153.90', supplemental: null, videoRange: 'SDR'),
+    );
+    expect(
+      CodecMapper.video(codecs: 'hev1.1.6.L153.90', qualityId: 120, sampleEntry: 'hev1').codecs,
+      'hev1.1.6.L153.90',
+    );
     expect(CodecMapper.video(codecs: 'hev1.1.6.L153.90', qualityId: 120, sampleEntry: null).codecs, 'hev1.1.6.L153.90');
     expect(CodecMapper.video(codecs: 'hev1.2.4.L153.90', qualityId: 125, sampleEntry: 'hvc1').videoRange, 'PQ');
-    expect(CodecMapper.video(codecs: 'dvh1.08.07', qualityId: 126, sampleEntry: 'hvc1'),
-        const HLSVideoCodec(codecs: 'hvc1.2.4.L153.b0', supplemental: 'dvh1.08.07/db4h', videoRange: 'HLG'));
-    expect(CodecMapper.video(codecs: 'dvh1.08.06', qualityId: 126, sampleEntry: 'hvc1'),
-        const HLSVideoCodec(codecs: 'hvc1.2.4.L150', supplemental: 'dvh1.08.06/db1p', videoRange: 'PQ'));
+    expect(
+      CodecMapper.video(codecs: 'dvh1.08.07', qualityId: 126, sampleEntry: 'hvc1'),
+      const HLSVideoCodec(codecs: 'hvc1.2.4.L153.b0', supplemental: 'dvh1.08.07/db4h', videoRange: 'HLG'),
+    );
+    expect(
+      CodecMapper.video(codecs: 'dvh1.08.06', qualityId: 126, sampleEntry: 'hvc1'),
+      const HLSVideoCodec(codecs: 'hvc1.2.4.L150', supplemental: 'dvh1.08.06/db1p', videoRange: 'PQ'),
+    );
     expect(CodecMapper.video(codecs: 'dvh1.05.06', qualityId: 126, sampleEntry: 'dvh1').videoRange, 'PQ');
     expect(CodecMapper.video(codecs: 'avc1.640034', qualityId: 80, sampleEntry: 'avc1').codecs, 'avc1.640034');
   });
@@ -26,7 +35,11 @@ void main() {
     expect(CodecMapper.audio(codecs: 'fLaC'), 'fLaC');
     expect(CodecMapper.audio(codecs: 'flac'), 'fLaC');
     expect(CodecMapper.audio(codecs: 'FLAC'), 'fLaC');
-    expect(CodecMapper.audio(codecs: '', sampleEntry: 'fLaC'), 'fLaC', reason: 'the bytes say FLAC under a blank label');
+    expect(
+      CodecMapper.audio(codecs: '', sampleEntry: 'fLaC'),
+      'fLaC',
+      reason: 'the bytes say FLAC under a blank label',
+    );
   });
 
   test('frame rate formatting', () {
@@ -183,8 +196,10 @@ v.m3u8
     );
     final text = PlaylistBuilder.master(variant, videoPlaylist: 'v.m3u8', audioPlaylist: 'a.m3u8');
     expect(text, isNot(contains('SUPPLEMENTAL-CODECS')));
-    expect(text,
-        contains('BANDWIDTH=1500000,AVERAGE-BANDWIDTH=1000000,CODECS="avc1.640034,mp4a.40.2",RESOLUTION=1920x1080'));
+    expect(
+      text,
+      contains('BANDWIDTH=1500000,AVERAGE-BANDWIDTH=1000000,CODECS="avc1.640034,mp4a.40.2",RESOLUTION=1920x1080'),
+    );
   });
 
   test('master playlist BANDWIDTH truncates like Swift Int(Double * 1.5)', () {
@@ -197,8 +212,10 @@ v.m3u8
         height: 1080,
         frameRate: '30.000',
       );
-      expect(PlaylistBuilder.master(variant, videoPlaylist: 'v.m3u8', audioPlaylist: 'a.m3u8'),
-          contains('BANDWIDTH=$peak,AVERAGE-BANDWIDTH=$average,'));
+      expect(
+        PlaylistBuilder.master(variant, videoPlaylist: 'v.m3u8', audioPlaylist: 'a.m3u8'),
+        contains('BANDWIDTH=$peak,AVERAGE-BANDWIDTH=$average,'),
+      );
     }
   });
 }

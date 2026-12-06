@@ -6,14 +6,21 @@ const _backup = 'https://upos-sz-mirrorali.bilivideo.com/upgcxcode/1/2/3/v.m4s?d
 
 bool _allows(String text) => MediaURLPolicy.bilibili.allowsURL(text);
 
-List<String> _urls(String primary, List<String> backups, NodeMode mode, [MediaURLPolicy policy = MediaURLPolicy.bilibili]) =>
-    NodeCatalog.representationURLs(primary: primary, backups: backups, mode: mode, policy: policy);
+List<String> _urls(
+  String primary,
+  List<String> backups,
+  NodeMode mode, [
+  MediaURLPolicy policy = MediaURLPolicy.bilibili,
+]) => NodeCatalog.representationURLs(primary: primary, backups: backups, mode: mode, policy: policy);
 
 void main() {
   test('overseas swaps the signed address onto overseas nodes', () {
     final urls = _urls(_primary, [_backup], NodeMode.overseas);
     expect(urls.map(NodeCatalog.host), NodeCatalog.overseas);
-    expect(urls.every((url) => NodeCatalog.address(url) == '/upgcxcode/1/2/3/v.m4s?deadline=9&os=cosbv&upsig=x'), isTrue);
+    expect(
+      urls.every((url) => NodeCatalog.address(url) == '/upgcxcode/1/2/3/v.m4s?deadline=9&os=cosbv&upsig=x'),
+      isTrue,
+    );
   });
 
   test('mainland keeps originals first and deduplicates', () {
@@ -33,16 +40,21 @@ void main() {
 
   test('swap clears a non-standard port', () {
     const withPort = 'https://upos-sz-mirrorcos.bilivideo.com:4483/upgcxcode/v.m4s?deadline=9';
-    expect(NodeCatalog.swapHost(withPort, NodeAddress('upos-sz-mirrorcosov.bilivideo.com')),
-        'https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/v.m4s?deadline=9');
+    expect(
+      NodeCatalog.swapHost(withPort, NodeAddress('upos-sz-mirrorcosov.bilivideo.com')),
+      'https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/v.m4s?deadline=9',
+    );
   });
 
   test('swap keeps the signed path and query byte for byte', () {
-    const query = 'deadline=9&gen=playurlv3&upsig=a%2Fb%2Bc+d%3D%3D&hdnts=exp%3D1~acl%3D%2F*&e=ig8euxZM2rNcNbdlhoNvNC8BqJIzNbfq';
+    const query =
+        'deadline=9&gen=playurlv3&upsig=a%2Fb%2Bc+d%3D%3D&hdnts=exp%3D1~acl%3D%2F*&e=ig8euxZM2rNcNbdlhoNvNC8BqJIzNbfq';
     const path = '/upgcxcode/1/2/3%2F4/v%20x.m4s';
     const signed = 'https://upos-sz-mirrorcos.bilivideo.com$path?$query';
-    expect(NodeCatalog.swapHost(signed, NodeAddress('upos-sz-mirrorcosov.bilivideo.com')),
-        'https://upos-sz-mirrorcosov.bilivideo.com$path?$query');
+    expect(
+      NodeCatalog.swapHost(signed, NodeAddress('upos-sz-mirrorcosov.bilivideo.com')),
+      'https://upos-sz-mirrorcosov.bilivideo.com$path?$query',
+    );
     expect(NodeCatalog.address(signed), '$path?$query');
   });
 
@@ -113,8 +125,10 @@ void main() {
 
   test('node key has no port when there is none', () {
     expect(NodeCatalog.nodeKey(_primary), 'upos-sz-mirrorcos.bilivideo.com');
-    expect(NodeCatalog.nodeKey('https://UPOS-SZ-MIRRORCOS.bilivideo.com:4483/v.m4s'),
-        'upos-sz-mirrorcos.bilivideo.com:4483');
+    expect(
+      NodeCatalog.nodeKey('https://UPOS-SZ-MIRRORCOS.bilivideo.com:4483/v.m4s'),
+      'upos-sz-mirrorcos.bilivideo.com:4483',
+    );
   });
 
   test('an empty custom list falls back to mainland', () {

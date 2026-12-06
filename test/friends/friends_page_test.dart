@@ -22,9 +22,8 @@ Color? _tabColour(WidgetTester tester, FriendsTab tab) => _colour(tester, 'frien
 
 double _underlineX(WidgetTester tester) => tester.getCenter(byKey('friends-underline')).dx;
 
-String _pill(WidgetTester tester, int mid) => tester
-    .widget<Text>(find.descendant(of: byKey('friends-pill-$mid'), matching: byKey('friends-pill-label')))
-    .data!;
+String _pill(WidgetTester tester, int mid) =>
+    tester.widget<Text>(find.descendant(of: byKey('friends-pill-$mid'), matching: byKey('friends-pill-label'))).data!;
 
 /// Presses, as VoiceOver would, the button labelled [label] at or under [scope]: its own node, not a row's that hides it.
 void _press(WidgetTester tester, Finder scope, String label) {
@@ -159,7 +158,7 @@ void main() {
     expect(callCount(api, 'fans'), 1);
 
     await tester.fling(byKey('friends-pager'), const Offset(300, 0), 1500);
-    await settle(tester);
+    await settle(tester, 20);
     expect(_underlineX(tester), closeTo(followingX, 0.01));
     expect(_tabColour(tester, FriendsTab.following), FriendsTheme.tabChosen);
     expect(byKey('friends-row-1'), findsOneWidget);
@@ -184,7 +183,13 @@ void main() {
   });
 
   testWidgets('粉丝 filled: 回关 for those not followed back follows them, ≡ 已互粉 for mutuals', (tester) async {
-    final api = FakeFriendsApi(following: [friend(1)], fanList: [friend(1), friend(2, name: '新粉丝')]);
+    final api = FakeFriendsApi(
+      following: [friend(1)],
+      fanList: [
+        friend(1),
+        friend(2, name: '新粉丝'),
+      ],
+    );
     await openFriendsPage(tester, api, tab: FriendsTab.fans);
     expect(_pill(tester, 1), '已互粉');
     expect(_pill(tester, 2), '回关');
@@ -205,10 +210,14 @@ void main() {
     expect(find.byType(SpacePage), findsOneWidget);
   });
 
-  testWidgets('搜索我的关注: 取消 beside the field, the results after the pause, the text never asked aloud', (
-    tester,
-  ) async {
-    final api = FakeFriendsApi(following: [friend(1, name: '星夜蓝羽_'), friend(2, name: '崩坏星穹铁道'), friend(3, name: '画粉蓝')]);
+  testWidgets('搜索我的关注: 取消 beside the field, the results after the pause, the text never asked aloud', (tester) async {
+    final api = FakeFriendsApi(
+      following: [
+        friend(1, name: '星夜蓝羽_'),
+        friend(2, name: '崩坏星穹铁道'),
+        friend(3, name: '画粉蓝'),
+      ],
+    );
     await openFriendsPage(tester, api);
     final wide = tester.getSize(byKey('friends-search')).width;
     expect(wide, 440 - 24);
@@ -383,6 +392,34 @@ void main() {
     await settle(tester, 60);
   });
 
+  testWidgets("设置分组's list pulled down closes it only when the drag began at the list's top", (tester) async {
+    final api = FakeFriendsApi(
+      following: friends(3),
+      groups: [for (var id = 1; id <= 12; id++) RelationTag(id: id, name: '分组$id')],
+    );
+    await openFriendsPage(tester, api);
+    await tester.tap(byKey('friends-pill-1'));
+    await settle(tester);
+    await tester.tap(byKey('friends-sheet-groups'));
+    await settle(tester);
+    final sheet = byKey('friends-groups');
+    final top = tester.getRect(sheet).top;
+    final list = tester.state<ScrollableState>(find.descendant(of: sheet, matching: find.byType(Scrollable))).position;
+    expect(list.maxScrollExtent, greaterThan(60));
+    list.jumpTo(60);
+    await tester.pump();
+    await tester.timedDrag(find.text('分组3'), const Offset(0, 400), const Duration(milliseconds: 130));
+    await settle(tester);
+    expect(sheet, findsOneWidget, reason: 'a drag begun down the list moves no sheet');
+    expect(tester.getRect(sheet).top, top);
+    expect(list.pixels, 0);
+
+    await tester.timedDrag(find.text('分组3'), const Offset(0, 300), const Duration(milliseconds: 200));
+    await settle(tester);
+    expect(sheet, findsNothing);
+    expect(callCount(api, 'setTags'), 0, reason: 'closed as the dim closes it, unsaved');
+  });
+
   testWidgets('设置分组 saved unchanged sends nothing, and back closes it', (tester) async {
     final api = FakeFriendsApi(following: friends(3));
     await openFriendsPage(tester, api);
@@ -466,7 +503,10 @@ void main() {
 
   testWidgets('a 数字藏品 face gets the ◇ beside its bolt; others none', (tester) async {
     final api = FakeFriendsApi(
-      following: [friend(1, verify: DynamicVerify.organisation), friend(2, verify: DynamicVerify.personal)],
+      following: [
+        friend(1, verify: DynamicVerify.organisation),
+        friend(2, verify: DynamicVerify.personal),
+      ],
       collectibleFaces: const {1},
     );
     await openFriendsPage(tester, api);

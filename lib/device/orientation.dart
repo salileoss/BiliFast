@@ -265,11 +265,7 @@ class OrientationController extends ChangeNotifier {
     if (move == null || request != _requests || move.request != request) return;
     // Going back inline is never undone: the page may be closing, and portrait is the safe state.
     if (_presentation != move.next || move.next == Presentation.inline || move.previous == move.next) return;
-    _logger.info(
-      LogCategory.ui,
-      'presentation',
-      {'from': move.next.name, 'to': move.previous.name, 'reason': reason},
-    );
+    _logger.info(LogCategory.ui, 'presentation', {'from': move.next.name, 'to': move.previous.name, 'reason': reason});
     _present(move.previous);
     if (move.previous == Presentation.inline) _awaitingLandscape = false;
     _apply(request);

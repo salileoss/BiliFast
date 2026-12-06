@@ -10,9 +10,8 @@ import 'fake_http.dart';
 /// Made up: no real mask address is ever kept in a test.
 const _maskUrl = 'https://upos-sz-madeup-cmask.bilivideo.com/maskfile/test/1-made-up.webmask?deadline=1&upsig=s3cr3t';
 
-PlayerInfo _infoWith(Object? mask) => PlayerInfo.fromJson(
-  jsonDecode(jsonEncode({'last_play_cid': 1001, 'view_points': <Object>[], 'dm_mask': ?mask})),
-);
+PlayerInfo _infoWith(Object? mask) =>
+    PlayerInfo.fromJson(jsonDecode(jsonEncode({'last_play_cid': 1001, 'view_points': <Object>[], 'dm_mask': ?mask})));
 
 Map<String, Object?> _mask(Object? url, {Object? fps = 30}) => {
   'cid': 1001,
@@ -101,8 +100,10 @@ void main() {
 
     test("keeps a refused address's host alone, for the log", () {
       expect(_infoWith(_mask('https://evil.example.com/m.webmask?upsig=s3cr3t')).refusedMaskHost, 'evil.example.com');
-      expect(_infoWith(_mask('http://upos-sz-madeup-cmask.bilivideo.com/m.webmask')).refusedMaskHost,
-          'upos-sz-madeup-cmask.bilivideo.com');
+      expect(
+        _infoWith(_mask('http://upos-sz-madeup-cmask.bilivideo.com/m.webmask')).refusedMaskHost,
+        'upos-sz-madeup-cmask.bilivideo.com',
+      );
       expect(_infoWith(_mask('not an address')).refusedMaskHost, '?');
       expect(_infoWith(_mask(_maskUrl)).refusedMaskHost, isNull);
     });
@@ -201,10 +202,7 @@ void main() {
 
     test('refuses a 206 that starts elsewhere, and cuts one that runs past the end asked', () async {
       final elsewhere = _Cdn(206, Uint8List.sublistView(file, 0, 32), headers: {'content-range': 'bytes 0-31/100'});
-      await expectLater(
-        clientOver(elsewhere).maskRange(url, start: 16, end: 47),
-        throwsA(isA<BiliDecodingError>()),
-      );
+      await expectLater(clientOver(elsewhere).maskRange(url, start: 16, end: 47), throwsA(isA<BiliDecodingError>()));
       final longer = _Cdn(206, Uint8List.sublistView(file, 16), headers: {'content-range': 'bytes 16-99/100'});
       expect(await clientOver(longer).maskRange(url, start: 16, end: 47), Uint8List.sublistView(file, 16, 48));
     });

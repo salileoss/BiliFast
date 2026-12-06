@@ -167,14 +167,15 @@ void main() {
 
   test("each page's card types are logged in order, names only: never an id, a cover or a link", () async {
     final events = _Events();
-    final logged = BiliClient(
-      transport: http,
-      cookies: CookieJar({'SESSDATA': 'sess', 'bili_jct': 'TOKEN', 'buvid3': 'b3'}),
-      now: () => testNow,
-      logger: Logger(session: 'test')..add(events),
-    )
-      ..appToken = token
-      ..appBuvid = 'XYDEVICE';
+    final logged =
+        BiliClient(
+            transport: http,
+            cookies: CookieJar({'SESSDATA': 'sess', 'bili_jct': 'TOKEN', 'buvid3': 'b3'}),
+            now: () => testNow,
+            logger: Logger(session: 'test')..add(events),
+          )
+          ..appToken = token
+          ..appBuvid = 'XYDEVICE';
     http.routes[feedPath] = (200, officialFeed);
     await logged.officialFeed(index: 0);
     final line = events.events.singleWhere((event) => event.msg == 'feed card types');
@@ -196,7 +197,9 @@ void main() {
   });
 
   test("each page's big cards come first, as the iPhone shows them, the rest in order", () async {
-    http.routes[feedPath] = (200, r'''
+    http.routes[feedPath] = (
+      200,
+      r'''
 {"code":0,"message":"0","ttl":1,"data":{"items":[
 {"card_goto":"av","param":"90000011","can_play":1,"player_args":{"aid":90000011}},
 {"card_goto":"inline_av_v2","param":"90000012","can_play":1,"player_args":{"aid":90000012},
@@ -205,7 +208,8 @@ void main() {
 {"card_goto":"inline_av_v2","param":"90000014","can_play":1,"player_args":{"aid":90000014},
  "ad_info":{"is_ad":true,"creative_id":1,"is_ad_loc":true}},
 {"card_goto":"inline_av_v2","param":"90000015","can_play":1,"player_args":{"aid":90000015}}
-]}}''');
+]}}''',
+    );
     final cards = await client.officialFeed(index: 1);
     expect(cards.map((card) => card.aid), [90000012, 90000015, 90000011, 90000013]);
     expect(cards[0].big, const FeedBig(likes: 0, showLikes: false, liked: true), reason: 'selected as a bool');
@@ -213,20 +217,25 @@ void main() {
     expect(cards[2].big, isNull);
   });
 
-  test("a big card in an ad slot (only the slot's ad_info) is an ordinary video; a small one is still dropped",
-      () async {
-    http.routes[feedPath] = (200, r'''
+  test(
+    "a big card in an ad slot (only the slot's ad_info) is an ordinary video; a small one is still dropped",
+    () async {
+      http.routes[feedPath] = (
+        200,
+        r'''
 {"code":0,"message":"0","ttl":1,"data":{"items":[
 {"card_goto":"inline_av_v2","param":"90000021","can_play":1,"player_args":{"aid":90000021},
  "ad_info":{"resource":1,"source":2,"request_id":"r","is_ad_loc":true,"card_index":1,"client_ip":"x"}},
 {"card_goto":"av","param":"90000022","can_play":1,"player_args":{"aid":90000022},
  "ad_info":{"resource":1,"is_ad_loc":true}},
 {"card_goto":"av","param":"90000023","can_play":1,"player_args":{"aid":90000023}}
-]}}''');
-    final cards = await client.officialFeed(index: 0);
-    expect(cards.map((card) => card.aid), [90000021, 90000023]);
-    expect(cards.first.big, isNotNull);
-  });
+]}}''',
+      );
+      final cards = await client.officialFeed(index: 0);
+      expect(cards.map((card) => card.aid), [90000021, 90000023]);
+      expect(cards.first.big, isNotNull);
+    },
+  );
 
   test('a card decodes ids, counts as shown, owner, reason and shape', () async {
     http.routes[feedPath] = (200, officialFeed);
@@ -423,42 +432,47 @@ void main() {
         "the token and the iPhone pair's signature", () async {
       final query = await asked(index: 0, firstIdx: 1763000021);
       expect(query['sign'], signedBy(AppSigner.iphone, query));
-      expect(query..remove('ts')..remove('sign'), {
-        ...iphoneParams,
-        'access_key': 'ACCESS',
-        'appkey': iphoneKey,
-        'idx': '1763000021',
-        'pull': '1',
-        'flush': '6',
-        'open_event': '',
-        'auto_refresh_state': '1',
-        'autoplay_card': '11',
-        'channel': 'pink_overseas',
-        'client_attr': '1',
-        'column': '2',
-        'device_name': 'iPhone 17 Pro Max',
-        'fnval': '17364',
-        'fnver': '0',
-        'force_host': '0',
-        'fourk': '1',
-        'guidance': '0',
-        'https_url_req': '0',
-        'inline_danmu': '2',
-        'inline_sound': '1',
-        'inline_sound_cold_state': '2',
-        'login_event': '0',
-        'network': 'wifi',
-        'player_extra_content': '{"short_edge":"1320","long_edge":"2868"}',
-        'player_net': '1',
-        'qn': '120',
-        'qn_policy': '0',
-        'recsys_mode': '0',
-        'soft_fnval': '0',
-        'statistics': '{"appId":1,"platform":1,"version":"9.18.0"}',
-        'video_mode': '1',
-        'voice_balance': '1',
-        'window_size_type': '1',
-      });
+      expect(
+        query
+          ..remove('ts')
+          ..remove('sign'),
+        {
+          ...iphoneParams,
+          'access_key': 'ACCESS',
+          'appkey': iphoneKey,
+          'idx': '1763000021',
+          'pull': '1',
+          'flush': '6',
+          'open_event': '',
+          'auto_refresh_state': '1',
+          'autoplay_card': '11',
+          'channel': 'pink_overseas',
+          'client_attr': '1',
+          'column': '2',
+          'device_name': 'iPhone 17 Pro Max',
+          'fnval': '17364',
+          'fnver': '0',
+          'force_host': '0',
+          'fourk': '1',
+          'guidance': '0',
+          'https_url_req': '0',
+          'inline_danmu': '2',
+          'inline_sound': '1',
+          'inline_sound_cold_state': '2',
+          'login_event': '0',
+          'network': 'wifi',
+          'player_extra_content': '{"short_edge":"1320","long_edge":"2868"}',
+          'player_net': '1',
+          'qn': '120',
+          'qn_policy': '0',
+          'recsys_mode': '0',
+          'soft_fnval': '0',
+          'statistics': '{"appId":1,"platform":1,"version":"9.18.0"}',
+          'video_mode': '1',
+          'voice_balance': '1',
+          'window_size_type': '1',
+        },
+      );
       expect(http.requestsTo(feedPath).single.url.host, 'app.bilibili.com');
     });
 
@@ -579,15 +593,21 @@ void main() {
       expect(query['build'], '1');
       expect(query['access_key'], 'ACCESS');
       expect(query['sign'], signedBy(AppSigner.android, query));
-      expect(query..remove('ts')..remove('sign'), {
-        ...androidParams,
-        'build': '1',
-        'access_key': 'ACCESS',
-        'appkey': androidKey,
-        'goto': 'av',
-        'id': '90000001',
-        'reason_id': '1',
-      }, reason: 'the Android feed\'s headers, whole');
+      expect(
+        query
+          ..remove('ts')
+          ..remove('sign'),
+        {
+          ...androidParams,
+          'build': '1',
+          'access_key': 'ACCESS',
+          'appkey': androidKey,
+          'goto': 'av',
+          'id': '90000001',
+          'reason_id': '1',
+        },
+        reason: 'the Android feed\'s headers, whole',
+      );
       expect(reason.headers['User-Agent'], androidUserAgent);
       expect(reason.headers['Cookie'], isNull);
       expect(http.query(feedback)['feedback_id'], '9');
@@ -605,14 +625,20 @@ void main() {
         final request = http.requestsTo(path).single;
         final query = http.query(request);
         expect(query['sign'], signedBy(AppSigner.iphone, query), reason: path);
-        expect(query..remove('ts')..remove('sign'), {
-          ...iphoneParams,
-          'access_key': 'ACCESS',
-          'appkey': iphoneKey,
-          'goto': 'av',
-          'id': '90000021',
-          'reason_id': '1',
-        }, reason: path);
+        expect(
+          query
+            ..remove('ts')
+            ..remove('sign'),
+          {
+            ...iphoneParams,
+            'access_key': 'ACCESS',
+            'appkey': iphoneKey,
+            'goto': 'av',
+            'id': '90000021',
+            'reason_id': '1',
+          },
+          reason: path,
+        );
         expect(request.headers['User-Agent'], iphoneUserAgent, reason: path);
         expect(request.headers['app-key'], 'iphone', reason: path);
         expect(request.headers['Cookie'], isNull, reason: path);

@@ -33,7 +33,11 @@ void main() {
       ..routes[_hate] = (200, _ok)
       ..routes[_delete] = (200, _ok);
     api = ClientPageApi(
-      BiliClient(transport: http, cookies: CookieJar(Canned.cookies), logger: Logger(session: 'test')),
+      BiliClient(
+        transport: http,
+        cookies: CookieJar(Canned.cookies),
+        logger: Logger(session: 'test'),
+      ),
     );
   });
 

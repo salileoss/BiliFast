@@ -16,6 +16,7 @@ import '../../player_ui/player_ui.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../../video/player_session.dart';
+import '../../video/queue/play_queue.dart';
 import '../live_login.dart';
 import '../room/live_overlays.dart';
 import '../room/live_room_model.dart';
@@ -616,6 +617,10 @@ class _NoVideoSession implements PlayerSession {
 
   @override
   void removeListener(VoidCallback listener) {}
+
+  // The layer asks this for every panel, to frame 选集.
+  @override
+  PlayQueue? get queue => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

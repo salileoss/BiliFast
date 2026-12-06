@@ -321,9 +321,7 @@ class _CoinDialogState extends State<CoinDialog> with TickerProviderStateMixin {
                     strutStyle: BiliFonts.strut(text),
                   ),
                   Text(
-                    balance != null
-                        ? '硬币余额：${balance.toStringAsFixed(1)}'
-                        : (_balanceFailed ? '硬币余额获取失败' : '硬币余额：--'),
+                    balance != null ? '硬币余额：${balance.toStringAsFixed(1)}' : (_balanceFailed ? '硬币余额获取失败' : '硬币余额：--'),
                     style: text,
                     strutStyle: BiliFonts.strut(text),
                   ),

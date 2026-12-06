@@ -415,7 +415,10 @@ void main() {
       await pumpSpaceHost(
         tester,
         DescriptionText(
-          runs: const [RichRun.mention(name: '@小明', mid: 42), TextRun(' 你好')],
+          runs: const [
+            RichRun.mention(name: '@小明', mid: 42),
+            TextRun(' 你好'),
+          ],
           style: const TextStyle(fontSize: 13),
           onSeek: (_) {},
           onOpenVideo: (_) {},

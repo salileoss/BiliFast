@@ -152,7 +152,7 @@ void main() {
     expect(tester.getRect(find.byKey(const ValueKey('fav-sheet'))).top, closeTo(759, 0.34));
   });
 
-  testWidgets('275: the folder’s ⋮ sheet, with 缓存全部 a row more than 275', (tester) async {
+  testWidgets('275: the folder’s ⋮ sheet, with 播放全部 and 缓存全部 two rows more than 275', (tester) async {
     final api = _api();
     await show(tester, FolderPage(folder: favFolder(2, '二次', count: 8, private: true), api: api), api);
     await tester.tap(find.byKey(const ValueKey('fav-folder-more')));
@@ -162,6 +162,7 @@ void main() {
       for (final asset in [
         FolderMoreArt.top,
         FolderMoreArt.clear,
+        FolderMoreArt.play,
         FolderMoreArt.cache,
         FolderMoreArt.edit,
         FolderMoreArt.delete,
@@ -172,15 +173,18 @@ void main() {
     await tester.pump();
     await shoot(tester, '275-favourites-folder-more-sheet-ours');
 
-    // 275's sheet starts 679 down with four rows; ours has a fifth, 53 more.
-    expect(tester.getRect(find.byKey(const ValueKey('fav-more-sheet'))), const Rect.fromLTRB(0, 679 - 53, 440, 956));
+    // 275's sheet starts 679 down with four rows; ours has six, 106 more.
+    const ours = 2 * 53.0;
+    expect(tester.getRect(find.byKey(const ValueKey('fav-more-sheet'))), const Rect.fromLTRB(0, 679 - ours, 440, 956));
     expect(
       tester.getRect(find.byKey(const ValueKey('fav-more-top'))),
-      const Rect.fromLTRB(16, 698 - 53, 424, 751 - 53),
+      const Rect.fromLTRB(16, 698 - ours, 424, 751 - ours),
     );
     expect(tester.getRect(find.byKey(const ValueKey('fav-more-delete'))).bottom, 910);
-    expect(tester.getCenter(find.text('清除所有失效视频')).dy, closeTo(751 - 53 + 79 / 3, 0.01));
+    expect(tester.getCenter(find.text('清除所有失效视频')).dy, closeTo(751 - ours + 79 / 3, 0.01));
+    expect(tester.getRect(find.byKey(const ValueKey('fav-more-play'))).top, 751 - ours + 53);
     expect(tester.getTopLeft(find.text('编辑信息')).dx, 60);
+    expect(tester.getTopLeft(find.text('播放全部')).dx, 60);
   });
 
   testWidgets('83 and 84: 视频, then its end', (tester) async {

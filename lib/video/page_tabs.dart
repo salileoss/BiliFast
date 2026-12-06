@@ -6,6 +6,7 @@ import 'package:bili_core/logic.dart' show CountFormat;
 import 'package:flutter/material.dart';
 
 import '../shared/custom_icons.dart';
+import '../shared/sideways_pager.dart';
 import '../shared/theme.dart';
 import 'pad/pad_body.dart' show PadDanmakuCapsule;
 import 'page_details.dart';
@@ -69,7 +70,7 @@ class PageTabsController extends ChangeNotifier {
     _set(tab);
     if (!pager.hasClients) return;
     if (animate) {
-      pager.animateToPage(tab.index, duration: _slide, curve: Curves.easeOutCubic);
+      pager.slideToPage(tab.index, duration: _slide, curve: Curves.easeOutCubic);
     } else {
       pager.jumpToPage(tab.index);
     }
@@ -139,8 +140,8 @@ class _PageTabsState extends State<PageTabs> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: BiliColors.card,
-    child: PageView(
-      key: const ValueKey('page-tabs'),
+    child: SidewaysPager(
+      viewKey: const ValueKey('page-tabs'),
       controller: widget.controller.pager,
       // No bounce past either tab: the official pager stops at its ends.
       physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),

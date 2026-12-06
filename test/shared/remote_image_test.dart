@@ -548,38 +548,39 @@ void main() {
     expect(suffixedImageUrl(sized, suffix), sized);
   });
 
-  testWidgets('a picture aligned off the centre is asked whole by its width and drawn there; the centre keeps the crop', (
-    tester,
-  ) async {
-    const long = 'https://i1.hdslb.com/bfs/new_dyn/long.jpg';
-    await tester.pumpWidget(
-      const MediaQuery(
-        data: MediaQueryData(devicePixelRatio: 3),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: 240, height: 319, child: RemoteImage(long, alignment: Alignment.topCenter)),
-              SizedBox(width: 240, height: 319, child: RemoteImage(long)),
-            ],
+  testWidgets(
+    'a picture aligned off the centre is asked whole by its width and drawn there; the centre keeps the crop',
+    (tester) async {
+      const long = 'https://i1.hdslb.com/bfs/new_dyn/long.jpg';
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(devicePixelRatio: 3),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: 240, height: 319, child: RemoteImage(long, alignment: Alignment.topCenter)),
+                SizedBox(width: 240, height: 319, child: RemoteImage(long)),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    final images = tester.widgetList<Image>(find.byType(Image)).toList();
-    expect([for (final image in images) (image.image as StoredNetworkImage).url], [
-      widthImageUrl(long, width: 720),
-      sizedImageUrl(long, width: 720, height: 960),
-    ]);
-    expect(widthImageUrl(long, width: 720), '$long@720w.webp');
-    expect([for (final image in images) image.alignment], [Alignment.topCenter, Alignment.center]);
-    final whole = images.first.image as StoredNetworkImage;
-    expect(whole.box, const Size(720, 957), reason: 'kept at the box in device pixels');
-    expect(whole.alignment, Alignment.topCenter);
-    expect(whole.centreFallback, sizedImageUrl(long, width: 720, height: 960));
-    expect((images.last.image as StoredNetworkImage).box, isNull);
-  });
+      );
+      final images = tester.widgetList<Image>(find.byType(Image)).toList();
+      expect(
+        [for (final image in images) (image.image as StoredNetworkImage).url],
+        [widthImageUrl(long, width: 720), sizedImageUrl(long, width: 720, height: 960)],
+      );
+      expect(widthImageUrl(long, width: 720), '$long@720w.webp');
+      expect([for (final image in images) image.alignment], [Alignment.topCenter, Alignment.center]);
+      final whole = images.first.image as StoredNetworkImage;
+      expect(whole.box, const Size(720, 957), reason: 'kept at the box in device pixels');
+      expect(whole.alignment, Alignment.topCenter);
+      expect(whole.centreFallback, sizedImageUrl(long, width: 720, height: 960));
+      expect((images.last.image as StoredNetworkImage).box, isNull);
+    },
+  );
 
   test('a picture kept in part keeps what covering its box shows there, and is keyed by its box', () {
     const box = Size(720, 957);

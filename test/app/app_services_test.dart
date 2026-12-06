@@ -19,12 +19,7 @@ import '../playback/fakes.dart';
 import 'fake_keychain.dart';
 
 /// A login whose fingerprint cookies are already there, so no `spi` call is needed.
-const _login = {
-  'SESSDATA': 'page-sess',
-  'bili_jct': 'page-jct',
-  'buvid3': 'b3',
-  'buvid4': 'b4',
-};
+const _login = {'SESSDATA': 'page-sess', 'bili_jct': 'page-jct', 'buvid3': 'b3', 'buvid4': 'b4'};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,10 +39,7 @@ void main() {
     );
     // As main.dart: a --fake-account run is set up before the services exist.
     if (fake) environment.useFakeAccount();
-    api = FakePageApi()
-      ..blockRules = [
-        const BlockRule(id: 1, kind: BlockRuleKind.keyword, filter: 'spoiler'),
-      ];
+    api = FakePageApi()..blockRules = [const BlockRule(id: 1, kind: BlockRuleKind.keyword, filter: 'spoiler')];
     final services = AppServices(
       environment: environment,
       playback: AppPlayback(() => Completer<PlaybackController>().future),
@@ -58,8 +50,7 @@ void main() {
     return (environment, services);
   }
 
-  int fetches() =>
-      api.calls.where((call) => call == 'danmakuBlockRules').length;
+  int fetches() => api.calls.where((call) => call == 'danmakuBlockRules').length;
 
   test('the launch\'s check leaves the 屏蔽词 to the page', () async {
     final (environment, _) = await build(stored: const StoredCookies(_login));
@@ -78,11 +69,7 @@ void main() {
 
     expect(await environment.didLogin(_login), isTrue);
     await pumpEventQueue();
-    expect(
-      fetches(),
-      2,
-      reason: 'LoggedIn → unknown → LoggedIn is still a login',
-    );
+    expect(fetches(), 2, reason: 'LoggedIn → unknown → LoggedIn is still a login');
   });
 
   test('a login Bilibili turns down fetches nothing', () async {
@@ -113,46 +100,49 @@ void main() {
     expect(fetches(), 0);
   });
 
-  test("a token confirmed mid-session (授权) asks for the skin once; later notices that keep it don't ask again", () async {
-    final environment = await AppEnvironment.load(
-      keychain: FakeKeychain(const NoStoredCookies()),
-      http: Canned.http(),
-      webCookies: FakeWebCookies(),
-      logger: Logger(session: 'test'),
-    );
-    final auth = FakeAppAuth(authorized: false);
-    final skins = FakeSkinApi();
-    // Without a folder the skin model unpacks into one of its own in the system temp, which nothing deletes.
-    final skinFolder = await Directory.systemTemp.createTemp('app_services_skins');
-    final services = AppServices(
-      environment: environment,
-      playback: AppPlayback(() => Completer<PlaybackController>().future),
-      recents: await RecentStore.load(null, logger: Logger(session: 'test')),
-      pageApi: FakePageApi(),
-      skinApi: skins,
-      skinFolder: skinFolder.path,
-      appAuth: auth,
-    );
-    addTearDown(services.playback.dispose);
-    addTearDown(() async {
-      services.skin.dispose();
-      await services.skin.settle();
-      await skinFolder.delete(recursive: true);
-    });
+  test(
+    "a token confirmed mid-session (授权) asks for the skin once; later notices that keep it don't ask again",
+    () async {
+      final environment = await AppEnvironment.load(
+        keychain: FakeKeychain(const NoStoredCookies()),
+        http: Canned.http(),
+        webCookies: FakeWebCookies(),
+        logger: Logger(session: 'test'),
+      );
+      final auth = FakeAppAuth(authorized: false);
+      final skins = FakeSkinApi();
+      // Without a folder the skin model unpacks into one of its own in the system temp, which nothing deletes.
+      final skinFolder = await Directory.systemTemp.createTemp('app_services_skins');
+      final services = AppServices(
+        environment: environment,
+        playback: AppPlayback(() => Completer<PlaybackController>().future),
+        recents: await RecentStore.load(null, logger: Logger(session: 'test')),
+        pageApi: FakePageApi(),
+        skinApi: skins,
+        skinFolder: skinFolder.path,
+        appAuth: auth,
+      );
+      addTearDown(services.playback.dispose);
+      addTearDown(() async {
+        services.skin.dispose();
+        await services.skin.settle();
+        await skinFolder.delete(recursive: true);
+      });
 
-    auth.notifyListeners();
-    await pumpEventQueue();
-    expect(skins.calls, isEmpty, reason: 'still no token');
+      auth.notifyListeners();
+      await pumpEventQueue();
+      expect(skins.calls, isEmpty, reason: 'still no token');
 
-    auth.authorized = true;
-    auth.notifyListeners();
-    await pumpEventQueue();
-    expect(skins.calls, ['equipped']);
+      auth.authorized = true;
+      auth.notifyListeners();
+      await pumpEventQueue();
+      expect(skins.calls, ['equipped']);
 
-    auth.notifyListeners();
-    await pumpEventQueue();
-    expect(skins.calls, ['equipped'], reason: 'only the change to authorized asks');
-  });
+      auth.notifyListeners();
+      await pumpEventQueue();
+      expect(skins.calls, ['equipped'], reason: 'only the change to authorized asks');
+    },
+  );
 
   test('a skin model given is the one pages read, and a token confirmed refreshes it', () async {
     final environment = await AppEnvironment.load(

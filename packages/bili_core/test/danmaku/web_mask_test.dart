@@ -109,10 +109,7 @@ void main() {
         (ms: 33, svg: svgFrame(33)),
         (ms: 67, svg: svgFrame(67)),
       ]);
-      expect(decodeWebMaskSegment(bytesOf(1)), [
-        (ms: 10000, svg: svgFrame(10000)),
-        (ms: 10033, svg: svgFrame(10033)),
-      ]);
+      expect(decodeWebMaskSegment(bytesOf(1)), [(ms: 10000, svg: svgFrame(10000)), (ms: 10033, svg: svgFrame(10033))]);
     });
 
     test('with no records has no frames', () {

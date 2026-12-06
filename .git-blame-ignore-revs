@@ -1,0 +1,5 @@
+# Commits that only reformat code, left out of blame. GitHub reads this file by itself; locally:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore: format the Dart code at 120 columns
+900a692481dcc258c680bef0e509bbbd3c6aaa53

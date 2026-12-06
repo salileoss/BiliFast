@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'shared/text_lines.dart';
 
 void main() {
-  testWidgets('under the system font, an error mixing Latin and Chinese sits on a Chinese one\'s lines', (tester) async {
+  testWidgets('under the system font, an error mixing Latin and Chinese sits on a Chinese one\'s lines', (
+    tester,
+  ) async {
     await useSystemFont(tester);
     tester.view
       ..physicalSize = const Size(440, 956)

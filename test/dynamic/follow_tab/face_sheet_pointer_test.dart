@@ -46,7 +46,11 @@ void main() {
     expect(tester.getRect(_pointer()).center.dx, moreOrLessEquals(face.center.dx, epsilon: 0.01));
     expect(
       tester.getRect(_pointer()).center.dx,
-      lessThan(tester.getRect(find.descendant(of: _sheetFaces(), matching: find.byKey(const ValueKey('follow-live-rule')))).left),
+      lessThan(
+        tester
+            .getRect(find.descendant(of: _sheetFaces(), matching: find.byKey(const ValueKey('follow-live-rule'))))
+            .left,
+      ),
     );
 
     await tester.tap(find.descendant(of: _sheetFaces(), matching: find.byKey(const ValueKey('follow-face-103'))));

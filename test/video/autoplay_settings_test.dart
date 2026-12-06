@@ -813,7 +813,11 @@ void main() {
       final inline = await handedOver(tester);
       final player = players.single;
       expect(controllers.single.playingFlac, isFalse, reason: 'the card plays AAC');
-      push(SwipeBackPageRoute<void>(builder: (_) => page(VideoRoute(bvid: bv, playback: inline))));
+      push(
+        SwipeBackPageRoute<void>(
+          builder: (_) => page(VideoRoute(bvid: bv, playback: inline)),
+        ),
+      );
       // The slide is 500 ms; the grow into full screen starts after it and takes 300 ms.
       await frames(tester, 15);
       expect(orientation.presentation, Presentation.landscape);
@@ -831,7 +835,11 @@ void main() {
       await host(tester);
       final inline = await handedOver(tester);
       final player = players.single;
-      push(SwipeBackPageRoute<void>(builder: (_) => page(VideoRoute(bvid: bv, playback: inline))));
+      push(
+        SwipeBackPageRoute<void>(
+          builder: (_) => page(VideoRoute(bvid: bv, playback: inline)),
+        ),
+      );
       await frames(tester, 8);
       expect(loads(player), 0, reason: 'still sliding in');
       await frames(tester, 4);

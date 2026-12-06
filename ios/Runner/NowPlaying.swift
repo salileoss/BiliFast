@@ -100,8 +100,11 @@ enum NowPlaying {
   @MainActor
   final class Session: NSObject, MPNowPlayingSessionDelegate {
     private(set) weak var owner: NativePlayer?
-    private let player: AVPlayer
-    private let session: MPNowPlayingSession
+    /// Replaced only by a hand-over, as is `session`.
+    private var player: AVPlayer
+    private var session: MPNowPlayingSession
+    /// The session a hand-over replaced, still shown until the new one is active.
+    private var retiring: (session: MPNowPlayingSession, targets: [(command: MPRemoteCommand, target: Any)])?
     private var info: NativeNowPlaying?
     /// The path `artwork` is for, or is loading for.
     private var artworkPath: String?
@@ -114,13 +117,17 @@ enum NowPlaying {
     /// The lock screen's long side; a cached video's cover.jpg can be the full upload.
     nonisolated private static let artworkLongSide: CGFloat = 1280
 
-    var isActive: Bool { session.isActive }
+    var isActive: Bool { session.isActive || retiring?.session.isActive == true }
 
     init(owner: NativePlayer) {
       self.owner = owner
       player = owner.player
       session = MPNowPlayingSession(players: [owner.player])
       super.init()
+      setUpSession()
+    }
+
+    private func setUpSession() {
       // Its own publishing (automaticallyPublishesNowPlayingInfo) left the timeline at -:-- until a seek on the phone
       // and then fought ours over the position, so everything is published here, by publish().
       session.delegate = self
@@ -142,8 +149,7 @@ enum NowPlaying {
 
     func update(_ info: NativeNowPlaying) {
       self.info = info
-      session.remoteCommandCenter.nextTrackCommand.isEnabled = info.hasNext
-      session.remoteCommandCenter.previousTrackCommand.isEnabled = info.hasPrevious
+      enableTrackButtons()
       if info.artworkPath != artworkPath {
         artworkTask?.cancel()
         artworkTask = nil
@@ -152,6 +158,67 @@ enum NowPlaying {
         if let path = info.artworkPath { loadArtwork(path) }
       }
       refreshPlayback()
+    }
+
+    private func enableTrackButtons() {
+      guard let info else { return }
+      session.remoteCommandCenter.nextTrackCommand.isEnabled = info.hasNext
+      session.remoteCommandCenter.previousTrackCommand.isEnabled = info.hasPrevious
+    }
+
+    /// A hand-over's new player takes the lock screen as it stands: the title, the decoded cover, the buttons, the live
+    /// mark and a held drag stay; the timeline is read from the new player from now on.
+    func handOver(to newPlayer: AVPlayer) {
+      guard !ended, newPlayer !== player else { return }
+      player = newPlayer
+      refreshPlayback()
+      // MPNowPlayingSession takes its players only when made (removePlayer is never called), so the new player gets a
+      // session of its own, once this frame's layer change has gone out. The old one is left showing until then.
+      DispatchQueue.main.async { [weak self, weak newPlayer] in
+        MainActor.assumeIsolated {
+          guard let self, let newPlayer, !self.ended, self.player === newPlayer else { return }
+          self.rebind(to: newPlayer)
+        }
+      }
+    }
+
+    private func rebind(to newPlayer: AVPlayer) {
+      // Another player's session may be the one iOS shows: the new session takes over only from an active one, the
+      // one a rebind just before this is still retiring included.
+      let wasActive = isActive
+      retireOld()
+      session.delegate = nil
+      retiring = (session: session, targets: targets)
+      targets = []
+      session = MPNowPlayingSession(players: [newPlayer])
+      setUpSession()
+      enableTrackButtons()
+      refreshPlayback()
+      guard wasActive else { return retireOld() }
+      session.becomeActiveIfPossible { @Sendable [weak self] active in
+        onMainActor {
+          self?.activeChanged(active)
+          self?.retireOld()
+        }
+      }
+    }
+
+    /// Cleared only once the new session is active (or refused), so Control Center never shows nothing between them.
+    private func retireOld() {
+      guard let old = retiring else { return }
+      retiring = nil
+      Self.clear(old.session, targets: old.targets)
+    }
+
+    private static func clear(_ session: MPNowPlayingSession, targets: [(command: MPRemoteCommand, target: Any)]) {
+      for (command, target) in targets {
+        command.removeTarget(target)
+        command.isEnabled = false
+      }
+      session.nowPlayingInfoCenter.nowPlayingInfo = nil
+      // No removePlayer: it removes KVO observers MediaPlayer may not have added (the first phone build crashed in it
+      // on leaving a page); the session lets the player go when it is released.
+      session.delegate = nil
     }
 
     /// The player's next item, before it is current: the title stays, the old timeline goes until it is known.
@@ -189,15 +256,9 @@ enum NowPlaying {
       ended = true
       artworkTask?.cancel()
       artworkTask = nil
-      for (command, target) in targets {
-        command.removeTarget(target)
-        command.isEnabled = false
-      }
+      retireOld()
+      Self.clear(session, targets: targets)
       targets = []
-      session.nowPlayingInfoCenter.nowPlayingInfo = nil
-      // No removePlayer: it removes KVO observers MediaPlayer may not have added (the first phone build crashed in it
-      // on leaving a page); the session lets the player go when it is released.
-      session.delegate = nil
     }
 
     nonisolated func nowPlayingSessionDidChangeActive(_ nowPlayingSession: MPNowPlayingSession) {

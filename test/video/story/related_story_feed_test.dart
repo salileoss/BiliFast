@@ -194,7 +194,9 @@ void main() {
       ..movePrevious()
       ..movePrevious()
       ..movePrevious();
-    expect(places, [for (final at in [4, 5, 4, 3, 2, 1]) (at: at, of: 5)]);
+    expect(places, [
+      for (final at in [4, 5, 4, 3, 2, 1]) (at: at, of: 5),
+    ]);
     expect(feed.counter, (at: 1, of: 5));
   });
 
@@ -445,8 +447,9 @@ void main() {
     const historyPath = '/x/v2/history/report';
     const ok = '{"code":0,"message":"0","ttl":1}';
 
-    testWidgets('the route\'s list from the card tapped asks no feed, and a swipe reports as the related lists\' do',
-        (tester) async {
+    testWidgets('the route\'s list from the card tapped asks no feed, and a swipe reports as the related lists\' do', (
+      tester,
+    ) async {
       final http = Canned.http()
         ..routes[mobilePath] = (200, ok)
         ..routes[historyPath] = (200, ok);

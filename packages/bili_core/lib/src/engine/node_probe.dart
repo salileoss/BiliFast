@@ -40,8 +40,9 @@ final class NodeProbeFailure {
   static NodeProbeFailure of(Object error) => switch (error) {
     SocketException(:final message, :final osError) when _refused(message, osError?.errorCode) =>
       const NodeProbeFailure(NodeProbeFailureKind.refused),
-    SocketException(:final message) when message.contains('host lookup') =>
-      const NodeProbeFailure(NodeProbeFailureKind.unresolved),
+    SocketException(:final message) when message.contains('host lookup') => const NodeProbeFailure(
+      NodeProbeFailureKind.unresolved,
+    ),
     HandshakeException() || TlsException() => const NodeProbeFailure(NodeProbeFailureKind.tls),
     SocketException() || HttpException() => const NodeProbeFailure(NodeProbeFailureKind.network),
     RipperError(:final status?) => NodeProbeFailure.status(status),
@@ -161,7 +162,12 @@ final class NodeProbe {
     final targets = <NodeProbeTarget>[];
     final seen = <String>{};
     for (final MapEntry(key: group, value: mode) in groups.entries) {
-      for (final url in NodeCatalog.representationURLs(primary: primary, backups: backups, mode: mode, policy: policy)) {
+      for (final url in NodeCatalog.representationURLs(
+        primary: primary,
+        backups: backups,
+        mode: mode,
+        policy: policy,
+      )) {
         final node = NodeCatalog.nodeKey(url);
         if (seen.add(node)) targets.add(NodeProbeTarget(group: group, node: node, url: url));
       }

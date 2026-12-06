@@ -5,6 +5,7 @@ import '../app/form_factor.dart';
 import '../app/swipe_back_route.dart';
 import '../app/zoom_back_route.dart';
 import 'page_playback.dart';
+import 'queue/play_queue.dart';
 import 'video_page.dart';
 
 /// What opens a video page (port of VideoRoute.swift). Without a [cid] the page plays the part Bilibili saw this
@@ -37,6 +38,7 @@ final class VideoRoute {
     this.source = PlaySource.unknown,
     this.comment,
     this.relatedStory,
+    this.queue,
   });
 
   final String bvid;
@@ -59,6 +61,9 @@ final class VideoRoute {
   /// A card tapped in the 竖屏 sheet's 相关视频 (270): the page opens straight into 竖屏, its feed that list from the
   /// card tapped, and is pushed over the page it came from (KaiC: stacked, as the official app does).
   final RelatedStory? relatedStory;
+
+  /// The 收藏夹 or 稍后再看 the video was opened from (296, 304): the page plays on through it and shows its sheet.
+  final PlayQueue? queue;
 
   /// The feed card's cover and the page's player box share it, so the cover flies into the player.
   static String coverTag(String bvid) => 'cover-$bvid';

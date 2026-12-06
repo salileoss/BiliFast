@@ -1,4 +1,6 @@
 import 'appearance.dart';
+import 'interface_prefs.dart';
+
 import 'dart:async';
 
 import 'package:bili_core/api.dart' show BiliClientVideo;
@@ -72,9 +74,14 @@ class AppPlayback with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // At launch, so the first page doesn't wait for the isolate and its server; a failed start is tried again by the
     // first page.
-    unawaited(engine?.current().then((_) {}, onError: (Object error, StackTrace stack) {
-      CrashLog.report(error, stack, source: 'engine start', logger: _logger);
-    }));
+    unawaited(
+      engine?.current().then(
+        (_) {},
+        onError: (Object error, StackTrace stack) {
+          CrashLog.report(error, stack, source: 'engine start', logger: _logger);
+        },
+      ),
+    );
     _network = (network ?? NetworkMonitor.platform()).changes.listen(_networkChanged);
     _memoryWarnings = (memoryWarnings ?? MemoryWarnings.platform()).warnings.listen(_memoryWarning);
   }
@@ -222,6 +229,7 @@ class AppServices {
     this._liveApi,
     MessagePrefs? messagePrefs,
     AppearanceModel? appearance,
+    InterfacePrefs? interfacePrefs,
     FollowBaselines? followBaselines,
     MeProfileStore? meProfile,
     this._skinApi,
@@ -266,6 +274,7 @@ class AppServices {
        meProfile = meProfile ?? MeProfileStore.memory(),
        messagePrefs = messagePrefs ?? MessagePrefs.memory(),
        appearance = appearance ?? AppearanceModel.memory(),
+       interfacePrefs = interfacePrefs ?? InterfacePrefs.memory(),
        followBaselines = followBaselines ?? FollowBaselines.memory(),
        danmakuSettings = danmakuSettings ?? DanmakuSettingsStore.memory() {
     this.blockRules =
@@ -370,7 +379,9 @@ class AppServices {
   /// 消息's calls, made on first use like [searchApi]; the demo's under `--fake-account`.
   late final MessageApi messageApi =
       _messageApi ??
-      (environment.fake ? FakeMessageApi.demo() : ClientMessageApi(environment.client, mid: () => environment.mid ?? 0));
+      (environment.fake
+          ? FakeMessageApi.demo()
+          : ClientMessageApi(environment.client, mid: () => environment.mid ?? 0));
 
   final LiveApi? _liveApi;
 
@@ -391,6 +402,9 @@ class AppServices {
 
   /// 深色模式: light or dark, and whether it follows iOS.
   final AppearanceModel appearance;
+
+  /// 界面设置 (`interface_prefs.json`).
+  final InterfacePrefs interfacePrefs;
 
   FollowBadge? _madeFollowBadge;
 
@@ -480,7 +494,10 @@ class AppServices {
   late final FolderCache folderCache =
       _folderCache ??
       FolderCache(
-        api: AppFolderCacheApi(favourites: favouritesApi, detail: (aid) => environment.client.videoDetail(aid: aid)),
+        api: AppFolderCacheApi(
+          favourites: favouritesApi,
+          detail: (aid) => environment.client.videoDetail(aid: aid),
+        ),
         library: offline,
         environment: environment,
         holds: favAutoCacheStore,

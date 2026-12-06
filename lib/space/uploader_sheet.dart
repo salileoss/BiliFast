@@ -10,6 +10,7 @@ import '../app/app_environment.dart' show LoggedIn;
 import '../app/app_scope.dart';
 import '../comments/comments_tab.dart' show NearEndPaging;
 import '../shared/remote_image.dart';
+import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
 import '../video/actions/unfollow_confirm.dart';
@@ -506,31 +507,13 @@ class _UploaderSheetState extends State<UploaderSheet> with SingleTickerProvider
 
   void _dragEnded(double velocity) {
     if (_closing || _drag.value <= 0) return;
-    final height = context.size?.height ?? 0;
-    if (velocity > UploaderSheetTheme.flingClose ||
-        (height > 0 && _drag.value / height > UploaderSheetTheme.dragClose)) {
+    if (sheetPullCloses(pulled: _drag.value, height: context.size?.height ?? 0, velocity: velocity)) {
       _closing = true;
       widget.onClose();
       return;
     }
     _dragFrom = _drag.value;
     unawaited(_dragBack.forward(from: 0));
-  }
-
-  /// A pull down past the grid's top drags the sheet; its release lets it go.
-  bool _scrolled(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    switch (notification) {
-      case OverscrollNotification(:final overscroll, dragDetails: _?) when overscroll < 0:
-        _dragBy(-overscroll);
-      case ScrollUpdateNotification(:final scrollDelta?, dragDetails: _?) when _drag.value > 0 && scrollDelta > 0:
-        _dragBy(-scrollDelta);
-      case ScrollEndNotification(:final dragDetails):
-        _dragEnded(dragDetails?.primaryVelocity ?? 0);
-      default:
-        break;
-    }
-    return false;
   }
 
   @override
@@ -572,7 +555,13 @@ class _UploaderSheetState extends State<UploaderSheet> with SingleTickerProvider
               top: UploaderSheetTheme.gridTop,
               bottom: 0,
               child: model.hasLoaded
-                  ? NotificationListener<ScrollNotification>(onNotification: _scrolled, child: _grid(context, model))
+                  ? SheetPull(
+                      physics: const BouncingScrollPhysics(),
+                      onStart: _dragBack.stop,
+                      onUpdate: _dragBy,
+                      onEnd: _dragEnded,
+                      child: _grid(context, model),
+                    )
                   : UploaderSheetFirstLoad(error: model.loading ? null : model.error, onRetry: _retry),
             ),
           ],
@@ -592,7 +581,6 @@ class _UploaderSheetState extends State<UploaderSheet> with SingleTickerProvider
           CustomScrollView(
             key: const ValueKey('uploader-sheet-grid'),
             controller: _scroll,
-            physics: const SheetGridPhysics(parent: AlwaysScrollableScrollPhysics()),
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: UploaderSheetTheme.gridSide),

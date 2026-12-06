@@ -1,7 +1,7 @@
 # BiliFast in Flutter: the spec for the move
 
 Written 2026-10-17 as the handover from the spike, kept current since. The app lives at this repo's root
-(`D:\Repos\Apps\BiliFast`, public `KaiC5504/BiliFast`); BiliNative stays the Swift reference. What has shipped is in
+(public `KaiC5504/BiliFast`); BiliNative stays the Swift reference. What has shipped is in
 `CLAUDE.md`, "Status".
 
 Reference documents next to this one:
@@ -26,7 +26,7 @@ Reference documents next to this one:
 
 ## 1. Goal
 
-BiliFast (KaiC's iOS Bilibili client, Swift/SwiftUI in `D:\Repos\Apps\BiliNative`) moves to Flutter:
+BiliFast (KaiC's iOS Bilibili client, Swift/SwiftUI in the BiliNative repo) moves to Flutter:
 - **Everything milestone 1 and milestone 2 did in Swift keeps working:** BTR multi-node playback, picture quality, PiP,
   the official-style player and video page, danmaku, comments, actions, history.
 - **The UI looks like the official Bilibili app.** KaiC: "if Flutter can make it look exactly like Official app why
@@ -55,12 +55,12 @@ iPhone 17 Pro Max. Then the Swift app retires and milestone 3 continues in Flutt
 
 | Path | What | Use it for |
 |---|---|---|
-| `D:\Repos\Apps\BiliNative` | The Swift app (public `KaiC5504/BiliNative`). Sources `ios/Sources/App/`, package `ios/Packages/BiliCore/`, docs `docs/`. | A second reference for behaviour, after PiliPlus; never for layout. |
-| `D:\Repos\Apps\BiliNative\docs\background.md` | Real CDN behaviour, deviations from BTR, hurry mode. | Read before touching the engine. |
-| `D:\Repos\Apps\BiliNative\docs\superpowers\specs\` | M1 and M2 designs. | The *why* behind each Swift screen. |
-| `D:\Repos\Apps\PiliPlus` (GPL-3.0, `bb2d86ca`) | A mature Flutter Bilibili client. | APIs, how features behave, and assets; never its layout. Read, never copy (`piliplus-map.md`). |
-| `D:\Repos\Apps\Kazumi` | KaiC's Flutter fork, shipped to TestFlight by GitHub Actions. | The model for the signed Flutter build. |
-| `D:\Repos\Apps\Bilibili-thread-ripper` | BTR, the JS engine the Swift engine was ported from (MIT). | Read at tag `2026.10.8.1` only. Port from the Swift version, which carries the phone fixes. |
+| `BiliNative` | The Swift app (public `KaiC5504/BiliNative`). Sources `ios/Sources/App/`, package `ios/Packages/BiliCore/`, docs `docs/`. | A second reference for behaviour, after PiliPlus; never for layout. |
+| `BiliNative/docs/background.md` | Real CDN behaviour, deviations from BTR, hurry mode. | Read before touching the engine. |
+| `BiliNative/docs/superpowers/specs/` | M1 and M2 designs. | The *why* behind each Swift screen. |
+| `PiliPlus` (GPL-3.0, `bb2d86ca`) | A mature Flutter Bilibili client. | APIs, how features behave, and assets; never its layout. Read, never copy (`piliplus-map.md`). |
+| `Kazumi` | KaiC's Flutter fork, shipped to TestFlight by GitHub Actions. | The model for the signed Flutter build. |
+| `Bilibili-thread-ripper` | BTR, the JS engine the Swift engine was ported from (MIT). | Read at tag `2026.10.8.1` only. Port from the Swift version, which carries the phone fixes. |
 | `D:\Tools\Swift` | Swift 6.4.1 for Windows. | The Swift reference tests and `ripper-bench`: `swift test --package-path ios/Packages/BiliCore` in BiliNative. |
 
 ## 4. Target architecture

@@ -14,10 +14,16 @@ abstract final class CrashLog {
     final log = logger ?? Logger.shared;
     final previousFlutter = FlutterError.onError;
     FlutterError.onError = (details) {
-      report(details.exception, details.stack, source: 'flutter', logger: log, fields: {
-        if (details.library != null) 'library': details.library!,
-        if (details.context != null) 'context': '${details.context}',
-      });
+      report(
+        details.exception,
+        details.stack,
+        source: 'flutter',
+        logger: log,
+        fields: {
+          if (details.library != null) 'library': details.library!,
+          if (details.context != null) 'context': '${details.context}',
+        },
+      );
       (previousFlutter ?? FlutterError.presentError)(details);
     };
     final previousPlatform = PlatformDispatcher.instance.onError;
@@ -28,8 +34,13 @@ abstract final class CrashLog {
   }
 
   /// Never throws: a failing crash handler would report itself.
-  static void report(Object error, StackTrace? stack,
-      {required String source, Map<String, Object> fields = const {}, Logger? logger}) {
+  static void report(
+    Object error,
+    StackTrace? stack, {
+    required String source,
+    Map<String, Object> fields = const {},
+    Logger? logger,
+  }) {
     try {
       final log = logger ?? Logger.shared;
       for (final event in events(source: source, error: '$error', stack: '${stack ?? ''}', fields: fields)) {
@@ -52,13 +63,7 @@ abstract final class CrashLog {
     final chunks = split(stack, maxBytes: maxBytes < 256 ? 256 : maxBytes);
     return [
       for (var index = 0; index < chunks.length; index++)
-        {
-          if (index == 0) ...meta,
-          'report': id,
-          'part': index + 1,
-          'parts': chunks.length,
-          'stack': chunks[index],
-        },
+        {if (index == 0) ...meta, 'report': id, 'part': index + 1, 'parts': chunks.length, 'stack': chunks[index]},
     ];
   }
 

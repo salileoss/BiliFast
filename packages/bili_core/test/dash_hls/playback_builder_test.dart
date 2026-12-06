@@ -12,12 +12,12 @@ import 'package:test/test.dart';
 import 'mp4_builder.dart';
 import 'playback_fixtures.dart';
 
-Future<PreparedPlayback> prepareFixture(HeaderFixture fixture) => PlaybackBuilder.prepare(fixture.choice,
-    fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total));
+Future<PreparedPlayback> prepareFixture(HeaderFixture fixture) =>
+    PlaybackBuilder.prepare(fixture.choice, fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total));
 
-Matcher throwsPlayback(PlaybackErrorKind kind, [String? detail]) => throwsA(isA<PlaybackError>()
-    .having((error) => error.kind, 'kind', kind)
-    .having((error) => error.detail, 'detail', detail));
+Matcher throwsPlayback(PlaybackErrorKind kind, [String? detail]) => throwsA(
+  isA<PlaybackError>().having((error) => error.kind, 'kind', kind).having((error) => error.detail, 'detail', detail),
+);
 
 bool contains4cc(Uint8List bytes, String code) => latin1.decode(bytes).contains(code);
 
@@ -36,8 +36,10 @@ void main() {
       final playlists = PlaybackBuilder.directAssets(prepared).playlists;
       expect(playlists.keys.toSet(), {'master.m3u8', 'v.m3u8', 'a.m3u8'});
       final video = playlists['v.m3u8']!;
-      expect(video,
-          contains('#EXT-X-MAP:URI="https://primary.invalid/upgcxcode/80.m4s?deadline=1&upsig=sig",BYTERANGE="24@0"'));
+      expect(
+        video,
+        contains('#EXT-X-MAP:URI="https://primary.invalid/upgcxcode/80.m4s?deadline=1&upsig=sig",BYTERANGE="24@0"'),
+      );
       expect(video, contains('#EXT-X-BYTERANGE:1000@68'));
       // Swift's direct playlists named each other through the bilinative:// scheme; here they are relative.
       final master = playlists['master.m3u8']!;
@@ -48,11 +50,14 @@ void main() {
     test('prepare fetches both tracks at once', () async {
       final fixture = headerFixture(withMoov: true);
       final pending = <TrackKind, Completer<({Uint8List bytes, int total})>>{};
-      final prepared = PlaybackBuilder.prepare(fixture.choice, fetchHeaders: (kind, _) {
-        final completer = Completer<({Uint8List bytes, int total})>();
-        pending[kind] = completer;
-        return completer.future;
-      });
+      final prepared = PlaybackBuilder.prepare(
+        fixture.choice,
+        fetchHeaders: (kind, _) {
+          final completer = Completer<({Uint8List bytes, int total})>();
+          pending[kind] = completer;
+          return completer.future;
+        },
+      );
       await Future<void>.delayed(Duration.zero);
       expect(pending.keys.toSet(), {TrackKind.video, TrackKind.audio}, reason: 'both requested before either answers');
       pending[TrackKind.audio]!.complete((bytes: fixture.bytes, total: fixture.total));
@@ -84,13 +89,16 @@ void main() {
     });
 
     test('direct mode plays from the first address that answers', () async {
-      final fixture = headerFixture(
-          withMoov: true, backupHosts: ['whole.invalid', 'skewed.invalid', 'backup.invalid']);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'primary.invalid': FixtureAnswer.refuse,
-        'whole.invalid': FixtureAnswer.wholeFile,
-        'skewed.invalid': FixtureAnswer.wrongRange,
-      });
+      final fixture = headerFixture(withMoov: true, backupHosts: ['whole.invalid', 'skewed.invalid', 'backup.invalid']);
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {
+          'primary.invalid': FixtureAnswer.refuse,
+          'whole.invalid': FixtureAnswer.wholeFile,
+          'skewed.invalid': FixtureAnswer.wrongRange,
+        },
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       expect(prepared.video.mediaUrl, startsWith('https://backup.invalid/'));
       expect(prepared.audio.mediaUrl, startsWith('https://backup.invalid/'));
@@ -110,19 +118,29 @@ void main() {
 
     test('direct mode fails typed when every address refuses', () async {
       final fixture = headerFixture(withMoov: true);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'primary.invalid': FixtureAnswer.refuse,
-        'backup.invalid': FixtureAnswer.refuse,
-      });
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.refuse, 'backup.invalid': FixtureAnswer.refuse},
+      );
       await expectLater(
-          PlaybackBuilder.prepareDirect(fixture.choice, transport: transport), throwsPlayback(PlaybackErrorKind.noSource));
+        PlaybackBuilder.prepareDirect(fixture.choice, transport: transport),
+        throwsPlayback(PlaybackErrorKind.noSource),
+      );
     });
 
     test('direct mode moves on from an address that hangs, both tracks at once', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.hang});
-      final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, candidateSeconds: 0.05);
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.hang},
+      );
+      final prepared = await PlaybackBuilder.prepareDirect(
+        fixture.choice,
+        transport: transport,
+        candidateSeconds: 0.05,
+      );
       expect(prepared.video.mediaUrl, fixture.choice.video.backupURLs[0]);
       expect(prepared.audio.mediaUrl, fixture.choice.audio.backupURLs[0]);
       // Both primaries were waited out side by side, not one after the other.
@@ -157,17 +175,21 @@ void main() {
 
     test('an unplayable hev1 throws codecUnplayable with the reason', () async {
       final fixture = headerFixture(withMoov: true, videoEntry: 'hev1', nalTypes: [32, 33]);
-      await expectLater(prepareFixture(fixture),
-          throwsPlayback(PlaybackErrorKind.codecUnplayable, 'hev1 without VPS/SPS/PPS in hvcC'));
+      await expectLater(
+        prepareFixture(fixture),
+        throwsPlayback(PlaybackErrorKind.codecUnplayable, 'hev1 without VPS/SPS/PPS in hvcC'),
+      );
     });
 
     test('an unplayable hev1 in the audio headers is not checked', () async {
       final fixture = headerFixture(withMoov: true);
       final broken = headerFixture(withMoov: true, videoEntry: 'hev1', nalTypes: [32]);
-      final prepared = await PlaybackBuilder.prepare(fixture.choice.withAudioRanges(broken.choice),
-          fetchHeaders: (kind, _) async => kind == TrackKind.video
-              ? (bytes: fixture.bytes, total: fixture.total)
-              : (bytes: broken.bytes, total: broken.total));
+      final prepared = await PlaybackBuilder.prepare(
+        fixture.choice.withAudioRanges(broken.choice),
+        fetchHeaders: (kind, _) async => kind == TrackKind.video
+            ? (bytes: fixture.bytes, total: fixture.total)
+            : (bytes: broken.bytes, total: broken.total),
+      );
       expect(prepared.audio.headers, broken.bytes);
     });
 
@@ -183,10 +205,13 @@ void main() {
       final fixture = headerFixture(withMoov: true, videoEntry: 'hvc1');
       final video = fixture.choice.video;
       final cut = TrackChoice(
-          video: video.withInitialization(ByteRange(0, video.initialization.end - 1)), audio: fixture.choice.audio);
+        video: video.withInitialization(ByteRange(0, video.initialization.end - 1)),
+        audio: fixture.choice.audio,
+      );
       await expectLater(
-          PlaybackBuilder.prepare(cut, fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total)),
-          throwsPlayback(PlaybackErrorKind.noSidx));
+        PlaybackBuilder.prepare(cut, fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total)),
+        throwsPlayback(PlaybackErrorKind.noSidx),
+      );
       expect(log.named('headers unusable').single.f['reason'], const LogString('no complete moov in init range'));
     });
 
@@ -194,10 +219,13 @@ void main() {
       final fixture = headerFixture(withMoov: true);
       final audio = fixture.choice.audio;
       final long = TrackChoice(
-          video: fixture.choice.video, audio: audio.withInitialization(ByteRange(0, fixture.bytes.length)));
+        video: fixture.choice.video,
+        audio: audio.withInitialization(ByteRange(0, fixture.bytes.length)),
+      );
       await expectLater(
-          PlaybackBuilder.prepare(long, fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total)),
-          throwsPlayback(PlaybackErrorKind.noSidx));
+        PlaybackBuilder.prepare(long, fetchHeaders: (_, _) async => (bytes: fixture.bytes, total: fixture.total)),
+        throwsPlayback(PlaybackErrorKind.noSidx),
+      );
       expect(log.named('headers unusable').single.f['track'], const LogString('audio'));
     });
 
@@ -205,37 +233,46 @@ void main() {
       final fixture = headerFixture(withMoov: true);
       final audioPending = Completer<({Uint8List bytes, int total})>();
       await expectLater(
-          PlaybackBuilder.prepare(fixture.choice,
-              fetchHeaders: (kind, _) =>
-                  kind == TrackKind.video ? Future.error(const RipperError.badResponse(403)) : audioPending.future),
-          throwsA(const RipperError.badResponse(403)));
+        PlaybackBuilder.prepare(
+          fixture.choice,
+          fetchHeaders: (kind, _) =>
+              kind == TrackKind.video ? Future.error(const RipperError.badResponse(403)) : audioPending.future,
+        ),
+        throwsA(const RipperError.badResponse(403)),
+      );
       audioPending.completeError(const RipperError(RipperErrorKind.stalled));
 
       final videoPending = Completer<({Uint8List bytes, int total})>();
-      final both = PlaybackBuilder.prepare(fixture.choice,
-          fetchHeaders: (kind, _) => kind == TrackKind.video
-              ? videoPending.future
-              : Future.error(const RipperError(RipperErrorKind.firstByteTimeout)));
+      final both = PlaybackBuilder.prepare(
+        fixture.choice,
+        fetchHeaders: (kind, _) => kind == TrackKind.video
+            ? videoPending.future
+            : Future.error(const RipperError(RipperErrorKind.firstByteTimeout)),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 10));
       videoPending.completeError(const RipperError.badResponse(404));
       await expectLater(both, throwsA(const RipperError.badResponse(404)), reason: 'the video error still wins');
 
       await expectLater(
-          PlaybackBuilder.prepare(fixture.choice,
-              fetchHeaders: (kind, _) async => kind == TrackKind.video
-                  ? (bytes: fixture.bytes, total: fixture.total)
-                  : throw const RipperError(RipperErrorKind.firstByteTimeout)),
-          throwsA(const RipperError(RipperErrorKind.firstByteTimeout)));
+        PlaybackBuilder.prepare(
+          fixture.choice,
+          fetchHeaders: (kind, _) async => kind == TrackKind.video
+              ? (bytes: fixture.bytes, total: fixture.total)
+              : throw const RipperError(RipperErrorKind.firstByteTimeout),
+        ),
+        throwsA(const RipperError(RipperErrorKind.firstByteTimeout)),
+      );
     });
   });
 
   group('prepareDirect', () {
     test('a 403 primary loses to the first backup that works, and the log says so', () async {
       final fixture = headerFixture(withMoov: true, backupHosts: ['dead.invalid', 'good.invalid', 'later.invalid']);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'primary.invalid': FixtureAnswer.refuse,
-        'dead.invalid': FixtureAnswer.refuse,
-      });
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.refuse, 'dead.invalid': FixtureAnswer.refuse},
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       expect(prepared.video.mediaUrl, fixture.choice.video.backupURLs[1]);
       expect(prepared.audio.mediaUrl, fixture.choice.audio.backupURLs[1]);
@@ -258,31 +295,51 @@ void main() {
     test('a candidate without headers within candidateSeconds is cancelled and the next tried', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.hang});
-      final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, candidateSeconds: 0.05);
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.hang},
+      );
+      final prepared = await PlaybackBuilder.prepareDirect(
+        fixture.choice,
+        transport: transport,
+        candidateSeconds: 0.05,
+      );
       expect(prepared.video.mediaUrl, startsWith('https://backup.invalid/'));
       expect(transport.cancelledRequests, ['primary.invalid', 'primary.invalid']);
-      expect(log.named('direct headers failed').first.f['error'], const LogString('CandidateTimeout()'));
+      expect(log.named('direct headers failed').first.f['error'], const LogString('CandidateTimeout'));
     });
 
     test('a candidate whose body stalls is cancelled through its subscription and the next tried', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.stallBody});
-      final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, candidateSeconds: 0.05);
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.stallBody},
+      );
+      final prepared = await PlaybackBuilder.prepareDirect(
+        fixture.choice,
+        transport: transport,
+        candidateSeconds: 0.05,
+      );
       expect(prepared.audio.mediaUrl, startsWith('https://backup.invalid/'));
       expect(transport.cancelledBodies, ['primary.invalid', 'primary.invalid']);
     });
 
     test('every candidate failing throws noSource and logs an error', () async {
       final fixture = headerFixture(withMoov: true, backupHosts: ['a.invalid', 'b.invalid']);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'primary.invalid': FixtureAnswer.hang,
-        'a.invalid': FixtureAnswer.shortBody,
-        'b.invalid': FixtureAnswer.noTotal,
-      });
-      await expectLater(PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, candidateSeconds: 0.05),
-          throwsPlayback(PlaybackErrorKind.noSource));
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {
+          'primary.invalid': FixtureAnswer.hang,
+          'a.invalid': FixtureAnswer.shortBody,
+          'b.invalid': FixtureAnswer.noTotal,
+        },
+      );
+      await expectLater(
+        PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, candidateSeconds: 0.05),
+        throwsPlayback(PlaybackErrorKind.noSource),
+      );
       final event = log.named('no direct source').first;
       expect(event.level, LogLevel.error);
       expect(event.f, {'refused': const LogInt(3), 'candidates': const LogInt(3)});
@@ -291,7 +348,10 @@ void main() {
     test('a 206 whose Content-Range is not the requested range is rejected', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.wrongRange});
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.wrongRange},
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       expect(prepared.video.mediaUrl, startsWith('https://backup.invalid/'));
       expect(log.named('direct headers failed').first.f['error'], const LogString('badResponse(206)'));
@@ -301,17 +361,21 @@ void main() {
     test('a 206 without a total is rejected', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.noTotal});
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.noTotal},
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       expect(prepared.video.mediaUrl, startsWith('https://backup.invalid/'));
     });
 
     test('a short or long body is rejected', () async {
       final fixture = headerFixture(withMoov: true, backupHosts: ['long.invalid', 'backup.invalid']);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'primary.invalid': FixtureAnswer.shortBody,
-        'long.invalid': FixtureAnswer.longBody,
-      });
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.shortBody, 'long.invalid': FixtureAnswer.longBody},
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       expect(prepared.video.mediaUrl, startsWith('https://backup.invalid/'));
       final length = fixture.bytes.length;
@@ -324,17 +388,24 @@ void main() {
     test('an address that is not a URL is skipped', () async {
       final fixture = headerFixture(withMoov: true);
       final video = fixture.choice.video;
-      final choice = TrackChoice(video: video.withAddresses('http://[::1', video.backupURLs), audio: fixture.choice.audio);
-      final prepared = await PlaybackBuilder.prepareDirect(choice,
-          transport: FixtureTransport(bytes: fixture.bytes, total: fixture.total));
+      final choice = TrackChoice(
+        video: video.withAddresses('http://[::1', video.backupURLs),
+        audio: fixture.choice.audio,
+      );
+      final prepared = await PlaybackBuilder.prepareDirect(
+        choice,
+        transport: FixtureTransport(bytes: fixture.bytes, total: fixture.total),
+      );
       expect(prepared.video.mediaUrl, video.backupURLs.first);
       expect(log.named('direct headers failed').single.f['error'], const LogString('invalidURL'));
     });
 
     test('the headers are fetched with the parsed SIDX and patched only in the served copy', () async {
       final fixture = headerFixture(withMoov: true, videoEntry: 'hev1', videoCodecs: 'hev1.1.6.L120.90');
-      final prepared = await PlaybackBuilder.prepareDirect(fixture.choice,
-          transport: FixtureTransport(bytes: fixture.bytes, total: fixture.total));
+      final prepared = await PlaybackBuilder.prepareDirect(
+        fixture.choice,
+        transport: FixtureTransport(bytes: fixture.bytes, total: fixture.total),
+      );
       expect(prepared.rewroteHEV1, isTrue);
       expect(prepared.sourceEntry, 'hev1');
       expect(prepared.video.totalSize, fixture.total);
@@ -344,7 +415,10 @@ void main() {
     test('cancelling stops the candidates and throws CancelledException', () async {
       final fixture = headerFixture(withMoov: true);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.hang});
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.hang},
+      );
       final cancel = CancelToken();
       final prepared = PlaybackBuilder.prepareDirect(fixture.choice, transport: transport, cancel: cancel);
       await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -358,14 +432,18 @@ void main() {
     test('a video track without a source cancels the audio request', () async {
       final fixture = headerFixture(withMoov: true);
       final choice = TrackChoice(
-          video: fixture.choice.video.withAddresses('https://refused.invalid/v.m4s', const []),
-          audio: fixture.choice.audio);
-      final transport = FixtureTransport(bytes: fixture.bytes, total: fixture.total, answers: {
-        'refused.invalid': FixtureAnswer.refuse,
-        'primary.invalid': FixtureAnswer.hang,
-      });
-      await expectLater(PlaybackBuilder.prepareDirect(choice, transport: transport, candidateSeconds: 30),
-          throwsPlayback(PlaybackErrorKind.noSource));
+        video: fixture.choice.video.withAddresses('https://refused.invalid/v.m4s', const []),
+        audio: fixture.choice.audio,
+      );
+      final transport = FixtureTransport(
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'refused.invalid': FixtureAnswer.refuse, 'primary.invalid': FixtureAnswer.hang},
+      );
+      await expectLater(
+        PlaybackBuilder.prepareDirect(choice, transport: transport, candidateSeconds: 30),
+        throwsPlayback(PlaybackErrorKind.noSource),
+      );
       expect(transport.cancelledRequests, ['primary.invalid']);
     });
   });
@@ -378,11 +456,12 @@ void main() {
     test('cancels the body and throws CandidateTimeout at the deadline', () async {
       CancelToken? seen;
       await expectLater(
-          PlaybackBuilder.within(0.02, (token) {
-            seen = token;
-            return Completer<int>().future;
-          }),
-          throwsA(isA<CandidateTimeout>()));
+        PlaybackBuilder.within(0.02, (token) {
+          seen = token;
+          return Completer<int>().future;
+        }),
+        throwsA(isA<CandidateTimeout>()),
+      );
       expect(seen!.isCancelled, isTrue);
     });
 
@@ -394,8 +473,10 @@ void main() {
     });
 
     test('a body error passes through', () async {
-      await expectLater(PlaybackBuilder.within(1, (_) => Future<int>.error(const RipperError.badResponse(500))),
-          throwsA(const RipperError.badResponse(500)));
+      await expectLater(
+        PlaybackBuilder.within(1, (_) => Future<int>.error(const RipperError.badResponse(500))),
+        throwsA(const RipperError.badResponse(500)),
+      );
     });
   });
 
@@ -404,10 +485,13 @@ void main() {
       final fixture = headerFixture(withMoov: true, videoEntry: 'hev1', videoCodecs: 'hev1.1.6.L120.90');
       final prepared = await prepareFixture(fixture);
       final reads = <(TrackKind, ByteRange)>[];
-      final assets = PlaybackBuilder.ripperAssets(prepared, read: (kind, range) {
-        reads.add((kind, range));
-        return Stream.value([kind.index]);
-      });
+      final assets = PlaybackBuilder.ripperAssets(
+        prepared,
+        read: (kind, range) {
+          reads.add((kind, range));
+          return Stream.value([kind.index]);
+        },
+      );
       expect(assets.media.keys.toSet(), {'v.mp4', 'a.mp4'});
       final video = assets.media['v.mp4']!;
       final audio = assets.media['a.mp4']!;
@@ -441,7 +525,10 @@ void main() {
     test('directAssets points the media URIs at the addresses that answered and serves no media', () async {
       final fixture = headerFixture(withMoov: true, backupHosts: ['backup.invalid']);
       final transport = FixtureTransport(
-          bytes: fixture.bytes, total: fixture.total, answers: {'primary.invalid': FixtureAnswer.refuse});
+        bytes: fixture.bytes,
+        total: fixture.total,
+        answers: {'primary.invalid': FixtureAnswer.refuse},
+      );
       final prepared = await PlaybackBuilder.prepareDirect(fixture.choice, transport: transport);
       final assets = PlaybackBuilder.directAssets(prepared);
       expect(assets.media, isEmpty);
@@ -467,10 +554,21 @@ v.m3u8
 ''');
 
       final hdr = headerFixture(
-          withMoov: true, videoCodecs: 'hev1.2.4.L153.90', videoId: 125, audioCodecs: '', frameRate: null);
-      final hdrMaster = PlaybackBuilder.ripperAssets(await prepareFixture(hdr), read: (_, _) => const Stream.empty())
-          .playlists['master.m3u8']!;
-      expect(hdrMaster, contains('CODECS="hev1.2.4.L153.90,mp4a.40.2"'), reason: 'an empty audio codec falls back to AAC');
+        withMoov: true,
+        videoCodecs: 'hev1.2.4.L153.90',
+        videoId: 125,
+        audioCodecs: '',
+        frameRate: null,
+      );
+      final hdrMaster = PlaybackBuilder.ripperAssets(
+        await prepareFixture(hdr),
+        read: (_, _) => const Stream.empty(),
+      ).playlists['master.m3u8']!;
+      expect(
+        hdrMaster,
+        contains('CODECS="hev1.2.4.L153.90,mp4a.40.2"'),
+        reason: 'an empty audio codec falls back to AAC',
+      );
       expect(hdrMaster, contains('FRAME-RATE=30.000,VIDEO-RANGE=PQ,'));
       expect(hdrMaster, isNot(contains('SUPPLEMENTAL-CODECS')));
     });
@@ -478,8 +576,11 @@ v.m3u8
     test("with peakBandwidth, BANDWIDTH is the largest segments' bitrate, never under the average", () async {
       final prepared = await prepareFixture(headerFixture(withMoov: true));
       String bandwidth({required bool peak}) {
-        final master = PlaybackBuilder.ripperAssets(prepared, read: (_, _) => const Stream.empty(), peakBandwidth: peak)
-            .playlists['master.m3u8']!;
+        final master = PlaybackBuilder.ripperAssets(
+          prepared,
+          read: (_, _) => const Stream.empty(),
+          peakBandwidth: peak,
+        ).playlists['master.m3u8']!;
         return RegExp(r'[:,]BANDWIDTH=(\d+)').firstMatch(master)!.group(1)!;
       }
 
@@ -496,7 +597,12 @@ v.m3u8
     ({DashStream stream, Uint8List bytes, int total}) flacTrack({String codecs = 'fLaC'}) {
       final init = MP4Builder.flacInitSegment();
       final sidx = MP4Builder.sidx(
-          version: 0, timescale: 96000, earliest: 0, firstOffset: 0, refs: [(600000, 96000 * 5), (300000, 96000 * 2)]);
+        version: 0,
+        timescale: 96000,
+        earliest: 0,
+        firstOffset: 0,
+        refs: [(600000, 96000 * 5), (300000, 96000 * 2)],
+      );
       final bytes = bytesOf([...init, ...sidx]);
       return (
         stream: DashStream(
@@ -520,9 +626,11 @@ v.m3u8
 
     Future<PreparedPlayback> prepareWith(({DashStream stream, Uint8List bytes, int total}) flac) {
       final video = headerFixture(withMoov: true);
-      return PlaybackBuilder.prepare(TrackChoice(video: video.choice.video, audio: flac.stream),
-          fetchHeaders: (kind, _) async =>
-              kind == TrackKind.video ? (bytes: video.bytes, total: video.total) : (bytes: flac.bytes, total: flac.total));
+      return PlaybackBuilder.prepare(
+        TrackChoice(video: video.choice.video, audio: flac.stream),
+        fetchHeaders: (kind, _) async =>
+            kind == TrackKind.video ? (bytes: video.bytes, total: video.total) : (bytes: flac.bytes, total: flac.total),
+      );
     }
 
     test('a FLAC track is served byte for byte on its own SIDX, and the master names it fLaC', () async {
@@ -530,10 +638,13 @@ v.m3u8
       final prepared = await prepareWith(flac);
       expect(prepared.audio.headers, flac.bytes);
       expect(prepared.audio.totalSize, flac.total);
-      expect([for (final segment in prepared.audio.segments) (segment.range, segment.duration)], [
-        (ByteRange(flac.bytes.length, flac.bytes.length + 599999), 5.0),
-        (ByteRange(flac.bytes.length + 600000, flac.bytes.length + 899999), 2.0),
-      ]);
+      expect(
+        [for (final segment in prepared.audio.segments) (segment.range, segment.duration)],
+        [
+          (ByteRange(flac.bytes.length, flac.bytes.length + 599999), 5.0),
+          (ByteRange(flac.bytes.length + 600000, flac.bytes.length + 899999), 2.0),
+        ],
+      );
 
       final ripper = PlaybackBuilder.ripperAssets(prepared, read: (_, _) => const Stream.empty());
       final direct = PlaybackBuilder.directAssets(prepared);
@@ -545,15 +656,19 @@ v.m3u8
       final initLength = flac.stream.initialization.length;
       expect(ripper.playlists['a.m3u8'], contains('#EXT-X-MAP:URI="a.mp4",BYTERANGE="$initLength@0"'));
       expect(ripper.playlists['a.m3u8'], contains('#EXT-X-BYTERANGE:600000@${flac.bytes.length}\na.mp4\n'));
-      expect(direct.playlists['a.m3u8'],
-          contains('#EXT-X-BYTERANGE:300000@${flac.bytes.length + 600000}\n${flac.stream.baseURL}\n'));
+      expect(
+        direct.playlists['a.m3u8'],
+        contains('#EXT-X-BYTERANGE:300000@${flac.bytes.length + 600000}\n${flac.stream.baseURL}\n'),
+      );
     });
 
     test('FLAC bytes are declared fLaC whatever the label spells', () async {
       for (final codecs in ['', 'flac', 'mp4a.40.2']) {
         final prepared = await prepareWith(flacTrack(codecs: codecs));
-        final master = PlaybackBuilder.ripperAssets(prepared, read: (_, _) => const Stream.empty())
-            .playlists['master.m3u8']!;
+        final master = PlaybackBuilder.ripperAssets(
+          prepared,
+          read: (_, _) => const Stream.empty(),
+        ).playlists['master.m3u8']!;
         expect(master, contains('CODECS="avc1.640032,fLaC"'), reason: codecs);
       }
     });
@@ -585,6 +700,7 @@ extension on DashStream {
 extension on TrackChoice {
   /// The audio stream's init and index ranges taken from [other]'s audio.
   TrackChoice withAudioRanges(TrackChoice other) => TrackChoice(
-      video: video,
-      audio: audio.copy(initialization: other.audio.initialization, indexRange: other.audio.indexRange));
+    video: video,
+    audio: audio.copy(initialization: other.audio.initialization, indexRange: other.audio.indexRange),
+  );
 }

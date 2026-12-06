@@ -593,7 +593,11 @@ void main() {
     void still(String why) {
       expect(inCard(_bv, const ValueKey('big-card-play')), findsOneWidget, reason: why);
       expect(find.byKey(const ValueKey('big-card-duration')), findsOneWidget, reason: why);
-      expect(find.descendant(of: card(_bv), matching: find.byType(RemoteImage)), findsOneWidget, reason: why);
+      expect(
+        find.descendant(of: card(_bv), matching: find.byType(RemoteImage)),
+        findsOneWidget,
+        reason: why,
+      );
       expect(find.byType(PlayerLoading), findsNothing, reason: why);
     }
 

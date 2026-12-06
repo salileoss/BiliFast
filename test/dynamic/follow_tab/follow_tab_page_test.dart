@@ -357,8 +357,13 @@ void main() {
     expect(find.byType(FollowTabPage), findsOneWidget);
   });
 
-  testWidgets('the face sheet frosts the whole screen while it moves, only the strip above it once open', (tester) async {
-    await showShell(tester, api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces));
+  testWidgets('the face sheet frosts the whole screen while it moves, only the strip above it once open', (
+    tester,
+  ) async {
+    await showShell(
+      tester,
+      api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces),
+    );
     await tapTab(tester, HomeTab.follow);
     await settle(tester);
     CustomClipper<Rect>? clipper() => tester
@@ -388,6 +393,35 @@ void main() {
     await tester.tapAt(const Offset(400, 70));
     await settle(tester, 12);
     expect(find.byKey(const ValueKey('face-sheet')), findsNothing, reason: 'the frost above the sheet still closes it');
+  });
+
+  testWidgets("the face sheet's list pulled down closes it only when the drag began at the list's top", (tester) async {
+    await showShell(
+      tester,
+      api: FakeDynamicApi(posts: posts(20, mid: 101), upList: faces),
+    );
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('follow-face-101')));
+    await settle(tester, 12);
+    final sheet = find.byKey(const ValueKey('face-sheet'));
+    final top = tester.getRect(sheet).top;
+    final list = tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byKey(const ValueKey('face-sheet-list')), matching: find.byType(Scrollable)),
+        )
+        .position;
+    list.jumpTo(100);
+    await tester.pump();
+    await tester.timedDragFrom(const Offset(220, 500), const Offset(0, 450), const Duration(milliseconds: 150));
+    await settle(tester, 12);
+    expect(sheet, findsOneWidget, reason: 'a drag begun down the list moves no sheet');
+    expect(tester.getRect(sheet).top, top);
+    expect(list.pixels, 0);
+
+    await tester.timedDragFrom(const Offset(220, 500), const Offset(0, 400), const Duration(milliseconds: 270));
+    await settle(tester, 12);
+    expect(sheet, findsNothing);
   });
 
   testWidgets('cards play while 关注 shows with nothing over it: not under 首页, the face sheet or a page', (tester) async {
@@ -423,16 +457,17 @@ void main() {
     inline.unregister(card);
   });
 
-  testWidgets('关注 and the face sheet follow 动态视频是否自动播放, not 首页自动播放, read again when they show', (
-    tester,
-  ) async {
+  testWidgets('关注 and the face sheet follow 动态视频是否自动播放, not 首页自动播放, read again when they show', (tester) async {
     final prefs = autoplayRules()..homeAutoplay = AutoplayChoice.off;
     final hosts = <FeedInlineHost>{};
     FollowPosts.cardOverride = (item, inline) {
       hosts.add(host = inline);
       return SizedBox(height: 300, child: Text('post ${item.id}'));
     };
-    await showShell(tester, api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces));
+    await showShell(
+      tester,
+      api: FakeDynamicApi(posts: posts(3, mid: 101), upList: faces),
+    );
     await tapTab(tester, HomeTab.follow);
     await settle(tester);
     final inline = host!;

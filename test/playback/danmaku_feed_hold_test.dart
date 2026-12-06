@@ -21,22 +21,24 @@ void main() {
   tearDown(() => feed.dispose());
 
   List<String> asked() => [
-        for (final request in http.to(Canned.segmentPath)) request.url.queryParameters['segment_index']!,
-      ];
+    for (final request in http.to(Canned.segmentPath)) request.url.queryParameters['segment_index']!,
+  ];
 
-  test('held, the playhead is followed and nothing is fetched; lifted, its segment and the next are fetched at once',
-      () async {
-    feed.load(cid: 42, durationMs: 700000);
-    feed.holdFetches(true);
-    feed.update(positionMs: 1000, playing: true);
-    feed.update(positionMs: 340000, playing: true);
-    await feed.settle();
-    expect(asked(), isEmpty);
+  test(
+    'held, the playhead is followed and nothing is fetched; lifted, its segment and the next are fetched at once',
+    () async {
+      feed.load(cid: 42, durationMs: 700000);
+      feed.holdFetches(true);
+      feed.update(positionMs: 1000, playing: true);
+      feed.update(positionMs: 340000, playing: true);
+      await feed.settle();
+      expect(asked(), isEmpty);
 
-    feed.holdFetches(false);
-    await feed.settle();
-    expect(asked(), ['1', '2'], reason: 'playing within 30 s of the next segment, as an update would');
-  });
+      feed.holdFetches(false);
+      await feed.settle();
+      expect(asked(), ['1', '2'], reason: 'playing within 30 s of the next segment, as an update would');
+    },
+  );
 
   test('lifted while paused, only the segment under the playhead is fetched', () async {
     feed.load(cid: 42, durationMs: 700000);

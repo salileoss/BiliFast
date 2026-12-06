@@ -449,8 +449,12 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       final calls = _Calls();
-      Comment reply(int rpid, int mid, String name) =>
-          Comment(rpid: rpid, root: 1, member: CommentMember(mid: mid, name: name, face: face), message: '看看');
+      Comment reply(int rpid, int mid, String name) => Comment(
+        rpid: rpid,
+        root: 1,
+        member: CommentMember(mid: mid, name: name, face: face),
+        message: '看看',
+      );
       await _mountInApp(
         tester,
         _row(_comment(replyCount: 3, previews: [reply(7, 70, '回复者'), reply(8, 0, '无名')]), _Model(), calls),

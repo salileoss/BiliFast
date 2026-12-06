@@ -88,7 +88,7 @@ class CommentsRig {
     int aid = testAid,
     Logger? logger,
   }) : api = api ?? FakePageApi(),
-      drafts = drafts ?? CommentDrafts() {
+       drafts = drafts ?? CommentDrafts() {
     model = CommentsModel(
       aid: aid,
       upMid: 42,

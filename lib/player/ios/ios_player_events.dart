@@ -9,8 +9,8 @@ import 'player_api.g.dart';
 /// which danmaku extrapolates from.
 final class IosPlayerEvents implements PlayerEventApi {
   IosPlayerEvents({MonotonicClock? clock, Logger? logger})
-      : _clock = clock ?? MonotonicClock.system,
-        _logger = logger ?? Logger.shared;
+    : _clock = clock ?? MonotonicClock.system,
+      _logger = logger ?? Logger.shared;
 
   static IosPlayerEvents? _shared;
 
@@ -56,8 +56,7 @@ final class IosPlayerEvents implements PlayerEventApi {
       _emit(playerId, PlayerFailed(message, domain: domain, code: code, formatRejected: formatRejected));
 
   @override
-  Future<void> onPictureInPicture(int playerId, bool active) async =>
-      _emit(playerId, PictureInPictureChanged(active));
+  Future<void> onPictureInPicture(int playerId, bool active) async => _emit(playerId, PictureInPictureChanged(active));
 
   @override
   Future<void> onPictureInPictureRestore(int playerId) async => _emit(playerId, const PictureInPictureRestore());
@@ -85,21 +84,29 @@ final class IosPlayerEvents implements PlayerEventApi {
     });
   }
 
+  @override
+  Future<void> onHandedOver(int playerId, int queueId, double seconds, double gapMs) async =>
+      _emit(playerId, HandedOver(id: queueId, seconds: seconds, gapMs: gapMs));
+
+  @override
+  Future<void> onQueueDropped(int playerId, int queueId, String why) async =>
+      _emit(playerId, QueueDropped(queueId, why));
+
   static RemoteCommandKind _command(NativeRemoteCommand command) => switch (command) {
-        NativeRemoteCommand.play => RemoteCommandKind.play,
-        NativeRemoteCommand.pause => RemoteCommandKind.pause,
-        NativeRemoteCommand.toggle => RemoteCommandKind.toggle,
-        NativeRemoteCommand.seek => RemoteCommandKind.seek,
-        NativeRemoteCommand.next => RemoteCommandKind.next,
-        NativeRemoteCommand.previous => RemoteCommandKind.previous,
-      };
+    NativeRemoteCommand.play => RemoteCommandKind.play,
+    NativeRemoteCommand.pause => RemoteCommandKind.pause,
+    NativeRemoteCommand.toggle => RemoteCommandKind.toggle,
+    NativeRemoteCommand.seek => RemoteCommandKind.seek,
+    NativeRemoteCommand.next => RemoteCommandKind.next,
+    NativeRemoteCommand.previous => RemoteCommandKind.previous,
+  };
 
   static PlayerStatus _status(NativePlayerStatus status) => switch (status) {
-        NativePlayerStatus.idle => PlayerStatus.idle,
-        NativePlayerStatus.loading => PlayerStatus.loading,
-        NativePlayerStatus.buffering => PlayerStatus.buffering,
-        NativePlayerStatus.playing => PlayerStatus.playing,
-        NativePlayerStatus.paused => PlayerStatus.paused,
-        NativePlayerStatus.ended => PlayerStatus.ended,
-      };
+    NativePlayerStatus.idle => PlayerStatus.idle,
+    NativePlayerStatus.loading => PlayerStatus.loading,
+    NativePlayerStatus.buffering => PlayerStatus.buffering,
+    NativePlayerStatus.playing => PlayerStatus.playing,
+    NativePlayerStatus.paused => PlayerStatus.paused,
+    NativePlayerStatus.ended => PlayerStatus.ended,
+  };
 }

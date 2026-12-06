@@ -263,8 +263,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   /// In 竖屏 the left edge is the edge swipe's alone; the page's held PopScope keeps the route's own swipe off there.
   bool _inVerticalBackEdge(Offset global) => _vertical && global.dx < _backEdge;
 
-  bool _allowsTouch(PointerDownEvent event) =>
-      !_inSystemEdge(event.position) && !_inVerticalBackEdge(event.position);
+  bool _allowsTouch(PointerDownEvent event) => !_inSystemEdge(event.position) && !_inVerticalBackEdge(event.position);
 
   bool _allowsDrag(PointerDownEvent event) => _allowsTouch(event) && !_inBackSwipeEdge(event.position);
 
@@ -408,14 +407,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
       unawaited(device.enterFullScreen().catchError((Object error) => _levelFailed(level, error)));
     }
     unawaited(
-      (kind == LevelKind.brightness ? device.brightness() : device.volume()).then(
-        (value) {
-          if (!identical(_level, level)) return;
-          level.start = value;
-          _applyLevel(level);
-        },
-        onError: (Object error) => _levelFailed(level, error),
-      ),
+      (kind == LevelKind.brightness ? device.brightness() : device.volume()).then((value) {
+        if (!identical(_level, level)) return;
+        level.start = value;
+        _applyLevel(level);
+      }, onError: (Object error) => _levelFailed(level, error)),
     );
   }
 
@@ -506,8 +502,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     level.value = value;
     final device = _ui.device;
     unawaited(
-      (level.kind == LevelKind.brightness ? device.setBrightness(value) : device.setVolume(value))
-          .catchError((Object error) => _levelFailed(level, error)),
+      (level.kind == LevelKind.brightness ? device.setBrightness(value) : device.setVolume(value)).catchError(
+        (Object error) => _levelFailed(level, error),
+      ),
     );
   }
 
@@ -552,13 +549,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   Widget build(BuildContext context) {
     // RawGestureDetector gives the private recognisers no semantics, so VoiceOver and the Windows test driver need
     // this node to show or hide the controls (in 竖屏, to play or pause).
-    return Semantics(
-      container: true,
-      button: true,
-      label: '视频画面',
-      onTap: _singleTap,
-      child: _gestures(),
-    );
+    return Semantics(container: true, button: true, label: '视频画面', onTap: _singleTap, child: _gestures());
   }
 
   Widget _gestures() {
