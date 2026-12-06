@@ -1575,10 +1575,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
       final before = environment.account;
       final bool answer;
       try {
-        final playback = _playback;
-        answer = await (playback == null
-            ? services.loginGate.request(context)
-            : playback.signIn(() => services.loginGate.request(context)));
+        answer = await services.loginGate.request(context);
       } finally {
         if (mounted) _claimOrientation();
       }

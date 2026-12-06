@@ -204,34 +204,52 @@ void main() {
     expect(beat.containsKey('report_flow_data'), isFalse);
   }
 
-  testWidgets('signing in from a video reloads its part under the new session at the same position', (tester) async {
+  testWidgets('signing in reloads each covered video at its saved position when it is shown again', (tester) async {
     await host(tester, guest: true);
-    final owner = Object();
-    final playback =
+    PagePlayback open(int cid, Object owner) =>
         PagePlayback(
             services: services,
-            route: const VideoRoute(bvid: bv, cid: p2, start: 0),
+            route: VideoRoute(bvid: bv, cid: cid, start: 0),
             createSession: pageSession,
             restorePage: page,
           )
           ..attach(owner, requestLogin: () {})
           ..start();
+    final firstOwner = Object();
+    final first = open(p1, firstOwner);
     await frames(tester, 12);
-    final player = players.single;
-    await plays(tester, player, 25);
-    final before = playback.controller!.currentSeconds;
-    expect(before, greaterThan(0));
+    await plays(tester, players.first, 12);
+    final firstPosition = first.controller!.currentSeconds;
+    first.cover();
+
+    final secondOwner = Object();
+    final second = open(p2, secondOwner);
+    await frames(tester, 12);
+    await plays(tester, players.last, 25);
+    final secondPosition = second.controller!.currentSeconds;
+    second.cover();
 
     http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
-    expect(await playback.signIn(() => environment.didLogin(Canned.cookies)), isTrue);
-    await frames(tester, 12);
+    expect(await environment.didLogin(Canned.cookies), isTrue);
+    expect(players.every((player) => player.calls.contains('unload')), isTrue);
 
-    expect(playback.controller!.page?.cid, p2);
-    expect(player.calls, contains('unload'));
-    expect(player.sources, hasLength(2));
-    expect(player.sources.last.startSeconds, closeTo(before, 0.01));
-    playback
-      ..letGo(owner)
+    second.show(resuming: true);
+    await frames(tester, 12);
+    expect(second.controller!.page?.cid, p2);
+    expect(players.last.sources, hasLength(2));
+    expect(players.last.sources.last.startSeconds, closeTo(secondPosition, 0.01));
+    expect(players.first.sources, hasLength(1), reason: 'the first route is still covered');
+    second
+      ..letGo(secondOwner)
+      ..close();
+
+    first.show(resuming: true);
+    await frames(tester, 12);
+    expect(first.controller!.page?.cid, p1);
+    expect(players.first.sources, hasLength(2));
+    expect(players.first.sources.last.startSeconds, closeTo(firstPosition, 0.01));
+    first
+      ..letGo(firstOwner)
       ..close();
     await frames(tester, 4);
   });

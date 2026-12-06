@@ -189,6 +189,7 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
 
   /// It was playing, or about to, when covered.
   bool _resumeOnShow = false;
+  ({int? cid, double? start})? _coveredPosition;
   bool _pictureInPicture = false;
   bool _kept = false;
 
@@ -383,37 +384,6 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
       isCurrent: () => _localCurrent,
       canCount: () => _localActive,
     );
-  }
-
-  /// Signing in clears the old session's streams. Reopen this page's video with the new account at the same position.
-  Future<bool> signIn(Future<bool> Function() request) async {
-    final generation = environment.sessionGeneration;
-    final controller = _controller;
-    final part = controller?.page;
-    final cid = part?.cid ?? _cid;
-    final start = part == null ? _startAt : controller!.currentSeconds;
-    final play = controller == null ? _autoplay : controller.loadWillPlay || (_session?.readout.wantsPlay ?? false);
-    final accepted = await request();
-    if (_closed ||
-        _page == null ||
-        controller == null ||
-        controller.phase != PlaybackPhase.idle ||
-        environment.sessionGeneration == generation ||
-        environment.account is! LoggedIn) {
-      return accepted;
-    }
-    _localWatch?.dispose();
-    _localAccount = _services.feedAccountMid;
-    _localSession = environment.sessionGeneration;
-    _watchLocally(controller);
-    _cid = cid;
-    if (cid != null) _cidHint = null;
-    _startAt = start;
-    _view = null;
-    _detail = null;
-    _autoplay = play;
-    _open();
-    return accepted;
   }
 
   /// The small window's restore button. Refused, the window ends at once rather than waiting on a page that won't
@@ -625,6 +595,8 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
     session?.active = false;
     // A start or a load still under way reports nothing playing, though it is about to.
     _resumeOnShow = controller == null ? _autoplay : controller.loadWillPlay || (session?.readout.wantsPlay ?? false);
+    final part = controller?.page;
+    _coveredPosition = (cid: part?.cid ?? _cid, start: part == null ? _startAt : controller!.currentSeconds);
     if (controller == null) return;
     _quietly(controller.stopPictureInPicture, 'pip stop');
     controller.dropPrefetch();
@@ -659,6 +631,8 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
     session?.active = true;
     final resume = _resumeOnShow;
     _resumeOnShow = false;
+    final position = _coveredPosition;
+    _coveredPosition = null;
     final controller = _controller;
     if (controller == null) return;
     final play = resume && resuming;
@@ -666,7 +640,26 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
     controller.setIdle(false);
     _quietly(() => controller.player.setForwardBuffer(_inline ? inlineBuffer : pageBuffer), 'forward buffer');
     _setAutoPictureInPicture(true);
-    if (play) {
+    final owner = _services.feedAccountMid;
+    if (position != null &&
+        controller.phase == PlaybackPhase.idle &&
+        environment.sessionGeneration != _localSession &&
+        environment.account is LoggedIn &&
+        (_localAccount == null || _localAccount == owner)) {
+      // Sign-in unloaded the old streams. The visible page can now reopen with the verified session.
+      _localWatch?.dispose();
+      _localAccount = owner;
+      _localSession = environment.sessionGeneration;
+      _watchLocally(controller);
+      _cid = position.cid;
+      if (_cid != null) _cidHint = null;
+      _startAt = position.start;
+      _view = null;
+      _detail = null;
+      _autoplay = play;
+      if (play) willPlay();
+      _open();
+    } else if (play) {
       willPlay();
       _quietly(controller.player.play, 'play');
     }
