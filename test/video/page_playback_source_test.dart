@@ -102,7 +102,7 @@ void main() {
     openPage: (context, route) async {},
   );
 
-  Future<void> host(WidgetTester tester, {bool guest = false}) async {
+  Future<void> host(WidgetTester tester, {bool guest = false, int? expiredMid}) async {
     tester.view
       ..physicalSize = const Size(440, 956)
       ..devicePixelRatio = 1
@@ -115,7 +115,16 @@ void main() {
       keychain: FakeKeychain(
         guest ? const StoredCookies({'buvid3': 'b3', 'buvid4': 'b4'}) : const StoredCookies(Canned.cookies),
       ),
-      accountStore: guest ? MemoryAccountVaultStore() : null,
+      accountStore: guest
+          ? MemoryAccountVaultStore(
+              expiredMid == null
+                  ? null
+                  : AccountVault(
+                      activeMid: expiredMid,
+                      accounts: {expiredMid: SavedAccount(mid: expiredMid, name: '', cookies: Canned.cookies)},
+                    ),
+            )
+          : null,
       http: http,
       logger: logger,
     );
@@ -250,6 +259,40 @@ void main() {
     expect(players.first.sources.last.startSeconds, closeTo(firstPosition, 0.01));
     first
       ..letGo(firstOwner)
+      ..close();
+    await frames(tester, 4);
+  });
+
+  testWidgets('signing in as a different saved owner opens the video without the old owner’s position', (tester) async {
+    await host(tester, guest: true, expiredMid: 8);
+    expect(environment.account, isA<LoginExpired>());
+    final owner = Object();
+    final playback =
+        PagePlayback(
+            services: services,
+            route: const VideoRoute(bvid: bv, cid: p2, start: 0),
+            createSession: pageSession,
+            restorePage: page,
+          )
+          ..attach(owner, requestLogin: () {})
+          ..start();
+    await frames(tester, 12);
+    final player = players.single;
+    await plays(tester, player, 25);
+    expect(playback.controller!.currentSeconds, greaterThan(0));
+    playback.cover();
+
+    http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
+    expect(await environment.didLogin(Canned.cookies), isTrue);
+    expect(environment.activeAccountMid, isNot(8));
+    playback.show(resuming: true);
+    await frames(tester, 12);
+
+    expect(playback.controller!.page?.cid, p1);
+    expect(player.sources, hasLength(2));
+    expect(player.sources.last.startSeconds, 0);
+    playback
+      ..letGo(owner)
       ..close();
     await frames(tester, 4);
   });

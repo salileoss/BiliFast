@@ -644,16 +644,23 @@ class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements
     if (position != null &&
         controller.phase == PlaybackPhase.idle &&
         environment.sessionGeneration != _localSession &&
-        environment.account is LoggedIn &&
-        (_localAccount == null || _localAccount == owner)) {
+        environment.account is LoggedIn) {
       // Sign-in unloaded the old streams. The visible page can now reopen with the verified session.
+      final keepPosition = _localAccount == null || _localAccount == owner;
       _localWatch?.dispose();
       _localAccount = owner;
       _localSession = environment.sessionGeneration;
       _watchLocally(controller);
-      _cid = position.cid;
-      if (_cid != null) _cidHint = null;
-      _startAt = position.start;
+      if (keepPosition) {
+        _cid = position.cid;
+        if (_cid != null) _cidHint = null;
+        _startAt = position.start;
+      } else {
+        // A different owner starts from their own online history, or the beginning of this local item.
+        if (!offline) _cid = null;
+        _cidHint = null;
+        _startAt = offline ? 0 : null;
+      }
       _view = null;
       _detail = null;
       _autoplay = play;
