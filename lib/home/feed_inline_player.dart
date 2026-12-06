@@ -1,15 +1,18 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:bili_core/api.dart' show FeedCard;
+import 'package:bili_core/api.dart' show FeedCard, VideoDetail;
 import 'package:bili_core/devlog.dart';
+import 'package:bili_core/logic.dart' show GestureMath;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/app_scope.dart';
 import '../player/bili_player.dart';
+import '../player_ui/chrome_state.dart';
 import '../player_ui/player_loading.dart';
+import '../player_ui/seek_bar.dart';
 import '../playback/playback_controller.dart';
 import '../settings/autoplay_policy.dart';
 import '../shared/theme.dart';
@@ -38,11 +41,13 @@ abstract final class FeedInlineChoices {
 /// What an inline player plays: a 推荐 big card's video, or a 动态 card's.
 @immutable
 final class InlineVideo {
-  const InlineVideo({required this.bvid, this.cid = 0, this.title = '', this.duration = 0});
+  const InlineVideo({required this.bvid, this.cid = 0, this.title = '', this.duration = 0, this.detail});
 
-  InlineVideo.of(FeedCard card) : this(bvid: card.bvid, cid: card.cid, title: card.title, duration: card.duration);
+  InlineVideo.of(FeedCard card, {VideoDetail? detail})
+    : this(bvid: card.bvid, cid: card.cid, title: card.title, duration: card.duration, detail: detail);
 
   final String bvid;
+  final VideoDetail? detail;
 
   /// 0 when unknown: the player asks for the first part's.
   final int cid;
@@ -100,14 +105,14 @@ abstract interface class FeedInlineCard {
 ValueListenable<bool>? scrollingOf(BuildContext context) =>
     context.findAncestorStateOfType<ScrollableState>()?.position.isScrollingNotifier;
 
-/// Which of 推荐's big cards plays: the one with the most of its video box on screen, at least
-/// [FeedBigCardTheme.visibleToPlay] of it, looked at once a scroll has come to rest (KaiC: a card dragged half off keeps
-/// playing until the finger lets go), while 首页 shows with nothing over it and the app is in front. One at a time, and
+/// Which of 推荐's cards plays: the one with the most of its video box on screen, at least
+/// [FeedBigCardTheme.visibleToPlay] for a new focus and over [FeedBigCardTheme.visibleToKeepPlaying] to retain it.
+/// Visibility is checked while the list scrolls, while 首页 shows with nothing over it and the app is in front. One at a time, and
 /// only while [autoplay]'s rule lets it, read at each settle: a choice changed in 设置 applies once the list shows again,
 /// a change of network at once. A card that stops being the one is let go when another takes over or the app leaves,
 /// and only paused (for [FeedBigCardTheme.releaseAfter]) while nothing plays in its place. A new card starts only once
 /// its list has rested [FeedBigCardTheme.startAfterRest].
-class FeedInlineHost with WidgetsBindingObserver {
+class FeedInlineHost extends ChangeNotifier with WidgetsBindingObserver {
   FeedInlineHost({required this.viewport, required this._pip, required this.autoplay, Logger? logger})
     : _logger = logger ?? Logger.shared {
     _pip.addListener(settleSoon);
@@ -133,6 +138,9 @@ class FeedInlineHost with WidgetsBindingObserver {
   /// Where each video stood when its player was let go or its page closed, so the card starts again there.
   final positions = <String, double>{};
 
+  /// Upload dates and avatars missing from feed cards, fetched near the viewport.
+  final metadata = <String, Future<VideoDetail>>{};
+
   final _cards = <FeedInlineCard>{};
   FeedInlineCard? _playing;
 
@@ -147,9 +155,13 @@ class FeedInlineHost with WidgetsBindingObserver {
   bool _foreground = true;
   bool _queued = false;
   bool _disposed = false;
+  bool _scrolling = false;
 
   @visibleForTesting
   FeedInlineCard? get playing => _playing;
+
+  /// Exposure waits until scrolling rests; covered/background tiles never count.
+  bool get allowsExposure => _shown && _foreground && !_pip.showing && !_moving && _rest == null;
 
   /// 首页 is the tab shown and no route is over it (a page, a sheet, ⋮'s menu).
   set shown(bool value) {
@@ -171,6 +183,23 @@ class FeedInlineHost with WidgetsBindingObserver {
     }
   }
 
+  /// Listen to the outer list, including ballistic scrolling. A fresh gesture cancels the idle wait.
+  bool onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || _disposed) return false;
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification ||
+        notification is OverscrollNotification) {
+      _scrolling = true;
+      _listsMoved();
+      settleSoon();
+    } else if (notification is ScrollEndNotification) {
+      _scrolling = false;
+      _listsMoved();
+      settleSoon();
+    }
+    return false;
+  }
+
   /// After the frame being built, once everything has its place.
   void settleSoon() {
     if (_queued || _disposed) return;
@@ -184,22 +213,29 @@ class FeedInlineHost with WidgetsBindingObserver {
   }
 
   void settle() {
+    if (_disposed) return;
     _hearLists();
     final area = _shown && _foreground && !_pip.showing ? viewport() : null;
     FeedInlineCard? best;
     var bestShare = 0.0;
     var playingSeen = false;
+    var bestTop = double.infinity;
     if (area != null) {
       for (final card in _cards) {
         final box = card.videoRect();
-        if (box == null || box.height <= 0) continue;
-        final seen = math.min(box.bottom, area.bottom) - math.max(box.top, area.top);
-        final share = (seen / box.height).clamp(0.0, 1.0);
-        if (share < FeedBigCardTheme.visibleToPlay) continue;
-        if (identical(card, _playing)) playingSeen = true;
-        if (share > bestShare) {
+        if (box == null || box.isEmpty || !box.overlaps(area)) continue;
+        final seen = box.intersect(area);
+        final share = (seen.width * seen.height) / (box.width * box.height);
+        final active = identical(card, _playing);
+        final eligible = active
+            ? share > FeedBigCardTheme.visibleToKeepPlaying
+            : share >= FeedBigCardTheme.visibleToPlay;
+        if (!eligible) continue;
+        if (active) playingSeen = true;
+        if (share > bestShare || (share == bestShare && box.top < bestTop)) {
           best = card;
           bestShare = share;
+          bestTop = box.top;
         }
       }
     }
@@ -225,6 +261,7 @@ class FeedInlineHost with WidgetsBindingObserver {
     }
     _playing = best;
     best?.inlinePlay();
+    notifyListeners();
   }
 
   void _hearLists() {
@@ -242,7 +279,7 @@ class FeedInlineHost with WidgetsBindingObserver {
   }
 
   void _listsMoved() {
-    final moving = _lists.any((list) => list.value);
+    final moving = _scrolling || _lists.any((list) => list.value);
     if (moving == _moving || _disposed) return;
     _moving = moving;
     _rest?.cancel();
@@ -266,7 +303,9 @@ class FeedInlineHost with WidgetsBindingObserver {
     }
   }
 
+  @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _pip.removeListener(settleSoon);
     _policy.removeListener(settleSoon);
@@ -277,6 +316,7 @@ class FeedInlineHost with WidgetsBindingObserver {
     _rest?.cancel();
     _rest = null;
     WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 }
 
@@ -324,6 +364,92 @@ class FeedInlinePlayback extends ChangeNotifier {
   PlaybackController? get controller => _controller;
   PlayerSession? get session => _session;
 
+  final gestureChrome = ChromeState();
+  double? _seekStart;
+  double _seekWidth = 0;
+  double _seekTarget = 0;
+  double? _restAnchor;
+  Timer? _seekRest;
+  bool _holding = false;
+
+  bool get canGesture => _wanted && shown && !failed && (_session?.readout.wantsPlay ?? false);
+
+  void beginSeek(double width) {
+    final session = _session;
+    if (!canGesture || session == null || !(session.duration.value > 0)) return;
+    _seekStart = session.position;
+    _seekTarget = session.position;
+    _seekWidth = width;
+  }
+
+  void updateSeek(double dx) {
+    final start = _seekStart;
+    final session = _session;
+    if (start == null || session == null) return;
+    final duration = session.duration.value;
+    final target = _seekTarget = GestureMath.seekTarget(
+      start: start,
+      dx: dx,
+      width: _seekWidth,
+      duration: duration,
+      limitToDuration: true,
+    );
+    session.scrub(target);
+    gestureChrome.showHud(SeekHud(target: target, duration: duration));
+    final anchor = _restAnchor;
+    if (anchor != null && (dx - anchor).abs() <= SeekBar.restSlop) return;
+    _restAnchor = dx;
+    _seekRest?.cancel();
+    _seekRest = Timer(SeekBar.restDelay, () {
+      if (_seekStart != null) _session?.hint(_seekTarget);
+    });
+  }
+
+  void endSeek() {
+    if (_seekStart == null) return;
+    _seekStart = null;
+    _clearSeekRest();
+    gestureChrome.showHud(null);
+    if (_session case final session?) {
+      // Keyframe snapping can undo a small adjustment on a short clip.
+      final duration = session.duration.value;
+      final precise = duration < GestureMath.seekSecondsPerWidth(duration);
+      unawaited(session.commitSeek(_seekTarget, precise: precise));
+    }
+  }
+
+  void beginHold() {
+    if (!canGesture || _holding) return;
+    _holding = true;
+    _session!.speedUp(true);
+    gestureChrome.showHud(const SpeedUpHud());
+    unawaited(HapticFeedback.mediumImpact());
+  }
+
+  void endHold() {
+    if (!_holding) return;
+    _holding = false;
+    _session?.speedUp(false);
+    gestureChrome.showHud(null);
+  }
+
+  /// A lost focus, cancelled touch, or page handoff must leave no seek hint or temporary speed behind.
+  void cancelGesture() {
+    if (_seekStart != null) {
+      _seekStart = null;
+      _session?.cancelScrub();
+      gestureChrome.showHud(null);
+    }
+    _clearSeekRest();
+    endHold();
+  }
+
+  void _clearSeekRest() {
+    _seekRest?.cancel();
+    _seekRest = null;
+    _restAnchor = null;
+  }
+
   /// The video has played since its player came, so it shows over the cover.
   bool get shown => _shown && _controller != null;
 
@@ -356,10 +482,13 @@ class FeedInlinePlayback extends ChangeNotifier {
     final playback = _playback;
     if (playback == null) {
       _start();
-    } else if (_controller case final controller?) {
-      _hold(controller, false);
-      controller.holdAutoplay(false, play: true);
-      _quietly(controller.player.play, 'play');
+    } else {
+      playback.localVisible = true;
+      if (_controller case final controller?) {
+        _hold(controller, false);
+        controller.holdAutoplay(false, play: true);
+        _quietly(controller.player.play, 'play');
+      }
     }
     notifyListeners();
   }
@@ -367,6 +496,8 @@ class FeedInlinePlayback extends ChangeNotifier {
   void pause() {
     if (!_wanted || _disposed) return;
     _wanted = false;
+    _playback?.localVisible = false;
+    cancelGesture();
     if (_controller case final controller?) {
       controller.holdAutoplay(true);
       _quietly(controller.player.pause, 'pause');
@@ -392,7 +523,13 @@ class FeedInlinePlayback extends ChangeNotifier {
     final start = video.duration > 0 && at > video.duration - 3 ? 0.0 : at;
     final playback = _playback = PagePlayback(
       services: _services,
-      route: VideoRoute(bvid: video.bvid, cid: video.cid > 0 ? video.cid : null, start: start, title: video.title),
+      route: VideoRoute(
+        bvid: video.bvid,
+        cid: video.cid > 0 ? video.cid : null,
+        start: start,
+        title: video.title,
+        detail: video.detail,
+      ),
       createSession: pageSession,
       restorePage: (route) => VideoPage(route: route),
       inline: true,
@@ -434,7 +571,9 @@ class FeedInlinePlayback extends ChangeNotifier {
   }
 
   void _changed() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    if (!canGesture) cancelGesture();
+    notifyListeners();
   }
 
   /// Played to its end: from the start again, the counts gone and the buttons dimmed from the second time on (125).
@@ -494,6 +633,7 @@ class FeedInlinePlayback extends ChangeNotifier {
   }
 
   void _forget() {
+    cancelGesture();
     _release?.cancel();
     _release = null;
     _playback?.removeListener(_playbackChanged);
@@ -518,6 +658,7 @@ class FeedInlinePlayback extends ChangeNotifier {
     FeedInlineChoices.sound.removeListener(_applySound);
     _services.danmakuSettings.removeListener(_applyFilter);
     _services.blockRules.removeListener(_applyFilter);
+    gestureChrome.dispose();
     super.dispose();
   }
 

@@ -273,6 +273,7 @@ void main() {
     expectSelected(tester, HomeTab.home);
     final asked = List.of(http.asked);
 
+    http.pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1fresh$i')];
     await tapTab(tester, HomeTab.home);
     await settle(tester, 20);
     expect(http.asked, [...asked, 1], reason: '首页 on 首页 refreshes 推荐');

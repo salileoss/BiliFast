@@ -307,7 +307,7 @@ void main() {
       expect(first.playing, isTrue);
     });
 
-    testWidgets('while the list scrolls nothing new starts; the card playing goes on while half of it shows', (
+    testWidgets('while the list scrolls nothing new starts and the playing card needs over one third visible', (
       tester,
     ) async {
       final list = ValueNotifier(false);
@@ -317,19 +317,49 @@ void main() {
       expect(inline.playing, same(first));
 
       list.value = true;
-      first.box = const Rect.fromLTWH(0, -100, 440, 248);
+      first.box = const Rect.fromLTWH(0, -160, 440, 248);
       second.box = _onScreen;
       inline.settle();
-      expect(inline.playing, same(first), reason: 'more than half still shows');
+      expect(inline.playing, same(first), reason: 'more than one third still shows');
       expect(second.plays, 0);
 
       first.box = const Rect.fromLTWH(0, -200, 440, 248);
       inline.settle();
       expect(inline.playing, isNull);
-      expect(first.pauses, 1, reason: 'below half, nothing in its place yet');
+      expect(first.pauses, 1, reason: 'below one third, nothing in its place yet');
       expect(second.plays, 0);
       await tester.pump(const Duration(seconds: 1));
       expect(second.plays, 0, reason: 'still scrolling');
+    });
+
+    testWidgets('equally visible tiles prefer the upper video regardless of registration order', (tester) async {
+      final lower = _Card()..box = const Rect.fromLTWH(0, 500, 440, 248);
+      final upper = _Card();
+      final inline = await hostOf(tester, [lower, upper]);
+      expect(inline.playing, same(upper));
+    });
+
+    testWidgets('focus uses the visible area and needs half again after pausing at one third', (tester) async {
+      final card = _Card()..box = const Rect.fromLTWH(0, 0, 300, 300);
+      final inline = await hostOf(tester, [card]);
+      expect(inline.playing, same(card));
+      for (final offset in [const Offset(0, -199), const Offset(0, 755), const Offset(-199, 0)]) {
+        card.box = offset & const Size(300, 300);
+        inline.settle();
+        expect(inline.playing, same(card));
+      }
+      card.box = const Rect.fromLTWH(-200, 0, 300, 300);
+      inline.settle();
+      expect(inline.playing, isNull);
+      card.box = const Rect.fromLTWH(0, -199, 300, 300);
+      inline.settle();
+      expect(inline.playing, isNull);
+      card.box = const Rect.fromLTWH(0, -150, 300, 300);
+      inline.settle();
+      expect(inline.playing, same(card));
+      card.box = const Rect.fromLTWH(0, 856, 300, 300);
+      inline.settle();
+      expect(inline.playing, isNull);
     });
 
     testWidgets('a new card starts once the list has rested, if it is still the one to play', (tester) async {

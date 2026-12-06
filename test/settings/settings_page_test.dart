@@ -228,7 +228,8 @@ void main() {
       expect(find.text('CDN 节点'), findsOneWidget);
       expect(text('node-overseas', '海外节点'), findsOneWidget);
       expect(text('node-mainland', '大陆节点'), findsOneWidget);
-      final note = tester.getRect(find.text('从下一个视频开始使用。'));
+      expect(text('node-auto', '自动优选'), findsOneWidget);
+      final note = tester.getRect(find.textContaining('从下一个视频开始使用。'));
       expect(note.top, greaterThan(tester.getRect(row('node-mainland')).bottom));
       expect(tester.getRect(find.text(licence)).top, greaterThan(note.bottom));
       expect(tester.getRect(row('btr-switch')).bottom, lessThan(tester.getRect(find.text('CDN 节点')).top));
@@ -237,13 +238,13 @@ void main() {
       expect(find.text(licence), findsNothing, reason: '设置 itself no longer carries it');
     });
 
-    testWidgets('CDN 节点 starts on 海外节点; 大陆节点 is saved and goes to the engine for the next video', (tester) async {
+    testWidgets('CDN 节点 starts on 自动优选; each mode reaches the engine for the next video', (tester) async {
       final logs = MemorySink();
       Logger.shared.add(logs);
       addTearDown(() => Logger.shared.remove(logs));
       await show(tester);
       await tapRow(tester, 'settings-btr');
-      expect(checked('node-overseas'), findsOneWidget);
+      expect(checked('node-auto'), findsOneWidget);
       expect(checked('node-mainland'), findsNothing);
       await tapRow(tester, 'node-mainland');
       expect(prefs.node, NodeChoice.mainland);
@@ -258,6 +259,10 @@ void main() {
       await tapRow(tester, 'node-overseas');
       expect(prefs.node, NodeChoice.overseas);
       expect(world.engine.nodeModes.last, isA<OverseasNodes>());
+      await tapRow(tester, 'node-auto');
+      expect(prefs.node, NodeChoice.auto);
+      expect(world.engine.nodeModes.last, isA<AutoNodes>());
+      expect(checked('node-auto'), findsOneWidget);
     });
 
     testWidgets('a change while the engine is still starting reaches it once it has started, with no player made', (
@@ -280,7 +285,7 @@ void main() {
     testWidgets('picking the node already in use changes nothing', (tester) async {
       await show(tester);
       await tapRow(tester, 'settings-btr');
-      await tapRow(tester, 'node-overseas');
+      await tapRow(tester, 'node-auto');
       expect(world.engine.nodeModes, isEmpty);
     });
   });
@@ -603,7 +608,7 @@ void main() {
     addTearDown(() => folder.delete(recursive: true));
     final path = '${folder.path}${Platform.pathSeparator}player_prefs.json';
     final saved = await PlayerPrefs.load(path);
-    expect(saved.node, NodeChoice.overseas);
+    expect(saved.node, NodeChoice.auto);
     saved.node = NodeChoice.mainland;
     await saved.settle();
     expect(await File(path).readAsString(), contains('"node":"mainland"'));

@@ -6159,9 +6159,15 @@ abstract final class ExpiryBannerTheme {
 /// 推荐's big card: the official feed's `large_cover_v9`, full width and playing inline (122; KaiC's screenshot of it
 /// playing, measured in px / 3).
 abstract final class FeedBigCardTheme {
-  /// The card spans both columns, inside the feed's side spacing.
-  static const spacing = BiliMetrics.feedSpacing;
-  static const radius = BiliMetrics.cardRadius;
+  /// The phone's single-column feed, inset 16 pt with 12 pt above each video.
+  static const spacing = 16.0;
+  static const topGap = 12.0;
+  static const radius = 4.0;
+  static const avatar = 36.0;
+  static const avatarGap = 8.0;
+  static const bylineText = 12.0;
+  static const bylineLine = 18.0;
+  static const bylineGap = 2.0;
 
   /// 6 to 434 pt wide, the video 240.75 pt tall (123, 126).
   static const videoAspect = 16 / 9;
@@ -6172,9 +6178,9 @@ abstract final class FeedBigCardTheme {
   /// the card's right.
   static const titleText = BiliMetrics.cardTitleText;
   static const titleLine = 58 / 3;
-  static const titlePad = 10.5;
+  static const titlePad = 8.0;
   static const titleDrop = 1.0;
-  static const titleInset = BiliMetrics.cardInset;
+  static const titleInset = 0.0;
   static const titleTrailing = 83.0;
   static Color get title => BiliColors.text;
 
@@ -6239,8 +6245,11 @@ abstract final class FeedBigCardTheme {
   static const progress = 2.0;
   static Color get progressInk => BiliColors.pink;
 
-  /// The card's video plays only while at least this much of its box is on screen once a scroll comes to rest (KaiC).
+  /// A video needs at least this much of its box visible to gain focus.
   static const visibleToPlay = 0.5;
+
+  /// The focused video pauses when two thirds or more of its box is off screen.
+  static const visibleToKeepPlaying = 1 / 3;
 
   /// Paused this long off screen (or under another page), its player is let go; the card starts again where it was.
   static const releaseAfter = Duration(seconds: 30);

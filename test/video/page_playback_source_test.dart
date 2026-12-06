@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:bili_core/api.dart' show AppToken, HTTPRequest, OfficialIdentity, PlaySource, VideoCard;
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/shared.dart' show ManualClock;
+import 'package:bilifast/account/account_vault.dart';
 import 'package:bilifast/account/keychain_store.dart';
 import 'package:bilifast/account/login_gate.dart';
 import 'package:bilifast/app/app_environment.dart';
@@ -101,7 +102,7 @@ void main() {
     openPage: (context, route) async {},
   );
 
-  Future<void> host(WidgetTester tester) async {
+  Future<void> host(WidgetTester tester, {bool guest = false, int? expiredMid}) async {
     tester.view
       ..physicalSize = const Size(440, 956)
       ..devicePixelRatio = 1
@@ -109,19 +110,34 @@ void main() {
       ..viewPadding = const FakeViewPadding(top: 62, bottom: 34);
     addTearDown(tester.view.reset);
     final logger = Logger(session: 'test');
+    if (guest) http.routes[Canned.navPath] = (200, Canned.navLoggedOut);
     environment = await AppEnvironment.load(
-      keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
+      keychain: FakeKeychain(
+        guest ? const StoredCookies({'buvid3': 'b3', 'buvid4': 'b4'}) : const StoredCookies(Canned.cookies),
+      ),
+      accountStore: guest
+          ? MemoryAccountVaultStore(
+              expiredMid == null
+                  ? null
+                  : AccountVault(
+                      activeMid: expiredMid,
+                      accounts: {expiredMid: SavedAccount(mid: expiredMid, name: '', cookies: Canned.cookies)},
+                    ),
+            )
+          : null,
       http: http,
       logger: logger,
     );
     await environment.refreshAccount();
-    environment.client.appToken = AppToken(
-      accessToken: 'ACCESS',
-      refreshToken: 'REFRESH',
-      mid: 7,
-      expiresAt: DateTime.utc(2027, 4, 1),
-      identity: OfficialIdentity.iphone,
-    );
+    if (!guest) {
+      environment.client.appToken = AppToken(
+        accessToken: 'ACCESS',
+        refreshToken: 'REFRESH',
+        mid: 7,
+        expiresAt: DateTime.utc(2027, 4, 1),
+        identity: OfficialIdentity.iphone,
+      );
+    }
     final now = DateTime.fromMillisecondsSinceEpoch((Canned.deadline - 1000) * 1000);
     time = ManualClock(10000);
     final playback = AppPlayback(() async {
@@ -196,6 +212,90 @@ void main() {
     expect(beat['track_id'], '');
     expect(beat.containsKey('report_flow_data'), isFalse);
   }
+
+  testWidgets('signing in reloads each covered video at its saved position when it is shown again', (tester) async {
+    await host(tester, guest: true);
+    PagePlayback open(int cid, Object owner) =>
+        PagePlayback(
+            services: services,
+            route: VideoRoute(bvid: bv, cid: cid, start: 0),
+            createSession: pageSession,
+            restorePage: page,
+          )
+          ..attach(owner, requestLogin: () {})
+          ..start();
+    final firstOwner = Object();
+    final first = open(p1, firstOwner);
+    await frames(tester, 12);
+    await plays(tester, players.first, 12);
+    final firstPosition = first.controller!.currentSeconds;
+    first.cover();
+
+    final secondOwner = Object();
+    final second = open(p2, secondOwner);
+    await frames(tester, 12);
+    await plays(tester, players.last, 25);
+    final secondPosition = second.controller!.currentSeconds;
+    second.cover();
+
+    http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
+    expect(await environment.didLogin(Canned.cookies), isTrue);
+    expect(players.every((player) => player.calls.contains('unload')), isTrue);
+
+    second.show(resuming: true);
+    await frames(tester, 12);
+    expect(second.controller!.page?.cid, p2);
+    expect(players.last.sources, hasLength(2));
+    expect(players.last.sources.last.startSeconds, closeTo(secondPosition, 0.01));
+    expect(players.first.sources, hasLength(1), reason: 'the first route is still covered');
+    second
+      ..letGo(secondOwner)
+      ..close();
+
+    first.show(resuming: true);
+    await frames(tester, 12);
+    expect(first.controller!.page?.cid, p1);
+    expect(players.first.sources, hasLength(2));
+    expect(players.first.sources.last.startSeconds, closeTo(firstPosition, 0.01));
+    first
+      ..letGo(firstOwner)
+      ..close();
+    await frames(tester, 4);
+  });
+
+  testWidgets('signing in as a different saved owner opens the video without the old owner’s position', (tester) async {
+    await host(tester, guest: true, expiredMid: 8);
+    expect(environment.account, isA<LoginExpired>());
+    final owner = Object();
+    final playback =
+        PagePlayback(
+            services: services,
+            route: const VideoRoute(bvid: bv, cid: p2, start: 0),
+            createSession: pageSession,
+            restorePage: page,
+          )
+          ..attach(owner, requestLogin: () {})
+          ..start();
+    await frames(tester, 12);
+    final player = players.single;
+    await plays(tester, player, 25);
+    expect(playback.controller!.currentSeconds, greaterThan(0));
+    playback.cover();
+
+    http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
+    expect(await environment.didLogin(Canned.cookies), isTrue);
+    expect(environment.activeAccountMid, isNot(8));
+    playback.show(resuming: true);
+    await frames(tester, 12);
+
+    expect(playback.controller!.page?.cid, p1);
+    expect(player.sources, hasLength(2));
+    expect(player.sources.last.startSeconds, 0);
+    playback
+      ..letGo(owner)
+      ..close();
+    await frames(tester, 4);
+  });
 
   testWidgets('a page\'s reports name where its route says it was opened from; a route that says nothing, nothing', (
     tester,

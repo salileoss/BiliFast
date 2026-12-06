@@ -18,6 +18,7 @@ import 'story/page_story_feed.dart';
 import 'story/story_feed.dart';
 import 'video_route.dart';
 import 'watch_reporter.dart';
+import 'local_watch_reporter.dart';
 
 typedef PageSessionFactory = PlayerSession Function({
   required PlaybackController controller,
@@ -54,7 +55,7 @@ PlayerSession pageSession({
 /// position kept in the library as well as reported, and Bilibili asked for nothing else but where the part was left.
 /// Without [autoplay] the route's video loads paused (详情页直接播放 off); whatever opens on the page after it plays.
 /// The route's source goes with the watch reports of its video, not of another video opened on the page after it.
-class PagePlayback extends ChangeNotifier implements KeptPlayback {
+class PagePlayback extends ChangeNotifier with WidgetsBindingObserver implements KeptPlayback {
   PagePlayback({
     required this._services,
     required VideoRoute route,
@@ -73,7 +74,13 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
        _source = route.source,
        _relatedStory = route.relatedStory,
        queue = route.queue,
-       offline = route.offline;
+       offline = route.offline,
+       _localAccount = _services.feedAccountMid,
+       _localSession = _services.environment.sessionGeneration {
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground = state == null || state == AppLifecycleState.resumed;
+  }
 
   /// How far ahead AVPlayer buffers: a page's playback as the player's default, a muted card less, a covered page
   /// next to nothing.
@@ -95,6 +102,39 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
   bool _storyHalted = false;
 
   bool _inline;
+  int? _localAccount;
+  int _localSession;
+  bool _foreground = true;
+  bool _localVisible = true;
+  LocalWatchReporter? _localWatch;
+
+  /// The inline host changes this synchronously before the platform pause lands.
+  set localVisible(bool value) {
+    if (_localVisible == value) return;
+    _localVisible = value;
+    _localWatch?.suspend();
+  }
+
+  bool get _localCurrent =>
+      _services.environment.sessionGeneration == _localSession &&
+      _services.feedAccountMid == _localAccount &&
+      !_services.environment.accountTransitioning;
+
+  bool get _localActive =>
+      !_closed &&
+      !_covered &&
+      _foreground &&
+      _localCurrent &&
+      (_inline ? _localVisible : _page != null) &&
+      !(_controller?.pictureInPicture ?? false) &&
+      _session?.scrubbing.value == null;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _localWatch?.suspend();
+    if (!_foreground) unawaited(_services.feedPreferences.flush());
+  }
 
   /// Whether the next open plays once loaded; a 重试 opens as the open it retries did, or playing once the video has
   /// played or the user asked it to.
@@ -149,6 +189,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
 
   /// It was playing, or about to, when covered.
   bool _resumeOnShow = false;
+  ({int? cid, double? start})? _coveredPosition;
   bool _pictureInPicture = false;
   bool _kept = false;
 
@@ -300,6 +341,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       return;
     }
     _controller = controller;
+    _watchLocally(controller);
     controller.addListener(_controllerChanged);
     _restores = controller.restoreRequests.listen((_) => _restore());
     if (_covered) controller.holdAutoplay(true);
@@ -314,6 +356,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       services: _services,
       open: openOnPage,
       onSeeked: (seconds) {
+        _localWatch?.suspend();
         _reporter?.seeked(seconds);
         _progress?.seeked(seconds);
       },
@@ -323,6 +366,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     final queue = this.queue;
     if (queue != null && session is PagePlayerSession) session.followQueue(queue);
     if (_inline) session.holdForCard();
+    session.scrubbing.addListener(_localScrubChanged);
     if (_covered) {
       session.active = false;
       _hold();
@@ -330,6 +374,16 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       session.active = false;
     }
     notifyListeners();
+  }
+
+  void _watchLocally(PlaybackController controller) {
+    _localWatch = LocalWatchReporter(
+      controller: controller,
+      preferences: _services.feedPreferences,
+      accountMid: _localAccount,
+      isCurrent: () => _localCurrent,
+      canCount: () => _localActive,
+    );
   }
 
   /// The small window's restore button. Refused, the window ends at once rather than waiting on a page that won't
@@ -375,6 +429,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       outbox: services.historyOutbox,
       source: () => _source,
       followed: _followed,
+      ownerMid: services.environment.hasAccountVault ? services.environment.activeAccountMid : null,
     );
   }
 
@@ -407,6 +462,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
       loggedIn: () => WatchReporter.canReport(environment),
       outbox: services.historyOutbox,
       followed: _followed,
+      ownerMid: environment.hasAccountVault ? environment.activeAccountMid : null,
     );
   }
 
@@ -418,7 +474,11 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     return offlineResume(
       item,
       ask: () => environment.client.playerInfo(bvid: item.request.bvid, cid: item.cid),
-      unsent: services.historyOutbox.holds(item.request.bvid, item.cid),
+      unsent: services.historyOutbox.holds(
+        item.request.bvid,
+        item.cid,
+        ownerMid: environment.hasAccountVault ? environment.activeAccountMid : null,
+      ),
     );
   }
 
@@ -529,11 +589,14 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
   void cover() {
     if (_covered || _closed) return;
     _covered = true;
+    _localWatch?.suspend();
     final controller = _controller;
     final session = _session;
     session?.active = false;
     // A start or a load still under way reports nothing playing, though it is about to.
     _resumeOnShow = controller == null ? _autoplay : controller.loadWillPlay || (session?.readout.wantsPlay ?? false);
+    final part = controller?.page;
+    _coveredPosition = (cid: part?.cid ?? _cid, start: part == null ? _startAt : controller!.currentSeconds);
     if (controller == null) return;
     _quietly(controller.stopPictureInPicture, 'pip stop');
     controller.dropPrefetch();
@@ -568,6 +631,8 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     session?.active = true;
     final resume = _resumeOnShow;
     _resumeOnShow = false;
+    final position = _coveredPosition;
+    _coveredPosition = null;
     final controller = _controller;
     if (controller == null) return;
     final play = resume && resuming;
@@ -575,7 +640,33 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     controller.setIdle(false);
     _quietly(() => controller.player.setForwardBuffer(_inline ? inlineBuffer : pageBuffer), 'forward buffer');
     _setAutoPictureInPicture(true);
-    if (play) {
+    final owner = _services.feedAccountMid;
+    if (position != null &&
+        controller.phase == PlaybackPhase.idle &&
+        environment.sessionGeneration != _localSession &&
+        environment.account is LoggedIn) {
+      // Sign-in unloaded the old streams. The visible page can now reopen with the verified session.
+      final keepPosition = _localAccount == null || _localAccount == owner;
+      _localWatch?.dispose();
+      _localAccount = owner;
+      _localSession = environment.sessionGeneration;
+      _watchLocally(controller);
+      if (keepPosition) {
+        _cid = position.cid;
+        if (_cid != null) _cidHint = null;
+        _startAt = position.start;
+      } else {
+        // A different owner starts from their own online history, or the beginning of this local item.
+        if (!offline) _cid = null;
+        _cidHint = null;
+        _startAt = offline ? 0 : null;
+      }
+      _view = null;
+      _detail = null;
+      _autoplay = play;
+      if (play) willPlay();
+      _open();
+    } else if (play) {
       willPlay();
       _quietly(controller.player.play, 'play');
     }
@@ -583,6 +674,8 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
   }
 
   void _setAutoPictureInPicture(bool on) => _controller?.setAutoPictureInPicture(on);
+
+  void _localScrubChanged() => _localWatch?.suspend();
 
   void _controllerChanged() {
     final controller = _controller;
@@ -592,6 +685,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     final active = controller.pictureInPicture;
     if (active == _pictureInPicture) return;
     _pictureInPicture = active;
+    _localWatch?.suspend();
     final keeper = _services.pipKeeper;
     if (active) {
       keeper.pipStarted(this);
@@ -649,6 +743,10 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
   @override
   void close() {
     if (_closed) return;
+    _localWatch?.dispose();
+    _localWatch = null;
+    unawaited(_services.feedPreferences.flush());
+    WidgetsBinding.instance.removeObserver(this);
     _closed = true;
     _covered = false;
     _resumeOnShow = false;
@@ -656,6 +754,7 @@ class PagePlayback extends ChangeNotifier implements KeptPlayback {
     _requestLogin = null;
     final controller = _controller;
     final session = _session;
+    session?.scrubbing.removeListener(_localScrubChanged);
     session?.readout.status.removeListener(_stillCovered);
     session?.active = false;
     endStory();

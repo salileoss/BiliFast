@@ -442,7 +442,7 @@ void main() {
       path = '${folder.path}${Platform.pathSeparator}history_outbox.json';
     });
 
-    Future<HistoryOutbox> load() => HistoryOutbox.load(path, logger: logger, now: () => now);
+    Future<HistoryOutbox> load() => HistoryOutbox.load(path, logger: logger, now: () => now, requireOwner: false);
 
     test('plays and web heartbeats share the file; a play read back is over, whatever it was', () async {
       outbox = await load();

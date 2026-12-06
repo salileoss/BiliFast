@@ -14,6 +14,7 @@ import 'package:bilifast/home/main_shell.dart';
 import 'package:bilifast/home/recent_store.dart';
 import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/player/bili_player.dart';
+import 'package:bilifast/player_ui/player_gestures.dart';
 import 'package:bilifast/search/fake_search_api.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:flutter/material.dart';
@@ -43,12 +44,12 @@ void main() {
     });
   });
 
-  Future<FakePlayer> showPlaying(WidgetTester tester, FeedCard big, {bool playing = true}) async {
+  Future<FakePlayer> showPlaying(WidgetTester tester, FeedCard big, {bool playing = true, bool dark = false}) async {
     HomePage.feedPages = (index) async => index == 1 ? [big, ...smalls('a', 6)] : const [];
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);
     await tester.runAsync(loadSystemFontStandIns);
-    showAsPhone(tester);
+    showAsPhone(tester, dark: dark);
     final logger = Logger(session: 'test');
     final environment = await AppEnvironment.load(
       keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
@@ -90,6 +91,7 @@ void main() {
       ),
     );
     await tester.runAsync(() async {
+      await loadIconFonts();
       final context = tester.element(find.byType(MainShell));
       for (final asset in [
         'assets/images/card/stat_play.png',
@@ -125,16 +127,47 @@ void main() {
   Rect inCard(WidgetTester tester, String bvid, Key key) =>
       tester.getRect(find.descendant(of: find.byKey(ValueKey('feed-card-$bvid')), matching: find.byKey(key)));
 
+  for (final dark in [false, true]) {
+    testWidgets('focused tile gesture HUDs fit the ${dark ? 'dark' : 'light'} phone feed', (tester) async {
+      const bvid = 'BV1GJ411x7h7';
+      final player = await showPlaying(tester, bigCard(bvid, fullTitle: '视频播放手势'), dark: dark);
+      player.emit(const DurationChanged(600));
+      final video = inCard(tester, bvid, const ValueKey('big-card-open'));
+      var gesture = await tester.startGesture(video.center);
+      await gesture.moveBy(Offset(video.width / 4, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final seek = tester.getRect(find.byKey(const ValueKey('hud-seek')));
+      expect(video.contains(seek.center), isTrue);
+      final shots = Platform.environment['BILIFAST_SHOTS'];
+      if (shots != null) await saveShot(tester, find.byKey(_screen), '$shots/feed-seek-${dark ? 'dark' : 'light'}.png');
+      await gesture.cancel();
+      await tester.pump(const Duration(milliseconds: 500));
+      gesture = await tester.startGesture(video.center);
+      await tester.pump(PlayerGestureLayer.holdDelay + const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      final speed = tester.getRect(find.byKey(const ValueKey('hud-speed-pill')));
+      expect(video.contains(speed.topLeft), isTrue);
+      expect(video.contains(speed.bottomRight), isTrue);
+      if (shots != null) {
+        await saveShot(tester, find.byKey(_screen), '$shots/feed-speed-${dark ? 'dark' : 'light'}.png');
+      }
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets("123's two-line title: the card 428 pt wide, the video 16:9, the band 59.67 pt, 👍 and ⋮ where 123 has "
       'them', (tester) async {
     const bvid = 'BV1GJ411x7h7';
     await showPlaying(tester, bigCard(bvid, fullTitle: '在夜晚东京街头唱了《真夜中のドア～stay with me》会穿越回泡沫经济时代吗?', likes: 28000));
     final card = tester.getRect(find.byKey(const ValueKey('feed-card-$bvid')));
     final video = inCard(tester, bvid, const ValueKey('big-card-open'));
-    expect(card.left, 6);
-    expect(card.width, 428);
-    expect(video.height, moreOrLessEquals(240.75));
-    expect(card.bottom - video.bottom, moreOrLessEquals(59.67, epsilon: 0.34), reason: "123's band, 456.33 to 516");
+    expect(card.left, 16);
+    expect(card.width, 408);
+    expect(video.height, moreOrLessEquals(229.5));
+    expect(card.bottom - video.bottom, moreOrLessEquals(74, epsilon: 0.5), reason: "123's band, 456.33 to 516");
     final like = inCard(tester, bvid, const ValueKey('big-card-like'));
     expect(like.center.dx, moreOrLessEquals(card.right - FeedBigCardTheme.likeRight));
     final more = inCard(tester, bvid, const ValueKey('big-card-more'));
@@ -152,10 +185,24 @@ void main() {
     await showPlaying(tester, bigCard(bvid, fullTitle: '科学家们用物理智斗爱因斯坦?', likes: 429000));
     final card = tester.getRect(find.byKey(const ValueKey('feed-card-$bvid')));
     final video = inCard(tester, bvid, const ValueKey('big-card-open'));
-    expect(card.bottom - video.bottom, moreOrLessEquals(40.33, epsilon: 0.34), reason: "126's band, 388.67 to 429");
+    expect(card.bottom - video.bottom, moreOrLessEquals(55, epsilon: 0.5), reason: "126's band, 388.67 to 429");
 
     final shots = Platform.environment['BILIFAST_SHOTS'];
     if (shots != null) await saveShot(tester, find.byKey(_screen), '$shots/126-big-card-ours.png');
+  });
+
+  testWidgets('the dark phone feed shows uploader and upload time under the video', (tester) async {
+    const bvid = 'BV1GJ411x7h7';
+    final published = DateTime.now().subtract(const Duration(hours: 10)).millisecondsSinceEpoch ~/ 1000;
+    await showPlaying(tester, bigCard(bvid, fullTitle: '2万多能买满改咬地鲨？', likes: 465, published: published), dark: true);
+    expect(find.text('UP $bvid · 10小时前'), findsOneWidget);
+    final video = inCard(tester, bvid, const ValueKey('big-card-open'));
+    final avatar = inCard(tester, bvid, const ValueKey('feed-uploader-avatar'));
+    final byline = inCard(tester, bvid, const ValueKey('feed-uploader-byline'));
+    expect(avatar.top, video.bottom + FeedBigCardTheme.titlePad);
+    expect(byline.left, avatar.right + FeedBigCardTheme.avatarGap);
+    final shots = Platform.environment['BILIFAST_SHOTS'];
+    if (shots != null) await saveShot(tester, find.byKey(_screen), '$shots/feed-dark-with-date.png');
   });
 
   testWidgets("122's cover: the ▶'s body 46.67 pt wide on the video's middle, the counts and the duration", (

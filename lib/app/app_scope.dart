@@ -22,6 +22,7 @@ import '../dynamic/dynamic_api.dart';
 import '../dynamic/dynamic_like_book.dart';
 import '../dynamic/follow_tab/follow_badge.dart';
 import '../favourites/favourites_api.dart';
+import '../home/feed_preferences.dart';
 import '../home/recent_store.dart';
 import '../live/fake_live_api.dart';
 import '../live/live_api.dart';
@@ -102,6 +103,33 @@ class AppPlayback with WidgetsBindingObserver {
   late final StreamSubscription<int> _memoryWarnings;
 
   final Set<PlaybackController> _pages = {};
+  final Set<PlaybackController> _accountPaused = {};
+
+  Future<void> pauseForAccountChange() async {
+    _accountPaused.clear();
+    for (final controller in List.of(_pages)) {
+      if (controller.clock.running || controller.loadWillPlay) _accountPaused.add(controller);
+      controller.holdAutoplay(true);
+      await controller.player.pause();
+      await controller.stopPictureInPicture();
+    }
+  }
+
+  void resumeAfterAccountChangeFailed() {
+    for (final controller in List.of(_pages)) {
+      final resume = _accountPaused.contains(controller);
+      controller.holdAutoplay(false, play: resume);
+      if (resume) unawaited(controller.player.play());
+    }
+    _accountPaused.clear();
+  }
+
+  void closeAccountSession() {
+    _accountPaused.clear();
+    for (final controller in List.of(_pages)) {
+      controller.close();
+    }
+  }
 
   /// A controller of its own for one video page (BiliNative's one AVPlayer per page), on the shared engine.
   Future<PlaybackController> create() async {
@@ -211,11 +239,12 @@ class AppPlayback with WidgetsBindingObserver {
 /// rotation and levels, the page body's, 搜索's, UP主空间's, 我的收藏's, 稍后再看's and 我的's calls, 我的's last
 /// account, 关注 changes, 搜索历史, the login page, the watch reports waiting for the network, the log kept on the phone,
 /// and the log forwarder in dev builds (null otherwise).
-class AppServices {
+class AppServices with WidgetsBindingObserver {
   AppServices({
     required this.environment,
     required this.playback,
     required this.recents,
+    FeedPreferences? feedPreferences,
     PlayerDevice? device,
     PageApi? pageApi,
     this._searchApi,
@@ -256,7 +285,8 @@ class AppServices {
     NetworkMonitor? network,
     this.logFiles = const NoLogFiles(),
     this.logs,
-  }) : appAuth = appAuth ?? NoAppAuth(),
+  }) : feedPreferences = feedPreferences ?? FeedPreferences.memory(),
+       appAuth = appAuth ?? NoAppAuth(),
        historyOutbox = historyOutbox ?? HistoryOutbox.memory(),
        navigator = navigator ?? GlobalKey<NavigatorState>(),
        device = device ?? PlayerDevice.inWindow(),
@@ -282,9 +312,13 @@ class AppServices {
     _account = environment.account;
     environment.addListener(_accountChanged);
     environment.logins.addListener(_loggedIn);
+    environment.sessions.addListener(_sessionChanged);
+    environment.beforeAccountChange = _prepareAccountChange;
+    environment.accountChangeAborted = _accountChangeAborted;
     _authorized = this.appAuth.authorized;
     this.appAuth.addListener(_authChanged);
     _historyFlusher = HistoryOutboxFlusher(outbox: this.historyOutbox, environment: environment, network: network);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   late final HistoryOutboxFlusher _historyFlusher;
@@ -299,6 +333,27 @@ class AppServices {
   }
 
   late Account _account;
+
+  Future<void> _prepareAccountChange() async {
+    await playback.pauseForAccountChange();
+    await offline.accountWillChange();
+  }
+
+  void _accountChangeAborted() {
+    offline.accountChangeAborted();
+    playback.resumeAfterAccountChangeFailed();
+  }
+
+  void _sessionChanged() {
+    playback.closeAccountSession();
+    offline.accountChangeFinished();
+    pipKeeper.release();
+    follows.clear();
+    _dynamicLikes?.clear();
+    blockRules.resetAccount();
+    if (meProfile.kept?.mid != environment.activeAccountMid) meProfile.delete();
+    unawaited(feedPreferences.flush());
+  }
 
   /// Every login fetches the account's 屏蔽词 at once (Swift's didLogin); the launch's check is left to the first
   /// page, which refreshes them itself. A login can replace an account without a logout between (the gate after a
@@ -324,19 +379,43 @@ class AppServices {
   }
 
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     appAuth.removeListener(_authChanged);
     appAuth.dispose();
     environment.removeListener(_accountChanged);
     environment.logins.removeListener(_loggedIn);
+    environment.sessions.removeListener(_sessionChanged);
+    environment.beforeAccountChange = null;
+    environment.accountChangeAborted = null;
     _historyFlusher.dispose();
     _madeMessages?.dispose();
     _madeFollowBadge?.dispose();
     _madeFavAutoCache?.dispose();
+    feedPreferences.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) unawaited(feedPreferences.flush());
   }
 
   final AppEnvironment environment;
   final AppPlayback playback;
   final RecentStore recents;
+  final FeedPreferences feedPreferences;
+
+  /// The saved identity is available before the launch's nav response. Legacy
+  /// logins can provide it through the app token or the web login's uid cookie.
+  int? get feedAccountMid {
+    final active = environment.activeAccountMid;
+    if (active != null && active > 0) return active;
+    if (environment.account is LoggedOut || environment.account is LoginExpired) return null;
+    final tokenMid = environment.client.appToken?.mid;
+    if (tokenMid != null && tokenMid > 0) return tokenMid;
+    final cookieMid = int.tryParse(environment.cookies.all['DedeUserID'] ?? '');
+    return cookieMid != null && cookieMid > 0 ? cookieMid : null;
+  }
+
   final PlayerDevice device;
   final PageApi pageApi;
   final SearchApi? _searchApi;

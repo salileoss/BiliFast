@@ -105,8 +105,7 @@ void main() {
     // 239: the header and the bar on #17181A, the gaps between cards #0A0B0C, words #E7E9EB.
     expect(at(const Offset(220, 30)), const Color(0xFF17181A), reason: 'the header behind the status bar');
     final first = tester.getRect(find.byKey(const ValueKey('feed-card-BV1aaa')));
-    final second = tester.getRect(find.byKey(const ValueKey('feed-card-BV1bbb')));
-    expect(at(Offset((first.right + second.left) / 2, first.center.dy)), const Color(0xFF0A0B0C));
+    expect(at(Offset(first.left / 2, first.center.dy)), const Color(0xFF0A0B0C));
     expect(at(Offset(first.center.dx, first.bottom - 2)), const Color(0xFF17181A), reason: 'the card');
     final bar = tester.getRect(find.byType(HomeTabBar));
     expect(at(Offset(bar.left + 2, bar.bottom - 4)), const Color(0xFF17181A), reason: 'the bottom bar');
@@ -128,8 +127,7 @@ void main() {
     await tester.pump();
     final at = await _pixels(tester);
     final first = tester.getRect(find.byKey(const ValueKey('feed-card-BV1aaa')));
-    final second = tester.getRect(find.byKey(const ValueKey('feed-card-BV1bbb')));
-    expect(at(Offset((first.right + second.left) / 2, first.center.dy)), const Color(0xFFF1F2F3));
+    expect(at(Offset(first.left / 2, first.center.dy)), const Color(0xFFF1F2F3));
     expect(at(Offset(first.center.dx, first.bottom - 2)), const Color(0xFFFFFFFF));
     expect(_statusBar(tester), SystemUiOverlayStyle.dark);
   });

@@ -46,6 +46,7 @@ final _newer = ReleaseInfo(
 
 /// 首页 with a sideloaded install's release banner over 推荐: the expiry banner's row, a row of the list.
 void main() {
+  const phoneBannerDrop = ExpiryBannerTheme.height + FeedBigCardTheme.topGap;
   late FeedHttp http;
   late DateTime now;
   late SideloadStore store;
@@ -126,12 +127,14 @@ void main() {
   final changeList = find.byKey(const ValueKey('sideload-prompt-release'));
   final feed = find.byKey(const ValueKey('feed'));
   Finder card(String bvid) => find.byKey(ValueKey('feed-card-$bvid'));
-  List<Rect> cards(WidgetTester tester) => [for (var i = 0; i < 4; i++) tester.getRect(card('BV1c$i'))];
+  List<Rect> cards(WidgetTester tester, {bool pad = false}) => [
+    for (var i = 0; i < (pad ? 4 : 2); i++) tester.getRect(card('BV1c$i')),
+  ];
 
   /// Where the first cards sit on 首页 today, with nothing over them.
   Future<List<Rect>> todays(WidgetTester tester, {bool pad = false}) async {
     await show(tester, SideloadModel.none(), pad: pad);
-    final rects = cards(tester);
+    final rects = cards(tester, pad: pad);
     await tester.pumpWidget(const SizedBox());
     return rects;
   }
@@ -161,13 +164,12 @@ void main() {
     expect(changeList, findsNothing, reason: 'no alert at launch');
     final row = tester.getRect(banner);
     expect(row.top, before.first.top);
-    expect((row.left, row.right, row.height), (BiliMetrics.feedSpacing, 440 - BiliMetrics.feedSpacing, 36));
-    final drop = ExpiryBannerTheme.height + BiliMetrics.feedSpacing;
-    for (var i = 0; i < 4; i++) {
-      expect(tester.getRect(card('BV1c$i')), before[i].shift(Offset(0, drop)), reason: 'BV1c$i');
+    expect((row.left, row.right, row.height), (before.first.left, before.first.right, ExpiryBannerTheme.height));
+    for (var i = 0; i < before.length; i++) {
+      expect(tester.getRect(card('BV1c$i')), before[i].shift(const Offset(0, phoneBannerDrop)), reason: 'BV1c$i');
     }
     final box = tester.widget<Container>(banner).decoration! as BoxDecoration;
-    expect(box.borderRadius, BorderRadius.circular(BiliMetrics.cardRadius));
+    expect(box.borderRadius, BorderRadius.circular(FeedBigCardTheme.radius));
   });
 
   testWidgets("the iPad: the first row of its 推荐, at that list's own margins and gap", (tester) async {
@@ -234,7 +236,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('release-banner-close')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.getRect(card('BV1c0')).top, inExclusiveRange(before.first.top, before.first.top + 42));
+    expect(tester.getRect(card('BV1c0')).top, inExclusiveRange(before.first.top, before.first.top + phoneBannerDrop));
     await settle(tester);
     expect(banner, findsNothing);
     expect(cards(tester), before);
@@ -256,11 +258,10 @@ void main() {
     await settle(tester, 5);
     expect(expiry, findsNothing);
     await settle(tester, 2);
-    expect(tester.getRect(card('BV1c0')).top, inExclusiveRange(before.first.top, before.first.top + 42));
+    expect(tester.getRect(card('BV1c0')).top, inExclusiveRange(before.first.top, before.first.top + phoneBannerDrop));
     await settle(tester);
     expect(tester.getRect(banner), row);
-    final drop = ExpiryBannerTheme.height + BiliMetrics.feedSpacing;
-    expect(tester.getRect(card('BV1c0')), before.first.shift(Offset(0, drop)));
+    expect(tester.getRect(card('BV1c0')), before.first.shift(const Offset(0, phoneBannerDrop)));
   });
 
   testWidgets('the check answering after 首页 is drawn, at the top: it folds open and the cards slide down', (
@@ -278,10 +279,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final sliding = tester.getRect(card('BV1c0')).top;
-    expect(sliding, inExclusiveRange(before.first.top, before.first.top + 42), reason: 'no jump');
+    expect(sliding, inExclusiveRange(before.first.top, before.first.top + phoneBannerDrop), reason: 'no jump');
     await settle(tester);
     expect(tester.getRect(banner).top, before.first.top);
-    expect(tester.getRect(card('BV1c0')), before.first.shift(const Offset(0, 42)));
+    expect(tester.getRect(card('BV1c0')), before.first.shift(const Offset(0, phoneBannerDrop)));
   });
 
   testWidgets('the check answering once the user has scrolled: the cards on screen stay where they are', (

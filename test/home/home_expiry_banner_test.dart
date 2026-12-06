@@ -101,11 +101,14 @@ void main() {
   final banner = find.byKey(const ValueKey('expiry-banner'));
   final feed = find.byKey(const ValueKey('feed'));
   Finder card(String bvid) => find.byKey(ValueKey('feed-card-$bvid'));
+  List<Rect> cards(WidgetTester tester, {bool pad = false}) => [
+    for (var i = 0; i < (pad ? 4 : 2); i++) tester.getRect(card('BV1c$i')),
+  ];
 
   /// Where the first cards sit on 首页 today, with nothing over them.
   Future<List<Rect>> todays(WidgetTester tester, {bool pad = false}) async {
     await show(tester, SideloadModel.none(), pad: pad);
-    final rects = [for (var i = 0; i < 4; i++) tester.getRect(card('BV1c$i'))];
+    final rects = cards(tester, pad: pad);
     await tester.pumpWidget(const SizedBox());
     return rects;
   }
@@ -127,13 +130,13 @@ void main() {
     expect(find.text('打开 SideStore'), findsOneWidget);
     final row = tester.getRect(banner);
     expect(row.top, before.first.top, reason: 'the gap under the hairline the cards had');
-    expect((row.left, row.right, row.height), (BiliMetrics.feedSpacing, 440 - BiliMetrics.feedSpacing, 36));
-    final drop = ExpiryBannerTheme.height + BiliMetrics.feedSpacing;
-    for (var i = 0; i < 4; i++) {
+    expect((row.left, row.right, row.height), (before.first.left, before.first.right, ExpiryBannerTheme.height));
+    const drop = ExpiryBannerTheme.height + FeedBigCardTheme.topGap;
+    for (var i = 0; i < before.length; i++) {
       expect(tester.getRect(card('BV1c$i')), before[i].shift(Offset(0, drop)), reason: 'BV1c$i');
     }
     final box = tester.widget<Container>(banner).decoration! as BoxDecoration;
-    expect(box.borderRadius, BorderRadius.circular(BiliMetrics.cardRadius));
+    expect(box.borderRadius, BorderRadius.circular(FeedBigCardTheme.radius));
   });
 
   testWidgets("outside its 24 hours, or not sideloaded, 推荐's rects are today's", (tester) async {
@@ -141,7 +144,7 @@ void main() {
     for (final left in [const Duration(hours: 24, minutes: 1), const Duration(days: 6), null]) {
       await show(tester, await signed(left));
       expect(banner, findsNothing, reason: '$left');
-      expect([for (var i = 0; i < 4; i++) tester.getRect(card('BV1c$i'))], before, reason: '$left');
+      expect(cards(tester), before, reason: '$left');
       await tester.pumpWidget(const SizedBox());
     }
   });
@@ -154,7 +157,7 @@ void main() {
     await settle(tester);
     expect(banner, findsNothing);
     expect(sideload.showsExpiryBanner, isFalse);
-    expect([for (var i = 0; i < 4; i++) tester.getRect(card('BV1c$i'))], before);
+    expect(cards(tester), before);
   });
 
   testWidgets('the banner scrolls away with the list', (tester) async {
