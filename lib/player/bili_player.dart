@@ -50,7 +50,7 @@ final class PlayerSource {
   /// there instead.
   final Uri master;
 
-  /// The media files behind the playlists, for a player that can't read the playlists (mpv's EDL fallback).
+  /// The media files behind the playlists, for a player that plays them directly (mpv's EDL).
   final Uri? video;
   final Uri? audio;
 
@@ -216,8 +216,8 @@ final class PlayerLog extends PlayerEvent {
   final Map<String, Object?> fields;
 }
 
-/// One video player. Each platform has its own: AVPlayer in a native view on iOS, media_kit on Windows,
-/// ExoPlayer on Android later. Everything above this interface is shared.
+/// One video player. Each platform has its own: AVPlayer in a native view on iOS, media_kit on Windows.
+/// Everything above this interface is shared.
 ///
 /// Rules every implementation keeps (test/support/player_contract.dart):
 /// - [events] is a broadcast stream that closes on [dispose];

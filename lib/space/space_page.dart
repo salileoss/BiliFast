@@ -35,7 +35,6 @@ class SpacePage extends StatefulWidget {
 class _SpacePageState extends State<SpacePage> {
   static const _soon = '暂未开放';
 
-  /// The tabs built; the others toast.
   static const _built = {SpaceTabKind.contribute, SpaceTabKind.dynamic};
 
   /// A scroll view per tab opened, each kept while the page is open, so a tab switched away and back is as it was

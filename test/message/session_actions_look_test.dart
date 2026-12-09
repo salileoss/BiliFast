@@ -62,7 +62,7 @@ final _old = [
   _row(20, '晚星演示', '[自动回复] 感谢关注，欢迎加入演示交流群： 1群：', DateTime(2021, 9, 6), vipPink: true),
 ];
 
-/// 消息's row actions as KaiC's iPhone draws them, under the system font, against 259-262 (px / 3). The references
+/// 消息's row actions as an iPhone 17 Pro Max draws them, under the system font, against 259-262 (px / 3). The references
 /// wear a 装扮 and were taken 3 pt down the list; the shots here keep the stock header and bar and scroll as far. With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {

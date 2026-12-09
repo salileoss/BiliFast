@@ -16,7 +16,6 @@ final class TransportResponse {
   final Stream<List<int>> body;
 }
 
-/// Port of Transport.swift's `RangeTransport`.
 abstract interface class RangeTransport {
   /// GET with `Range: bytes=start-end`. Completes once the response headers are in; the body streams.
   /// Cancelling [cancel] before the headers arrive aborts the request and throws [CancelledException].

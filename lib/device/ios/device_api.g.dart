@@ -97,8 +97,9 @@ class _PigeonCodec extends StandardMessageCodec {
   }
 }
 
-/// Rotation, brightness and volume for full screen (DeviceChannel.swift, DeviceControls.swift). The rules about
-/// when to rotate live in Dart (lib/device/orientation.dart); the host only applies masks and reports.
+/// What Dart asks of the device (DeviceChannel.swift, DeviceControls.swift): rotation, brightness and volume for full
+/// screen, the status bar's feed, the network, reminders, the app icon, photo access and the interface style. The
+/// rules about when to rotate live in Dart (lib/device/orientation.dart); the host only applies masks and reports.
 class DeviceHostApi {
   /// Constructor for [DeviceHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default

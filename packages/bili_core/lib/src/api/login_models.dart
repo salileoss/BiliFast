@@ -49,7 +49,7 @@ final class WebLoginExpired extends WebLoginPoll {
 }
 
 /// 0: logged in. [cookies] are the session's (SESSDATA, bili_jct, DedeUserID, DedeUserID__ckMd5, sid), read off the
-/// answer's `url`. Never log them.
+/// answer's `Set-Cookie` headers, else its `url`. Never log them.
 final class WebLoginDone extends WebLoginPoll {
   const WebLoginDone(this.cookies);
 

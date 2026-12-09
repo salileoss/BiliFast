@@ -91,8 +91,8 @@ class MoreRows {
   void setRate(double rate) => report(session.setRate(rate));
 }
 
-/// ⋮ (20, 21): the official panel's rows that make sense here, each where 20 and 21 have it with the others' places
-/// left empty, plus a 测试 card for BTR and the stats overlay in dev builds (port of BiliNative `MorePanel.swift`).
+/// ⋮ (20, 21): each row where 20 and 21 have it, the others' places left empty, plus a 测试 card for BTR and the
+/// stats overlay in dev builds.
 class MorePanel extends StatefulWidget {
   const MorePanel({
     super.key,

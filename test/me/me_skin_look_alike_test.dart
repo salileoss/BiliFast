@@ -10,7 +10,7 @@ import '../support/stand_in_fonts.dart';
 import '../video/mixed_lines.dart';
 import 'me_page_support.dart';
 
-/// 我的 dressed as KaiC's iPhone draws it under the system font, against 109's measures (px / 3). The picture is a
+/// 我的 dressed as an iPhone 17 Pro Max draws it under the system font, against 109's measures (px / 3). The picture is a
 /// plain stand-in in the dark of 109's frame at its edges, so the fade and the white ink can be measured against
 /// 109 without its art. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved there for
 /// tools/screen_diff.py.

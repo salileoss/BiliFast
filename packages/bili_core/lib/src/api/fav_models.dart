@@ -93,7 +93,7 @@ final class FavVideo {
     this.invalid = false,
   });
 
-  /// Null for what isn't a video (audio, 番剧, articles), which the app can't open.
+  /// Null for what isn't a video (audio, 番剧, articles).
   static FavVideo? fromJson(Object? json) {
     final object = JsonObject.from(json, 'media');
     if (object.count('type') != _videoType) return null;

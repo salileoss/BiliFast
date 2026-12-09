@@ -2,7 +2,7 @@ import 'bvid.dart';
 import 'json.dart';
 import 'skin_models.dart' show argbColour;
 
-/// A space's tabs as the official app names them (`tab2`'s `param`). Anything else is [other], drawn but not opened.
+/// A space's tabs as the official app names them (`tab2`'s `param`). Anything else is [other].
 enum SpaceTabKind { home, dynamic, contribute, shop, favourite, bangumi, other }
 
 final class SpaceTab {
@@ -427,7 +427,7 @@ OwnSpace _ownSpace(JsonObject data, JsonObject card) {
   final playsAdditional = additionalVideos.isNotEmpty;
   final played = playsAdditional ? additional : animation;
   final videos = playsAdditional ? additionalVideos : _videos(animation);
-  // KaiC's 数字藏品 (2026-11-09) plays additional_animation, which comes with no size: the other one's is the art's.
+  // A 数字藏品 seen 2026-11-09 plays additional_animation, which comes with no size: the other one's is the art's.
   final sized = [
     if (playsAdditional) ...[('additional', additional), ('animation', animation)],
     if (!playsAdditional) ...[('animation', animation), ('additional', additional)],
@@ -488,7 +488,7 @@ JsonObject? _bannerItem(JsonObject data) {
   return top?.lenientList('result', (json) => JsonObject.from(json)).firstOrNull;
 }
 
-/// The own space's card has no `avatar_subscript` in its `vip` (KaiC's answer, 2026-11-02), so the 大 goes by a
+/// The own space's card has no `avatar_subscript` in its `vip` (an answer seen 2026-11-02), so the 大 goes by a
 /// 大会员 that lasts; an answer that does carry the field is taken at its word.
 bool _vipBadge(JsonObject? vip) {
   if (vip == null) return false;
@@ -835,7 +835,7 @@ SpaceTagLine _tagLine(Object? json) {
   );
 }
 
-/// `space_button_list`'s cards; 大航海 and anything else unknown is left out.
+/// `space_button_list`'s cards; any other kind is left out.
 SpaceEntry _entry(Object? json) {
   final object = JsonObject.from(json, 'entry');
   final kind = switch (object.text('module_type')) {

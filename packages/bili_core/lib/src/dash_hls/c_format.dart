@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-/// C's `%.<digits>f`, which Swift's `String(format:)` uses: the exact binary value rounded half to even.
-/// Dart's toStringAsFixed rounds an exact tie up (0.0625 gives 0.063, printf 0.062) and switches to
-/// exponent notation from 1e21; AVPlayer accepted printf's text in the Swift builds.
+/// C's `%.<digits>f`: the exact binary value rounded half to even. Dart's toStringAsFixed rounds an exact tie up
+/// (0.0625 gives 0.063, printf 0.062) and switches to exponent notation from 1e21; AVPlayer is known to accept
+/// printf's text.
 String formatFixed(double value, int digits) {
   if (value.isNaN) return 'nan';
   if (value.isInfinite) return value > 0 ? 'inf' : '-inf';

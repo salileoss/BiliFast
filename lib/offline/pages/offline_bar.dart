@@ -8,8 +8,8 @@ import 'offline_text.dart';
 
 typedef _T = OfflineListTheme;
 
-/// The bar's colours: the equipped 装扮's second-page colour and text colour (143's green is KaiC's skin's
-/// `color_second_page`), else white. The status bar goes by the fill.
+/// The bar's colours: the equipped 装扮's second-page colour and text colour (143's green is a skin's
+/// `color_second_page`), else the card colour. The status bar goes by the fill.
 final class OfflineBarLook {
   const OfflineBarLook({required this.fill, required this.ink, required this.lightStatus});
 

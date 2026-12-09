@@ -787,7 +787,7 @@ enum NotifyItems {
                       sender: NotifySender(user, face: "avatar"))
   }
 
-  /// 赞 opens the app until 消息 is built.
+  /// 赞 opens 收到喜欢.
   static func like(_ json: [String: Any]) -> NotifyItem? {
     guard let id = NotifyJSON.int(json["id"]), let time = NotifyJSON.int(json["like_time"]) else { return nil }
     let item = json["item"] as? [String: Any] ?? [:]

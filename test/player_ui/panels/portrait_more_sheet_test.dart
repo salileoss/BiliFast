@@ -401,7 +401,7 @@ void main() {
       expect(tops, [...tops]..sort());
       expect(find.text('单击暂停'), findsOneWidget);
       expect(find.text('1080P 60帧'), findsOneWidget);
-      // 更多播放设置 is the small player's (277); 竖屏's sheet below 弹幕设置 has no reference yet.
+      // 更多播放设置 is the small player's (277); 竖屏's sheet below 弹幕设置 has no reference.
       for (final hidden in ['自动连播', '循环播放', '字幕', '更多播放设置']) {
         expect(find.text(hidden), findsNothing);
       }

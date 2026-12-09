@@ -24,7 +24,7 @@ TextStyle chatStyle(double size, Color color, {double? line, FontWeight? weight}
   decoration: TextDecoration.none,
 );
 
-/// Two messages a minute or more apart get a time line between them (202).
+/// Two messages in different minutes of the clock get a time line between them (202).
 bool sameMinute(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day && a.hour == b.hour && a.minute == b.minute;
 

@@ -88,7 +88,6 @@ abstract final class HTTPRequestParser {
     final end = _headerEnd(bytes);
     if (end == null) return bytes.length >= maxHeaderBytes ? const HTTPParseInvalid() : const HTTPParseIncomplete();
     final lines = utf8.decode(bytes.sublist(0, end), allowMalformed: true).split('\r\n');
-    // Dart splits an empty string into no lines at all, Swift into one empty line.
     final requestLine = (lines.isEmpty ? '' : lines.first).split(' ').where((part) => part.isNotEmpty).toList();
     if (requestLine.length != 3 || !requestLine[2].startsWith('HTTP/1.')) return const HTTPParseInvalid();
     final target = requestLine[1];

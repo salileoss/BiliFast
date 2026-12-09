@@ -56,7 +56,9 @@ Before opening a pull request: analyze is clean, the tests pass, the code is for
   and inside a button. Pull to refresh is `ReleaseRefreshControl`. Panels, sheets and dialogs are overlays in the
   page's `Stack`, not routes.
 - A control wrapped in `Semantics(excludeSemantics: true)` carries its own `onTap` on the `Semantics`.
-- Comments say why, and only where the code can't. No narration, no section banners.
+- Comments say why, and only where the code can't. No narration, no section banners, no person's name, no history
+  of the code. Never a comment that excuses unbuilt work ("not built yet", "the app can't ..."): build it, or open an
+  issue. A comment must stay true: when a change makes one false, fix or delete it in the same change.
 - Each behaviour has a test. Tests never touch the network: use the fakes (`Fake*Api`, `FakePlayer`, ...).
 - New Chinese text in code or tests needs the test fonts made again: `uv run tools/make_standin_fonts.py`, then
   commit `test/fonts`. Until then tests draw the new characters as boxes, and the check fails.

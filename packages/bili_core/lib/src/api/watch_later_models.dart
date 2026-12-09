@@ -38,7 +38,7 @@ final class WatchLaterItem {
     required this.danmaku,
   });
 
-  /// Bangumi and courses share the list but only play in the official app, so they read as undecodable and drop out.
+  /// Bangumi and courses share the list; they read as undecodable and drop out.
   factory WatchLaterItem.fromJson(Object? json) {
     final object = JsonObject.from(json);
     final bvid = object.string('bvid');
@@ -111,7 +111,7 @@ final class WatchLaterListPage {
 
   final List<WatchLaterItem> items;
 
-  /// The server's count for the filter, rows that don't play here included.
+  /// The server's count for the filter, rows dropped while decoding included.
   final int total;
   final bool hasMore;
 

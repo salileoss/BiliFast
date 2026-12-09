@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:bili_core/api.dart' hide RichText;
 import 'package:bili_core/devlog.dart';
+import 'package:bilifast/app/app_scope.dart' show AppServices;
 import 'package:bilifast/comments/comment_badges.dart' show LevelBadge;
 import 'package:bilifast/search/results/filter_panel.dart';
 import 'package:bilifast/search/results/results_view.dart';
+import 'package:bilifast/search/results/user_row.dart' show SearchFollowPill;
 import 'package:bilifast/search/fake_search_api.dart';
 import 'package:bilifast/search/search_filters.dart';
 import 'package:bilifast/search/search_history_store.dart';
@@ -38,7 +40,7 @@ void main() {
     more = [];
   });
 
-  Future<void> show(WidgetTester tester, {bool loggedIn = true}) async {
+  Future<AppServices> show(WidgetTester tester, {bool loggedIn = true}) async {
     final services = await resultServices(loggedIn: loggedIn, api: api, gate: gate);
     await pumpInApp(
       tester,
@@ -46,6 +48,7 @@ void main() {
       ResultsView(model: model, onOpenVideo: opened.add, onOpenUser: openedUsers.add, onMore: more.add),
     );
     await settle(tester);
+    return services;
   }
 
   List<SearchVideo> videos(int count) => [for (var i = 0; i < count; i++) video(i)];
@@ -664,11 +667,14 @@ void main() {
   });
 
   group('用户 rows', () {
-    Future<void> showUsers(WidgetTester tester, List<SearchUser> users, {bool loggedIn = true}) async {
+    Future<AppServices> showUsers(WidgetTester tester, List<SearchUser> users, {bool loggedIn = true}) async {
       model.tabValue = SearchTab.users;
       model.usersValue = SearchResults(items: users, loaded: true, exhausted: true);
-      await show(tester, loggedIn: loggedIn);
+      return show(tester, loggedIn: loggedIn);
     }
+
+    bool pill(WidgetTester tester, int mid) =>
+        tester.widget<SearchFollowPill>(find.byKey(ValueKey('search-follow-$mid'))).following;
 
     testWidgets('name and level, fans alone with no videos, fans · videos, the verification line and marks', (
       tester,
@@ -774,6 +780,110 @@ void main() {
       expect(find.text('已关注'), findsNothing);
       expect(find.text('不能关注自己'), findsOneWidget);
       await toastGone(tester);
+    });
+
+    testWidgets('a 关注 tells every page once Bilibili takes it, not while it is out nor when refused', (tester) async {
+      final hold = Completer<void>();
+      api.holds['follow'] = hold;
+      final services = await showUsers(tester, [user(1)]);
+      await tester.tap(find.byKey(const ValueKey('search-follow-701')));
+      await settle(tester);
+      expect(services.follows.last, isNull);
+      hold.complete();
+      await settle(tester);
+      expect(services.follows.last, (mid: 701, following: true));
+      api
+        ..holds.remove('follow')
+        ..failures['follow'] = const BiliAPIError(code: -400, message: '关注失败了');
+      await tester.tap(find.byKey(const ValueKey('search-follow-701')));
+      await settle(tester);
+      expect(services.follows.following(701), isTrue);
+      expect(pill(tester, 701), isTrue);
+      await toastGone(tester);
+    });
+
+    testWidgets('a 关注 changed on another page shows on the row, either way', (tester) async {
+      final services = await showUsers(tester, [user(1), user(2, following: true)]);
+      services.follows
+        ..changed(701, following: true)
+        ..changed(702, following: false);
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      expect(pill(tester, 702), isFalse);
+    });
+
+    testWidgets('rows answered after a 关注 elsewhere keep it; a press turns from what the row shows', (tester) async {
+      final services = await showUsers(tester, [user(1)]);
+      services.follows.changed(701, following: true);
+      model.update(() {
+        model.searchesValue += 1;
+        model.usersValue = SearchResults(items: [user(1)], loaded: true, exhausted: true);
+      });
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      final hold = Completer<void>();
+      api.holds['follow'] = hold;
+      await tester.tap(find.byKey(const ValueKey('search-follow-701')));
+      await settle(tester);
+      expect(api.calls, contains('follow on=false'));
+      expect(pill(tester, 701), isFalse, reason: 'turns at once while the book still says followed');
+      api.failures['follow'] = const BiliAPIError(code: -400, message: '关注失败了');
+      hold.complete();
+      await settle(tester);
+      expect(pill(tester, 701), isTrue, reason: 'refused, it turns back');
+      expect(services.follows.following(701), isTrue);
+      await toastGone(tester);
+    });
+
+    testWidgets('a change elsewhere while the press is out: the pill keeps the press, and its acceptance wins', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      api.holds['follow'] = hold;
+      final services = await showUsers(tester, [user(1)]);
+      await tester.tap(find.byKey(const ValueKey('search-follow-701')));
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      services.follows.changed(701, following: false);
+      await settle(tester);
+      expect(pill(tester, 701), isTrue, reason: 'its own press is still out');
+      hold.complete();
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      expect(services.follows.following(701), isTrue);
+    });
+
+    testWidgets('a press refused after a 关注 elsewhere meanwhile shows the book, not the row before the press', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      api.holds['follow'] = hold;
+      final services = await showUsers(tester, [user(1)]);
+      await tester.tap(find.byKey(const ValueKey('search-follow-701')));
+      await settle(tester);
+      services.follows.changed(701, following: true);
+      api.failures['follow'] = const BiliAPIError(code: -400, message: '关注失败了');
+      hold.complete();
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      await toastGone(tester);
+    });
+
+    testWidgets('an account change clears the book: the row goes back to the search answer', (tester) async {
+      final services = await showUsers(tester, [user(1)]);
+      services.follows.changed(701, following: true);
+      await settle(tester);
+      expect(pill(tester, 701), isTrue);
+      services.follows.clear();
+      await settle(tester);
+      expect(pill(tester, 701), isFalse);
+    });
+
+    testWidgets('stops listening to the book when it goes', (tester) async {
+      final services = await showUsers(tester, [user(1)]);
+      expect(listened(services.follows), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      expect(listened(services.follows), isFalse);
     });
   });
 }

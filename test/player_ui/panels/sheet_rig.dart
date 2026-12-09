@@ -29,8 +29,8 @@ import '../../support/look_alike.dart';
 import '../../support/stand_in_fonts.dart';
 import '../landscape_chrome_test.dart' show DanmakuRig;
 
-/// The panel layer over a page as KaiC's iPhone has it (440×956, the player under the 62 pt status bar), with the
-/// services 缓存 reaches: [library] as 离线缓存, no network anywhere.
+/// The panel layer over a page as an iPhone 17 Pro Max has it (440×956, the player under the 62 pt status bar), with
+/// the services 缓存 reaches: [library] as 离线缓存, no network anywhere.
 final class SheetRig {
   SheetRig(this.session, this.ui, this.library, this.orientation);
 
@@ -163,7 +163,7 @@ DashStream stream(int id, int bandwidth, {int codecid = 12, String codecs = 'hev
   indexRange: ByteRange(1000, 1999),
 );
 
-/// 1080P 60帧 (大会员), 1080P 高清, 720P and 480P, each in HEVC, with 192K audio.
+/// 1080P 60帧 (大会员), 1080P 高清, 720P and 480P, each in HEVC and 1080P in AVC too, with 192K and 64K audio.
 final dash = Dash(
   duration: 383,
   video: [

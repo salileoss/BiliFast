@@ -79,8 +79,8 @@ final class NetworkSink implements LogSink {
   int get pending => _buffer.length;
   List<LogEvent> get bufferedForTesting => List.unmodifiable(_buffer);
 
-  /// POSTs to `http://host:port/logs` like the Swift app's LogPoster: 3 s to connect, 10 s for the whole
-  /// exchange, and only a 200 counts as delivered.
+  /// POSTs to `http://host:port/logs`: 3 s to connect, 10 s for the whole exchange, and only a 200 counts as
+  /// delivered.
   static LogPoster httpPoster({
     required String host,
     required int port,

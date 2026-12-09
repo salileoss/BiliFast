@@ -56,7 +56,7 @@ enum WebCookies {
     group.notify(queue: .main) { done() }
   }
 
-  /// bilibili.com and its subdomains, as BiliNative's `BiliHosts.isBilibili`.
+  /// bilibili.com and its subdomains.
   private static func isBilibili(_ domain: String) -> Bool {
     let name = bareDomain(domain)
     return name == "bilibili.com" || name.hasSuffix(".bilibili.com")

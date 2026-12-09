@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../shared/theme.dart';
 import 'bili_player.dart';
 
-/// Platforms without a player yet (Android until its ExoPlayer slice): the app still builds and opens.
+/// Platforms without a player: the app still builds and opens.
 final class UnsupportedPlayer implements BiliPlayer {
   final _events = StreamController<PlayerEvent>.broadcast();
   bool _disposed = false;

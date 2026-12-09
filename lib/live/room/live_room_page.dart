@@ -161,6 +161,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
   PageRoute<dynamic>? _route;
   bool _covered = false;
   bool _away = false;
+
+  /// Popped or replaced: through its slide out the room still stands, but asks nothing more.
+  bool _left = false;
   StreamSubscription<Object>? _writeFailures;
 
   @override
@@ -198,6 +201,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
       pageRoutes.unsubscribe(this);
       _route = route;
       pageRoutes.subscribe(this, route);
+      // Completes on a pop and on a pushReplacement too, which RouteAware never reports.
+      unawaited(
+        route.popped.then((_) {
+          if (identical(route, _route)) _left = true;
+        }),
+      );
     }
   }
 
@@ -230,6 +239,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
             },
             face: services.environment.face ?? '',
           ),
+          follows: services.follows,
         );
     final controller =
         widget.createController?.call(services, model) ?? LivePlayerController(room: model, services: services);
@@ -305,12 +315,33 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
 
   /// Every logged-out action in the room (关注, sending, 点赞) and every answer that wants a login, as the video page's:
   /// the overlays go, full screen turns upright, and the login page goes up once the turn is over, with the phone's
-  /// turning off until it closes.
+  /// turning off until it closes. True only when the account, still unknown, was checked again and found logged in
+  /// with no login page shown: nothing has turned, so the control that asked can still run its tap. After the login
+  /// page it is false whatever the page answered, as on the video page: nothing pressed is sent afterwards, and from
+  /// full screen the turn upright has taken the control that asked away.
   Future<bool> _requestLogin() async {
     final services = _services;
-    if (_askingLogin || services == null || _covered || !mounted) return false;
+    if (_askingLogin || services == null || _covered || _left || !mounted) return false;
     _askingLogin = true;
     try {
+      // An account still being checked (or whose check failed) may well be logged in: the login page would invite a
+      // second login, so the room waits for the check that is out, or asks again after one that failed, and the page
+      // shows only for a verdict of logged out.
+      final environment = services.environment;
+      if (environment.account is AccountUnknown) {
+        await environment.refreshAccount();
+        if (!mounted || _left) return false;
+        if (_covered) return environment.account is LoggedIn;
+        switch (environment.account) {
+          case LoggedIn():
+            return true;
+          case AccountUnknown():
+            showToast(context, '账号确认失败，请稍后重试');
+            return false;
+          case LoggedOut() || LoginExpired():
+            break;
+        }
+      }
       _superChatMenu.value = false;
       _overlays.close();
       var turning = _controller.back();
@@ -326,10 +357,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> with RouteAware {
         }
         if (mounted) await Future<void>.delayed(_turnSettle);
       }
-      if (!mounted || _covered) return false;
+      if (!mounted || _covered || _left) return false;
       _controller.holdTurns(true);
       try {
-        return await services.loginGate.request(context);
+        await services.loginGate.request(context);
+        return false;
       } finally {
         if (mounted) _controller.holdTurns(false);
       }

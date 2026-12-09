@@ -46,8 +46,7 @@ PlayerSession pageSession({
   willPlay: willPlay,
 );
 
-/// What a video page plays, apart from the page (the playback half of BiliNative's VideoPageModel): a controller of
-/// its own, the session over it (the end rules, 定时关闭), the watch reports, and which video and part it opened. It
+/// What a video page plays, apart from the page: its own controller, the session over it and the watch reports. It
 /// outlives its page while the small window plays it ([PipKeeper]), and the page the restore button pushes takes it
 /// over. What needs a page (the login) goes through the page attached, and does nothing without one. An [inline] one
 /// (推荐's big card) plays muted with its session's rules, watch reports and auto picture in picture off, until a page

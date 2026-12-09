@@ -327,8 +327,8 @@ final class OfflineTransfers: NSObject, URLSessionDownloadDelegate, @unchecked S
     let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
     configuration.isDiscretionary = false
     configuration.sessionSendsLaunchEvents = true
-    // Left to itself iOS ran ~30 ranges at once (1.3.0 (2)'s log), each crawling: in two minutes 62 MB finished and
-    // 434 MB were thrown away unfinished on the return. A few at a time finish one after another.
+    // Left to itself iOS ran ~30 ranges at once, each crawling: in two minutes 62 MB finished and 434 MB were thrown
+    // away unfinished on the return. A few at a time finish one after another.
     configuration.httpMaximumConnectionsPerHost = Self.connections(of: identifier)
     let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
     made[identifier] = session

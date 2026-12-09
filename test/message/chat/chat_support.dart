@@ -207,7 +207,7 @@ Future<void> pressReturn(WidgetTester tester) async {
 
 final demoTime = DateTime(2026, 11, 12, 15, 34);
 
-/// A person (made up), not followed unless [settings] say so.
+/// A person (made up), not followed unless its [ChatSettings] say so.
 ChatSession person({int talkerId = 777, String name = '演示好友', int maxSeqno = 0}) =>
     ChatSession(talkerId: talkerId, name: name, face: '', lastText: '', time: demoTime, maxSeqno: maxSeqno);
 

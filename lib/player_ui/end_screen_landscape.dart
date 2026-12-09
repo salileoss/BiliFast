@@ -18,9 +18,9 @@ import 'player_ui.dart';
 import 'portrait_controls.dart';
 import 'uploader_source.dart';
 
-/// The full-screen end screen (BiliNative `EndScreens.swift`, measured on 27): back, the uploader with 充电 and 关注,
-/// 重播 | 点赞 投币 收藏 分享, and a row of related videos that rise in one after another. It fills the screen. The
-/// actions have their room kept until they arrive, so nothing else moves when they come.
+/// The full-screen end screen (measured on 27): back, the uploader with 充电 and 关注, 重播 | 点赞 投币 收藏 分享, and a
+/// row of related videos that rise in one after another. It fills the screen. The actions have their room kept until
+/// they arrive, so nothing else moves when they come.
 class EndScreenLandscape extends StatefulWidget {
   const EndScreenLandscape({super.key, required this.ui, this.share = shareThroughSystem});
 

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Swipes are dragged at about a thumb's speed (1500 px/s). The screen is KaiC's iPhone, 440×956.
+/// Swipes are dragged at about a thumb's speed (1500 px/s). The screen is an iPhone 17 Pro Max's, 440×956.
 void main() {
   const screen = Size(440, 956);
   const cardKey = ValueKey('card');

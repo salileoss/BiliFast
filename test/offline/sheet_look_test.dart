@@ -11,8 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../player_ui/panels/sheet_rig.dart';
 import '../support/look_alike.dart';
 
-/// The portrait ⋮ sheet (42, 43) and 缓存 (141, 142, 144, 153, 154) as KaiC's iPhone draws them, under the system
-/// font. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// The portrait ⋮ sheet (42, 43) and 缓存 (141, 142, 144, 153, 154) as an iPhone 17 Pro Max draws them, under the
+/// system font. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   final shots = Platform.environment['BILIFAST_SHOTS'];
 

@@ -19,7 +19,7 @@ import '../../video/mixed_lines.dart' show appTheme;
 import 'pad_rig.dart';
 
 /// The iPad's full screen under the system font at 2×, against ipad/08, 14, 15, 16 and 19. With BILIFAST_SHOTS naming a
-/// folder outside the repo the shots are saved there for tools/screen_diff.py; with BILIFAST_PAD_REF naming KaiC's
+/// folder outside the repo the shots are saved there for tools/screen_diff.py; with BILIFAST_PAD_REF naming
 /// `local/official-app-reference/ipad`, the official frame with the controls hidden (09, 19) stands in for the video,
 /// so a shot differs from its screenshot only where the controls do. Without it a flat grey 16:9 box stands in.
 void main() {

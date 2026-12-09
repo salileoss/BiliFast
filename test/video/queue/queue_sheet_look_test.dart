@@ -53,8 +53,9 @@ PlayQueue _folder() => PlayQueue(
   playing: 'BV2',
 );
 
-/// The sheet, its bar and landscape's 选集 as KaiC's iPhone draws them, under the system font, against 296-298 (px / 3).
-/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// The sheet, its bar and landscape's 选集 as an iPhone 17 Pro Max draws them, under the system font, against 296-298
+/// (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   setUp(() {
     PlayingBars.debugHoldStill = true;

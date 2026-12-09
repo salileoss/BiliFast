@@ -4,7 +4,7 @@ enum LogLevel { debug, info, warn, error }
 
 enum LogCategory { app, api, engine, server, player, ui }
 
-/// A field value: string, int, double or bool, like Swift's `LogValue`.
+/// A field value: string, int, double or bool.
 sealed class LogValue {
   const LogValue();
 

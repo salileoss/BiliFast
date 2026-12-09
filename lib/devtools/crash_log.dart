@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-/// Dart errors as DevLog `app` events with message `crash`, split like CrashReport.swift so a long stack stays a
-/// few readable lines, every part sharing one `report` id. Native crashes (MetricKit) come later.
+/// Dart errors as DevLog `app` events with message `crash`, split so a long stack stays a few readable lines, every
+/// part sharing one `report` id.
 abstract final class CrashLog {
   /// Bytes of stack text per event.
   static const chunkBytes = 12000;
@@ -108,7 +108,7 @@ abstract final class CrashLog {
     return chunks;
   }
 
-  /// FNV-1a 64 over the fields and the stack, as CrashReport.swift's `reportID`.
+  /// FNV-1a 64 over the fields and the stack.
   static String reportId(Map<String, Object> meta, String stack) {
     final text = StringBuffer('crash');
     for (final key in meta.keys.toList()..sort()) {
@@ -126,7 +126,7 @@ abstract final class CrashLog {
   }
 }
 
-/// What 开发者's 测试崩溃 throws (BiliNative `fatalError("开发者测试崩溃")`).
+/// What 开发者's 测试崩溃 throws.
 final class DeveloperTestCrash extends Error {
   @override
   String toString() => '开发者测试崩溃';

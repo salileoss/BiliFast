@@ -75,7 +75,7 @@ SPIN_SWEEP_DEG = 135.0
 CUT_JUMP_DEG = 60.0
 CUT_SWEEP_DEG = 20.0
 SMOOTH_JUMP_DEG = 30.0
-# Measured on KaiC's phone: iOS's own turn (系统) is within 0.5° of the official curve, the official app's turn back
+# Measured on the phone: iOS's own turn (系统) is within 0.5° of the official curve, the official app's turn back
 # 1.2° and its turn to landscape (about 250 ms) 6° (local/differences/09 and 01).
 OFFICIAL_RMS_DEG = 3.0
 MIN_MEASURED = 3

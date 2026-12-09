@@ -7,8 +7,8 @@ import 'package:bili_core/engine.dart';
 /// report gave one), and its last measured first byte and speed, 0 until measured.
 typedef SeenNode = ({String? state, double firstByteMs, double bps});
 
-/// The one engine isolate and local server every page's controller plays through, as the Swift app's AVPlayers
-/// shared one engine. Each controller holds an [EngineLease] on it. Once the isolate is gone, the next [lease] starts
+/// The one engine isolate and local server every page's controller plays through. Each controller holds an
+/// [EngineLease] on it. Once the isolate is gone, the next [lease] starts
 /// one replacement, which every controller's own recovery (a lease asked for again) then moves onto. 设置's CDN 节点
 /// is kept here, so a replacement starts on it too.
 final class SharedEngine {

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 final class LogServerEndpoint {
   const LogServerEndpoint({required this.name, required this.host, required this.port});
 
-  /// `tools/logserver.py`'s default port in BiliNative.
+  /// `tools/logserver.py`'s default port.
   static const defaultPort = 47321;
 
   final String name;
@@ -16,7 +16,7 @@ final class LogServerEndpoint {
   Uri get logsUrl => Uri(scheme: 'http', host: host, port: port, path: '/logs');
 }
 
-/// Finds the PC's log server (Bonjour `_bilinative-log._tcp`, port of LogServerDiscovery.swift).
+/// Finds the PC's log server (Bonjour `_bilinative-log._tcp`).
 abstract interface class LogServerDiscovery {
   static LogServerDiscovery platform() =>
       Platform.isIOS ? const BonjourLogServerDiscovery() : const NoLogServerDiscovery();

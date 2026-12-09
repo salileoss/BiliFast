@@ -12,7 +12,7 @@ import 'http_request_parser.dart';
 import 'http_response_writer.dart';
 import 'playback_router.dart';
 
-/// The loopback HTTP server the player reads from (port of the app's LocalServer.swift).
+/// The loopback HTTP server the player reads from.
 ///
 /// HTTP/1.1 on 127.0.0.1, one request per connection. The player fetches HLS playlists and media ranges from
 /// here; media bodies stream from the engine as they arrive. Written on a raw [ServerSocket] rather than

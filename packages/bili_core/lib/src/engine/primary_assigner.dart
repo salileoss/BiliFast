@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's PrimaryAssigner.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -9,7 +9,7 @@ final class _TrialState {
   int cursor = 0;
 }
 
-/// BTR `assignPrimaries` (port of PrimaryAssigner.swift): which node each piece tries first. Faster nodes get
+/// BTR `assignPrimaries`: which node each piece tries first. Faster nodes get
 /// more pieces in smooth weighted turns; a node under a twelfth of the fastest gets none; unmeasured nodes get a
 /// trial piece or two from the end of the range. A full node (`isFull`, given the pieces placed on it so far)
 /// sits its turns out while another node has room.

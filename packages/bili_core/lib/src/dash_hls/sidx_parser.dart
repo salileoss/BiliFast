@@ -68,13 +68,13 @@ abstract final class SidxParser {
     return segments.isEmpty ? null : segments;
   }
 
-  /// Null where Swift's `addingReportingOverflow` reports an overflow; Dart's ints wrap silently.
+  /// Null on overflow; Dart's ints wrap silently.
   static int? _add(int a, int b) {
     final sum = a + b;
     return ((a ^ sum) & (b ^ sum)) < 0 ? null : sum;
   }
 
-  /// Swift's `Double(UInt64)`: the raw 64 bits read as unsigned, rounded once to the nearest double.
+  /// The raw 64 bits read as unsigned, rounded once to the nearest double.
   static double _unsignedToDouble(int bits) {
     if (bits >= 0) return bits.toDouble();
     // The value is in [2^63, 2^64), where doubles are 2^11 apart.

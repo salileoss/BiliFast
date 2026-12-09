@@ -5,9 +5,8 @@ import 'favourite_rows.dart';
 import 'favourites_glyphs.dart';
 import 'favourites_model.dart';
 
-/// A row's ⋮ (82): the page dims and a white sheet rises with 取消收藏 and 取消. The official sheet's row of other apps
-/// to share to is left out (the app can't offer them). An in-page layer, not a route: [row] holds the row it is for,
-/// and setting it to null (取消, a tap on the dim, back) closes it.
+/// A row's ⋮ (82): the page dims and a white sheet rises with 取消收藏 and 取消. An in-page layer, not a route: [row]
+/// holds the row it is for, and setting it to null (取消, a tap on the dim, back) closes it.
 class UnfavouriteSheet extends StatefulWidget {
   const UnfavouriteSheet({super.key, required this.row, required this.onRemove});
 

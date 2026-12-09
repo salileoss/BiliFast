@@ -71,8 +71,9 @@ LiveSuperChat roomSuperChat(int id, {int price = 30, Duration left = const Durat
 
 /// A room model the test drives by hand: its answers are fields, and what the page asks of it is recorded.
 class TestRoomModel extends LiveRoomModel {
-  TestRoomModel({this._info, this._following = false})
-    : super(api: FakeLiveApi(), entry: roomEntry, loggedIn: () => true, now: () => roomNow);
+  /// [loggedIn] is the account as the model reads it: 关注 refuses with [LiveNotLoggedIn] while it says no.
+  TestRoomModel({this._info, this._following = false, bool Function()? loggedIn})
+    : super(api: FakeLiveApi(), entry: roomEntry, loggedIn: loggedIn ?? () => true, now: () => roomNow);
 
   LiveRoomInfo? _info;
   bool _following;
@@ -127,6 +128,7 @@ class TestRoomModel extends LiveRoomModel {
 
   @override
   Future<void> setFollowing(bool on) async {
+    if (!loggedIn()) throw const LiveNotLoggedIn();
     follows.add(on);
     if (followError case final error?) throw error;
     _following = on;
@@ -183,14 +185,21 @@ class TestPlayerController extends LivePlayerController {
   }
 }
 
-Future<AppServices> roomServices({bool loggedIn = true, FakeLoginGate? gate, FakeLiveApi? liveApi}) async {
+/// [checkAccount] false leaves the account unknown, as at launch before the check answers; [http] answers the check.
+Future<AppServices> roomServices({
+  bool loggedIn = true,
+  bool checkAccount = true,
+  CannedHttp? http,
+  FakeLoginGate? gate,
+  FakeLiveApi? liveApi,
+}) async {
   final logger = Logger(session: 'test');
   final environment = await AppEnvironment.load(
     keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
-    http: Canned.http(loggedIn: loggedIn),
+    http: http ?? Canned.http(loggedIn: loggedIn),
     logger: logger,
   );
-  await environment.refreshAccount();
+  if (checkAccount) await environment.refreshAccount();
   final playback = AppPlayback(() async => throw UnimplementedError());
   addTearDown(playback.dispose);
   return AppServices(
@@ -211,7 +220,7 @@ class RoomHarness {
   final navigator = GlobalKey<NavigatorState>();
 }
 
-/// The room pushed over a blank home, the view as KaiC's iPhone at 1× (or turned), inside the app's scope.
+/// The room pushed over a blank home, the view as an iPhone 17 Pro Max at 1× (or turned), inside the app's scope.
 Future<RoomHarness> pumpRoom(
   WidgetTester tester,
   AppServices services, {

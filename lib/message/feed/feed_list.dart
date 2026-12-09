@@ -3,12 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
-import '../../comments/comments_tab.dart' show NearEndPaging;
 import '../../friends/friends_rows.dart' show FriendsMessage;
 import '../../shared/loading_tv.dart';
+import '../../shared/paging/near_end.dart';
+import '../../shared/paging/paged_list.dart';
 import '../../shared/release_refresh.dart';
 import '../../shared/theme.dart';
-import 'feed_lane.dart';
 import 'feed_parts.dart';
 
 /// One list of the page: the TV while its first page loads, its failure with 重试, [empty] once it answers with
@@ -29,7 +29,7 @@ class FeedList<T> extends StatefulWidget {
 
   /// Names its keys: `feed-<name>-…`.
   final String name;
-  final FeedLane<T> lane;
+  final PagedList<T> lane;
   final ScrollController scroll;
 
   /// A row; [last] is the list's very last, with nothing more to load (198 draws no rule under it).
@@ -44,7 +44,11 @@ class FeedList<T> extends StatefulWidget {
 }
 
 class _FeedListState<T> extends State<FeedList<T>> {
-  late final _paging = NearEndPaging(canAsk: () => widget.lane.canLoadMore, ask: () => widget.lane.loadMore());
+  late final _paging = NearEnd(
+    canAsk: () => widget.lane.canLoadMore,
+    ask: () => widget.lane.loadMore(),
+    rows: () => widget.lane.items.length,
+  );
 
   @override
   void dispose() {
@@ -64,11 +68,12 @@ class _FeedListState<T> extends State<FeedList<T>> {
     final lane = widget.lane;
     final name = widget.name;
     if (!lane.loaded) {
-      final error = lane.error;
-      if (error == null) return Center(key: ValueKey('feed-$name-loading'), child: const LoadingTvState());
+      if (lane.phase != PagedPhase.firstFailed) {
+        return Center(key: ValueKey('feed-$name-loading'), child: const LoadingTvState());
+      }
       return FriendsMessage(
         key: ValueKey('feed-$name-failed'),
-        message: error,
+        message: lane.error ?? '',
         action: '重试',
         actionKey: ValueKey('feed-$name-retry'),
         onAction: () => unawaited(lane.retry()),
@@ -94,13 +99,13 @@ class _FeedListState<T> extends State<FeedList<T>> {
             SliverList.builder(
               itemCount: items.length,
               itemBuilder: (context, index) =>
-                  widget.row(context, items[index], index == items.length - 1 && !lane.hasMore),
+                  widget.row(context, items[index], index == items.length - 1 && lane.phase == PagedPhase.ended),
             ),
             SliverToBoxAdapter(
               child: _Footer(
                 name: name,
                 loading: lane.loadingMore,
-                error: lane.error,
+                error: lane.moreError,
                 onRetry: () => unawaited(lane.retry()),
               ),
             ),

@@ -18,7 +18,7 @@ import '../support/look_alike.dart';
 import '../support/stand_in_fonts.dart';
 import '../video/mixed_lines.dart' show appTheme;
 
-/// Landscape's TV as KaiC's iPhone draws it, against 04 (at rest, 00:07/13:14) and the recording 102 (held and
+/// Landscape's TV as an iPhone 17 Pro Max draws it, against 04 (at rest, 00:07/13:14) and the recording 102 (held and
 /// released), measured in px at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there.
 void main() {
   late FakePlayerSession session;

@@ -4,9 +4,9 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../home/feed_model.dart' show feedLogFields, requestFailureMessage;
 import '../live_api.dart';
 import '../room/live_room_model.dart';
+import '../../shared/request_failure.dart';
 
 /// One of 高能榜's lists, a page at a time: one call out at a time, a page that adds no row ends it, and a failure
 /// waits for 重试, so nothing loops against the website. [first] is the first page's answer as it came.
@@ -91,7 +91,7 @@ class RankFeed<P> extends ChangeNotifier {
       _hasMore = _hasMoreOf(answer) && (fresh.isNotEmpty || page == 1);
     } catch (error) {
       if (_disposed) return;
-      _logger.warn(LogCategory.ui, 'live rank failed', {...feedLogFields(error), 'list': name, 'page': page});
+      _logger.warn(LogCategory.ui, 'live rank failed', {...failureLogFields(error), 'list': name, 'page': page});
       _error = requestFailureMessage(error);
     } finally {
       if (!_disposed) {

@@ -6,9 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../../shared/theme.dart';
 import 'collection_row.dart' show Chevron;
 
-/// The topic and BGM chips in a sideways row (03); plain tags are the title block's. There are no topic or music
-/// pages yet, so they lead nowhere and aren't buttons. Only the first name too long for its chip scrolls; a later one
-/// ends in …, as 03's topic does after its scrolling BGM.
+/// The topic and BGM chips in a sideways row (03); plain tags are the title block's. Only the first name too long for
+/// its chip scrolls; a later one ends in …, as 03's topic does after its scrolling BGM.
 class TagChips extends StatelessWidget {
   const TagChips({super.key, required this.tags});
 

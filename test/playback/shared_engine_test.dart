@@ -70,7 +70,7 @@ void main() {
 
   PlaybackEngine engineOf(PlaybackController controller) => (controller.engine as EngineLease).engine;
 
-  /// As the isolate exiting: every call fails as closed and the fatal reports end.
+  /// As the isolate exiting: the engine's prepares fail as closed and the fatal reports end.
   Future<void> kill(FakeEngine engine) async {
     engine.closed = true;
     await engine.fatalController.close();

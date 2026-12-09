@@ -16,7 +16,7 @@ void main() {
   });
 
   // iOS's engine registers no CupertinoSystemText, so a family the phone has in a fallback list draws every run of the
-  // system font: 1.0.0 (15) listed Apple Color Emoji and drew digits and spaces emoji-wide and low.
+  // system font: a list naming Apple Color Emoji drew digits and spaces emoji-wide and low.
   test(
     'only the launch check sets the system font\'s fallback, and every style takes it through BiliFonts.fallback',
     () {

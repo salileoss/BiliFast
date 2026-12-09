@@ -191,7 +191,7 @@ abstract final class RichText {
   static _Piece _piece(RichRun run) =>
       run is TextRun ? (pending: graphemes(run.text), done: null) : (pending: null, done: run);
 
-  /// Extended grapheme clusters (UAX #29), as Swift splits a String into Characters.
+  /// Extended grapheme clusters (UAX #29).
   static List<String> graphemes(String text) => text.characters.toList();
 
   static List<_Piece> _split(List<_Piece> pieces, _Matcher match) {

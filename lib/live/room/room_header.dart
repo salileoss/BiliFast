@@ -290,8 +290,7 @@ class _TopFaces extends StatelessWidget {
   }
 }
 
-/// The chips under the header: the room's ranks (热门榜, 网游人气第 28), and 更多直播 › at the right. None is built:
-/// each toasts.
+/// The chips under the header: the room's ranks (热门榜, 网游人气第 28), and 更多直播 › at the right.
 class RoomChips extends StatelessWidget {
   const RoomChips({super.key, required this.room});
 

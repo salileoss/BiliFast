@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import '../playback/overlay_stats.dart';
 import '../player/bili_player.dart';
 import '../player/playback_clock.dart';
+import '../player_ui/bar_marks.dart';
 import '../player_ui/player_notes.dart';
 import '../player_ui/player_readout.dart';
 import 'queue/play_queue.dart';
@@ -87,8 +88,8 @@ final class ActionResult {
   final bool ok;
 }
 
-/// What the player's controls, gestures and panels read and do, for the video page's one video (the player half of
-/// BiliNative `VideoPageModel.swift`). It notifies on every change that isn't a listenable of its own.
+/// What the player's controls, gestures and panels read and do, for the video page's one video. It notifies on every
+/// change that isn't a listenable of its own.
 abstract interface class PlayerSession implements Listenable {
   BiliPlayer get player;
 
@@ -175,8 +176,9 @@ abstract interface class PlayerSession implements Listenable {
   void wantSeekFrames();
 
   /// Seeks at the keyframe nearest [seconds], or exactly with [precise], and holds [scrubbing] there until the seek
-  /// lands. A chapter row seeks precisely: the keyframe before its start belongs to the chapter before.
-  Future<void> commitSeek(double seconds, {bool precise = false});
+  /// lands. A chapter row seeks precisely: the keyframe before its start belongs to the chapter before. Completes with
+  /// whether the seek landed: false when the duration isn't known yet or the player failed it.
+  Future<bool> commitSeek(double seconds, {bool precise = false});
 
   /// The chosen speed; it stays for the next part.
   double get rate;
@@ -278,8 +280,13 @@ abstract interface class PlayerSession implements Listenable {
   /// Completes with a failure's toast text, or null.
   Future<String?> setHiRes(bool on);
 
-  /// The notes at full screen's bottom left (274).
+  /// The player's notes: at full screen's bottom left (274), centred over the video in the small player, 竖屏 and the
+  /// iPad's page player (307).
   PlayerNotes get notes;
+
+  /// 空降助手's segments of the part playing as the seek bar draws them; empty while it is off, its marks are off, or
+  /// the part has none.
+  ValueListenable<List<BarMark>> get barMarks;
 
   /// 章节进度条 (273, PlayerPrefs.chapterBar): the chapters' dots on the bar and their strip under the 章节 panel.
   bool get chapterBar;
@@ -305,9 +312,9 @@ abstract interface class PlayerSession implements Listenable {
   /// 自动连播 says (单集循环 replays), and ⏭ ([next]) and the lock screen's ▶▶ go the same way (the end, ⏭ and ▶▶ wait
   /// for the page that holds the next); the lock screen's ◀◀ goes to the part before, else the queue's video before.
   /// 列表循环 goes round (the last to the first, and ◀◀ from the first to the last) only once the whole list is
-  /// loaded: while pages are left, or one failed, the
-  /// last loaded stops there. The queue's last stops on its last frame with no end screen. Away from the screen without
-  /// picture in picture the next plays only with 后台听视频 and 后台连播 on. [episodes] stay the video's own parts or 合集.
+  /// loaded: while pages are left, or one failed, the last loaded stops there. The queue's last stops on its last
+  /// frame with no end screen. Away from the screen without picture in picture the next plays only with 后台听视频 and
+  /// 后台连播 on. [episodes] stay the video's own parts or 合集.
   PlayQueue? get queue;
 
   /// Plays a video of the page's queue (a row of its sheet or of landscape's 选集, 296, 298); the row playing does

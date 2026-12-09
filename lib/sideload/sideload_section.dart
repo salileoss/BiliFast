@@ -116,8 +116,8 @@ String expiryLabel(DateTime expires, int daysLeft) {
   return '${day.month}月${day.day}日 · ${daysLeft == 0 ? '今天到期' : '还剩 $daysLeft 天'}';
 }
 
-/// A release as 设置, the banner and the change list name it: "1.3.0 (9)".
-String releaseLabel(ReleaseInfo release) => '${release.version} (${release.build})';
+/// A release as 设置, the banner and the change list name it, by [versionLabel].
+String releaseLabel(ReleaseInfo release) => versionLabel(release.version, release.build);
 
 /// 设置's 签名 section for a sideloaded install: when the signature lapses, the reminder the day before, updates,
 /// and the signers' update source. Nothing while the install isn't sideloaded.

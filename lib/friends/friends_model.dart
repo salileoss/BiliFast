@@ -4,12 +4,12 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../search/results/video_row.dart' show searchLogReason;
 import '../space/follow_book.dart';
 import '../video/actions/actions_model.dart' show ActionsModel;
 import 'friends_api.dart';
 import 'friends_route.dart';
+import '../shared/request_failure.dart';
 
 /// One of the page's lists, its rows so far, pages answered and the call out.
 final class RelationLane {
@@ -65,17 +65,14 @@ final class RelationLane {
 }
 
 /// 我的好友 (163-168): the followings in the chosen order and 搜索我的关注's results, the fans once their tab shows, and
-/// 关注 changed from either.
+/// 关注 changed from either. [FollowBook] outranks a list's answer, so a 关注 changed on a space shows here too.
 ///
-/// The order is 最近关注 or 最近访问, a tap swapping them. The search goes once typing pauses for [searchPause], one
-/// call at a time: text that changes while one is out waits for its answer, which is dropped, and then only the latest
-/// text goes. The text is never logged.
+/// The search goes once typing pauses for [searchPause], one call at a time: text that changes while one is out waits
+/// for its answer, which is dropped, and then only the latest text goes. The text is never logged.
 ///
-/// A row reads followed as [isFollowing] says: a change still out, else [FollowBook]'s (so a space's 关注 shows here
-/// too), else the list's answer. Nothing is asked until [mid] answers; [start] runs again once the account is known.
-///
-/// A list answered -101 ([needsLogin]) asks for the login once and then asks Bilibili nothing more: retrying an
-/// expired login only gets -101 again. [loggedIn] starts over.
+/// Nothing is asked until [mid] answers; [start] runs again once the account is known. A list answered -101 asks for
+/// the login once and then asks Bilibili nothing more, since retrying an expired login only gets -101 again;
+/// [loggedIn] starts over.
 class FriendsModel extends ChangeNotifier {
   FriendsModel({
     required this._api,

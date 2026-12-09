@@ -8,11 +8,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../dynamic/following/following_page.dart' show FollowingBarLook;
 import '../../shared/loading_tv.dart';
+import '../../shared/paging/paged_list.dart';
 import '../../shared/theme.dart';
 import '../../skin/skin.dart';
 import '../../space/uploader_tap.dart';
 import 'feed_bar.dart';
-import 'feed_lane.dart';
 import 'feed_list.dart';
 import 'feed_page_state.dart';
 import 'feed_parts.dart';
@@ -39,13 +39,12 @@ class LikesPage extends StatefulWidget {
 }
 
 class _LikesPageState extends State<LikesPage> with SkinRefreshRoom, FeedPageState {
-  late final _lane = FeedLane<LikeNotice>(
+  late final _lane = PagedList<LikeNotice>(
     name: 'likes',
-    calls: FeedCalls(),
     idOf: (notice) => notice.id,
     fetch: (after) async {
       final page = await services.messageApi.likes(cursor: after as NoticeCursor?);
-      return FeedChunk(page.items, next: page.next);
+      return PageChunk(page.items, next: page.next);
     },
   );
   final _scroll = ScrollController();
@@ -55,7 +54,7 @@ class _LikesPageState extends State<LikesPage> with SkinRefreshRoom, FeedPageSta
   final _muted = <int>{};
 
   @override
-  List<FeedLane<Object?>> get lanes => [_lane];
+  List<PagedList<Object?>> get lanes => [_lane];
 
   @override
   FeedOpeners get opens => widget.opens;
@@ -70,7 +69,7 @@ class _LikesPageState extends State<LikesPage> with SkinRefreshRoom, FeedPageSta
   NoticeFeed get openedFeed => NoticeFeed.like;
 
   @override
-  void startLists() => unawaited(_lane.start());
+  void startLists() => startLane(_lane);
 
   @override
   void muted(FeedSheetTarget target) => _muted.add(target.id);

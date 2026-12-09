@@ -3,7 +3,7 @@ import 'interface_prefs.dart';
 
 import 'dart:async';
 
-import 'package:bili_core/api.dart' show BiliClientVideo;
+import 'package:bili_core/api.dart' show BiliClientVideo, NoSponsorApi, SponsorApi;
 import 'package:bili_core/devlog.dart';
 import 'package:bili_core/engine.dart' show NodeMode;
 import 'package:flutter/widgets.dart';
@@ -59,8 +59,8 @@ import '../video/pip_keeper.dart';
 import '../watch_later/watch_later_api.dart';
 import 'app_environment.dart';
 
-/// Hands each page a controller and player of its own (BiliNative's one AVPlayer per page), all on one [SharedEngine]
-/// and [CodecMemory], and passes on the app's foreground, memory and network events.
+/// Hands each page a controller and player of its own, all on one [SharedEngine] and [CodecMemory], and passes on
+/// the app's foreground, memory and network events.
 class AppPlayback with WidgetsBindingObserver {
   AppPlayback(
     this._start, {
@@ -131,7 +131,7 @@ class AppPlayback with WidgetsBindingObserver {
     }
   }
 
-  /// A controller of its own for one video page (BiliNative's one AVPlayer per page), on the shared engine.
+  /// A controller of its own for one video page, on the shared engine.
   Future<PlaybackController> create() async {
     final PlaybackController controller;
     try {
@@ -235,10 +235,9 @@ class AppPlayback with WidgetsBindingObserver {
   }
 }
 
-/// What every page reaches: the account and API client, the official API's token, the players, 最近打开, the phone's
-/// rotation and levels, the page body's, 搜索's, UP主空间's, 我的收藏's, 稍后再看's and 我的's calls, 我的's last
-/// account, 关注 changes, 搜索历史, the login page, the watch reports waiting for the network, the log kept on the phone,
-/// and the log forwarder in dev builds (null otherwise).
+/// What every page reaches: the account and API client, the official API's token, the players, the phone's rotation
+/// and levels, each feature's calls and stores, the login page, the log kept on the phone, and the log forwarder in
+/// dev builds (null otherwise).
 class AppServices with WidgetsBindingObserver {
   AppServices({
     required this.environment,
@@ -283,6 +282,7 @@ class AppServices with WidgetsBindingObserver {
     NotifyHost? notify,
     HistoryOutbox? historyOutbox,
     NetworkMonitor? network,
+    this.sponsorApi = const NoSponsorApi(),
     this.logFiles = const NoLogFiles(),
     this.logs,
   }) : feedPreferences = feedPreferences ?? FeedPreferences.memory(),
@@ -355,7 +355,7 @@ class AppServices with WidgetsBindingObserver {
     unawaited(feedPreferences.flush());
   }
 
-  /// Every login fetches the account's 屏蔽词 at once (Swift's didLogin); the launch's check is left to the first
+  /// Every login fetches the account's 屏蔽词 at once; the launch's check is left to the first
   /// page, which refreshes them itself. A login can replace an account without a logout between (the gate after a
   /// -101), so the old one's 👍 and 关注 go here too.
   void _loggedIn() {
@@ -418,6 +418,9 @@ class AppServices with WidgetsBindingObserver {
 
   final PlayerDevice device;
   final PageApi pageApi;
+
+  /// 空降助手's nodes; [NoSponsorApi] unless the app passes the real one, so tests never reach them.
+  final SponsorApi sponsorApi;
   final SearchApi? _searchApi;
 
   /// Made on first use, so tests whose environment has no client never ask for one.

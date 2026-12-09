@@ -235,19 +235,46 @@ void main() {
     final api = FakeFavouritesApi(
       folders: [folder],
       contents: {
-        7: [for (var i = 0; i < 85; i++) favVideo(300 + i, invalid: i < 60)],
+        7: [for (var i = 0; i < 85; i++) favVideo(300 + i, invalid: i < 40)],
       },
     );
     await show(tester, api: api, folder: folder);
-    expect(api.calls, hasLength(2), reason: 'the page lists two pages of these short rows');
+    expect(api.calls, hasLength(1), reason: 'the first page leaves the end more than a screen below');
     await openMore(tester);
     await tester.tap(find.byKey(const ValueKey('fav-more-play')));
     await settle(tester, 30);
-    expect(api.calls, hasLength(3));
+    expect(api.calls, hasLength(2));
     expect(find.text('前面的视频已失效，再点一次继续找'), findsOneWidget);
     expect(find.text('没有可播放的视频'), findsNothing);
     expect(opened, isEmpty);
     await toastGone(tester);
+
+    await openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+    await settle(tester, 30);
+    expect(opened.single.bvid, bvidOf(7340));
+  });
+
+  testWidgets('a long run of 已失效 pages: each 播放全部 asks one page further, and the playable videos past the run '
+      'are reached', (tester) async {
+    final folder = favFolder(8, '大半失效', count: 85);
+    final api = FakeFavouritesApi(
+      folders: [folder],
+      contents: {
+        8: [for (var i = 0; i < 85; i++) favVideo(300 + i, invalid: i < 60)],
+      },
+    );
+    await show(tester, api: api, folder: folder);
+    expect(api.calls, hasLength(1));
+    for (final asked in [2, 3]) {
+      await openMore(tester);
+      await tester.tap(find.byKey(const ValueKey('fav-more-play')));
+      await settle(tester, 30);
+      expect(api.calls, hasLength(asked));
+      expect(find.text('前面的视频已失效，再点一次继续找'), findsOneWidget);
+      expect(opened, isEmpty);
+      await toastGone(tester);
+    }
 
     await openMore(tester);
     await tester.tap(find.byKey(const ValueKey('fav-more-play')));

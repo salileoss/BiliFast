@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's AutoConcurrency.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -246,7 +246,7 @@ final class AutoConcurrency {
     _startup = _level > base ? (base: base, until: at + startupMaxMs) : null;
   });
 
-  /// Swift's lock section: the body sees one time, and the steps it makes are reported once it has returned.
+  /// The body sees one time, and the steps it makes are reported once it has returned.
   T _mutate<T>(T Function(double at, List<_Change> changes) body) {
     final at = _clock.nowMs();
     final changes = <_Change>[];

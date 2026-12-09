@@ -123,7 +123,7 @@ class _ActionOverlaysState extends State<ActionOverlays> with SingleTickerProvid
     final actions = widget.actions;
     final prompt = actions?.prompt;
     if (actions == null || prompt == null) return;
-    // At the limit there is nothing to choose: coin() only says 已投满 (as BiliNative's page).
+    // At the limit there is nothing to choose: coin() only says 已投满.
     if (prompt == ActionPrompt.coin && actions.maxCoins <= 0) {
       actions.clearPrompt();
       unawaited(actions.coin(1, alsoLike: false));

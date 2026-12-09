@@ -10,7 +10,7 @@ import '../../support/fake_video_actions.dart';
 import '../../support/look_alike.dart';
 import '../landscape_chrome_test.dart' show CountingChrome, DanmakuRig;
 
-/// The iPad's full screen as the video page hands it out, on KaiC's iPad Pro 11" (1194 × 834 sideways, or 834 × 1194
+/// The iPad's full screen as the video page hands it out, on an iPad Pro 11" (1194 × 834 sideways, or 834 × 1194
 /// upright) at 2×, over fakes: nothing reaches the network.
 final class PadRig {
   PadRig({this.details, this.danmaku});

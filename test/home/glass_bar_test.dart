@@ -66,8 +66,8 @@ void main() {
   });
 
   /// The shell at [size] (440×956 unless given) under a 62 pt status bar and a [safeBottom] home indicator, 液态玻璃底栏
-  /// set to [glass]; [phone] makes it KaiC's iPhone at 3× under the system font, [dark] at night. [skin] is the
-  /// equipped 装扮, its pictures decoded first; its model is returned.
+  /// set to [glass]; [phone] makes it an iPhone 17 Pro Max at 3× under the system font, [dark] at night. [skin] is
+  /// the equipped 装扮, its pictures decoded first; its model is returned.
   Future<FixedSkinModel?> show(
     WidgetTester tester, {
     bool glass = true,

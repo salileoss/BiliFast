@@ -24,7 +24,7 @@ const _akamaiURL = 'https://$_akamai/upgcxcode/1/2/3/v.m4s?deadline=9&os=akam';
 
 String _on(String node) => NodeCatalog.swapHost(_primary, NodeAddress(node))!;
 
-/// The phone's overseas nodes as the Swift logs measured them (13.9k pieces): first byte p50 and body speed.
+/// The phone's overseas nodes as measured over 13.9k pieces: first byte p50 and body speed.
 final _phone = NodePriors.fixed({
   _akamai: const NodePrior(ttfbMs: 29, bps: 17.5e6),
   _aliov: const NodePrior(ttfbMs: 232, bps: 4.4e6),
@@ -411,7 +411,7 @@ void main() {
   });
 
   // Every first range ran the 64 KiB probe race before other pieces started, because the index fetch never made a
-  // node known (phone, Swift).
+  // node known (phone).
   test('remembered nodes spare a startup range in a hurry the probe race', () async {
     Future<int> firstRequests(NodePriors priors) async {
       final transport = _Recording(SimCDN(size: 2000000));

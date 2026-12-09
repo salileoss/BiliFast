@@ -43,9 +43,9 @@ extension BiliClientFav on BiliClient {
     return answer ?? FavFolderPage.empty;
   }
 
-  /// 视频's tab id, from the tabs the official app's 我的收藏 is built from. When none is named 视频 (on 1.0.0 (22) and
-  /// (23) the phone's answer held only 收藏 and 追更, whatever `tab_id` asked), 收藏's own, whose list [favAllVideos]
-  /// keeps only the videos of; the answer's whole shape is logged for the next look.
+  /// 视频's tab id, from the tabs the official app's 我的收藏 is built from. When none is named 视频 (the phone's
+  /// answer has held only 收藏 and 追更, whatever `tab_id` asked), 收藏's own, whose list [favAllVideos] keeps only
+  /// the videos of; the answer's whole shape is logged for the next look.
   Future<int?> favVideosTab() async {
     final envelope = await _getEnvelope(
       '/x/v3/fav/tab',

@@ -60,7 +60,7 @@ void main() {
     try {
       short.next();
     } on ProtobufError {
-      // Swift's `try?`: the tag may or may not read; only lengthDelimited is under test.
+      // The tag may or may not read; only lengthDelimited is under test.
     }
     expect(short.lengthDelimited, throwsA(const ProtobufError.truncated()));
 

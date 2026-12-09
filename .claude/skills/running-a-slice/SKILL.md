@@ -148,6 +148,13 @@ never thin the round to save usage: the checks are where the quality comes from.
 - Test gaps, with sketch tests run against the code.
 - Spec and phone checklist.
 - Comments against KaiC's comment style.
+- Structure, only when the slice is large or changes a core (both as the plan's landing rule has them): the checker
+  reads the global `thermo-nuclear-code-quality-review` skill's `SKILL.md` (under `~/.claude/skills/`) as its rubric
+  and holds the slice's diff to it, never the whole tree: one rule spread over several places, an event kept as
+  state, one state kept in loose booleans, branches bolted onto a busy flow, a file pushed past 1,000 lines. Each
+  finding names the simpler shape, what it deletes, and any behaviour it would change. A restructure too big for the
+  fix round goes to KaiC with the report and is not started. Where the skill isn't installed, leave this checker out
+  and say so.
 - Look-alike check, for every screen the slice touches: render ours at the phone's size and safe areas (a widget test
   at 440×956 or 956×440, 3×, fake data, PNGs to the scratchpad, never committed) and compare each with its reference
   screenshot, by eye and with `tools/screen_diff.py`. Render under the system font, as the phone draws by default:
@@ -203,10 +210,10 @@ Fix small findings directly.
    reader catches what the builders and their checkers took for granted. It reports in `AGENTS.md`'s review format;
    fix what it verifies on the branch, and put its result, with each finding's answer, in the description's
    Self-review section. If the check on GitHub fails, read its log once and fix it; ask KaiC to turn Auto-fix on
-   rather than polling. Record the slice in `local/notes/held-unreleased.md` as in a pull request, not merged, and
-   stop: KaiC merges it, or
-   says to (then as CLAUDE.md's Shipping section has it: the gate on the merged tree first). Never leave it open
-   long enough to drift from main (merge main into it when another pull request lands first).
+   rather than polling. Then merge it yourself (KaiC, 2026-12-07) once the review's findings are fixed and answered,
+   the gate passes on the merged tree and GitHub's check passes, as CLAUDE.md's Shipping section has it; KaiC can
+   still hold one back. Until then record it in `local/notes/held-unreleased.md` as in a pull request, not merged.
+   Never leave it open long enough to drift from main (merge main into it when another pull request lands first).
 3. Run `python scripts/gate.py` on the committed tree.
 4. Push main, then `python scripts/testflight.py start` (the GitHub release and public IPA); add `--testflight`
    only when KaiC asks for TestFlight too (opt-in since 2026-11-19: he installs `mac.py phone` builds).

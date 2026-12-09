@@ -5,13 +5,13 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../home/feed_model.dart' show requestFailureMessage;
 import '../../space/follow_book.dart';
 import '../page_api.dart';
 import 'favourites_model.dart';
 import 'video_actions.dart';
+import '../../shared/request_failure.dart';
 
-/// [VideoActions] for one video over [PageApi] (BiliNative `ActionsModel.swift`).
+/// [VideoActions] for one video over [PageApi].
 class ActionsModel extends ChangeNotifier implements VideoActions {
   ActionsModel({
     required this._api,

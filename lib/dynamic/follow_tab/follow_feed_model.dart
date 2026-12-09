@@ -4,8 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../home/feed_model.dart' show requestFailureMessage;
 import '../dynamic_api.dart';
+import '../../shared/request_failure.dart';
 
 /// One list of posts paged by `offset`: 关注's 全部 or 视频, or one person's in the face sheet. One call at a time, but
 /// for a refresh that drops a next page still out; it stops at `has_more` false, an empty offset, or a page that adds

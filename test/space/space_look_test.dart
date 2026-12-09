@@ -119,8 +119,8 @@ const _onDynamics = SpaceProfile(
   ],
 );
 
-/// The space for [profile] at 3× under the system font, as KaiC's iPhone draws it, inside a boundary keyed [_screen].
-/// [dynamics] answers 动态.
+/// The space for [profile] at 3× under the system font, as an iPhone 17 Pro Max draws it, inside a boundary keyed
+/// [_screen]. [dynamics] answers 动态.
 Future<void> _show(
   WidgetTester tester,
   SpaceProfile profile, {
@@ -194,7 +194,7 @@ Future<void> _shoot(WidgetTester tester, String name) async {
 
 Rect _rect(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-/// UP主空间 against KaiC's official screenshots (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3×
+/// UP主空间 against the official screenshots (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3×
 /// shots are saved there for tools/screen_diff.py.
 void main() {
   testWidgets('63: the default banner, the face, the counts, + 关注, the name, 小店 and five tabs', (tester) async {

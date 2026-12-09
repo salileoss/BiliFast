@@ -12,6 +12,7 @@ import '../../video/player_session.dart';
 import '../landscape_chrome.dart' show speedLabel;
 import '../panels/panel_controller.dart';
 import '../panels/panel_parts.dart' show toastFailure;
+import '../player_notes_view.dart';
 import '../player_ui.dart';
 import '../portrait_controls.dart';
 import '../seek_bar.dart';
@@ -19,7 +20,7 @@ import '../seek_bar.dart';
 /// The controls over the iPad page's player (ipad/03 sideways, 07 upright, the same rows at both widths): back, 小窗,
 /// 投屏 and ⋮ at the top; ⏮, play, the bar with the TV, the time, 倍速 and 全屏 at the bottom, with 章节 · (chapter) ›
 /// above them while the video has chapters. Hidden, the chapters run along the bottom edge (06) over the thin line.
-/// The taps and the hide timer are the phone's small player's.
+/// The taps and the hide timer are the phone's small player's, and so are the notes over the rows (307's, centred).
 class PadInlineControls extends StatefulWidget {
   const PadInlineControls({super.key, required this.ui});
 
@@ -165,6 +166,7 @@ class _PadInlineControlsState extends State<PadInlineControls> {
                 ),
               ),
             ),
+            OverVideoNotes(session: _session, floor: CentredNoteTheme.padInlineRows),
           ],
         );
       },
@@ -311,6 +313,7 @@ class _PadInlineControlsState extends State<PadInlineControls> {
                   buffered: () => _session.readout.bufferedEnd(_session.position),
                   repaint: _bar,
                   chapters: _session.chapters,
+                  marks: _session.barMarks,
                   onScrub: _scrub,
                   onCommit: _commit,
                   onCancel: _cancel,
@@ -444,7 +447,7 @@ class _Shade extends StatelessWidget {
   );
 }
 
-/// 章节 · (chapter) ›, as the iPhone writes it (KaiC's iPad, set to English, shows "Chapter · …").
+/// 章节 · (chapter) ›, as the iPhone writes it (the reference iPad, set to English, shows "Chapter · …").
 class _ChapterLine extends StatelessWidget {
   const _ChapterLine({required this.title});
 

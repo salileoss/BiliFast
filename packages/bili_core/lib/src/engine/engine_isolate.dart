@@ -42,14 +42,14 @@ final class EngineOptions {
   final RipperConfig config;
   final Duration statsInterval;
 
-  /// The whole direct-mode header fetch (`PlaybackController.directPrepareSeconds`).
+  /// The time limit on the whole direct-mode header fetch.
   final double directPrepareSeconds;
 
   /// The engine's debug events (every piece and attempt) reach the UI isolate's log too; for dev builds.
   final bool forwardDebugLogs;
 
   /// Where the engine keeps what it measured about each node between launches ([NodeMemory]); null forgets it all
-  /// at the end of each session, as Swift did.
+  /// at the end of each session.
   final String? nodeMemoryPath;
 
   /// What [PlaybackEngine.prepareFast]'s file is made with; tests give fakes.
@@ -61,7 +61,7 @@ final class IsolatePlaybackEngine implements PlaybackEngine {
   IsolatePlaybackEngine._(this._events);
 
   /// [transportFactory] runs inside the engine isolate. A second transport from it carries direct mode's
-  /// header requests, so they don't ride the engine's warm connections (as in Swift).
+  /// header requests, so they don't ride the engine's warm connections.
   static Future<IsolatePlaybackEngine> start({
     required RangeTransport Function() transportFactory,
     EngineOptions options = const EngineOptions(),
@@ -548,7 +548,7 @@ final class _EngineHost {
   RangeTransport? _directTransport;
   final _root = CancelToken();
 
-  /// The connection count is app-wide, as in Swift: every session of this engine follows it.
+  /// The connection count is app-wide: every session of this engine follows it.
   final _auto = AutoConcurrency();
   final _sessions = <String, RipperSession>{};
   final _budget = EngineBudget();
@@ -618,7 +618,7 @@ final class _EngineHost {
     try {
       _transport.close();
     } catch (_) {
-      // Never built.
+      // The factory threw: there is no transport to close.
     }
     _directTransport?.close();
   }
@@ -1213,7 +1213,7 @@ final class _EngineHost {
     _statsTimer = null;
   }
 
-  /// Download speed counts the engine's delivered bytes, as the Swift overlay did, a warm session's aside.
+  /// Download speed counts the engine's delivered bytes, a warm session's aside.
   void _tick() {
     _budget.check(_sessions.values);
     final newestToken = _sessions.containsKey(_newest)

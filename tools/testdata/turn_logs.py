@@ -18,7 +18,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 SAMPLE_15 = HERE / "turn_session_15.jsonl"
 SAMPLE_14 = HERE / "turn_session_14.jsonl"
 START_US = 1_760_000_000_000_000
-# Where each line of a drawn turn lands, ms from the native begin, as on KaiC's phone in 1.0.0 (14).
+# Where each line of a drawn turn lands, ms from the native begin, as on the phone in 1.0.0 (14).
 REQUEST_MS = -20.0
 STARTED_MS = 9.0
 BEGAN_MS = 11.0

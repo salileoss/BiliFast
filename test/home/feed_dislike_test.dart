@@ -126,8 +126,8 @@ void main() {
     http.pages[1] = [feedItem('BV1web')];
   });
 
-  /// 首页 at 3× as KaiC's iPhone, on the official feed unless [token] is false, with [auth] (or [authFor]'s, made once
-  /// the environment is) as the app token's. [reloads] stands in for the bar's 首页 taps.
+  /// 首页 at 3× as an iPhone 17 Pro Max, on the official feed unless [token] is false, with [auth] (or [authFor]'s,
+  /// made once the environment is) as the app token's. [reloads] stands in for the bar's 首页 taps.
   Future<void> show(
     WidgetTester tester, {
     AppAuth? auth,

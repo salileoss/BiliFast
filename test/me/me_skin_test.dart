@@ -90,7 +90,7 @@ Iterable<T> _painters<T>(WidgetTester tester, [Finder? within]) => tester
 int _rules(WidgetTester tester) =>
     tester.widgetList<ColoredBox>(find.byType(ColoredBox)).where((box) => box.color == MeTheme.countRule).length;
 
-/// 87's colours, as 1.0.0 (25) drew them.
+/// 87's colours.
 void _expectStock(WidgetTester tester, {bool loggedIn = true}) {
   expect(_picture, findsNothing);
   expect(find.byType(SkinVideo), findsNothing);

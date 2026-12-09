@@ -19,6 +19,23 @@ import '../../home/fake_login_gate.dart';
 import '../../playback/fakes.dart';
 import '../../video/mixed_lines.dart' show appTheme;
 
+/// Logs in as the login page would: Bilibili's nav answers logged in from then on, and [environment] takes the new
+/// cookies through didLogin's account check, which counts the login.
+final class LoggingInGate implements LoginGate {
+  LoggingInGate(this.http);
+
+  final CannedHttp http;
+  late AppEnvironment environment;
+  int requests = 0;
+
+  @override
+  Future<bool> request(BuildContext context) async {
+    requests++;
+    http.routes[Canned.navPath] = (200, Canned.navLoggedIn);
+    return environment.didLogin(const {'SESSDATA': 's2'});
+  }
+}
+
 /// Records what the pages tell 消息's model.
 class RecordingMessages extends MessageModel {
   RecordingMessages({required super.api, required super.environment});
@@ -89,7 +106,8 @@ class RecordingPageApi extends FakePageApi {
 }
 
 /// The app's services over [api], logged in as Canned's account (mid 12345) or logged out; with [checked] false the
-/// account is still unknown. [realMessages] puts 消息's own model in place of [RecordingMessages].
+/// account is still unknown. [realMessages] puts 消息's own model in place of [RecordingMessages]. [http] answers the
+/// account checks, Canned's otherwise.
 Future<AppServices> feedServices(
   FakeMessageApi api, {
   bool loggedIn = true,
@@ -97,11 +115,12 @@ Future<AppServices> feedServices(
   bool realMessages = false,
   FakePageApi? page,
   LoginGate? loginGate,
+  CannedHttp? http,
 }) async {
   final logger = Logger(session: 'test');
   final environment = await AppEnvironment.load(
     keychain: FakeKeychain(const StoredCookies(Canned.cookies)),
-    http: Canned.http(loggedIn: loggedIn),
+    http: http ?? Canned.http(loggedIn: loggedIn),
     logger: logger,
   );
   if (checked) await environment.refreshAccount();

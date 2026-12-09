@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's RipperSession.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:async';
 import 'dart:math';
@@ -60,8 +60,8 @@ enum _FetchKind {
   read,
 }
 
-/// A segment downloading ahead of the player: Swift's prefetch Task, cancelled through its token. Its bytes so far
-/// are kept in order, so a read that takes it over can pass them on before it ends ([RipperConfig.streamAdopted]).
+/// A segment downloading ahead of the player, cancelled through its token. Its bytes so far are kept in order, so a
+/// read that takes it over can pass them on before it ends ([RipperConfig.streamAdopted]).
 final class _Prefetch {
   _Prefetch(this.token, {this.kind = _FetchKind.prefetch, this.startedAt = 0, this.warm = false});
 
@@ -164,10 +164,9 @@ final class _Request {
   int generation = 0;
 }
 
-/// One playback in BTR mode (port of RipperSession.swift): both tracks' resolvers, the shared connection pool, the
-/// segment cache and prefetch. Each player request is one byte range, usually one whole SIDX segment, which [read]
+/// One playback in BTR mode. Each player request is one byte range, usually one whole SIDX segment, which [read]
 /// splits into pieces fetched across the nodes and delivers in order; the segments after it are then prefetched.
-/// Everything runs on the engine isolate, so Swift's locks have no counterpart here.
+/// Everything runs on the engine isolate, so nothing here takes a lock.
 ///
 /// A [warm] session loads a video the user may move to next while another plays: it keeps out of the app-wide
 /// connection count and the node memory, on [warmConcurrency] connections, never hurries, and primes without
@@ -343,8 +342,7 @@ final class RipperSession {
   void _follow(AutoConcurrency follower, {bool fresh = true}) {
     final pool = _ctx.pool;
     pool.onChange = (active, limit, queued) => follower.demand(active: active, limit: limit, queued: queued);
-    // The connection count is app-wide with one handler slot: the newest session takes it. The limit is read
-    // from `threads`, not taken from the arguments, as Swift does for deliveries that arrive out of order.
+    // The connection count is app-wide with one handler slot: the newest session takes it.
     _followerHandler = (threads, previous, reason) {
       if (_closed) return;
       pool.setLimit(follower.threads);
@@ -633,9 +631,8 @@ final class RipperSession {
     }
   }
 
-  /// The page was covered (Swift's `dropCache()` from `cover()`): every cached segment, the back buffer too, and
-  /// every prime, hint and prefetch still downloading go; the player's own reads go on. A reader that took a
-  /// prefetch over doesn't hand it back.
+  /// The page was covered: every cached segment, the back buffer too, and every prime, hint and prefetch still
+  /// downloading go; the player's own reads go on. A reader that took a prefetch over doesn't hand it back.
   void dropPrefetch() {
     final (:dropped, :cancelled) = _dropAll();
     _ctx.logger.info(LogCategory.engine, 'prefetch dropped', {'droppedBytes': dropped, 'cancelled': cancelled});
@@ -774,8 +771,7 @@ final class RipperSession {
     final prefetches = _inflight.values.toList();
     _inflight.clear();
     _ctx.pool.onChange = null;
-    // Swift's handler holds the session weakly and does nothing once it is closed; dropping it does the same and
-    // lets the session go.
+    // Left in the app-wide count's slot, the handler would keep the closed session alive.
     final follower = _ctx.auto;
     if (follower != null && identical(follower.onChange, _followerHandler)) follower.onChange = null;
     for (final prefetch in prefetches) {

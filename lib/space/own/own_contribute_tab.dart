@@ -10,7 +10,6 @@ import 'own_tab_cards.dart';
 import 'own_tab_glyphs.dart';
 
 /// 投稿: the space's video list, or with no videos 108's empty page (发布第一个视频，领新人福利, 我要投稿, 去创作中心领奖).
-/// Uploading isn't built, so both of the empty page's buttons say so.
 class OwnContributeSliver extends StatelessWidget {
   const OwnContributeSliver({super.key, required this.profile, this.open});
 

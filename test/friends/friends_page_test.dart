@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../home/fake_login_gate.dart';
+import '../playback/fakes.dart' show Canned;
 import 'friends_support.dart';
 
 Color? _colour(WidgetTester tester, String key) => tester.widget<Text>(byKey(key)).style?.color;
@@ -537,6 +538,24 @@ void main() {
     await settle(tester);
     expect(gate.requests, 2);
     expect(byKey('friends-row-3'), findsOneWidget);
+    expect(api.calls, ['followings recent page=1', 'followings recent page=1']);
+  });
+
+  testWidgets('after an expired login, a login made on another page loads the list without asking again', (
+    tester,
+  ) async {
+    final gate = FakeLoginGate();
+    final api = FakeFriendsApi(following: friends(3))
+      ..failures['followings'] = const BiliError.api(code: -101, message: '账号未登录');
+    final services = await openFriendsPage(tester, api, loginGate: gate);
+    expect(byKey('friends-logged-out'), findsOneWidget);
+
+    api.failures.remove('followings');
+    unawaited(services.environment.didLogin(Canned.cookies));
+    await settle(tester);
+    expect(byKey('friends-logged-out'), findsNothing);
+    expect(byKey('friends-row-3'), findsOneWidget);
+    expect(gate.requests, 1);
     expect(api.calls, ['followings recent page=1', 'followings recent page=1']);
   });
 

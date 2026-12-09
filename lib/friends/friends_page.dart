@@ -69,6 +69,7 @@ class _FriendsPageState extends State<FriendsPage> {
     if (_modelOrNull != null) return;
     final services = AppScope.of(context);
     final environment = _environment = services.environment..addListener(_accountChanged);
+    environment.logins.addListener(_loginMade);
     final api = _api = widget.api ?? (environment.fake ? FakeFriendsApi.demo() : ClientFriendsApi(environment.client));
     _modelOrNull = FriendsModel(
       api: api,
@@ -87,6 +88,7 @@ class _FriendsPageState extends State<FriendsPage> {
   @override
   void dispose() {
     _environment?.removeListener(_accountChanged);
+    _environment?.logins.removeListener(_loginMade);
     _modelOrNull?.dispose();
     _pager.dispose();
     _field.dispose();
@@ -124,6 +126,12 @@ class _FriendsPageState extends State<FriendsPage> {
       _model.start();
     }
     setState(() {});
+  }
+
+  /// A login completed on any page lifts a -101's 登录. Not on every [LoggedIn]: a nav check reads logged in while the
+  /// list can still answer -101, which would ask for the login over and over.
+  void _loginMade() {
+    if (mounted) _model.loggedIn();
   }
 
   void _checkAccount() => unawaited(_environment!.refreshAccount());

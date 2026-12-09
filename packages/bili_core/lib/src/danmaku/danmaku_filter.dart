@@ -9,7 +9,7 @@ enum BlockRuleKind {
 
   final int rawValue;
 
-  /// Null for a type the server added later, like Swift's `Kind(rawValue:)`.
+  /// Null for a type the server added later.
   static BlockRuleKind? fromRawValue(int rawValue) {
     for (final kind in values) {
       if (kind.rawValue == rawValue) return kind;

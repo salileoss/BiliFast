@@ -38,7 +38,7 @@ const _folders = [
   FavFolder(id: 2, title: '二号', count: 8, isPrivate: true, contains: false, isDefault: false),
 ];
 
-/// 稍后再看 as KaiC's iPhone draws it, under the system font, against 85, 86 and 93-98 (px / 3). With BILIFAST_SHOTS
+/// 稍后再看 as an iPhone 17 Pro Max draws it, under the system font, against 85, 86 and 93-98 (px / 3). With BILIFAST_SHOTS
 /// naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> show(WidgetTester tester, {List<WatchLaterItem> items = const [_row]}) async {

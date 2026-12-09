@@ -8,10 +8,8 @@ import 'package:test/test.dart';
 
 import 'support/sim_cdn.dart';
 
-/// Swift's `AttemptTests.url`.
 String _url(String node) => TestEngine.primary.replaceAll('upos-sz-mirrorcos.bilivideo.com', node);
 
-/// Swift's `AttemptTests.run`.
 Future<AttemptOutput> _run(
   EngineContext ctx, {
   required String node,
@@ -28,7 +26,7 @@ Future<AttemptOutput> _run(
   cancel: cancel,
 );
 
-/// Polls every 5 ms for up to five seconds, as the Swift tests' `giveUp` loops.
+/// Polls every 5 ms for up to five seconds.
 Future<void> _waitFor(bool Function() condition) async {
   final giveUp = DateTime.now().add(const Duration(seconds: 5));
   while (!condition() && DateTime.now().isBefore(giveUp)) {

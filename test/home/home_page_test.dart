@@ -36,7 +36,9 @@ import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/player/bili_player.dart';
 import 'package:bilifast/skin/skin_loading_view.dart';
 import 'package:bilifast/skin/skin_model.dart';
+import 'package:bilifast/video/fake_page_api.dart';
 import 'package:bilifast/video/intro/title_block.dart';
+import 'package:bilifast/video/page_api.dart';
 import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/video_page.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
@@ -143,6 +145,7 @@ void main() {
     AppToken? token,
     Size size = const Size(440, 900),
     bool checkAccount = true,
+    PageApi? pageApi,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -185,6 +188,7 @@ void main() {
       loginGate: gate,
       searchApi: search ?? FakeSearchApi(defaultWord: _word),
       skin: skin?.call(environment),
+      pageApi: pageApi,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -973,6 +977,20 @@ void main() {
     expect(http.canned.to(_watchLaterPath), hasLength(1));
     expect(gate.requests, 1);
     expect(find.text('需要登录'), findsNothing);
+  });
+
+  testWidgets("⋮ 稍后再看 goes through the page API, which answers --fake-account's on the PC", (tester) async {
+    final api = FakePageApi();
+    await show(tester, pageApi: api);
+    await settle(tester);
+    await tester.tap(find.descendant(of: card('BV1aaa'), matching: find.byKey(const ValueKey('big-card-more'))));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('feed-more-watch-later')));
+    await settle(tester);
+    expect(api.calls, ['addToWatchLater aid=${'BV1aaa'.hashCode.abs()}']);
+    expect(http.canned.to(_watchLaterPath), isEmpty);
+    expect(find.text('已添加至稍后再看'), findsOneWidget);
+    await toastGone(tester);
   });
 
   testWidgets('cards are buttons named by their title with 稍后再看 as their action, and ⋮ a button of its own', (

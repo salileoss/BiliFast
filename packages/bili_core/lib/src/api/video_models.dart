@@ -322,7 +322,7 @@ final class VideoDetail {
   final int height;
   final String? honor;
 
-  /// Set for bangumi and other pages the ordinary video page cannot show.
+  /// Set for bangumi and other pages that aren't an ordinary video.
   final String? redirectURL;
 
   /// The notice the site puts under the stats, such as 个人观点，仅供参考 (`argue_info.argue_msg`); null when none.

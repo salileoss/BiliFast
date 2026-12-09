@@ -8,13 +8,14 @@ import 'package:flutter/material.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app/app_scope.dart';
 import '../../comments/field_strut.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../live_login.dart';
 import '../room/live_overlays.dart';
 import '../room/live_room_model.dart';
-import '../room/room_actions.dart' show liveNeedsLogin;
+import '../room/room_actions.dart' show liveNeedsLogin, roomLoggedOut;
 import 'live_emote_panel.dart';
 import 'live_recent_emotes.dart';
 import 'live_send_glyphs.dart';
@@ -190,10 +191,15 @@ class _LiveSendInputState extends State<LiveSendInput> {
     );
   }
 
+  /// True when the send stops for want of a login. Only an account found logged in sends: logged out, it asks for the
+  /// login and sends nothing, whatever the login page did.
   Future<bool> _loginFirst() async {
     if (widget.room.loggedIn()) return false;
-    await requestLiveLogin(context);
-    return true;
+    if (roomLoggedOut(AppScope.of(context))) {
+      await requestLiveLogin(context);
+      return true;
+    }
+    return !await requestLiveLogin(context);
   }
 
   Future<void> _send() async {

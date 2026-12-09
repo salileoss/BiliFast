@@ -29,7 +29,7 @@ void main() {
     expect(plain.probationDue(_url('a', 'f1')), isFalse);
   });
 
-  // Build 100 banned Akamai about 96 s into a video and stalled 7 times after.
+  // Once Akamai was banned about 96 s into a video, playback stalled 7 times after.
   test("a banned node's turns come 15 s after the ban, then twice as far apart up to two minutes", () {
     final a = _url('a', 'f1');
     expect(bans.probationDue(a), isFalse, reason: 'not banned');

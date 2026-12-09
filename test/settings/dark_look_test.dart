@@ -19,7 +19,7 @@ import 'settings_fakes.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// 设置 and 深色设置 in 深色模式 as KaiC's iPhone draws them (242, 249), 深色设置 in light, and 279, 282 and 283 in dark,
+/// 设置 and 深色设置 in 深色模式 as an iPhone 17 Pro Max draws them (242, 249), 深色设置 in light, and 279, 282 and 283 in dark,
 /// which have no screenshot:
 /// each must fit at 440 pt; with BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
 /// tools/screen_diff.py (the official bar is iOS 26's, 10 pt taller: `--anchor 106:116`).

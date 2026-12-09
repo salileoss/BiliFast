@@ -4,8 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../home/feed_model.dart' show requestFailureMessage;
 import '../dynamic_api.dart';
+import '../../shared/request_failure.dart';
 
 /// One list on the page, the account's followings or a search's: its rows so far, pages loaded, and the call out.
 final class FollowingLane {
@@ -44,11 +44,13 @@ final class FollowingLane {
 /// dots come from one [DynamicApi.ups] call when the lists start.
 ///
 /// Nothing is asked until [mid] answers: the page can open while the launch's account check is still out, and calls
-/// [start] again once the account is known.
+/// [start] again once the account is known. A list or search answered -101 asks for the login once and then asks
+/// Bilibili nothing more, since retrying an expired login only gets -101 again; [loggedIn] starts over.
 class FollowingListModel extends ChangeNotifier {
   FollowingListModel({
     required this._api,
     required this.mid,
+    required this._requestLogin,
     this.searchPause = const Duration(milliseconds: 300),
     Logger? logger,
   }) : _logger = logger ?? Logger.shared;
@@ -57,6 +59,7 @@ class FollowingListModel extends ChangeNotifier {
 
   /// The account's, read as each call goes out; null while the account is unknown or logged out.
   final int? Function() mid;
+  final VoidCallback _requestLogin;
   final Duration searchPause;
   final Logger _logger;
 
@@ -65,6 +68,7 @@ class FollowingListModel extends ChangeNotifier {
   FollowingLane _results = const FollowingLane();
   Set<int> _updated = const {};
   bool _started = false;
+  bool _needsLogin = false;
   bool _disposed = false;
 
   /// Bumped when the order changes or the account leaves, so an answer for the old list is dropped.
@@ -85,6 +89,9 @@ class FollowingListModel extends ChangeNotifier {
   FollowingOrder get order => _order;
   FollowingLane get list => _list;
   FollowingLane get results => _results;
+
+  /// The list or a search answered that the login has expired.
+  bool get needsLogin => _needsLogin;
 
   /// A search is showing: the field had text and its pause has passed.
   bool get searching => _query.isNotEmpty;
@@ -109,6 +116,7 @@ class FollowingListModel extends ChangeNotifier {
   void signOut() {
     if (_disposed || !_started) return;
     _started = false;
+    _needsLogin = false;
     _listRound++;
     _session++;
     _list = const FollowingLane();
@@ -117,6 +125,13 @@ class FollowingListModel extends ChangeNotifier {
     _searchAgain = false;
     _updated = const {};
     _notify();
+  }
+
+  /// A login came back: lists a -101 stopped begin again.
+  void loggedIn() {
+    if (_disposed) return;
+    if (_needsLogin) signOut();
+    start();
   }
 
   Future<void> _loadUpdates() async {
@@ -147,7 +162,7 @@ class FollowingListModel extends ChangeNotifier {
 
   Future<void> _loadList() async {
     final mid = this.mid();
-    if (mid == null || _list.loading) return;
+    if (mid == null || _needsLogin || _list.loading) return;
     final round = _listRound;
     final order = _order;
     final page = _list.page + 1;
@@ -163,7 +178,7 @@ class FollowingListModel extends ChangeNotifier {
         'page': page,
         'error': _reason(error),
       });
-      _list = _list.copyWith(loading: false, error: requestFailureMessage(error));
+      _list = _list.copyWith(loading: false, error: _failure(error));
       _notify();
       return;
     }
@@ -202,7 +217,7 @@ class FollowingListModel extends ChangeNotifier {
   void _askSearch() {
     _pauseTimer = null;
     // Before the account is known the text waits for [start].
-    if (_disposed || _typed.isEmpty || !_started) return;
+    if (_disposed || _typed.isEmpty || !_started || _needsLogin) return;
     if (_searchOut) {
       _searchAgain = true;
       return;
@@ -215,7 +230,7 @@ class FollowingListModel extends ChangeNotifier {
 
   Future<void> _search() async {
     final mid = this.mid();
-    if (mid == null || _searchOut) return;
+    if (mid == null || _needsLogin || _searchOut) return;
     final query = _query;
     final page = _results.page + 1;
     _searchOut = true;
@@ -232,7 +247,7 @@ class FollowingListModel extends ChangeNotifier {
     } catch (error) {
       if (current()) {
         _logger.warn(LogCategory.ui, 'following search failed', {'page': page, 'error': _reason(error)});
-        _results = _results.copyWith(loading: false, error: requestFailureMessage(error));
+        _results = _results.copyWith(loading: false, error: _failure(error));
         _notify();
       }
     } finally {
@@ -244,9 +259,19 @@ class FollowingListModel extends ChangeNotifier {
     }
   }
 
+  /// What a lane shows for a failed call; null for -101, which hands over to the login instead.
+  String? _failure(Object error) {
+    if (error is! BiliError || !error.needsLogin) return requestFailureMessage(error);
+    if (!_needsLogin) {
+      _needsLogin = true;
+      _requestLogin();
+    }
+    return null;
+  }
+
   /// The shown lane's next page, once its last answered; nothing while one is out, after a failure or at the end.
   void loadMore() {
-    if (_disposed || !shown.canLoadMore) return;
+    if (_disposed || _needsLogin || !shown.canLoadMore) return;
     if (searching) {
       if (!_searchOut) unawaited(_search());
     } else {
@@ -256,7 +281,7 @@ class FollowingListModel extends ChangeNotifier {
 
   /// Asks again for what failed: the shown lane's first page or its next.
   void retry() {
-    if (_disposed || mid() == null || shown.error == null || shown.loading) return;
+    if (_disposed || _needsLogin || mid() == null || shown.error == null || shown.loading) return;
     if (searching) {
       if (_searchOut) return;
       _results = _results.copyWith();

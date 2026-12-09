@@ -187,7 +187,7 @@ void main() {
     expect(jar.headerValue, isNull);
   });
 
-  // Swift left redirects to URLSession; here the transport follows them itself, so its loop is tested too.
+  // The transport follows redirects itself, so its loop is tested too.
   group('ClientHTTPTransport', () {
     test('a redirect off Bilibili loses the Cookie and the body, and finalURL is the last hop', () async {
       final seen = <http.Request>[];

@@ -103,7 +103,7 @@ String avcCodec(Uint8List bytes) {
   throw const FormatException('no avcC box');
 }
 
-/// The same text `PlaylistBuilder.media` writes (BiliNative `DashHLS/PlaylistBuilder.swift`).
+/// The same text bili_core's `PlaylistBuilder.media` writes.
 String mediaPlaylist(Track track, String uri) {
   final longest = track.segments.map((segment) => segment.duration).reduce((a, b) => a > b ? a : b);
   final lines = [

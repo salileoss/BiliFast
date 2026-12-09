@@ -13,6 +13,7 @@ import '../../video/actions/video_actions.dart';
 import '../../video/player_session.dart';
 import '../landscape_chrome.dart';
 import '../panels/panel_controller.dart';
+import '../player_notes_view.dart';
 import '../player_ui.dart';
 import '../portrait_controls.dart';
 import '../seek_bar.dart';
@@ -25,7 +26,8 @@ import 'pad_inline_controls.dart' show FloatWindowPainter, PadChapterStrip;
 /// 分享 and ⋮; 截图 and the lock in tiles on the right edge; the chapter line, the times either side of the bar, and the
 /// bottom row. They slide in from their edges as the controls show and stand aside while a panel is open. Holding the
 /// bar keeps them up (24) and shows the preview over the TV. Hidden, a video with chapters shows 09's strip under it.
-/// Upright (no screenshot) the same bars are laid out at 834 wide.
+/// Upright (no screenshot) the same bars are laid out at 834 wide. The player's notes stand over the chapter line as
+/// the phone's full screen has them (274), the controls up or not.
 class PadFullScreenChrome extends StatelessWidget {
   const PadFullScreenChrome({super.key, required this.ui});
 
@@ -52,6 +54,12 @@ class PadFullScreenChrome extends StatelessWidget {
           children: [
             _ChapterStrip(ui: ui, shown: !ui.chrome.visible && ui.panels.value == null && ui.overlay?.value == null),
             _controls(context, media.padding, shown),
+            CornerNotes(
+              notes: ui.session.notes,
+              place:
+                  PlayerNotesTheme.padFullScreen +
+                  EdgeInsets.only(left: media.padding.left, right: media.padding.right, bottom: media.padding.bottom),
+            ),
             SeekPreview(session: ui.session, shown: shown && ui.chrome.barHeld, padBar: bar),
           ],
         );

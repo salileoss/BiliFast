@@ -215,8 +215,8 @@ enum NativeRemoteCommand: Int, CaseIterable {
   case previous = 5
 }
 
-/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate come from the AVPlayer
-/// itself (MPNowPlayingSession publishes them).
+/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate are read from the
+/// AVPlayer and published by NowPlaying.swift.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct NativeNowPlaying: Hashable, CustomStringConvertible {
@@ -422,7 +422,7 @@ protocol PlayerHostApi {
   func stopPiP(playerId: Int64) throws
   func setAutoPiP(playerId: Int64, enabled: Bool) throws
   /// A page kept for the small window can come back for this player: the restore button then waits for its view to be
-  /// back in a window (up to 3 s) rather than ending at once.
+  /// back in a window (up to 2.5 s) rather than ending at once.
   func setRestorable(playerId: Int64, restorable: Bool) throws
   /// 后台听视频: on, the player keeps playing with the app in the background or the screen locked
   /// (`audiovisualBackgroundPlaybackPolicy` .continuesIfPossible); off, .automatic, which pauses it there but lets
@@ -740,7 +740,7 @@ class PlayerHostApiSetup {
       setAutoPiPChannel.setMessageHandler(nil)
     }
     /// A page kept for the small window can come back for this player: the restore button then waits for its view to be
-    /// back in a window (up to 3 s) rather than ending at once.
+    /// back in a window (up to 2.5 s) rather than ending at once.
     let setRestorableChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.PlayerHostApi.setRestorable\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       setRestorableChannel.setMessageHandler { message, reply in
@@ -854,7 +854,7 @@ protocol PlayerEventApiProtocol {
   /// Queue [queueId]'s item took over; [seconds] is the new item's playhead as this is sent, [gapMs] how long the
   /// picture stood still across the hand-over (-1 when it couldn't be measured).
   func onHandedOver(playerId playerIdArg: Int64, queueId queueIdArg: Int64, seconds secondsArg: Double, gapMs gapMsArg: Double, completion: @escaping (Result<Void, PlayerApiError>) -> Void)
-  /// Queue [queueId]'s item won't take over: [why] names the reason (`unsupported`, `paused`, `pip`, `end`, `failed`,
+  /// Queue [queueId]'s item won't take over: [why] names the reason (`late`, `paused`, `pip`, `end`, `failed`,
   /// ...).
   func onQueueDropped(playerId playerIdArg: Int64, queueId queueIdArg: Int64, why whyArg: String, completion: @escaping (Result<Void, PlayerApiError>) -> Void)
 }
@@ -1108,7 +1108,7 @@ class PlayerEventApi: PlayerEventApiProtocol {
       }
     }
   }
-  /// Queue [queueId]'s item won't take over: [why] names the reason (`unsupported`, `paused`, `pip`, `end`, `failed`,
+  /// Queue [queueId]'s item won't take over: [why] names the reason (`late`, `paused`, `pip`, `end`, `failed`,
   /// ...).
   func onQueueDropped(playerId playerIdArg: Int64, queueId queueIdArg: Int64, why whyArg: String, completion: @escaping (Result<Void, PlayerApiError>) -> Void) {
     let channelName: String = "dev.flutter.pigeon.bilifast.PlayerEventApi.onQueueDropped\(messageChannelSuffix)"

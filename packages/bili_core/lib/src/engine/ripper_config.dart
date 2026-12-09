@@ -1,5 +1,5 @@
-/// Port of RipperConfig.swift. The fields after [hurryAheadSeconds] are BiliFast's own; each default keeps Swift's
-/// behaviour, and the app turns them on (`playback_setup.dart`).
+/// The fields after [hurryAheadSeconds] are BiliFast's own; their defaults keep the engine as ported, and the app
+/// turns most of them on (`playback_setup.dart`).
 final class RipperConfig {
   const RipperConfig({
     this.firstByteTimeoutMs = 5500,
@@ -70,27 +70,27 @@ final class RipperConfig {
   final double hurryAheadSeconds;
 
   /// The engine starts both tracks' segment at the start position once their segments are known, instead of
-  /// waiting for the player's first request (`RipperSession.prime`). Swift waited; the phone's first open lost
-  /// 0.5 s between the headers and AVPlayer's first segment request (build 100).
+  /// waiting for the player's first request (`RipperSession.prime`). Waiting, the phone's first open lost 0.5 s
+  /// between the headers and AVPlayer's first segment request.
   final bool primeStart;
 
-  /// A prime also prefetches the segments after it at once, where Swift waited for the first player read to end.
+  /// A prime also prefetches the segments after it at once, instead of after the first player read ends.
   final bool prefetchOnPrime;
 
-  /// A read that takes over a running prefetch gets its bytes as they arrive; Swift handed them over once the
-  /// whole segment was in.
+  /// A read that takes over a running prefetch gets its bytes as they arrive, rather than once the whole segment
+  /// is in.
   final bool streamAdopted;
 
   /// Seek, prime and hint reads race the first [seekBurstBytes] of the range in 64 KiB pieces, each on up to
-  /// [seekBurstCopies] nodes at once, and other prefetch waits until that head is in. Swift sent a second copy of
-  /// the first piece only after 250-600 ms without a byte.
+  /// [seekBurstCopies] nodes at once, and other prefetch waits until that head is in. Without it, a hurried seek's
+  /// first piece on measured nodes gets its second copy only after 250-600 ms without a byte.
   final bool seekBurst;
   final int seekBurstBytes;
   final int seekBurstCopies;
 
   /// Audio goes before video: higher pool priority, [audioReserve] connections video may not take while an audio
   /// read waits, and an audio read under [audioWholeBytes] is one piece raced over the best two nodes. On the phone
-  /// an audio segment waited 2.59 s for its first byte behind a video segment (build 100).
+  /// an audio segment waited 2.59 s for its first byte behind a video segment.
   final bool audioFirst;
   final int audioReserve;
   final int audioWholeBytes;
@@ -108,26 +108,25 @@ final class RipperConfig {
   final double keepBehindSeconds;
 
   /// Above 0, segments the player has read stay cached, up to this many bytes per track, so a jump back comes
-  /// from memory. Swift dropped a segment from the cache once the player read it.
+  /// from memory. At 0, a segment leaves the cache once the player has read it.
   final int keepBehindBytes;
 
   /// Off keeps hurried ranges on measured or remembered nodes: unknown and very slow nodes only get backup copies.
-  /// Swift let a hurried range try every node.
   final bool exploreInHurry;
 
   /// The last unfinished piece of a hurried range gets a backup once its copy needs 3x as long as a fresh one would
-  /// elsewhere ([HurryPlacement.tailBackupDue]). Swift judged a slow copy only against its own node's usual time.
+  /// elsewhere ([HurryPlacement.tailBackupDue]). Off, a slow copy is judged only against its own node's usual time.
   final bool tailBackups;
 
-  /// A node banned for silent failures gets a copy now and then, so it can come back ([BanProbation]). Swift kept it
-  /// out until the network changed.
+  /// A node banned for silent failures gets a copy now and then, so it can come back ([BanProbation]). Off, it stays
+  /// out until the network changes.
   final bool banProbation;
 
   /// In a hurry nodes are judged by the time a piece takes, first byte included, not by speed alone: a node expected
   /// to take `HurryPlacement.slowFactor` times as long as the second best gets no first copy, no node is kept to
   /// half of a range, and each piece's first copy goes to the node expected to finish it first when it gets its
-  /// connection, not where the range was planned. On the phone (1.0.0 (1)) cosov and the HK nodes took the first copy
-  /// of 773 of 3,300 pieces, and 528 of those sat 0.4-0.7 s without a byte before a backup went elsewhere.
+  /// connection, not where the range was planned. On the phone cosov and the HK nodes took the first copy of 773 of
+  /// 3,300 pieces, and 528 of those sat 0.4-0.7 s without a byte before a backup went elsewhere.
   final bool hurryKeepsOffSlow;
 
   /// A node's first byte and speed are the medians of its last few samples instead of running averages. Akamai's
@@ -154,12 +153,12 @@ final class RipperConfig {
   final double hurryHedgeMinMs;
 
   /// When set, a range in a hurry is cut into pieces no bigger than this (32 KiB at least), however many that makes,
-  /// as many running at once as Swift's one piece per connection would. On a CDN that has not cached the file a few blocks
-  /// answer only after 3-6 s, from every node alike: in 1.0.0 (2)'s speed test one ~490 KB piece held its 7.5 MB
-  /// segment for 5 s after the rest was in, its backups no faster.
+  /// as many running at once as one piece per connection would. On a CDN that has not cached the file a few blocks
+  /// answer only after 3-6 s, from every node alike: in a speed test one ~490 KB piece held its 7.5 MB segment for 5 s
+  /// after the rest was in, its backups no faster.
   final int? hurryPieceBytes;
 
-  /// The connection count without AutoConcurrency (Swift's fallback when neither is given).
+  /// The connection count without AutoConcurrency (the fallback when neither is given).
   static const defaultConcurrency = 16;
 
   /// [prefetchFollowsRate] scales the look-ahead up to this rate.

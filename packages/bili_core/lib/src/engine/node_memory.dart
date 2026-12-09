@@ -29,7 +29,7 @@ final class NodePrior {
 }
 
 /// Where `NodeStats` and `Resolver` look up a node (by `NodeCatalog.nodeKey`) before they have measured it.
-/// [empty] keeps Swift's behaviour: every node starts unknown.
+/// With [empty], every node starts unknown.
 final class NodePriors {
   const NodePriors._(this._lookup);
 

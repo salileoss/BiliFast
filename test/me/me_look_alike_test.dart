@@ -19,7 +19,7 @@ final _shortcutIcon = find
     .byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is ShortcutPainter, skipOffstage: false)
     .first;
 
-/// 我的 as KaiC's iPhone draws it, under the system font, against 87's, 106's and 107's measures (px / 3). With
+/// 我的 as an iPhone 17 Pro Max draws it, under the system font, against 87's, 106's and 107's measures (px / 3). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved there for tools/screen_diff.py.
 void main() {
   testWidgets("我的 under the system font: 87's header, counts, 会员 card and shortcuts, then 106's 更多服务", (tester) async {

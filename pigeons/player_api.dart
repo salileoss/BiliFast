@@ -18,8 +18,8 @@ enum NativePlayerStatus { idle, loading, buffering, playing, paused, ended }
 /// A lock-screen or Control Center button (MPRemoteCommandCenter), or the headphones' and car's.
 enum NativeRemoteCommand { play, pause, toggle, seek, next, previous }
 
-/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate come from the AVPlayer
-/// itself (MPNowPlayingSession publishes them).
+/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate are read from the
+/// AVPlayer and published by NowPlaying.swift.
 class NativeNowPlaying {
   NativeNowPlaying({
     required this.title,
@@ -103,7 +103,7 @@ abstract class PlayerHostApi {
   void setAutoPiP(int playerId, bool enabled);
 
   /// A page kept for the small window can come back for this player: the restore button then waits for its view to be
-  /// back in a window (up to 3 s) rather than ending at once.
+  /// back in a window (up to 2.5 s) rather than ending at once.
   void setRestorable(int playerId, bool restorable);
 
   /// 后台听视频: on, the player keeps playing with the app in the background or the screen locked
@@ -171,7 +171,7 @@ abstract class PlayerEventApi {
   @asyncCallback
   void onHandedOver(int playerId, int queueId, double seconds, double gapMs);
 
-  /// Queue [queueId]'s item won't take over: [why] names the reason (`unsupported`, `paused`, `pip`, `end`, `failed`,
+  /// Queue [queueId]'s item won't take over: [why] names the reason (`late`, `paused`, `pip`, `end`, `failed`,
   /// ...).
   @asyncCallback
   void onQueueDropped(int playerId, int queueId, String why);

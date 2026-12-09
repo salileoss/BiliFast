@@ -257,7 +257,7 @@ void main() {
   });
 }
 
-/// Landscape's preview at 12 s of 100 on KaiC's iPhone turned (956 × 440 pt).
+/// Landscape's preview at 12 s of 100 on an iPhone 17 Pro Max turned (956 × 440 pt).
 Future<FakePlayerSession> _mountLandscape(WidgetTester tester, VideoShot shot) async {
   tester.view
     ..physicalSize = const Size(956, 440)

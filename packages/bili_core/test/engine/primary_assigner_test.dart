@@ -1,7 +1,7 @@
 import 'package:bili_core/src/engine/primary_assigner.dart';
 import 'package:test/test.dart';
 
-/// Swift's `ObjectIdentifier(Key())`: a trial key nothing else shares.
+/// A trial key nothing else shares.
 final class _Key {}
 
 void main() {
@@ -85,8 +85,8 @@ void main() {
     ]);
   });
 
-  // Swift runs these on many threads at once to prove the trial count's read-modify-write is atomic. One isolate
-  // runs each assignment whole, so interleaving them as separate tasks is the closest equivalent.
+  // Ranges assigned at once must not lose the trial count's read-modify-write. One isolate runs each assignment
+  // whole, so interleaving them as separate tasks is the closest equivalent.
   test('concurrent ranges never lose a trial turn', () async {
     final assigner = PrimaryAssigner();
     final key = _Key();

@@ -219,7 +219,6 @@ void main() {
     expect(Redactor.mid(12345), startsWith('mid:'));
   });
 
-  // Not in the Swift suite: pins the FNV-1a output so Dart and Swift hash a mid the same way.
   test('mid hash matches the Swift FNV-1a values', () {
     expect(Redactor.mid(12345), 'mid:e575e888');
     expect(Redactor.mid(99887766), 'mid:1d271581');

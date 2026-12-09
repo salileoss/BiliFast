@@ -41,8 +41,8 @@ class _StallingQueue extends PlayQueue {
   }
 }
 
-/// Landscape's 选集 on a page with a queue (298), in a frame of its own height as 298's strip, and in today's panel
-/// scroll.
+/// Landscape's 选集 on a page with a queue (298), in a frame of its own height as 298's strip, and inside a panel's
+/// scroll view.
 void main() {
   setUp(() {
     PlayingBars.debugHoldStill = true;

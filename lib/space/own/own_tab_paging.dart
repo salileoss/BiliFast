@@ -5,15 +5,15 @@ import 'package:bili_core/devlog.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../home/feed_model.dart' show requestFailureMessage;
 import '../../search/results/video_row.dart' show searchLogReason;
 import '../../shared/theme.dart';
+import '../../shared/request_failure.dart';
 
 /// One page of a list, as [OwnPager] asks for it.
 typedef OwnPage<T> = ({List<T> items, bool hasMore});
 
-/// One of the own space's paged lists, page 1 first and the next when asked. The page keeps one per tab while it is
-/// open, so a tab switched away and back shows what had come with no call, and an answer landing meanwhile is kept.
+/// One of a space's paged lists, page 1 first and the next when asked. The page keeps one per tab while it is open,
+/// so a tab switched away and back shows what had come with no call, and an answer landing meanwhile is kept.
 ///
 /// One call is out at a time; a page that adds nothing ends the list, and a failure waits for 点击重试, so nothing
 /// loops against the account. A missing app token asks [authorize] and starts the list again when it answers yes.

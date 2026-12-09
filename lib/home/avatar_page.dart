@@ -18,6 +18,7 @@ import '../offline/pages/offline_list_page.dart';
 import '../player_ui/portrait_controls.dart';
 import '../settings/settings_page.dart';
 import '../shared/menu.dart';
+import '../shared/paging/paged_list.dart';
 import '../shared/release_refresh.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
@@ -28,7 +29,7 @@ import 'feed_card.dart';
 import 'recents_page.dart';
 import 'shortcut_glyphs.dart';
 
-/// What the avatar opens (49): back, the one tab 最近 (49's 看视频 and 听视频 are left out), ⚙ for 设置, the four
+/// What the avatar opens (49): back, the one tab 最近, ⚙ for 设置, the four
 /// shortcuts, and the last few videos watched in a white card. The account, logging in and out, and 开发者 are in 设置.
 class AvatarPage extends StatelessWidget {
   const AvatarPage({super.key, this.developerPage});
@@ -277,11 +278,11 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
     if (_services == null) {
       final services = _services = AppScope.of(context);
       _history = HistoryModel(api: services.pageApi, isLoggedIn: () => !_signedOut);
-      _changes = Listenable.merge([services.environment, _history, services.recents]);
+      _changes = Listenable.merge([services.environment, _history.list, services.recents]);
       _reloadDue = _signedOut;
       _wasLoggedIn = services.environment.account is LoggedIn;
       services.environment.addListener(_accountChanged);
-      unawaited(_history.start());
+      unawaited(_history.list.start());
     }
     if (ModalRoute.of(context) case final PageRoute<dynamic> route when route != _route) {
       pageRoutes.unsubscribe(this);
@@ -308,7 +309,7 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
     // Covered (设置 or the login page on top), the page coming back loads it, once.
     if (!_reloadDue || _covered) return;
     _reloadDue = false;
-    unawaited(_history.reload());
+    unawaited(_history.list.refresh());
   }
 
   @override
@@ -319,9 +320,11 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
   void didPopNext() {
     _covered = false;
     if (_signedOut) return;
-    if (!_reloadDue && (_history.loading || _history.needsLogin)) return;
+    final list = _history.list;
+    final loading = list.phase == PagedPhase.loadingFirst || list.loadingMore || list.refreshing;
+    if (!_reloadDue && (loading || list.phase == PagedPhase.needsLogin)) return;
     _reloadDue = false;
-    unawaited(_history.reload());
+    unawaited(list.refresh());
   }
 
   @override
@@ -333,7 +336,7 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
   }
 
   Future<void> _refresh() async {
-    final message = await _history.reload();
+    final message = await _history.list.refresh();
     if (message != null && mounted) showToast(context, message);
   }
 
@@ -345,9 +348,9 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
   /// As 历史记录's 登录: the account change has usually reloaded the list by the time the gate answers.
   Future<bool> _login() async {
     final loggedIn = await _services!.loginGate.request(context);
-    if (loggedIn && mounted && _history.needsLogin) {
+    if (loggedIn && mounted && _history.list.phase == PagedPhase.needsLogin) {
       _reloadDue = false;
-      unawaited(_history.reload());
+      unawaited(_history.list.refresh());
     }
     return loggedIn && mounted;
   }
@@ -377,14 +380,14 @@ class _RecentCardState extends State<_RecentCard> with RouteAware {
   );
 
   Widget _historyList(BuildContext context) {
-    final history = _history;
-    if (history.needsLogin) return _needsLogin(context);
+    final history = _history.list;
+    if (history.phase == PagedPhase.needsLogin) return _needsLogin(context);
     final now = _services!.recents.now();
     String? note;
-    if (history.items.isEmpty && !history.loading) {
+    if (history.items.isEmpty && !history.refreshing) {
       if (history.error != null) {
         note = '加载失败，下拉重试';
-      } else if (history.isEnd) {
+      } else if (history.phase == PagedPhase.ended) {
         note = '还没有看过视频';
       }
     }

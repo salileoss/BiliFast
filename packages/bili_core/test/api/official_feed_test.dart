@@ -14,7 +14,7 @@ const cancelPath = '/x/feed/dislike/cancel';
 
 // Every id, name and link is made up. The shape follows PiliPlus's RcmdVideoItemAppModel: an ad, a live room, a
 // 番剧, a banner and an unplayable card around three videos, one without its bvid, and last, as Android lists it, the
-// big inline card (its fields as KaiC's PC check of 2026-10-24 named them).
+// big inline card (its fields as a PC check of 2026-10-24 named them).
 const officialFeed = r'''
 {"code":0,"message":"0","ttl":1,"data":{"items":[
 {"card_type":"banner_v8","card_goto":"banner","goto":"banner","param":"","can_play":1,"banner_item":[]},

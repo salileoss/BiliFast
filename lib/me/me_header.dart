@@ -78,8 +78,6 @@ class MeActions {
   final VoidCallback openFollowing;
   final VoidCallback openFans;
   final VoidCallback login;
-
-  /// The toast for everything not built yet.
   final VoidCallback soon;
   final VoidCallback openVipCentre;
 }

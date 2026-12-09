@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../device/orientation.dart';
 import '../shared/theme.dart';
 
-/// On Windows the app runs in a window the size of KaiC's iPhone 17 Pro Max, so layouts look as they will on the
+/// On Windows the app runs in a window the size of an iPhone 17 Pro Max, so layouts look as they will on the
 /// phone: upright 440×956, turned sideways for landscape full screen, with the phone's safe areas around the content.
 abstract final class PhoneFrame {
   static const portrait = Size(440, 956);
@@ -20,7 +20,7 @@ abstract final class PhoneFrame {
   static const portraitPadding = EdgeInsets.only(top: 62, bottom: 34);
   static const landscapePadding = EdgeInsets.only(left: 62, right: 62, bottom: 21);
 
-  /// KaiC's iPad Pro 11" (3rd generation) with `--pad`: 834×1194 upright, 1194×834 sideways, the status bar and the
+  /// An iPad Pro 11" (3rd generation) with `--pad`: 834×1194 upright, 1194×834 sideways, the status bar and the
   /// home indicator the same in both. The window opens sideways: upright is taller than the PC's screen.
   static const padPortrait = Size(834, 1194);
   static const padLandscape = Size(1194, 834);
@@ -43,7 +43,7 @@ abstract final class PhoneFrame {
   static ValueListenable<Brightness?> get statusBarBrightness => _statusBarBrightness;
   static final _statusBarBrightness = ValueNotifier<Brightness?>(null);
 
-  /// Makes the window KaiC's iPad, sideways.
+  /// Makes the window the iPad, sideways.
   static void usePad() {
     if (!enabled) return;
     _pad = true;
@@ -243,7 +243,7 @@ String padStatusTime(DateTime now) {
   return '$hour:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
 }
 
-/// The date beside it, as KaiC's iPad writes it (Thu 29 Oct).
+/// The date beside it, as the iPad writes it (Thu 29 Oct).
 @visibleForTesting
 String padStatusDate(DateTime now) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

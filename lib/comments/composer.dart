@@ -678,7 +678,7 @@ class _GlyphPainter extends CustomPainter {
     Offset at(double x, double y) => centre + Offset(x * unit, y * unit);
     switch (kind) {
       case _GlyphKind.face:
-        // BiliNative's `EmoteFace`: a circle with > < eyes and a wide smile.
+        // A circle with > < eyes and a wide smile.
         final side = size.shortestSide;
         final u = side / 20;
         final origin = centre - Offset(side / 2, side / 2);

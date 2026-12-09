@@ -18,7 +18,7 @@ import 'own_tab_glyphs.dart';
 /// video sections) and 更多 ›, from the own space's answer. [onMore] switches to 收藏's or 追番's tab.
 ///
 /// Each section shows one row of what the answer previews and is left out when there is nothing to show. A folder
-/// opens its page, a video its page; 追番, 装扮 and the other 更多 aren't built.
+/// opens its page, a video its page.
 class OwnHomeSliver extends StatelessWidget {
   const OwnHomeSliver({super.key, required this.profile, required this.onMore, this.open});
 

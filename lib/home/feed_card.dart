@@ -24,7 +24,7 @@ abstract final class FeedCardSize {
 
   static double titleHeight(TextScaler scaler) => scaler.scale(BiliMetrics.cardTitleText) * _lineHeight * 2;
 
-  /// The tag, uploader and ⋮ row with its gaps. Its text keeps one size, as Swift's fixed `.system(size:)` did.
+  /// The tag, uploader and ⋮ row with its gaps. Its text keeps one size.
   static const footerHeight = BiliMetrics.cardFooterInset * 2 + BiliMetrics.cardTagHeight;
 
   /// The whole card for a column [width] wide: 4:3 cover, two title lines, the footer and their gaps.
@@ -35,7 +35,7 @@ abstract final class FeedCardSize {
   static Size cover(double width) => Size(width, width / BiliMetrics.coverAspect);
 }
 
-/// One 推荐 card (01, port of FeedCard.swift): the cover with counts and duration, a two-line title, and the tag,
+/// One 推荐 card (01): the cover with counts and duration, a two-line title, and the tag,
 /// uploader and ⋮ footer. It gives a little under the finger. [onOpen] gets the card's [ZoomSource], for the swipe
 /// back into it. ⋮ opens its sheet (90); after 不感兴趣 ([dislike] set) the card shows [FeedDislikedCard] (91) instead.
 class FeedCardView extends StatefulWidget {
@@ -171,7 +171,7 @@ class _FeedCardViewState extends State<FeedCardView> {
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : FeedDislikeTheme.fadeIn,
       child: disliked == null
           ? ZoomSourceBox(key: const ValueKey('feed-card-live'), builder: pad ? _padCard : _card)
-          // The phone's 4:3 card, shrunk into the iPad's slot until it has a shape of its own.
+          // The phone's 4:3 card, shrunk into the iPad's slot.
           : pad
           ? LayoutBuilder(
               key: const ValueKey('feed-card-disliked-pad'),

@@ -166,7 +166,7 @@ class FeedMorePainter extends CustomPainter {
   bool shouldRepaint(FeedMorePainter oldDelegate) => false;
 }
 
-/// The ⋮ button, its box [MessageFeedTheme.moreTarget] wide and [height] tall around the dots.
+/// The ⋮ button, its box [MessageFeedTheme.moreTarget] wide and [MessageFeedTheme.dateBox] tall around the dots.
 class FeedMoreButton extends StatelessWidget {
   const FeedMoreButton({super.key, required this.onTap});
 

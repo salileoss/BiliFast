@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show max, min, pi;
+import 'dart:math' show max, pi;
 
 import 'package:bili_core/api.dart'
     as bili
@@ -16,7 +16,6 @@ import '../app/form_factor.dart';
 import '../app/route_observer.dart';
 import '../comments/comment_callbacks.dart';
 import '../comments/comment_overlays.dart';
-import '../danmaku/danmaku_layer.dart' show videoPicture;
 import '../danmaku/danmaku_overlays.dart';
 import '../danmaku/danmaku_session.dart';
 import '../comments/comments_model.dart';
@@ -24,7 +23,6 @@ import '../comments/comments_tab.dart';
 import '../device/orientation.dart';
 import '../device/orientation_host.dart' show TurnStart;
 import '../device/status_bar.dart' show StatusNetwork;
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../offline/offline_models.dart';
 import '../offline/page/offline_page_body.dart';
 import '../offline/page/offline_row_sheet.dart';
@@ -70,6 +68,7 @@ import 'story/story_sheet_view.dart';
 import 'turn_recorder.dart';
 import 'video_player_area.dart';
 import 'video_route.dart';
+import '../shared/request_failure.dart';
 
 typedef PageDetailsFactory = PageDetails Function({
   required PlayerSession session,
@@ -115,15 +114,12 @@ typedef RelatedStoryFeedFactory = StoryFeed Function(PagePlayback playback, Rela
 
 /// The video page: the player at 16:9 under a black status bar with the tab row and 简介 | 评论 below it, or the
 /// player alone over the whole screen in full screen, which is this page laid out again rather than a route of its
-/// own. Paused, the small player shrinks to the 继续播放 bar as the shown tab scrolls, the tab row riding under it.
-/// It plays the route's video on a controller of its own ([PagePlayback]), reports watch progress while logged in, and
-/// hands the playback to the [PipKeeper] when popped or replaced, which frees it unless the small window plays it. A
-/// video opened from the page replaces it ([replaceVideoPage]). Covered by another page (a video from a space opened on
-/// it) it pauses, and shown again it resumes where it was, without a reload. An offline route's page (158) plays a
-/// 离线缓存 part from the phone with the cached videos under the player in place of the tabs, and has no details or
-/// comments. In 竖屏, 评论 and the title raise the 简介/评论 sheet (264-271) with the picture in the room above it; a
-/// related video there is pushed over the page in 竖屏 of its own ([VideoRoute.relatedStory]), the one exception to
-/// replacing it, and this page is back in 竖屏 under it when that one pops (270).
+/// own. It plays on a controller of its own ([PagePlayback]) and hands it to the [PipKeeper] when popped or replaced,
+/// which frees it unless the small window plays it. Covered by another page it pauses, and shown again it resumes
+/// where it was, without a reload. An offline route's page (158) plays a 离线缓存 part from the phone with the cached
+/// videos in place of the tabs, and has no details or comments. A video opened from the page replaces it
+/// ([replaceVideoPage]), except a related video in 竖屏's 简介/评论 sheet (264-271), pushed over it in 竖屏 of its own
+/// ([VideoRoute.relatedStory]); this page is back in 竖屏 under it when that one pops (270).
 class VideoPage extends StatefulWidget {
   const VideoPage({
     super.key,
@@ -147,7 +143,7 @@ class VideoPage extends StatefulWidget {
   /// in this page's place.
   final VideoPageOpener openPage;
 
-  /// A related video tapped in the 竖屏 sheet's 简介 opens through this, pushed over the page (KaiC: stacked, as the
+  /// A related video tapped in the 竖屏 sheet's 简介 opens through this, pushed over the page (stacked, as the
   /// official app does).
   final VideoPageOpener pushRelated;
 
@@ -552,17 +548,14 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     if (to == null || !_slide.isAnimating) return null;
     final box = Rect.fromLTWH(0, top, screen.width, _collapse.height);
     final session = _session;
-    final upright = session != null && VerticalChrome.uprightShape(session);
-    final band = Offset.zero & Size(screen.width, screen.height * verticalBand(upright: upright));
     final shape = session?.videoShape;
-    final picture =
-        videoPicture(
-          band.size,
-          fit: session?.fit ?? FitMode.fit,
-          video: shape == null ? null : Size(shape.width.toDouble(), shape.height.toDouble()),
-        ) ??
-        (upright ? band : videoPicture(band.size, fit: FitMode.ratio16x9)!);
-    final place = Rect.fromLTRB(0, max(picture.top, band.top), screen.width, min(picture.bottom, band.bottom));
+    final picture = verticalPicture(
+      screen,
+      upright: session != null && VerticalChrome.uprightShape(session),
+      fit: session?.fit ?? FitMode.fit,
+      video: shape == null ? null : Size(shape.width.toDouble(), shape.height.toDouble()),
+    );
+    final place = Rect.fromLTRB(0, picture.top, screen.width, picture.bottom);
     return to == Presentation.vertical
         ? Rect.lerp(box, place, VerticalEnterTheme.enterCurve.transform(_slide.value))
         : Rect.lerp(place, box, VerticalEnterTheme.exitCurve.transform(_slide.value));
@@ -741,14 +734,12 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   }
 
   /// Mid-turn, the player box with its top inset, where the upright body sits (竖屏 has none), the window it shows
-  /// through and how far the turn has got, or null at rest. As the official app's UIKit window, measured frame by frame
-  /// (01 in local/differences): the window goes from the upright screen to the landscape one about the centre, the box
-  /// spans the window's width from the window's top-left corner, from the small player or 竖屏's whole screen to the
-  /// whole landscape screen, and the body hangs from the box's bottom-left corner, cut off by the window's bottom. Only
-  /// a turn the page draws, laid out at the turned size from its start, has that window. Any other grow (系统, which
-  /// has the turned size only halfway, Windows, a late turn) has none, its body centred under the box. It is all
-  /// placed about the centre of the screen as it is now: iOS keeps the view's centre as it hands over the turned size
-  /// halfway through, so nothing moves then. Before that the box grows past the upright page's sides.
+  /// through and how far the turn has got, or null at rest. The geometry is the official app's UIKit window, measured
+  /// frame by frame (01 in local/differences): the body hangs from the box's bottom-left corner, cut off by the
+  /// window's bottom. Only a turn the page draws, laid out at the turned size from its start, has that window. Any
+  /// other grow (系统, which has the turned size only halfway, Windows, a late turn) has none, its body centred under
+  /// the box. It is all placed about the centre of the screen as it is now: iOS keeps the view's centre as it hands
+  /// over the turned size halfway through, so nothing moves then.
   ({Rect box, double inset, Offset? body, Rect? window, double t})? _turning(
     Size screen,
     Presentation layout,
@@ -1275,8 +1266,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     }
   }
 
-  /// The uploader row's and staff's tap, and 竖屏's uploader: the sheet on the small player and over 竖屏 (181);
-  /// landscape full screen has no room for it.
+  /// A tap on an uploader in the page (its row, staff, related rows, 竖屏's): the sheet on the small player and over
+  /// 竖屏 (181); landscape full screen has no room for it.
   void _openUploader(UploaderRef uploader) {
     if (_left || !mounted) return;
     final presentation = _presentation;
@@ -1340,8 +1331,8 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   void _presentationChanged() {
     if (!mounted) return;
-    // As BiliNative's page: full screen puts the composer away (its draft is kept), or the keyboard would cover the
-    // video and type into a field out of sight.
+    // Full screen puts the composer away (its draft is kept), or the keyboard would cover the video and type into a
+    // field out of sight.
     if (_presentation.fullScreen && _commentOverlays.value is ComposeOverlay && !_drafts.anyPosting) {
       _commentOverlays.close();
     }
@@ -1477,14 +1468,15 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
   void _panelChanged() {
     final closed = _openPanel;
     _openPanel = _panels.value;
-    // A panel closed, by a pick, a tap outside or back, goes back to the bare video, as the official app does (KaiC);
-    // in 竖屏, where the controls stay up, back to them.
+    // A panel closed, by a pick, a tap outside or back, goes back to the bare video, as the official app does; in
+    // 竖屏, where the controls stay up, back to them.
     if (_openPanel == null && closed != null && _laidOut.value != Presentation.vertical) _chrome.hide();
     if (mounted) setState(() {});
   }
 
-  /// Back closes the comments' overlays and thread first on the small player and in 竖屏's sheet, then an action
-  /// overlay, then a panel, then the uploader sheet's confirm and the sheet, then 竖屏's sheet.
+  /// Back closes the offline row's sheet and the send bar first, then the comments' overlays and thread on the small
+  /// player and in 竖屏's sheet, then an action overlay, then a panel, then the uploader sheet's confirm and the sheet,
+  /// then 竖屏's sheet, then folds the queue's sheet.
   void _back() {
     if (_closeOfflineSheet()) return;
     if (_closeDanmakuSend()) return;
@@ -1536,10 +1528,10 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
 
   void _askLogin() => unawaited(_requestLogin());
 
-  /// Every logged-out action and every answer of Bilibili's that wants a login comes here (BiliNative's presentLogin
-  /// and InlineFirst): the send bar, the composer and the action overlays go, full screen turns back to the upright
-  /// small player, and the login page goes up once the turn is over, with the phone's turning off until it closes.
-  /// Nothing pressed is sent afterwards; a login made there has what holds the account's state ask again.
+  /// Every logged-out action and every answer of Bilibili's that wants a login comes here: the send bar, the composer
+  /// and the action overlays go, full screen turns back to the upright small player, and the login page goes up once
+  /// the turn is over, with the phone's turning off until it closes. Nothing pressed is sent afterwards; a login made
+  /// there has what holds the account's state ask again.
   Future<void> _requestLogin() async {
     final services = _services;
     if (_askingLogin || services == null || _left || _covered || !mounted) return;
@@ -1623,7 +1615,7 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     _signInWatch = null;
   }
 
-  /// How long the turn back upright may take before the login page goes up anyway, as in BiliNative's InlineFirst.
+  /// How long the turn back upright may take before the login page goes up anyway.
   static const _turnLimit = Duration(seconds: 3);
   static const _turnPoll = Duration(milliseconds: 20);
 
@@ -2942,9 +2934,9 @@ class _VideoPageState extends State<VideoPage> with RouteAware, TickerProviderSt
     },
   };
 
-  /// 竖屏's 简介/评论 sheet over the player, and the picture above it, which closes the sheet on a tap (KaiC) and moves
-  /// nothing on a drag: the player under both takes no touches while the sheet is up. The left edge of both is the back
-  /// swipe. A page sliding out still draws it, untouchable: a second link there would push another page.
+  /// 竖屏's 简介/评论 sheet over the player, and the picture above it, which closes the sheet on a tap and moves nothing
+  /// on a drag: the player under both takes no touches while the sheet is up. The left edge of both is the back swipe.
+  /// A page sliding out still draws it, untouchable: a second link there would push another page.
   Widget _storySheetLayer(PlayerUi ui) {
     final session = ui.session;
     return IgnorePointer(
@@ -3078,7 +3070,7 @@ class _WithoutPadding extends StatelessWidget {
 }
 
 /// The picture above 竖屏's sheet, from the screen's top down to the sheet as it moves: a tap there closes the sheet,
-/// as a tap above every other sheet does (KaiC), and nothing else is taken. Nothing while the sheet is closed.
+/// as a tap above every other sheet does, and nothing else is taken. Nothing while the sheet is closed.
 class _AboveSheet extends StatelessWidget {
   const _AboveSheet({required this.sheet, required this.onTap});
 

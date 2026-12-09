@@ -81,8 +81,8 @@ final class MemoryWarning extends PlaybackMark {
 /// Business codes that say the video itself is gone or hidden; the unsigned view would only say it again.
 const _videoUnavailable = {-404, 62002, 62004, 62012};
 
-/// The video and part number a link names. The unsigned view endpoint answers 412 to dart:io (the spike, and every
-/// open on Windows) while its WBI-signed twin works, so a BV link asks the signed one first. Only the signed view
+/// The video and part number a link names. The unsigned view endpoint answers 412 to dart:io (every open on Windows)
+/// while its WBI-signed twin works, so a BV link asks the signed one first. Only the signed view
 /// says when a video redirects (番剧); the unsigned one has no such field. [onDetail] hears the signed view's answer
 /// when it is the one that resolved the link.
 Future<(VideoView, int?)> resolveVideoLink(
@@ -151,7 +151,7 @@ final class LocalVideo {
 enum ItemFailure { format, network, unknown }
 
 /// When only AVPlayer's error log saw the failure (an expired URL's 403), the code is the HTTP status and the
-/// domain CoreMedia's; Swift counted those as network failures too.
+/// domain CoreMedia's; those count as network failures too.
 ItemFailure classifyFailure(PlayerFailed event) {
   if (event.formatRejected) return ItemFailure.format;
   final code = event.code;
@@ -171,10 +171,10 @@ enum ItemFailureReaction {
   restartOnceThenNextCodec,
 }
 
-/// Plays one video at a time on one player (port of PlaybackController.swift, the parts slice 1 needs):
-/// link → view → playurl → track choice → engine.prepare → player.load, with BTR and 直连, codec fallback,
-/// signed URL refresh, the local server check, stall and seek timing, and the stats overlay. [openLocal] plays a
-/// 离线缓存 part from the phone instead: engine.prepareLocal → player.load, with no call to Bilibili at all.
+/// Plays one video at a time on one player: link → view → playurl → track choice → engine.prepare → player.load,
+/// with BTR and 直连, codec fallback, signed URL refresh, the local server check, stall and seek timing, and the stats
+/// overlay. [openLocal] plays a 离线缓存 part from the phone instead: engine.prepareLocal → player.load, with no call
+/// to Bilibili at all.
 class PlaybackController extends ChangeNotifier {
   PlaybackController({
     required BiliClient client,
@@ -212,7 +212,7 @@ class PlaybackController extends ChangeNotifier {
     _engineFatals = _listenToFatals(engine);
   }
 
-  /// 4K, as the Swift app's `settings.quality` default; HDR and 杜比视界 are picked from [qualities].
+  /// 4K; HDR and 杜比视界 are picked from [qualities].
   static const defaultQuality = 120;
 
   /// Signed URLs are refreshed this long before their deadline, and count as stale within it.
@@ -226,8 +226,7 @@ class PlaybackController extends ChangeNotifier {
   /// The waits before asking again for a detail that failed; after the last ask fails, [detailFailed] is set.
   static const detailRetryGaps = [Duration(seconds: 2), Duration(seconds: 6)];
 
-  /// The engine hears the playhead at most this often, as Swift's 0.25 s time observer fed the session; the
-  /// players report about ten times a second.
+  /// The engine hears the playhead at most this often; the players report about ten times a second.
   static const engineFeedMs = 250.0;
 
   /// Buffered this far ahead of the playhead, a playing load is [comfortable].
@@ -857,14 +856,11 @@ class PlaybackController extends ChangeNotifier {
   /// The look setters below show the new value at once and put the old one back when the player refuses it, unless a
   /// newer value was set meanwhile; the failure is rethrown for the toast.
   ///
-  /// Where the player needs the file above [playlistMaxRate], a rate across that line moves the same second to the
-  /// other item, once the file is known; until then the playlists run at [playerRate]. Playing, the item in the player
-  /// plays on at [playerRate] while the other is queued behind it ([_switchItem]); paused, or on a player that can't
-  /// hand over, it reloads with the frame held. A rate across that line over a stream heavier than [fileDecodeMax]
-  /// allows at it keeps what plays (the playlists at 2× going up, the capped file at the new rate going down) while
-  /// the stream on the other side of the cap is made ready, then switches to it once ([_startStep]); a rate back across
-  /// the line before then drops that step, and a queued switch. Going up with [readyFast]'s step ready, the step is
-  /// queued at once and the item playing keeps its rate until the hand-over ([_rateHold]).
+  /// Where the player needs the file above [playlistMaxRate], a rate across that line moves to the other item at the
+  /// same second once the file is known: queued behind the item playing ([_switchItem]), or, paused or on a player
+  /// that can't hand over, reloaded with the frame held. Over a stream heavier than [fileDecodeMax] allows at the new
+  /// rate, what plays is kept while the stream on the other side of the cap is made ready, then switched to once
+  /// ([_startStep]); a rate back across the line before then drops that step and any queued switch.
   Future<void> setRate(double rate) async {
     final old = _wantedRate;
     final picked = rate != old;
@@ -1710,8 +1706,8 @@ class PlaybackController extends ChangeNotifier {
   /// A load is under way that starts playing when it lands, or would were it not held.
   bool get loadWillPlay => _phase == PlaybackPhase.loading && _playWhenLoaded;
 
-  /// The page was covered: this playback's prefetched segments go, as Swift's cover() did, and the player keeps
-  /// what it has. The next video loaded ahead goes too.
+  /// The page was covered: this playback's prefetched segments go, and the player keeps what it has. The next video
+  /// loaded ahead goes too.
   void dropPrefetch() {
     _dropWarm('covered');
     final token = _btrToken;
@@ -2185,9 +2181,8 @@ class PlaybackController extends ChangeNotifier {
     ]);
   }
 
-  /// Another codec from the playurl answer already in hand, while its URLs are fresh: the Swift app asks
-  /// Bilibili again here, and KaiC's account should see as few calls as possible. [fresh] when that answer has only
-  /// just come, so the choice it replaces says nothing about its URLs.
+  /// Another codec from the playurl answer already in hand, while its URLs are fresh, so the account sees no second
+  /// call. [fresh] when that answer has only just come, so the choice it replaces says nothing about its URLs.
   Future<void> _chooseAgain(double time, {bool fresh = false}) async {
     final dash = _dash;
     final previous = _choice;
@@ -2820,7 +2815,7 @@ class PlaybackController extends ChangeNotifier {
     _warmFastIfDue('handOver');
   }
 
-  /// The player won't hand over queue [id] ([why]): today's held load instead, at once for the token's other item, at
+  /// The player won't hand over queue [id] ([why]): the held load instead, at once for the token's other item, at
   /// its second for a step. A step the player wasn't ready for in time is queued again while the item playing goes on
   /// ([_requeueStep]); one too near the end is dropped, since its second has passed and the held load would freeze the
   /// frame for the last second the item playing reaches by itself. An older queue's answer changes nothing.
@@ -3349,7 +3344,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// The AAC load failed as the FLAC one had, before it played: the failure was the video's or BTR's all along, and
-  /// they take the blame as they did before Hi-Res, with FLAC picked again and nothing said.
+  /// they take the blame as they would without Hi-Res, with FLAC picked again and nothing said.
   void _withdrawRefusal(String by) {
     _flacRefused = false;
     _refusedAs = null;
@@ -3851,8 +3846,8 @@ class PlaybackController extends ChangeNotifier {
     _warmFastIfDue('comfortable');
   }
 
-  /// Swift fed the session from AVPlayer's time observer, which also fires on jumps: a seek or a load reaches the
-  /// engine at once. The rate is the one playback resumes at; the buffer waits for the next regular reading.
+  /// A seek or a load reaches the engine at once, whatever [engineFeedMs] allows. The rate is the one playback resumes
+  /// at; the buffer waits for the next regular reading.
   void _jumpedTo(double seconds) {
     final token = _playheadToken;
     if (token == null) return;

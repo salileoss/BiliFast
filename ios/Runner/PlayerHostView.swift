@@ -8,7 +8,7 @@ enum FitMode {
 }
 
 /// The video in one plain UIView that Flutter's platform view only attaches, so rotation and picture in picture
-/// never move it into a system controller (build 1 crashed that way with AVPlayerViewController). It takes no
+/// never move it into a system controller (AVPlayerViewController crashed the app that way). It takes no
 /// touches: danmaku and every gesture are Flutter's, drawn above it.
 final class PlayerHostView: UIView, AVPictureInPictureControllerDelegate {
   /// The AVPlayerLayer lives on its own subview: the 16:9 and 4:3 modes letterbox its frame and mirroring flips it.

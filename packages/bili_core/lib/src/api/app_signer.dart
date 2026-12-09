@@ -6,7 +6,7 @@ final class AppSigner {
   const AppSigner({required this._appKey, required this._appSecret});
 
   /// The Android app's public pair (PiliPlus's for the app API), the same for everyone and tied to no account, so
-  /// KaiC allowed it in the repo.
+  /// it may be in the repo.
   static const android = AppSigner(appKey: 'dfca71928277209b', appSecret: 'b5475a8825547a4fc26c7d518eaaa02e');
 
   /// The iPhone app's public pair, the same in every copy of the official app: its own requests' signatures

@@ -6,7 +6,7 @@ import 'bili_error.dart';
 import 'bili_hosts.dart';
 import 'http.dart';
 
-/// The Windows build's guard on the account (KaiC, 2026-10-22: one PC login, read only). Every request the client
+/// The Windows build's guard on the account (one PC login, read only). Every request the client
 /// sends passes here: a write (anything but GET, and the GETs in [getWrites]) is refused before it leaves the PC
 /// unless its host and path are in [writesAllowed]; reads are paced to [burst] at once and one per [refill] after
 /// that; after [cap] requests in one run ([uncounted] paths aside) nothing more is sent until the app restarts; and

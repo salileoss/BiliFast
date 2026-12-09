@@ -23,27 +23,45 @@ BiliFast 是一个从零开始写的第三方 B 站客户端，用 Flutter 开�
 
 ## 📦 安装
 
-需要 iOS / iPadOS 26 及以上。
+需要 iOS / iPadOS 26 及以上。到 [Releases](https://github.com/KaiC5504/BiliFast/releases) 下载最新的 IPA，用下面任一种方式安装（免费 Apple ID 签名的 App 每 7 天要续签一次）。
 
-> [!NOTE]
-> TestFlight 公开测试被苹果拒了，第三方 B 站客户端过不了审，目前只能自签安装 IPA。
+<details open>
+<summary><b>SideStore（推荐，续签不用电脑）</b></summary>
 
-到 [Releases](https://github.com/KaiC5504/BiliFast/releases) 下载最新的 IPA，任选一种方式安装：
+1. 用电脑装好 SideStore（iOS 27 及以上可以按 [SideInstaller](https://github.com/FrizzleM/SideInstaller) 的步骤，不用电脑）
+2. 从 App Store 下载 LocalDevVPN
+3. 打开 LocalDevVPN，在 SideStore 的 My Apps 里点 +，选下载好的 IPA
 
-| 方式 | 需要 | 7 天后 |
-| --- | --- | --- |
-| **电脑签名** | 电脑 + Sideloadly 或 AltServer | 用电脑重签；AltServer 开着且在同一 Wi-Fi 下会自动续签 |
-| **SideStore** | 第一次用电脑装好 SideStore，再从 App Store 装 LocalDevVPN | 打开 LocalDevVPN，在 SideStore 里刷新，手机上就能完成 |
-| **已有证书** | 付费开发者账号，或 Feather 等签名工具里已有的证书 | 不用管，到证书过期为止 |
+续签：打开 LocalDevVPN，在 SideStore 里刷新。
 
-iOS 27 及以上可以不使用电脑：按 [SideInstaller](https://github.com/FrizzleM/SideInstaller) 的步骤，在手机上就能装好 SideStore。
+</details>
 
-更新：下载新版 IPA，用同一种方式覆盖安装，数据会保留。每个版本的更新内容写在 Releases 里。
+<details>
+<summary><b>电脑签名（Sideloadly / AltServer）</b></summary>
 
-SideStore、AltStore Classic 和 Feather 可以添加源 `https://github.com/KaiC5504/BiliFast/releases/latest/download/source.json`，之后新版本直接在里面更新。
+用 Sideloadly 或 AltServer 把 IPA 签名装到手机上。每 7 天用电脑重签一次；AltServer 开着、手机和电脑在同一 Wi-Fi 下会自动续签。
 
-> [!NOTE]
-> iPad 版还在早期开发阶段，目前只适配了首页、视频页和全屏播放，其他页面暂时是 iPhone 布局拉宽，很多功能还没做完。
+</details>
+
+<details>
+<summary><b>已有证书（付费开发者账号 / Feather）</b></summary>
+
+用付费开发者账号，或 Feather 等签名工具里已有的证书签名安装，到证书过期前都不用管。
+
+</details>
+
+<details>
+<summary><b>更新</b></summary>
+
+在 SideStore、AltStore Classic 或 Feather 里添加源，之后新版本直接在里面更新：
+
+```
+https://github.com/KaiC5504/BiliFast/releases/latest/download/source.json
+```
+
+也可以下载新版 IPA，用同一种方式覆盖安装，数据会保留。每个版本的更新内容写在 Releases 里。
+
+</details>
 
 ## ✨ 功能
 
@@ -138,6 +156,20 @@ BiliFast 的下载引擎是从 BTR 移植过来的，在此基础上又做了提
 <summary><b>能和官方 App 同时安装吗？</b></summary>
 
 可以，两者互不影响。
+
+</details>
+
+<details>
+<summary><b>为什么不上 App Store 或 TestFlight？</b></summary>
+
+TestFlight 公开测试被苹果拒了，第三方 B 站客户端过不了审，所以只能自签安装 IPA。
+
+</details>
+
+<details>
+<summary><b>iPad 能用吗？</b></summary>
+
+能装，但 iPad 版还在早期开发阶段：目前只适配了首页、视频页和全屏播放，其他页面暂时是 iPhone 布局拉宽，很多功能还没做完。
 
 </details>
 

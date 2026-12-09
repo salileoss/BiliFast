@@ -20,7 +20,7 @@ import 'room_support.dart';
 
 const _screen = ValueKey('screen');
 
-/// 207, 221, 224 and 228 as KaiC's iPhone draws them, under the system font. With BILIFAST_SHOTS naming a folder
+/// 207, 221, 224 and 228 as an iPhone 17 Pro Max draws them, under the system font. With BILIFAST_SHOTS naming a folder
 /// outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   final shots = Platform.environment['BILIFAST_SHOTS'];

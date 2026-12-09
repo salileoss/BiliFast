@@ -16,8 +16,7 @@ import 'message_settings_parts.dart';
 import 'notice_picker_page.dart';
 
 /// 消息设置 (188). 消息提醒 is [MessageModel.badgeOn]; 回复与@, 收到喜欢 and 新增粉丝 show the account's choice and open
-/// their pickers, asking for the login first while logged out or once Bilibili answers -101; every other row is drawn
-/// and toasts.
+/// their pickers, asking for the login first while logged out or once Bilibili answers -101.
 class MessageSettingsPage extends StatefulWidget {
   const MessageSettingsPage({super.key, @visibleForTesting this.skin});
 
@@ -168,7 +167,7 @@ class _MessageSettingsPageState extends State<MessageSettingsPage> {
               key: const ValueKey('message-settings-intercept'),
               title: '私信智能拦截',
               subtitle: '开启后，将自动拦截疑似骚扰和不良的会话',
-              // Bilibili's default, as 188 shows it; the account's own isn't read.
+              // Bilibili's default, as 188 shows it.
               value: true,
               onChanged: (_) => _soon(),
             ),

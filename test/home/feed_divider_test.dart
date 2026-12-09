@@ -47,7 +47,7 @@ void main() {
     ];
   });
 
-  /// 首页 at 3× as KaiC's iPhone on the official feed, its first load in.
+  /// 首页 at 3× as an iPhone 17 Pro Max on the official feed, its first load in.
   Future<void> show(WidgetTester tester, {bool systemFont = false}) async {
     if (systemFont) {
       final saved = BiliFonts.family;

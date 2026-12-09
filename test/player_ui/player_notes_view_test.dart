@@ -1,4 +1,5 @@
 import 'package:bilifast/player_ui/panels/panel_controller.dart';
+import 'package:bilifast/player_ui/player_notes.dart';
 import 'package:bilifast/player_ui/player_notes_view.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ void main() {
   ) async {
     final rig = Rig();
     await rig.mount(tester);
-    expect(find.byType(PlayerNotesView), findsOne);
+    expect(find.byType(CornerNotes), findsOne);
 
     rig.session.notes
       ..add('Hi-Res无损音质开启中，请稍候')
@@ -72,6 +73,89 @@ void main() {
     expect(drawn(tester, text), isTrue);
 
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets("a note's pink word comes 12 pt after its words, in their font, size and line, inside the box", (
+    tester,
+  ) async {
+    final rig = Rig();
+    await rig.mount(tester);
+    rig.session.notes.add('已跳过恰饭广告', action: NoteAction('撤销', () {}), stay: true);
+    await tester.pump();
+    final words = tester.getRect(find.text('已跳过恰饭广告'));
+    final label = tester.getRect(find.text('撤销'));
+    final box = tester.getRect(note('已跳过恰饭广告'));
+    expect(label.left - words.right, closeTo(SponsorTheme.noteActionGap, 0.01));
+    expect(label.top, closeTo(words.top, 0.01));
+    expect(label.height, closeTo(words.height, 0.01));
+    expect(box.right - label.right, closeTo(PlayerNotesTheme.inset, 0.01));
+    expect(box.height, closeTo(PlayerNotesTheme.height, 0.01));
+    expect(tester.getRect(note('撤销')), box);
+    final style = tester.widget<Text>(find.text('撤销')).style!;
+    final wordsStyle = tester.widget<Text>(find.text('已跳过恰饭广告')).style!;
+    expect(style.color, SponsorTheme.noteAction);
+    expect(style.fontSize, wordsStyle.fontSize);
+    expect(style.fontFamily, wordsStyle.fontFamily);
+    expect(style.fontWeight, wordsStyle.fontWeight);
+    expect(wordsStyle.color, BiliColors.onVideo);
+  });
+
+  testWidgets('a long note gives its words way to the pink word', (tester) async {
+    final rig = Rig();
+    await rig.mount(tester);
+    rig.session.notes.add('跳过' * 60, action: NoteAction('撤销', () {}), stay: true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final label = tester.getRect(find.text('撤销'));
+    expect(label.right, lessThanOrEqualTo(956 - 62 - PlayerNotesTheme.inset + 0.01));
+    expect(label.width, greaterThan(20));
+  });
+
+  testWidgets('pressed anywhere, a note with an action goes and runs it once; a second press finds it gone', (
+    tester,
+  ) async {
+    final rig = Rig();
+    await rig.mount(tester);
+    var pressed = 0;
+    rig.session.notes
+      ..add('Hi-Res无损音质已开启')
+      ..add('已跳过恰饭广告', action: NoteAction('撤销', () => pressed += 1));
+    await tester.pump();
+    final box = tester.getRect(note('已跳过恰饭广告'));
+    // Both land before the frame that takes the note away.
+    await tester.tapAt(box.centerLeft + const Offset(4, 0));
+    await tester.tapAt(box.center);
+    expect(pressed, 1);
+    await tester.pump();
+    expect(find.text('已跳过恰饭广告'), findsNothing);
+    expect(find.text('Hi-Res无损音质已开启'), findsOne);
+    expect(rig.session.notes.shown.map((shown) => shown.text), ['Hi-Res无损音质已开启']);
+
+    rig.session.notes.add('已跳过片头', action: NoteAction('撤销', () => pressed += 1));
+    await tester.pump();
+    await tester.tap(find.text('撤销'));
+    expect(pressed, 2);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the note is one button that VoiceOver names and presses', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final rig = Rig();
+    await rig.mount(tester);
+    var pressed = 0;
+    rig.session.notes.add('已跳过恰饭广告', action: NoteAction('撤销', () => pressed += 1));
+    await tester.pump();
+    final button = find.semantics.byLabel('已跳过恰饭广告 撤销');
+    expect(button, findsOne);
+    expect(
+      tester.getSemantics(find.text('已跳过恰饭广告')),
+      matchesSemantics(label: '已跳过恰饭广告 撤销', isButton: true, hasTapAction: true),
+    );
+    tester.semantics.tap(button);
+    await tester.pump();
+    expect(pressed, 1);
+    expect(find.text('已跳过恰饭广告'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('each goes after its time, and a third pushes the oldest out', (tester) async {

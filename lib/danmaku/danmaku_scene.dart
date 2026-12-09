@@ -9,8 +9,7 @@ import '../device/orientation.dart';
 import '../shared/theme.dart';
 import 'danmaku_sprites.dart';
 
-/// What the danmaku are drawn with (BiliNative `DanmakuSettings.swift`); `DanmakuSettings.display` makes them from
-/// the 弹幕设置 values.
+/// What the danmaku are drawn with; `DanmakuSettings.display` makes them from the 弹幕设置 values.
 @immutable
 final class DanmakuOptions {
   const DanmakuOptions({
@@ -150,13 +149,13 @@ final class _Travel {
   }
 }
 
-/// Port of DanmakuView.swift: which danmaku are on screen and where, for the video time each [step] is given.
-/// The player's own clock drives it, so pausing, the rate, stalls and seeks carry over without any events.
+/// Which danmaku are on screen and where, for the video time each [step] is given. The player's own clock drives it,
+/// so pausing, the rate, stalls and seeks carry over without any events.
 ///
-/// The 弹幕设置 values apply mid-flight, where Swift clears the screen: 弹幕速度 bends the travel clock, and
-/// 显示区域 and 字体大小 re-lay what is showing at once, from the danmaku of the last moments. A bigger 字体大小 can
-/// leave fewer lanes than were showing; what does not fit flies on rows past the area until it leaves, rather than
-/// vanishing, and nothing that was not showing appears.
+/// The 弹幕设置 values apply mid-flight: 弹幕速度 bends the travel clock, and 显示区域 and 字体大小 re-lay what is
+/// showing at once, from the danmaku of the last moments. A bigger 字体大小 can leave fewer lanes than were showing;
+/// what does not fit flies on rows past the area until it leaves, rather than vanishing, and nothing that was not
+/// showing appears.
 final class DanmakuScene extends ChangeNotifier {
   DanmakuScene({DanmakuSprites? sprites}) : sprites = sprites ?? DanmakuSprites();
 

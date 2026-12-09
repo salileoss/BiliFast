@@ -11,9 +11,18 @@ import 'video_row.dart';
 /// A 用户 row (60): the avatar with its verified mark, the name and level, the fans and videos, the verification's
 /// words if any, and + 关注.
 class SearchUserRow extends StatelessWidget {
-  const SearchUserRow({super.key, required this.user, required this.onOpen, required this.onFollow});
+  const SearchUserRow({
+    super.key,
+    required this.user,
+    required this.following,
+    required this.onOpen,
+    required this.onFollow,
+  });
 
   final SearchUser user;
+
+  /// The 关注 to show, which [user]'s own, as the search answered it, may be behind.
+  final bool following;
   final VoidCallback onOpen;
   final VoidCallback onFollow;
 
@@ -94,11 +103,7 @@ class SearchUserRow extends StatelessWidget {
             top: centre - SearchResultTheme.followHeight / 2,
             width: SearchResultTheme.followWidth,
             height: SearchResultTheme.followHeight,
-            child: SearchFollowPill(
-              key: ValueKey('search-follow-${user.mid}'),
-              following: user.following,
-              onTap: onFollow,
-            ),
+            child: SearchFollowPill(key: ValueKey('search-follow-${user.mid}'), following: following, onTap: onFollow),
           ),
           Positioned(
             left: SearchResultTheme.gutter,

@@ -24,9 +24,9 @@ abstract interface class KeptPlayback {
   bool pushPage();
 }
 
-/// Keeps a closed video page's playback alive while the small window plays it (port of PiPKeeper.swift): the restore
-/// button pushes the page back on it, ✕ closes it, and another video starting releases it first. One per app, on
-/// AppServices. It notifies when [showing] may have changed.
+/// Keeps a closed video page's playback alive while the small window plays it: the restore button pushes the page
+/// back on it, ✕ closes it, and another video starting releases it first. One per app, on AppServices. It notifies
+/// when [showing] may have changed.
 class PipKeeper with ChangeNotifier {
   PipKeeper({this._restoreGrace = const Duration(seconds: 1), Logger? logger}) : _logger = logger ?? Logger.shared;
 

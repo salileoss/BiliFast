@@ -353,8 +353,7 @@ String viewerAddress(CommentPicture picture, Size pixels, {required bool long}) 
   return '$secure@${side(pixels.width, picture.width)}w_${side(pixels.height, picture.height)}h.webp';
 }
 
-/// The picture fading in over the list's [thumbnail] and a spinner, or a picture glyph if it fails (BiliNative
-/// `PictureViewer`'s states).
+/// The picture fading in over the list's [thumbnail] and a spinner, or a picture glyph if it fails.
 class _LoadingPicture extends StatelessWidget {
   const _LoadingPicture({required this.address, required this.thumbnail, this.firstScreen});
 

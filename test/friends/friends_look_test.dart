@@ -43,8 +43,9 @@ void _near(Rect actual, Rect expected) {
   }
 }
 
-/// 我的好友 as KaiC's iPhone draws it, under the system font and his skin's bar, against 163, 165, 166 and 167 (px / 3).
-/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// 我的好友 as an iPhone 17 Pro Max draws it, under the system font and a skin's bar, against 163, 165, 166 and 167
+/// (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   Future<void> show(WidgetTester tester, {FriendsTab tab = FriendsTab.following}) async {
     final saved = BiliFonts.family;

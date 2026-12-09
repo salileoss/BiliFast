@@ -105,7 +105,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
 
-  testWidgets("有新版本 x (y), a pink 更新 and the ✕, in the expiry banner's row", (tester) async {
+  testWidgets("有新版本 and its label, a pink 更新 and the ✕, in the expiry banner's row", (tester) async {
     final model = signed();
     await model.start();
     await show(tester, model);

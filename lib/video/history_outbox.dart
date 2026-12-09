@@ -178,7 +178,7 @@ final class AnotherAccountsPlay implements Exception {
 enum _Flushed { sent, gone, dropped, noAnswer, kept, struck }
 
 /// Watch reports that got no answer (offline, timed out), kept until Bilibili takes them, so a part watched with no
-/// network still reaches the account's history (KaiC watches on several devices). One per account and video, the latest, as
+/// network still reaches the account's history. One per account and video, the latest, as
 /// Bilibili keeps one place per video whatever the part; a later report of the video that goes through makes it moot.
 /// Kept 30 days, in a JSON file in the support folder. Every heartbeat goes through [send], one at a time with
 /// [flush]'s, so Bilibili never hears an older place last.

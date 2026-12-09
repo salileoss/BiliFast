@@ -5,7 +5,7 @@ import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../live/live_api.dart';
-import '../feed_model.dart' show feedLogFields, requestFailureMessage;
+import '../../shared/request_failure.dart';
 
 /// One area's rooms (推荐's come from the feed), a page at a time.
 class _AreaList {
@@ -196,7 +196,7 @@ class LiveTabModel extends ChangeNotifier {
         ..hasMore = hasMore && fresh.isNotEmpty;
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'live tab page failed', {...feedLogFields(error), 'area': area.id, 'page': page});
+      _logger.warn(LogCategory.ui, 'live tab page failed', {...failureLogFields(error), 'area': area.id, 'page': page});
       if (generation != list.generation || _disposed) return null;
       final message = requestFailureMessage(error);
       final shown = area.isRecommend ? fed : list.cards.isNotEmpty;

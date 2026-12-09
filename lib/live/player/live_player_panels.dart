@@ -116,8 +116,7 @@ enum LiveMoreItem {
   final String label;
 }
 
-/// 222: full screen's ⋮ panel on the right. 分享, 小窗播放 and 弹幕设置 work; the rest toast 暂未开放. 222 has no 画质:
-/// full screen's bottom row has its own.
+/// 222: full screen's ⋮ panel on the right. 222 has no 画质: full screen's bottom row has its own.
 class LiveMorePanel extends StatelessWidget {
   const LiveMorePanel({super.key, required this.controller, required this.room, required this.overlays});
 
@@ -460,7 +459,7 @@ class _QualityRow extends StatelessWidget {
   );
 }
 
-/// 画质增强's switch, drawn on as 210 shows it; it only toasts.
+/// 画质增强's switch, drawn on as 210 shows it.
 class _EnhanceSwitch extends StatelessWidget {
   const _EnhanceSwitch({required this.onTap});
 
@@ -499,8 +498,8 @@ class _EnhanceSwitch extends StatelessWidget {
 }
 
 /// 弹幕设置: the video page's own panel ([PanelLayer]'s 弹幕设置, the landscape strip or the portrait sheet) over the
-/// shared [AppServices.danmakuSettings] and 屏蔽词, through a danmaku session of its own that loads nothing. Its
-/// 添加屏蔽词 works; 当前弹幕列表 lists a video's danmaku, so it toasts 暂未开放 here. Closing it closes [overlays].
+/// shared [AppServices.danmakuSettings] and 屏蔽词, through a danmaku session of its own that loads nothing. Closing
+/// it closes [overlays].
 class LiveDanmakuSettingsPanel extends StatefulWidget {
   const LiveDanmakuSettingsPanel({
     super.key,

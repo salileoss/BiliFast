@@ -19,10 +19,9 @@ import '../../video/queue/queue_row.dart';
 import 'panel_glyphs.dart';
 import 'panel_parts.dart';
 
-/// 选集: the parts of a video in parts, or else the 合集 section holding it (port of BiliNative `EpisodesPanel.swift`).
-/// Dark cards at the right in landscape, or the page's queue there when it plays through one (298); in portrait the
-/// official app's light sheet (19), which this fills below its grabber, with the 合集's share circle and 收藏 once the
-/// page's actions exist.
+/// 选集: the parts of a video in parts, or else the 合集 section holding it. Dark cards at the right in landscape, or
+/// the page's queue there when it plays through one (298); in portrait the official app's light sheet (19), which this
+/// fills below its grabber, with the 合集's share circle and 收藏 once the page's actions exist.
 class EpisodesPanel extends StatefulWidget {
   const EpisodesPanel({super.key, required this.session, required this.close, this.details, this.light = false});
 

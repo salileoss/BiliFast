@@ -99,9 +99,9 @@ final class ConnectionLost implements Exception {
   String toString() => 'ConnectionLost';
 }
 
-/// Port of the Swift tests' SimCDN: serves one byte pattern on every node, and each node (by host[:port]) can be
-/// made slow, broken or refusing. Akamai nodes share [connectionsPerHost] connections each, as URLSession's
-/// `httpMaximumConnectionsPerHost` on HTTP/1.1.
+/// Serves one byte pattern on every node, and each node (by host[:port]) can be made slow, broken or refusing.
+/// Akamai nodes share [connectionsPerHost] connections each, as URLSession's `httpMaximumConnectionsPerHost` on
+/// HTTP/1.1.
 final class SimCDN implements RangeTransport {
   SimCDN({required int size, Map<String, NodeBehavior> behaviors = const {}, this.connectionsPerHost})
     : content = Uint8List.fromList([for (var index = 0; index < size; index++) (index * 31 + 7) & 0xff]),

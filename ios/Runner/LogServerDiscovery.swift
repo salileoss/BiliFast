@@ -2,7 +2,7 @@ import Flutter
 import Foundation
 import Network
 
-/// Finds the PC's log server (`uv run tools/logserver.py` in BiliNative) over Bonjour for Dart's
+/// Finds the PC's log server (`uv run tools/logserver.py`) over Bonjour for Dart's
 /// LogServerDiscovery. Dart's sink speaks plain HTTP, so each service is resolved to an address and port by a
 /// short connection. Every change sends the whole list; everything runs on the main queue.
 final class LogServerDiscovery: NSObject, FlutterStreamHandler {

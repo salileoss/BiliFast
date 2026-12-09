@@ -545,7 +545,7 @@ class _Chip extends StatelessWidget {
   );
 }
 
-/// ⏸ ⟳ 弹, the quality's name and 209's last icon (the APK's watch_movies, which toasts); with 弹 on, 弹幕设置 after 弹
+/// ⏸ ⟳ 弹, the quality's name and 209's last icon (the APK's watch_movies); with 弹 on, 弹幕设置 after 弹
 /// (235). 原画 wears its badge over the name (235's 原画 has it, 209's 1080P, taken for 蓝光, none).
 class _BottomRow extends StatelessWidget {
   const _BottomRow({required this.controller, required this.overlays, required this.touch, required this.toast});
@@ -652,7 +652,7 @@ class _BottomRow extends StatelessWidget {
   }
 }
 
-/// The gift and the anchor's pink + at the bottom right; both toast 暂未开放.
+/// The gift and the anchor's pink + at the bottom right.
 class _GiftAndPlus extends StatelessWidget {
   const _GiftAndPlus({required this.room, required this.onTap});
 
@@ -762,7 +762,7 @@ class _QualityBadge extends StatelessWidget {
   );
 }
 
-/// 235's 弹幕 capsule while 弹 is on: 译 (暂未开放), the words, and the wink face; the capsule opens the 弹幕 input, the
+/// 235's 弹幕 capsule while 弹 is on: 译, the words, and the wink face; the capsule opens the 弹幕 input, the
 /// face opens it on its emote panel.
 class _SendCapsule extends StatelessWidget {
   const _SendCapsule({required this.overlays, required this.toast});
@@ -858,7 +858,7 @@ class _SendCapsule extends StatelessWidget {
   }
 }
 
-/// 人气 before the gift while 弹 is on (235); it toasts 暂未开放.
+/// 人气 before the gift while 弹 is on (235).
 class _Popularity extends StatelessWidget {
   const _Popularity({required this.onTap});
 

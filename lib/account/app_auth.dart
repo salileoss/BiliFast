@@ -9,11 +9,11 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app_environment.dart';
 import '../device/ios/device_api.g.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../playback/playback_setup.dart' show supportFilePath;
 import '../shared/toast.dart';
 import 'app_auth_client.dart';
 import 'app_auth_prompt.dart';
+import '../shared/request_failure.dart';
 
 /// The official API's login, the app token (PiliPlus's `access_key`): loaded at launch, got by one confirm in the
 /// official app, renewed once near its end, dropped on 退出登录 or when Bilibili rejects it. What needs it
@@ -41,7 +41,7 @@ abstract interface class AppAuth implements Listenable {
   void dispose();
 }
 
-/// Tests' default: never authorized, and asking gets nothing.
+/// The PC's and tests' default: never authorized, and asking gets nothing.
 class NoAppAuth extends ChangeNotifier implements AppAuth {
   @override
   bool get authorized => false;
@@ -500,7 +500,7 @@ class TokenAppAuth extends ChangeNotifier implements AppAuth {
       token = null;
     }
     if (token != null) return token;
-    // The Swift app kept a bare access token here, with no refresh token or expiry to go on.
+    // An older install kept a bare access token here, with no refresh token or expiry to go on.
     _logger.info(LogCategory.app, 'app token dropped', {'reason': 'not json'});
     await _deleteStored(generation);
     return null;

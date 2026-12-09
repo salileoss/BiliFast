@@ -5,8 +5,8 @@ import '../app/form_factor.dart';
 import '../device/orientation.dart';
 import 'danmaku_scene.dart';
 
-/// The 弹幕设置 panel's values, kept for every video (BiliNative `DanmakuSettings.swift`). Whether danmaku show at all
-/// is the 弹 switch in `PlayerPrefs`, not part of these.
+/// The 弹幕设置 panel's values, kept for every video. Whether danmaku show at all is the 弹 switch in `PlayerPrefs`,
+/// not part of these.
 @immutable
 final class DanmakuSettings {
   const DanmakuSettings({

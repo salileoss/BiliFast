@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../playback/overlay_stats.dart';
 import '../shared/theme.dart';
 
-/// The 显示统计 overlay (port of StatsOverlay.swift): how the playback is doing, and with BTR each node.
+/// The 显示统计 overlay: how the playback is doing, and with BTR each node.
 class StatsOverlay extends StatelessWidget {
   const StatsOverlay({super.key, required this.stats});
 

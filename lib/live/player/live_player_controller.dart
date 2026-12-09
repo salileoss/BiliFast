@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
+import 'package:bili_core/shared.dart' show MonotonicClock;
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_scope.dart';
@@ -53,11 +54,13 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
     CoverFile? coverFile,
     this.stallLimit = const Duration(seconds: 15),
     this.awayGrace = const Duration(seconds: 1),
+    MonotonicClock? clock,
     Logger? logger,
   }) : _createPlayer = createPlayer ?? players.createPlayer,
        _prefs = prefs ?? LivePlayerPrefs.shared,
        _share = share ?? shareThroughSystem,
        _coverFile = coverFile ?? cachedCoverFile,
+       _monotonic = clock ?? MonotonicClock.system,
        _logger = logger ?? Logger.shared {
     services.device.orientation.addListener(_orientationChanged);
   }
@@ -65,6 +68,9 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   static const steadyPlay = Duration(seconds: 60);
   static const freshLimit = 3;
   static const freshWindow = Duration(minutes: 5);
+
+  /// A pause this close before an interruption is reported is the one the interruption made.
+  static const interruptionPause = Duration(seconds: 1);
 
   final LiveRoomModel room;
   final AppServices services;
@@ -77,7 +83,7 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   final Duration stallLimit;
 
   /// With 后台听视频 off, how long after the app leaves the stream is paused (the small window can report its start
-  /// after the app is away).
+  /// after the app is away). The lock screen comes off then, or when a call under way by then ends.
   final Duration awayGrace;
 
   final Future<BiliPlayer> Function() _createPlayer;
@@ -85,6 +91,7 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   final PlayerPrefs? _playerPrefs;
   final ShareLink _share;
   final CoverFile _coverFile;
+  final MonotonicClock _monotonic;
   final Logger _logger;
 
   /// 208's and 210's notes.
@@ -131,6 +138,15 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   bool _background = false;
   bool _pausedAway = false;
   Timer? _awayCheck;
+
+  /// When the player last went from playing to paused by itself, not at the controller's ask.
+  double? _pausedAtMs;
+
+  /// When the controller last asked the player to pause ([_pause]); forgotten once it plays again.
+  double? _pauseAskedAtMs;
+
+  /// The interruption under way is to resume at its end: it was playing, or the player had paused by itself within
+  /// [interruptionPause], when it began, and the stream hasn't played again or been paused with ⏸ since.
   bool _resumeAfterInterruption = false;
 
   NowPlayingInfo? _nowPlaying;
@@ -447,12 +463,20 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
         _willPlay();
         _quietly(player.play, 'play');
       }
+    } else if (_status == PlayerStatus.paused && _wantsPlay && !_covered && _loaded != null && !_refreshing) {
+      // Paused while away (a call): ▶ on the page shown, and a pending resume still plays at the call's end.
+      _wantsPlay = false;
+      notifyListeners();
     }
     _updateNowPlaying();
   }
 
   /// 后台听视频 off, the app away without the small window: nothing may play.
   bool get _heldAway => !_settings.backgroundListen && _background && !_pictureInPicture;
+
+  /// [_heldAway] past [awayGrace] (the small window can report its start after the app is away), unless a resume after
+  /// an interruption is pending: the interruption's end goes to the player holding the lock screen.
+  bool get _offLockScreen => _heldAway && _awayCheck == null && !_resumeAfterInterruption;
 
   void _roomChanged() {
     if (_disposed) return;
@@ -546,6 +570,10 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
       case PlayerStatus.playing:
         _stall?.cancel();
         _refreshing = false;
+        if (was != PlayerStatus.playing) {
+          _pauseAskedAtMs = null;
+          _resumeAfterInterruption = false;
+        }
         // Past the away check (its grace lets the small window start), nothing may play.
         if (_heldAway && _awayCheck == null) {
           if (_wantsPlay) _pausedAway = true;
@@ -573,11 +601,12 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
         _stall?.cancel();
         if (_pauseExpected) {
           _pauseExpected = false;
-        } else if (was == PlayerStatus.playing && !_background && !_covered) {
-          // Paused by something other than the page (the small window's own button, AVKit): the page follows.
-          _wantsPlay = false;
-        } else if (was == PlayerStatus.playing && _pictureInPicture) {
-          _wantsPlay = false;
+        } else if (was == PlayerStatus.playing) {
+          // Paused by something other than the controller (the small window's own button, AVKit, a call): the page
+          // follows while it shows or the small window plays, else on return to the screen. A call's pause can land
+          // before its interruption, which then takes it for its own.
+          _pausedAtMs = _monotonic.nowMs();
+          if ((!_background && !_covered) || _pictureInPicture) _wantsPlay = false;
         }
       case PlayerStatus.ended:
         // A live playlist that ends is a stream gone stale, or the room ending; the room's next play info says which.
@@ -683,26 +712,45 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// The player paused itself when the interruption began, and its pause can reach here before or after the
+  /// interruption does.
   void _interrupted({required bool began, required bool shouldResume}) {
     if (began) {
-      _resumeAfterInterruption = _wantsPlay;
-      if (_wantsPlay) _pauseExpected = true;
+      final playsNow = _wantsPlay && !_covered && !_pausedAway;
+      // A pause the controller asked for just before is no interruption's, landed or not.
+      _resumeAfterInterruption = !_justNow(_pauseAskedAtMs) && (playsNow || _justNow(_pausedAtMs));
+      _updateNowPlaying();
       return;
     }
-    final resume = _resumeAfterInterruption && shouldResume && !_covered && !_heldAway;
+    final resume = _resumeAfterInterruption && shouldResume && !_covered;
     _resumeAfterInterruption = false;
     final player = _player;
-    if (resume && player != null) {
+    if (resume && _heldAway) {
+      // Kept for the return to the screen, which plays it whether it comes before the end or after.
+      _wantsPlay = true;
+      _pausedAway = true;
+      notifyListeners();
+    } else if (resume && player != null) {
       _logger.info(LogCategory.player, 'live resumed after the interruption');
+      _wantsPlay = true;
+      _willPlay();
       _quietly(player.play, 'play');
+      notifyListeners();
     }
+    // No longer kept for the resume.
+    _updateNowPlaying();
   }
 
+  /// Every pause the controller asks for, so an interruption beginning about then doesn't take it for its own.
   void _pause(BiliPlayer player) {
     _stall?.cancel();
+    _pauseAskedAtMs = _monotonic.nowMs();
     if (_status == PlayerStatus.playing || _status == PlayerStatus.buffering) _pauseExpected = true;
     _quietly(player.pause, 'pause');
   }
+
+  /// [atMs] is at most [interruptionPause] ago.
+  bool _justNow(double? atMs) => atMs != null && _monotonic.nowMs() - atMs <= interruptionPause.inMilliseconds;
 
   /// ⟳, 重试 or a quality: the fresh asks start over.
   void _userAsked() {
@@ -751,11 +799,11 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
     if (_owning && !_disposed) notifyListeners();
   }
 
-  /// The lock screen is the room's while it plays on the page shown, off while covered or held away.
+  /// The lock screen is the room's while it plays on the page shown, off while covered or [_offLockScreen].
   void _updateNowPlaying({bool again = false}) {
     final player = _player;
     if (player == null || _disposed) return;
-    final holds = _loaded != null && !_covered && (_wantsPlay || _nowPlaying != null) && !_heldAway;
+    final holds = _loaded != null && !_covered && (_wantsPlay || _nowPlaying != null) && !_offLockScreen;
     final info = holds ? _nowPlayingInfo() : null;
     if (info == _nowPlaying && !(again && info != null)) return;
     if (info == null && _nowPlaying == null) return;

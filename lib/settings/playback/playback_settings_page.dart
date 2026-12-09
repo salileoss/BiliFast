@@ -12,6 +12,7 @@ import 'autoplay_settings_page.dart';
 import 'danmaku_subtitle_settings_page.dart';
 import 'other_settings_page.dart';
 import 'quality_settings_page.dart';
+import 'sponsor_settings_page.dart';
 
 /// Logs a playback setting the user changed; the values are choices and switches, nothing of the account's.
 void logPlaybackSetting(String key, Object value) =>
@@ -23,15 +24,21 @@ void showNotBuilt(BuildContext context) => showToast(context, '暂未开放');
 void openSettingsPage(BuildContext context, WidgetBuilder builder, {VoidCallback? then}) =>
     unawaited(Navigator.of(context).push(SwipeBackPageRoute<void>(builder: builder)).then((_) => then?.call()));
 
-/// 设置 → 播放设置 (171): each row opens its page (172-177).
-class PlaybackSettingsPage extends StatelessWidget {
+/// 设置 → 播放设置 (171): each row opens its page (172-177), and our 空降助手 under them.
+class PlaybackSettingsPage extends StatefulWidget {
   const PlaybackSettingsPage({super.key, this.prefs});
 
   /// [PlayerPrefs.shared] unless a test passes its own.
   final PlayerPrefs? prefs;
 
   @override
+  State<PlaybackSettingsPage> createState() => _PlaybackSettingsPageState();
+}
+
+class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
+  @override
   Widget build(BuildContext context) {
+    final prefs = widget.prefs;
     return SettingsScaffold(
       title: '播放设置',
       children: [
@@ -68,6 +75,18 @@ class PlaybackSettingsPage extends StatelessWidget {
               key: const ValueKey('playback-other'),
               title: '其它设置',
               onTap: () => openSettingsPage(context, (_) => OtherSettingsPage(prefs: prefs)),
+            ),
+            SettingsRow(
+              key: const ValueKey('playback-sponsor'),
+              title: '空降助手',
+              value: (prefs ?? PlayerPrefs.shared).sponsorOn ? '已开启' : '已关闭',
+              onTap: () => openSettingsPage(
+                context,
+                (_) => SponsorSettingsPage(prefs: prefs),
+                then: () {
+                  if (mounted) setState(() {});
+                },
+              ),
             ),
           ],
         ),

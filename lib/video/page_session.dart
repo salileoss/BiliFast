@@ -13,18 +13,21 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../playback/overlay_stats.dart';
 import '../playback/playback_controller.dart';
 import '../player/bili_player.dart';
 import '../player/playback_clock.dart';
+import '../player_ui/bar_marks.dart';
 import '../player_ui/player_notes.dart';
 import '../player_ui/player_readout.dart';
 import '../shared/image_disk_cache.dart';
 import '../shared/remote_image.dart' show secureImageUrl;
+import '../sponsor/sponsor_skipper.dart';
+import 'page_api.dart';
 import 'player_prefs.dart';
 import 'player_session.dart';
 import 'queue/play_queue.dart';
+import '../shared/request_failure.dart';
 
 /// Plays another part or video on the same playback: PagePlayback opens it, so its watch reports stay right.
 /// [followed] when it follows the one that just ended on its own, with nobody asking.
@@ -59,7 +62,7 @@ Future<String> cachedCoverFile(String url) async {
   return file.path;
 }
 
-/// A timestamp in the description seeks there and plays, as Swift's `activate(.timestamp)` does.
+/// A timestamp in the description seeks there and plays.
 extension SeekAndPlay on PlayerSession {
   /// Plays once the seek has landed, unless already playing. Not [PlayerSession.togglePlay], which would play an
   /// ended video again from the start.
@@ -72,7 +75,7 @@ extension SeekAndPlay on PlayerSession {
     try {
       await player.play();
     } catch (error) {
-      Logger.shared.warn(LogCategory.player, 'play failed', {'error': '$error'});
+      Logger.shared.warn(LogCategory.player, 'play failed', failureLogFields(error));
     }
   }
 }
@@ -108,6 +111,7 @@ PlayerSession createPageSession({
   return PagePlayerSession(
     controller: controller,
     client: environment.client,
+    pageApi: services.pageApi,
     open: open,
     isVip: () => switch (environment.account) {
       LoggedIn(:final vip) => vip,
@@ -120,6 +124,7 @@ PlayerSession createPageSession({
     willPlay: willPlay,
     prefs: prefs,
     playlist: playlist,
+    sponsorApi: services.sponsorApi,
   );
 }
 
@@ -135,21 +140,19 @@ abstract interface class SessionPlaylist implements Listenable {
   void dispose();
 }
 
-/// The player half of BiliNative's VideoPageModel: seeks, speed, the end rules (单集循环, 自动连播, 列表循环), 定时关闭,
-/// 看点 and related videos, and the panels' switches, over the page's [PlaybackController]. [willPlay] runs before every
-/// play it starts (play, 重播, a timestamp), so another page's small window closes first. With a [playlist] it is an
-/// offline page's: the cached videos stand in for the parts and the 合集, and it fetches nothing (no related videos,
-/// 看点 or seek frames) and changes no quality, codec or mode. Handed the page's [queue] ([followQueue]), it plays on
-/// through it as a playlist while the video playing is one of its own.
+/// The video page's player over its [PlaybackController]: seeks, speed, the end rules (单集循环, 自动连播, 列表循环),
+/// 定时关闭, 看点 and related videos, and the panels' switches. [willPlay] runs before every play it starts (play, 重播,
+/// a timestamp), so another page's small window closes first. With a [playlist] it is an offline page's: the cached
+/// videos stand in for the parts and the 合集, and it fetches nothing and changes no quality, codec or mode. Handed the
+/// page's [queue] ([followQueue]), it plays on through it while the video playing is one of its own.
 ///
-/// 后台听视频 keeps the video playing with the app away, and then 后台连播 opens the next one on the same controller when
-/// it ends. Once a page has shown its video playing, the lock screen shows it ([NowPlayingInfo], given up when the page
-/// lets the player go, or once paused while covered) and its buttons reach the session; 推荐's card, which never shows
-/// on a page, sets nothing.
+/// Once a page has shown its video playing, the lock screen shows it ([NowPlayingInfo]) until the page lets the player
+/// go or it pauses while covered; 推荐's card, which never shows on a page, sets nothing.
 class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver implements PlayerSession {
   PagePlayerSession({
     required PlaybackController controller,
-    required this._client,
+    required BiliClient client,
+    PageApi? pageApi,
     required this._open,
     required this._isVip,
     required this._isLoggedIn,
@@ -159,12 +162,15 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     this._willPlay,
     PlayerPrefs? prefs,
     SessionPlaylist? playlist,
+    SponsorApi sponsorApi = const NoSponsorApi(),
     CoverFile? coverFile,
     MonotonicClock? clock,
     PeriodicTimer? periodic,
     StartTimer? startTimer,
     Logger? logger,
   }) : _controller = controller,
+       _client = client,
+       _pageApi = pageApi ?? ClientPageApi(client),
        _accountChanges = accountChanges,
        _prefs = prefs ?? PlayerPrefs.shared,
        _pageDanmaku = danmakuAtStart(prefs ?? PlayerPrefs.shared),
@@ -188,6 +194,21 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     _interruptions = controller.interruptions.listen(_interrupted);
     _flacRefusals = controller.hiResRefusals.listen((_) => _flacRefused());
     _fastFellBack = controller.fastFellBack.listen((_) => _fastRefused());
+    _sponsor = SponsorSkipper(
+      events: controller.player.events,
+      clock: controller.clock,
+      duration: controller.duration,
+      scrubbing: scrubbing,
+      seek: (seconds) => commitSeek(seconds, precise: true),
+      muted: () => controller.player.muted,
+      setMuted: controller.player.setMuted,
+      notes: notes,
+      prefs: _prefs,
+      api: sponsorApi,
+      monotonic: _monotonic,
+      startTimer: _startTimer,
+      logger: _logger,
+    );
     _applyPrefs();
     _applyBackgroundListen();
     _controllerChanged();
@@ -217,6 +238,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
 
   final PlaybackController _controller;
   final BiliClient _client;
+  final PageApi _pageApi;
   final SessionOpen _open;
   final bool Function() _isVip;
   final bool Function() _isLoggedIn;
@@ -237,6 +259,9 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   late final StreamSubscription<void> _flacRefusals;
   late final StreamSubscription<String> _fastFellBack;
   final _toasts = StreamController<String>.broadcast();
+
+  /// 空降助手: told each part as the page follows it.
+  late final SponsorSkipper _sponsor;
 
   @override
   late final PlayerReadout readout;
@@ -321,8 +346,8 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   bool? _hiResOfferSeen;
   Timer? _hiResSettle;
 
-  /// What a new page starts with: the saved settings, at 1× and unmirrored (Swift kept those per page). Before the
-  /// part is chosen none of these restarts anything.
+  /// What a new page starts with: the saved settings, at 1× and unmirrored. Before the part is chosen none of these
+  /// restarts anything.
   void _applyPrefs() {
     final controller = _controller;
     if (controller.rate != 1) _quietly(() => controller.setRate(1), 'rate');
@@ -431,8 +456,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   @override
   bool get episodesAreParts => !offline && _inParts;
 
-  /// Titles as EpisodesPanel.swift shows them: `P2 名字` for parts, the episode's own title for 合集. An offline page's
-  /// are its cached videos.
+  /// Titles: `P2 名字` for parts, the episode's own title for 合集. An offline page's are its cached videos.
   @override
   List<Episode> get episodes {
     final cid = part?.cid;
@@ -500,7 +524,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       ? const []
       : [for (final page in video?.pages ?? const <VideoPage>[]) logic.PlayItem(bvid: video!.bvid, cid: page.cid)];
 
-  /// Every section's episodes in order, as Swift's `episodeItems`; an offline page's cached videos.
+  /// Every section's episodes in order; an offline page's cached videos.
   List<logic.PlayItem> get _episodeItems => switch (_playlist) {
     final playlist? => [for (final episode in playlist.episodes) logic.PlayItem(bvid: episode.bvid, cid: episode.cid)],
     null => [
@@ -591,8 +615,8 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       _quietly(() => player.setRate(speedUpRate), 'speed up');
     }
     _phaseSeen = phase;
+    final item = video == null || page == null ? null : logic.PlayItem(bvid: video.bvid, cid: page.cid);
     if (offline) {
-      final item = video == null || page == null ? null : logic.PlayItem(bvid: video.bvid, cid: page.cid);
       if (item != null && item != _current) {
         _current = item;
         _ended = false;
@@ -601,6 +625,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       notifyListeners();
       return;
     }
+    _sponsor.follow(item);
     if (video != null) {
       _askRelated(video.bvid);
     } else if (_controller.requestedBvid case final requested?
@@ -615,7 +640,6 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
         if (!_disposed && _active && _controller.requestedBvid == requested) _askRelated(requested);
       });
     }
-    final item = video == null || page == null ? null : logic.PlayItem(bvid: video.bvid, cid: page.cid);
     if (item != null && item != _current) {
       _current = item;
       _ended = false;
@@ -681,7 +705,11 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       if (_disposed || _seekFramesFor != item) return;
       _seekFrames.value = shot.usable ? shot : null;
     } catch (error) {
-      _logger.warn(LogCategory.api, 'seek frames failed', {'bvid': item.bvid, 'cid': item.cid, 'error': '$error'});
+      _logger.warn(LogCategory.api, 'seek frames failed', {
+        'bvid': item.bvid,
+        'cid': item.cid,
+        ...failureLogFields(error),
+      });
     }
   }
 
@@ -694,7 +722,11 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       _logMask(item.cid, info);
       notifyListeners();
     } catch (error) {
-      _logger.warn(LogCategory.api, 'player info failed', {'bvid': item.bvid, 'cid': item.cid, 'error': '$error'});
+      _logger.warn(LogCategory.api, 'player info failed', {
+        'bvid': item.bvid,
+        'cid': item.cid,
+        ...failureLogFields(error),
+      });
     }
   }
 
@@ -747,11 +779,11 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   }
 
   @override
-  Future<void> commitSeek(double seconds, {bool precise = false}) async {
+  Future<bool> commitSeek(double seconds, {bool precise = false}) async {
     // No duration yet, or it went with the video under the finger: the bar lets go rather than holding a target.
     if (duration.value <= 0) {
       cancelScrub();
-      return;
+      return false;
     }
     _hinted = false;
     final count = ++_seekCount;
@@ -763,8 +795,10 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       _onSeeked?.call(seconds);
       readout.refresh();
       await seeked;
+      return true;
     } catch (error) {
-      _logger.warn(LogCategory.player, 'seek failed', {'error': '$error'});
+      _logger.warn(LogCategory.player, 'seek failed', failureLogFields(error));
+      return false;
     } finally {
       // The bar holds the target until the seek lands, so it doesn't jump back to the old position first.
       if (!_disposed && _seekCount == count) scrubbing.value = null;
@@ -971,8 +1005,8 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     final playing = _controller.playing;
     if (playing != null) return playing.quality;
     final ceiling = _controller.choiceCeiling;
-    // 自动 saves a ceiling (127), not what this part plays: until a stream is chosen, name the best the part offers under
-    // it (or under 3×'s cap), so a 4K-only video doesn't read 8K while it loads.
+    // 自动 saves a ceiling (127, or 80 without 大会员), not what this part plays: until a stream is chosen, name the best
+    // the part offers under it (or under 3×'s cap), so a 4K-only video doesn't read 8K while it loads.
     final offered = [
       for (final option in qualities)
         if (option.id == ceiling || (option.id < ceiling && (_prefs.preferHdr || !TrackSelector.isHdr(option.id))))
@@ -1101,6 +1135,9 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   final notes = PlayerNotes();
 
   @override
+  ValueListenable<List<BarMark>> get barMarks => _sponsor.marks;
+
+  @override
   bool get chapterBar => _prefs.chapterBar;
 
   @override
@@ -1176,8 +1213,8 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   }
 
   /// A queue is a playlist: the video's parts, then the queue's next, play on whatever 自动连播 says, round the queue
-  /// under 列表循环. Its end, and a next held back in the background, leave the last frame paused with no end screen
-  /// (KaiC, as the official app).
+  /// under 列表循环. Its end, and a next held back in the background, leave the last frame paused with no end screen,
+  /// as the official app does.
   Future<void> _queueEnd(
     PlayQueue queue,
     logic.PlayItem current, {
@@ -1248,7 +1285,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     _setEnded(false);
     unawaited(
       player.seek(0, precise: true).catchError((Object error) {
-        _logger.warn(LogCategory.player, 'seek failed', {'error': '$error'});
+        _logger.warn(LogCategory.player, 'seek failed', failureLogFields(error));
       }),
     );
     _controller.userSeeked(0);
@@ -1257,7 +1294,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     try {
       await player.play();
     } catch (error) {
-      _logger.warn(LogCategory.player, 'play failed', {'error': '$error'});
+      _logger.warn(LogCategory.player, 'play failed', failureLogFields(error));
     }
   }
 
@@ -1369,10 +1406,10 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     final aid = video?.aid ?? 0;
     if (aid == 0) return const ActionResult('视频还没有加载完', ok: false);
     try {
-      await _client.addToWatchLater(aid: aid);
+      await _pageApi.addToWatchLater(aid: aid);
       return const ActionResult('已添加至稍后再看', ok: true);
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'watch later failed', {'error': '$error'});
+      _logger.warn(LogCategory.ui, 'watch later failed', failureLogFields(error));
       if (error is BiliError && error.needsLogin) return _login();
       return ActionResult(requestFailureMessage(error), ok: false);
     }
@@ -1398,7 +1435,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       if (await player.captureFrame()) return const ActionResult('已保存到相册', ok: true);
       _logger.warn(LogCategory.ui, 'frame capture failed');
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'frame capture failed', {'error': '$error'});
+      _logger.warn(LogCategory.ui, 'frame capture failed', failureLogFields(error));
     }
     return const ActionResult('保存失败', ok: false);
   }
@@ -1731,7 +1768,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       await action();
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.player, '$what failed', {'error': '$error'});
+      _logger.warn(LogCategory.player, '$what failed', failureLogFields(error));
       return toast;
     }
   }
@@ -1739,7 +1776,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   void _quietly(Future<void> Function() action, String what) {
     unawaited(
       Future.sync(action).catchError((Object error) {
-        _logger.warn(LogCategory.player, '$what failed', {'error': '$error'});
+        _logger.warn(LogCategory.player, '$what failed', failureLogFields(error));
       }),
     );
   }
@@ -1751,6 +1788,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_controllerChanged);
     _accountChanges?.removeListener(_accountChanged);
+    _sponsor.dispose();
     _hiResSettle?.cancel();
     _playlist
       ?..removeListener(_playlistChanged)

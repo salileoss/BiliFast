@@ -7,13 +7,13 @@ import 'package:flutter/foundation.dart';
 
 import 'log_server_discovery.dart';
 
-/// The network sink and the 发送日志到电脑 switch are compiled in for dev builds only, as the Swift app's
-/// `DEV_TOOLS`; like the Swift app, builds keep it on until a public release passes `--dart-define=DEV_TOOLS=false`.
+/// The network sink and the 发送日志到电脑 switch are compiled in for dev builds only; builds keep it on until a public
+/// release passes `--dart-define=DEV_TOOLS=false`.
 const devToolsEnabled = bool.fromEnvironment('DEV_TOOLS', defaultValue: true);
 
-/// Sends Logger.shared to the PC's `tools/logserver.py` while switched on (port of DevLogSetup.swift's network
-/// half). Off by default; the switch, the typed address and the picked PC are kept in [prefsPath] across launches, as
-/// Swift kept `settings.log.*`. `--dart-define=LOG_SERVER=host:port` starts it on.
+/// Sends Logger.shared to the PC's `tools/logserver.py` while switched on. Off by default; the switch, the typed
+/// address and the picked PC are kept in [prefsPath] across launches. `--dart-define=LOG_SERVER=host:port` starts it
+/// on.
 ///
 /// From launch it keeps the last [historyLimit] events in memory, and a sink that starts sends those it has not
 /// sent yet first, so a crash or a failed playback before the switch was turned on still reaches the PC.

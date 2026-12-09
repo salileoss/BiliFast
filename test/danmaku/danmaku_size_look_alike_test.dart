@@ -17,9 +17,9 @@ import '../shared/text_lines.dart';
 /// times this is the phone's.
 const phoneWidening = 1.02;
 
-/// One of KaiC's pairs at 字体大小 100% and 显示区域 25%, measured on the official shot at 3×: the CJK advance (the
-/// period of a 哈 run, or @毕导 scaled against 289's), the lane pitch (the same glyph on two lanes), the lanes it
-/// shows, and the outline past the glyph edges.
+/// One of the official shots at 字体大小 100% and 显示区域 25%, measured on it at 3×: the CJK advance (the period of a
+/// 哈 run, or @毕导 scaled against 289's), the lane pitch (the same glyph on two lanes), the lanes it shows, and the
+/// outline past the glyph edges.
 final class _Pair {
   const _Pair(this.name, this.presentation, this.area, this.advance, this.pitch, this.lanes, this.outline);
 

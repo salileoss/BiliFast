@@ -7,7 +7,7 @@ final class _Timing {
   double firstByteMs = 0;
 }
 
-/// Port of EngineStats.swift; [snapshot] gives the overlay's [EngineSnapshot].
+/// [snapshot] gives the overlay's [EngineSnapshot].
 final class EngineStats {
   int deliveredBytes = 0;
   int duplicateBytes = 0;

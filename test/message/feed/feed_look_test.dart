@@ -149,7 +149,7 @@ void _near(Rect actual, Rect expected) {
   }
 }
 
-/// 回复与@, 收到喜欢 and 新增粉丝 as KaiC's iPhone draws them, under the system font and his skin's bar, against 197-199,
+/// 回复与@, 收到喜欢 and 新增粉丝 as an iPhone 17 Pro Max draws them, under the system font and a skin's bar, against 197-199,
 /// 213 and 214 (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
 /// tools/screen_diff.py.
 void main() {

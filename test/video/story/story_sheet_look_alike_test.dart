@@ -14,8 +14,9 @@ import '../../support/look_alike.dart';
 import '../../support/stand_in_fonts.dart';
 import '../mixed_lines.dart' show appTheme;
 
-/// The 竖屏 sheet as KaiC's iPhone draws it, at half on 评论 (264) and full (266), over black with stand-in comments,
-/// at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there for tools/screen_diff.py.
+/// The 竖屏 sheet as an iPhone 17 Pro Max draws it, at half on 评论 (264) and full (266), over black with stand-in
+/// comments, at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   final day = DateTime(2026, 11, 3, 12).millisecondsSinceEpoch ~/ 1000;
   List<Comment> comments() => [

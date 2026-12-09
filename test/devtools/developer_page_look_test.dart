@@ -20,8 +20,9 @@ import 'developer_world.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// 开发者 as KaiC's iPhone draws it, under the system font: nothing official to measure against, so these only check
-/// that every row fits at 440 pt. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there.
+/// 开发者 as an iPhone 17 Pro Max draws it, under the system font: nothing official to measure against, so these only
+/// check that every row fits at 440 pt. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved
+/// there.
 void main() {
   const nodes = [
     ('upos-sz-mirrorali.bilivideo.com', 'healthy', 11.8, 62.0),

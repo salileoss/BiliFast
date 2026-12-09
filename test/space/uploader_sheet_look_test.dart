@@ -78,10 +78,10 @@ final _bottom = FakeSpaceApi(
   ],
 );
 
-/// The uploader sheet over the video page as KaiC's iPhone draws it, under the system font, against 68 (the grid's top,
-/// the playing video pink) and 76 (scrolled to 已经到底啦~). Our sheet starts at the 16:9 player's bottom (309.5); 68
-/// and 76 show a portrait video whose box ends at 315.67, so the shots are compared from each sheet's top. With
-/// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// The uploader sheet over the video page as an iPhone 17 Pro Max draws it, under the system font, against 68 (the
+/// grid's top, the playing video pink) and 76 (scrolled to 已经到底啦~). Our sheet starts at the 16:9 player's bottom
+/// (309.5); 68 and 76 show a portrait video whose box ends at 315.67, so the shots are compared from each sheet's top.
+/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<NavigatorState> render(WidgetTester tester, FakeSpaceApi spaceApi) async {
     final saved = BiliFonts.family;

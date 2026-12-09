@@ -9,8 +9,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Sizes the test's view as KaiC's iPhone (440×956 at 3×, or 956×440 turned) with its safe areas, for a look-alike
-/// check against his screenshots.
+/// Sizes the test's view as an iPhone 17 Pro Max (440×956 at 3×, or 956×440 turned) with its safe areas, for a
+/// look-alike check against the official screenshots.
 void showAsPhone(WidgetTester tester, {bool landscape = false, bool dark = false}) {
   // Set before the first pump, as the app sets it before its first frame; the test config turns it off again.
   BiliTheme.dark = dark;
@@ -30,7 +30,7 @@ void showAsPhone(WidgetTester tester, {bool landscape = false, bool dark = false
   addTearDown(tester.view.reset);
 }
 
-/// Sizes the test's view as KaiC's iPad Pro 11" (834×1194 at 2×, or 1194×834 sideways) with its safe areas, for a
+/// Sizes the test's view as an iPad Pro 11" (834×1194 at 2×, or 1194×834 sideways) with its safe areas, for a
 /// look-alike check against `local/official-app-reference/ipad/`. Sets [FormFactor.device] to the iPad for the test.
 void showAsPad(WidgetTester tester, {bool landscape = false}) {
   final size = landscape ? PhoneFrame.padLandscape : PhoneFrame.padPortrait;

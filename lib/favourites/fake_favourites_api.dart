@@ -56,8 +56,8 @@ class FakeFavouritesApi implements FavouritesApi {
     );
   }
 
-  /// Real, public videos, so their pages open on the PC: the node probe's, av170001, 热门's first demo open, and those
-  /// the engine notes and the phone rig use. Titles and counts stay made up.
+  /// Real, public videos, so their pages open on the PC: av170001, 热门's first demo open, and those the engine notes
+  /// and the phone rig use. Titles and counts stay made up.
   static const demoOpens = [
     (bvid: 'BV17x411w7KC', aid: 170001),
     (bvid: 'BV13as367Ebh', aid: 117614407850785),

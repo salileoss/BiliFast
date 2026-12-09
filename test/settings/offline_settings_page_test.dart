@@ -213,8 +213,8 @@ void main() {
     expect(switchIn(tester, 'offline-auto-cache').right, closeTo(834 - SettingsListTheme.switchRight, 0.01));
   });
 
-  /// Under the system font at KaiC's iPhone's size; with BILIFAST_SHOTS naming a folder outside the repo, the 3× shots
-  /// are saved there to look at beside 174.
+  /// Under the system font at an iPhone 17 Pro Max's size; with BILIFAST_SHOTS naming a folder outside the repo, the 3×
+  /// shots are saved there to look at beside 174.
   group('drawn as 174', () {
     Future<void> shoot(WidgetTester tester, String name, Widget page, {bool dark = false}) async {
       final saved = BiliFonts.family;

@@ -61,8 +61,9 @@ final _cards = [
   ),
 ];
 
-/// A chat and a notice box as KaiC's iPhone draws them, under the system font, against 202, 200 and 219 (px / 3).
-/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// A chat and a notice box as an iPhone 17 Pro Max draws them, under the system font, against 202, 200 and 219
+/// (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   Future<ChatHarness> show(WidgetTester tester, FakeMessageApi api, ChatSession session) async {
     final saved = BiliFonts.family;

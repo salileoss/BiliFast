@@ -27,7 +27,7 @@ final class FeedPost extends FeedTarget {
   final bool toComments;
 }
 
-/// Nothing the app shows yet (an article, a 番剧, an unknown link): 暂未开放.
+/// A row that names no video or post: an article, a 番剧, an unknown link.
 final class FeedNowhere extends FeedTarget {
   const FeedNowhere();
 }

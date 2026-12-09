@@ -15,6 +15,9 @@ abstract interface class DynamicApi {
 
   Future<void> like(String id, {required bool on});
 
+  /// A post's 赞和转发, a page at a time from [offset] (null for the first).
+  Future<DynamicReactionPage> reactions(String id, {String? offset});
+
   /// 取消关注 from ⋮ (137).
   Future<void> unfollow(int mid);
 
@@ -47,6 +50,9 @@ class ClientDynamicApi implements DynamicApi {
 
   @override
   Future<void> like(String id, {required bool on}) => _client.likeDynamic(id, on: on);
+
+  @override
+  Future<DynamicReactionPage> reactions(String id, {String? offset}) => _client.dynamicReactions(id, offset: offset);
 
   @override
   Future<void> unfollow(int mid) => _client.follow(mid: mid, on: false);

@@ -16,7 +16,7 @@ import '../../support/look_alike.dart';
 import '../../support/stand_in_fonts.dart';
 import 'live_player_fakes.dart';
 
-/// 207, 209, 210 and 222 as KaiC's iPhone draws them, under the system font. With BILIFAST_SHOTS naming a folder
+/// 207, 209, 210 and 222 as an iPhone 17 Pro Max draws them, under the system font. With BILIFAST_SHOTS naming a folder
 /// outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 const _assets = [
   LivePlayerAssets.pause,

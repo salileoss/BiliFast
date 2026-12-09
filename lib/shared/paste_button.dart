@@ -8,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'theme.dart';
 
 /// The link field's paste button. Reading the clipboard from code makes iOS ask "Allow Paste?" every time, so on
-/// iOS this is the system's own paste control, which never asks (Swift's PasteButton); elsewhere it reads the
-/// clipboard. [onText] gets the pasted text, trimmed, empty when there was none.
+/// iOS this is the system's own paste control, which never asks; elsewhere it reads the clipboard. [onText] gets the
+/// pasted text, trimmed, empty when there was none.
 class PasteButton extends StatelessWidget {
   const PasteButton({super.key, required this.enabled, required this.onText});
 

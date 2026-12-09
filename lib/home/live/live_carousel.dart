@@ -21,7 +21,7 @@ import 'live_cards.dart';
 import 'live_inline_player.dart';
 
 /// The carousel at 直播's top (205, 225): the big rooms side by side, the one in the middle whole and its neighbours
-/// peeking smaller at both sides, swiped round and round. The middle card plays its stream muted while [host] picks it,
+/// peeking smaller at both sides, swiped round and round. The middle card plays its stream while [host] picks it,
 /// with 弹 and the speaker as 推荐's big card's. A tap opens the room, shrinking back into the card on leaving.
 class LiveCarousel extends StatefulWidget {
   const LiveCarousel({

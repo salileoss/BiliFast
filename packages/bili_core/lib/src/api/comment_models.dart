@@ -256,7 +256,6 @@ final class Comment {
 
   int get id => rpid;
 
-  /// Swift's Comment is a value type with these fields mutable; here a changed copy stands in for the mutation.
   Comment copyWith({int? likes, int? replyCount, int? action, bool? isPinned, List<Comment>? previewReplies}) =>
       Comment(
         rpid: rpid,

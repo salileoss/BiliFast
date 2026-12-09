@@ -117,7 +117,7 @@ class _Levels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final battery = status.battery;
-    // No reference shows cellular or no network yet, so only Wi-Fi draws anything.
+    // No reference shows cellular or no network, so only Wi-Fi draws anything.
     final wifi = status.network == StatusNetwork.wifi;
     return Row(
       mainAxisSize: MainAxisSize.min,

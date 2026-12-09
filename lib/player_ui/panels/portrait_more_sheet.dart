@@ -27,9 +27,8 @@ const _playSettingsArt = 'assets/images/player/more_play_settings.png';
 const _playSettingsWidth = 53 / 3;
 
 /// ⋮ in the small player and 竖屏 (42, 43): the official light sheet. Its squares, then a card of rows, each doing what
-/// landscape's [MorePanel] does through [MoreRows]. KaiC's change: 42's row of share apps is one 分享 square that opens
-/// the system's share sheet. The small player's 更多播放设置 (277) opens 设置's 播放设置. Rows the app can't serve
-/// (不感兴趣, 投屏, 字幕, 单双击手势, 自动上滑) toast.
+/// landscape's [MorePanel] does through [MoreRows]. Ours: 42's row of share apps is one 分享 square that opens the
+/// system's share sheet. The small player's 更多播放设置 (277) opens 设置's 播放设置.
 class PortraitMoreSheet extends StatefulWidget {
   const PortraitMoreSheet({
     super.key,

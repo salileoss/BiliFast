@@ -14,7 +14,7 @@ import 'live_send_support.dart';
 const _portrait = Size(440, 956);
 const _landscape = Size(956, 440);
 
-/// The keyboard's height on KaiC's phone, upright (226) and turned (223).
+/// The keyboard's height on an iPhone 17 Pro Max, upright (226) and turned (223).
 const _keyboardUpright = 348.0;
 const _keyboardTurned = 224.0;
 
@@ -56,6 +56,13 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+  }
+
+  /// The harness's account logged out: a made-up account's logout touches neither the keychain nor Bilibili.
+  Future<void> logOut() async {
+    final environment = harness.services.environment;
+    environment.useFakeAccount();
+    await environment.logout();
   }
 
   TextEditingController field(WidgetTester tester) => tester.widget<TextField>(byKey('live-send-field')).controller!;
@@ -180,6 +187,32 @@ void main() {
       expect(harness.loginGate.requests, 1);
       expect(room.sent, isEmpty);
       expect(field(tester).text, '你好');
+    });
+
+    testWidgets('logged out, a login on the login page sends nothing', (tester) async {
+      await open(tester);
+      await logOut();
+      room.signedIn = false;
+      harness.loginGate.answer = true;
+      await tester.enterText(byKey('live-send-field'), '你好');
+      await tester.pump();
+      await tester.tap(byKey('live-send-button'));
+      await tester.pump();
+      expect(harness.loginGate.requests, 1);
+      expect(room.sent, isEmpty);
+      expect(field(tester).text, '你好');
+    });
+
+    testWidgets('refused by the room, the account not known logged out: an answer of logged in sends', (tester) async {
+      await open(tester);
+      room.signedIn = false;
+      harness.loginGate.answer = true;
+      await tester.enterText(byKey('live-send-field'), '你好');
+      await tester.pump();
+      await tester.tap(byKey('live-send-button'));
+      await tester.pump();
+      expect(harness.loginGate.requests, 1);
+      expect(room.sent, ['你好']);
     });
 
     testWidgets('a send Bilibili answers -101 goes to the login', (tester) async {

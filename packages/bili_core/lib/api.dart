@@ -39,6 +39,8 @@ export 'src/api/rich_text.dart';
 export 'src/api/search_models.dart';
 export 'src/api/skin_models.dart';
 export 'src/api/space_models.dart';
+export 'src/api/sponsor_api.dart';
+export 'src/api/sponsor_models.dart';
 export 'src/api/story_models.dart';
 export 'src/api/track_selector.dart';
 export 'src/api/video_models.dart';

@@ -1,5 +1,4 @@
-/// Foundation's `trimmingCharacters(in: .whitespaces)`: tab and the Unicode space separators, not line breaks
-/// (Dart's `trim` also strips those).
+/// Trims tab and the Unicode space separators, not line breaks (Dart's `trim` also strips those).
 String trimSpaces(String text) {
   var start = 0;
   var end = text.length;
@@ -24,6 +23,6 @@ bool _isSpace(int unit) =>
 
 final _decimal = RegExp(r'^[+-]?[0-9]+$');
 
-/// Swift's `Int64(String)`: an optional sign and ASCII digits only. `int.tryParse` alone would also take
-/// surrounding whitespace and a `0x` prefix.
+/// An optional sign and ASCII digits only. `int.tryParse` alone would also take surrounding whitespace and a `0x`
+/// prefix.
 int? parseInt64(String text) => _decimal.hasMatch(text) ? int.tryParse(text, radix: 10) : null;

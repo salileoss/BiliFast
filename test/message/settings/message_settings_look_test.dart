@@ -14,7 +14,7 @@ import 'message_settings_support.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// 消息设置 (188) and its pickers (215, 216, 195) as KaiC's iPhone draws them, under the system font and his skin's
+/// 消息设置 (188) and its pickers (215, 216, 195) as an iPhone 17 Pro Max draws them, under the system font and a skin's
 /// bar, measured against the screenshots in px / 3. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots
 /// are saved there for tools/screen_diff.py.
 void main() {

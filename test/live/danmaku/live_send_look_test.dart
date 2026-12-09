@@ -15,7 +15,7 @@ import 'live_send_support.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// The inputs as KaiC's iPhone draws them, under the system font, against 226, 227 and 223 (px / 3). With
+/// The inputs as an iPhone 17 Pro Max draws them, under the system font, against 226, 227 and 223 (px / 3). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   late FakeRoom room;

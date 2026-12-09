@@ -39,7 +39,7 @@ const smallPlan = <String, Object?>{
 SpeedTestPlan planWith([Map<String, Object?> changes = const {}]) =>
     SpeedTestPlan.parse(jsonEncode({...smallPlan, ...changes}), check: acceptAll);
 
-/// Plays scripted marks on a fake clock: the first frame [firstFrameMs] after each open or replay, each seek
+/// Plays scripted marks on a fake clock: each open or replay's first frame as [firstFrames] scripts it, each seek
 /// resumed after [seekMs] (null: never).
 final class FakeTarget implements SpeedTestTarget {
   final _marks = StreamController<PlaybackMark>.broadcast();

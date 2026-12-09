@@ -1,5 +1,3 @@
-// Port of BiliNative's AttemptTests.swift.
-
 import 'dart:typed_data';
 
 import 'package:bili_core/devlog.dart';

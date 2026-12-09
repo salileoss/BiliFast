@@ -57,7 +57,7 @@ void main() {
     http = FeedHttp()..pages[1] = [for (var i = 0; i < 20; i++) feedItem('BV1s$i')];
   });
 
-  /// The shell on KaiC's iPhone (62 pt status bar, 34 pt home indicator), its 装扮 [skin] held in the returned
+  /// The shell on an iPhone 17 Pro Max (62 pt status bar, 34 pt home indicator), its 装扮 [skin] held in the returned
   /// model; [phone] draws it at 3× under the system font, [load] decodes the skin's pictures first.
   Future<FixedSkinModel> show(WidgetTester tester, Skin? skin, {bool phone = false, bool load = true}) async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -584,8 +584,8 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
-  /// The dressed screens as KaiC's iPhone draws them under the system font, against 110 (首页) and 109 (我的). With
-  /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+  /// The dressed screens as an iPhone 17 Pro Max draws them under the system font, against 110 (首页) and 109 (我的).
+  /// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
   for (final (selected, shot) in [(HomeTab.home, '110-home'), (HomeTab.mine, '109-me')]) {
     testWidgets('under the system font with a stand-in skin, ${selected.label} where $shot has it', (tester) async {
       await show(tester, _pictures.skin(), phone: true);

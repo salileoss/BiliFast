@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's BanList.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -16,8 +16,8 @@ final class _Turn {
 
 /// BiliFast: when a node banned for silent failures may carry one backup copy, so that a success can lift the ban
 /// ([BanList.success] heals silent strikes). The first turn comes [firstMs] after the ban and each turn taken
-/// doubles the wait, up to [capMs]. Build 100 banned Akamai, the fastest node, about 96 s into a video and stalled
-/// 7 times after; one Swift cold jump banned both of the fastest nodes for the rest of the video.
+/// doubles the wait, up to [capMs]. Without it, a ban took Akamai, the fastest node, about 96 s into a video, which
+/// then stalled 7 times; one cold jump banned both of the fastest nodes for the rest of the video.
 final class BanProbation {
   BanProbation({MonotonicClock? clock, this.firstMs = 15000, this.capMs = 120000})
     : _clock = clock ?? MonotonicClock.system;
@@ -63,7 +63,7 @@ final class BanList {
 
   void Function(String node, int strikes, BanKind kind)? onBan;
 
-  /// Null (Swift): a banned node gets no more work for the rest of the video.
+  /// Null: a banned node gets no more work for the rest of the video.
   BanProbation? probation;
 
   /// [lostAt] (monotonic ms) is when a request lost its connection before any byte. Requests that lose it at

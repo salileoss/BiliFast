@@ -64,7 +64,7 @@ final class PanelFrame {
   /// The iPad's strips: a width in points instead of [width]'s share.
   final double? points;
 
-  /// A hard edge in this shade: the iPad's strips, and 章节 (273).
+  /// A hard edge in this shade: the iPad's strips, the queue's 选集 (298) and 章节 (273).
   final Color? shade;
 
   /// Where the content starts in from the strip's left and ends before the safe area; null keeps the phone's.
@@ -267,9 +267,9 @@ class _OutsideClip extends CustomClipper<Path> {
   bool shouldReclip(_OutsideClip oldClipper) => oldClipper.hole != hole;
 }
 
-/// The open panel, if any (BiliNative `PanelLayer.swift` and `SidePanel.swift`): from the right in landscape, a
-/// bottom sheet in portrait, closed by a tap outside it. The page puts it over everything, filling the page. It is
-/// part of the page rather than a route, so rotation, swipe back and picture in picture never see it.
+/// The open panel, if any: from the right in landscape, a bottom sheet in portrait, closed by a tap outside it. The
+/// page puts it over everything, filling the page. It is part of the page rather than a route, so rotation, swipe
+/// back and picture in picture never see it.
 class PanelLayer extends StatefulWidget {
   const PanelLayer({super.key, required this.ui, this.playerBottom, this.padFrame});
 
@@ -855,7 +855,7 @@ class _PanelLayerState extends State<PanelLayer> with TickerProviderStateMixin {
     ];
   }
 
-  /// The official 合集 list (19): white, rounded at the top, from the player's bottom down; [EpisodesPanel] fills it
+  /// The official 合集 list (19): white, rounded at the top, from the player's bottom down; the open panel fills it
   /// below the grabber. The page under it dims, the player above it doesn't.
   List<Widget> _lightSheet(Size size, EdgeInsets insets, PanelFrame frame, Widget content, {required bool pad}) {
     final padFrame = _padFrame(pad: pad);

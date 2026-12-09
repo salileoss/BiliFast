@@ -9,7 +9,7 @@ import '../shared/theme.dart';
 import '../video/video_route.dart';
 import 'recent_store.dart';
 
-/// 最近打开 (port of RecentsView in HomeView.swift): the parts opened from links, newest first, with 清空.
+/// 最近打开: the parts opened from links, newest first, with 清空.
 class RecentsPage extends StatelessWidget {
   const RecentsPage({super.key});
 

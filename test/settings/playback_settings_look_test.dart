@@ -20,9 +20,9 @@ import 'settings_fakes.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// The playback pages as KaiC's iPhone draws them, under the system font, in the states of his screenshots (170-174,
-/// 178, 179, 279, 282, 283). Each must fit at 440 pt; with BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved
-/// there for tools/screen_diff.py (the official bar is 10 pt taller: `--anchor 106:116`).
+/// The playback pages as an iPhone 17 Pro Max draws them, under the system font, in the states of the screenshots
+/// (170-174, 178, 179, 279, 282, 283). Each must fit at 440 pt; with BILIFAST_SHOTS naming a folder outside the repo,
+/// the 3× shots are saved there for tools/screen_diff.py (the official bar is 10 pt taller: `--anchor 106:116`).
 void main() {
   Future<void> shoot(WidgetTester tester, String name, Widget page) async {
     final saved = BiliFonts.family;
@@ -83,6 +83,8 @@ void main() {
       'playback-danmaku': (781, 910),
       'playback-quality': (911, 1041),
       'playback-other': (1042, 1171),
+      // Ours, not 171's: one more row at the same pitch.
+      'playback-sponsor': (1172, 1301),
     });
   });
 

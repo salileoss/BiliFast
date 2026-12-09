@@ -259,7 +259,7 @@ class SkinLoadingKeeper {
 
   ValueListenable<SkinLoadingAnimation?> get shown => _shown;
 
-  /// Pictures that failed this run, by [fileName], until the answer names another.
+  /// Pictures that failed this run, by [fileName].
   final Set<String> _failed = {};
 
   /// Pictures logged this run, by [fileName].

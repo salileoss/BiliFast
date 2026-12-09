@@ -252,6 +252,20 @@ void main() {
     expect(find.text('post p24'), findsOneWidget);
   });
 
+  testWidgets('a page that lands with the list at rest asks no further page', (tester) async {
+    final rig = await showShell(
+      tester,
+      api: FakeDynamicApi(posts: posts(80), upList: faces),
+    );
+    await tapTab(tester, HomeTab.follow);
+    await settle(tester);
+    final position = listScroll(tester);
+    position.jumpTo(position.maxScrollExtent - position.viewportDimension + 40);
+    await settle(tester);
+
+    expect(rig.api.calls.where((call) => call.startsWith('feed')), ['feed all offset=', 'feed all offset=p1']);
+  });
+
   testWidgets('a pull refreshes on release; a failure over shown posts keeps them and says why', (tester) async {
     final rig = await showShell(tester);
     await tapTab(tester, HomeTab.follow);

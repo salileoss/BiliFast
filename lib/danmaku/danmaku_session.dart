@@ -18,8 +18,8 @@ typedef DanmakuTarget = ({String bvid, int cid});
 /// Makes a part's 人像防挡 feed ([createMaskFeed]; tests pass their own).
 typedef MaskFeedFactory = MaskFeed Function(DanmakuMaskInfo info, {required MaskFetch fetch, Logger? logger});
 
-/// One page's danmaku, as every piece of it reaches them (BiliNative `DanmakuController` and `DanmakuSendModel`'s
-/// page side): the settings and 屏蔽词 applied to the feed, the send bar, sending, and 当前弹幕列表's actions.
+/// One page's danmaku, as every piece of it reaches them: the settings and 屏蔽词 applied to the feed, the send bar,
+/// sending, and 当前弹幕列表's actions.
 class DanmakuSession extends ChangeNotifier {
   DanmakuSession({
     required this._feed,

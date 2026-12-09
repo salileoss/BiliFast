@@ -15,8 +15,9 @@ final class UploaderRef {
   final String? face;
 }
 
-/// Where a tap on an uploader's face or name goes. A video page puts one over its body, so its uploader row and staff
-/// open the uploader sheet (62); without one it's the space. Comments go straight to the space everywhere (75).
+/// Where a tap on an uploader's face or name goes. A video page puts one over its body, so its uploader row, staff and
+/// related rows open the uploader sheet (62); without one it's the space. Comments go straight to the space
+/// everywhere (75).
 class UploaderTap extends InheritedWidget {
   const UploaderTap({super.key, required this.open, required super.child});
 
@@ -29,7 +30,7 @@ class UploaderTap extends InheritedWidget {
   bool updateShouldNotify(UploaderTap oldWidget) => open != oldWidget.open;
 }
 
-/// The uploader row's and staff's tap: the page's sheet when it has one, the space otherwise.
+/// A tap on an uploader: the page's sheet when it has one, the space otherwise.
 void openUploader(BuildContext context, UploaderRef uploader) {
   if (UploaderTap.maybeOf(context) case final open?) {
     open(uploader);

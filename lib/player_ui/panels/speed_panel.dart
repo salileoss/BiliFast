@@ -4,8 +4,7 @@ import '../../shared/theme.dart';
 import '../../video/player_session.dart';
 import 'panel_parts.dart';
 
-/// 倍速 (06): a plain column of values on the dimmed video in landscape, a grid in the portrait sheet (port of
-/// BiliNative `SpeedPanel.swift`).
+/// 倍速 (06): a plain column of values on the dimmed video in landscape, a grid in the portrait sheet.
 class SpeedPanel extends StatelessWidget {
   const SpeedPanel({super.key, required this.session, required this.toast, required this.close});
 

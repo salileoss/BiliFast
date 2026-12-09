@@ -25,7 +25,7 @@ enum HomeTab {
 }
 
 /// The iPad's four places (ipad/01, 02), in the 装扮's own order: 动态 is the phone's 关注 place, and 分区 has no place
-/// of its own yet.
+/// of its own.
 enum PadTab {
   home(HomeTab.home, '首页', 0, 'home', 20),
   partition(null, '分区', 1, 'partition', 21),

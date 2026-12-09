@@ -111,9 +111,11 @@ class _FollowingListPageState extends State<FollowingListPage> with SingleTicker
     if (_modelOrNull != null) return;
     final services = AppScope.of(context);
     final environment = _environment = services.environment..addListener(_accountChanged);
+    environment.logins.addListener(_loginMade);
     _modelOrNull = FollowingListModel(
       api: widget.api ?? services.dynamicApi,
       mid: () => environment.mid,
+      requestLogin: () => unawaited(_login()),
       searchPause: FollowingListTheme.searchPause,
     )..start();
     // A launch check that failed is tried again, as 首页 does on coming back.
@@ -123,6 +125,7 @@ class _FollowingListPageState extends State<FollowingListPage> with SingleTicker
   @override
   void dispose() {
     _environment?.removeListener(_accountChanged);
+    _environment?.logins.removeListener(_loginMade);
     _modelOrNull?.dispose();
     _field.dispose();
     _focus.dispose();
@@ -151,17 +154,23 @@ class _FollowingListPageState extends State<FollowingListPage> with SingleTicker
     setState(() {});
   }
 
+  /// A login completed on any page lifts a -101's 登录. Not on every [LoggedIn]: a nav check reads logged in while the
+  /// list can still answer -101, which would ask for the login over and over.
+  void _loginMade() {
+    if (mounted) _model.loggedIn();
+  }
+
   void _checkAccount() => unawaited(_environment!.refreshAccount());
 
   Future<void> _login() async {
     final loggedIn = await AppScope.of(context).loginGate.request(context);
-    if (loggedIn && mounted) _model.start();
+    if (loggedIn && mounted) _model.loggedIn();
   }
 
-  /// In place of the lists: logged out, a 登录 through the login gate (no screenshot, a guess); an account check that
-  /// failed, its 重试. Null when the lists show, or wait on their TV for the check.
+  /// In place of the lists: logged out or a login expired under them, a 登录 through the login gate (no screenshot, a
+  /// guess); an account check that failed, its 重试. Null when the lists show, or wait on their TV for the check.
   Widget? _accountState() {
-    if (_loggedOut) {
+    if (_loggedOut || _model.needsLogin) {
       return _StateMessage(
         key: const ValueKey('following-logged-out'),
         message: '登录后查看我的关注',

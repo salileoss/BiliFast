@@ -17,8 +17,8 @@ class PickedPicture {
   final String name;
 }
 
-/// One opening of the composer (14, BiliNative `ComposerModel`): the text for one reply target, kept as a draft
-/// while it is unsent, the emote panel switch, @ mentions, pictures and 转到动态, and posting.
+/// One opening of the composer (14): the text for one reply target, kept as a draft while it is unsent, the emote
+/// panel switch, @ mentions, pictures and 转到动态, and posting.
 class ComposerModel extends ChangeNotifier {
   ComposerModel({
     required this.comments,

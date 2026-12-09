@@ -288,8 +288,8 @@ class _PigeonCodec extends StandardMessageCodec {
   }
 }
 
-/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSession
-/// (`com.kaichuan.bilifast.offline`), which writes each finished range into its part file itself.
+/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSessions
+/// (`com.kaichuan.bilifast.offline`, `.c2` and `.c6`), which write each finished range into its part file themselves.
 class OfflineHostApi {
   /// Constructor for [OfflineHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -356,7 +356,7 @@ class OfflineHostApi {
     _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
-  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes from its expiration handler.
+  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes once under 8 s of it are left.
   Future<void> beginGrace() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.bilifast.OfflineHostApi.beginGrace$pigeonVar_messageChannelSuffix';

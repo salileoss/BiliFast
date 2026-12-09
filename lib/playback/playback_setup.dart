@@ -19,12 +19,12 @@ import 'shared_engine.dart';
 RangeTransport createIoTransport({int connectionsPerHost = 8}) =>
     IoRangeTransport(headers: BiliClient.mediaHeaders, connectionsPerHost: connectionsPerHost);
 
-/// The engine as the app runs it: Swift's defaults plus BiliFast's own startup and seek speed-ups. 8K runs
+/// The engine as the app runs it: the config's defaults plus BiliFast's own startup and seek speed-ups. 8K runs
 /// 15-25 MB per 5 s segment, so prefetch may hold up to 256 MiB of video ahead and 96 MiB of it behind the playhead,
 /// which a memory warning trims to what is near the playhead. Audio's cap follows its bitrate too: AAC stays at the
 /// 8 MiB floor, and 96 MiB lets Hi-Res 无损's FLAC (24-bit/96 kHz runs about 4 Mbps) look as far ahead as the video,
-/// 45 s at up to 3×, where 16 MiB reached about 33 s. The last five came from 1.0.0 (1)'s phone log and won the speed
-/// tests on warm 8K seeks (variant B in 1.0.0 (2) and (3)).
+/// 45 s at up to 3×, where 16 MiB reached about 33 s. The last five came from a phone log and won the speed tests on
+/// warm 8K seeks.
 const appRipperConfig = RipperConfig(
   primeStart: true,
   prefetchOnPrime: true,
@@ -57,7 +57,7 @@ EngineOptions appEngineOptions({RipperConfig config = appRipperConfig}) => Engin
 
 String? nodeMemoryPath() => supportFilePath('node_memory.json');
 
-/// Where the codecs this phone's player refused are kept (Swift's `playback.failedCodecs`).
+/// Where the codecs this phone's player refused are kept.
 String? codecMemoryPath() => supportFilePath('codec_memory.json');
 
 String? _iosSupportFolder;

@@ -106,8 +106,8 @@ class SortCheckPainter extends CustomPainter {
   bool shouldRepaint(SortCheckPainter oldDelegate) => false;
 }
 
-/// The menu's top: the hairline with the notch rising from it at [notchX], white inside, drawn [notch] tall over the
-/// row above.
+/// The menu's top: the hairline with the notch rising from it at [notchX], white inside, drawn
+/// [FollowingListTheme.notchHeight] tall over the row above.
 class MenuEdgePainter extends CustomPainter {
   const MenuEdgePainter({required this.notchX});
 

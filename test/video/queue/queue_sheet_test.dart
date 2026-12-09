@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderObject, RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
-/// The player's bottom on KaiC's iPhone: the status bar's 62 and a 16:9 box 440 wide.
+/// The player's bottom on an iPhone 17 Pro Max: the status bar's 62 and a 16:9 box 440 wide.
 const _top = 62 + 440 * 9 / 16;
 
 QueueItem item(int n, {int? progress, int duration = 100}) => QueueItem(

@@ -37,7 +37,7 @@ class _NoLogin implements LoginGate {
   Future<bool> request(BuildContext context) async => false;
 }
 
-/// The offline page as KaiC's iPhone draws it, under the system font, against 158 (one cached video, paused at
+/// The offline page as an iPhone 17 Pro Max draws it, under the system font, against 158 (one cached video, paused at
 /// 00:20/06:23) and 159 (its ⋮ sheet), measured in px / 3. With BILIFAST_SHOTS naming a folder outside the repo, the
 /// 3× shots are saved there for tools/screen_diff.py.
 void main() {

@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' show Scaffold;
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,10 +14,12 @@ import '../../comments/comment_overlays.dart';
 import '../../comments/comments_model.dart';
 import '../../comments/comments_tab.dart';
 import '../../home/feed_inline_player.dart';
-import '../../home/feed_model.dart' show requestFailureMessage;
 import '../../playback/playback_controller.dart' show resolveVideoLink;
 import '../../player_ui/end_screen_portrait.dart' show ShareLink, shareThroughSystem;
 import '../../shared/loading_tv.dart';
+import '../../shared/paging/near_end.dart';
+import '../../shared/paging/paged_list.dart';
+import '../../shared/sideways_pager.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../../video/video_page.dart' show VideoPageOpener;
@@ -33,12 +33,15 @@ import 'post_author.dart';
 import 'post_bar.dart';
 import 'post_bottom_bar.dart';
 import 'post_failure.dart';
+import 'post_reactions.dart';
 import 'post_tabs.dart';
+import '../../shared/request_failure.dart';
 
-/// A post on its own page (131-134, 140): ‹ and 正在努力加载... until its detail is in (133), then the author, the
+/// A post on its own page (131-134, 140, 306): ‹ and 正在努力加载... until its detail is in (133), then the author, the
 /// whole text, its pictures, video or repost (a video, its own or the repost's, plays muted, 132), 评论 N / 赞和转发 N
-/// pinned under the bar once scrolled to (134) over the post's comments, and 点我发评论, 💬, ⭐ and 👍 at the bottom. ↗
-/// and ⋮ share it. Replies, 评论详情, the composer, pictures and delete are the video page's, in this page's Stack.
+/// pinned under the bar once scrolled to (134) over the post's comments or its 赞和转发, two pages side by side that a
+/// tab or a sideways drag turns, each keeping its own place, and 点我发评论, 💬, ⭐ and 👍 at the bottom. ↗ and ⋮ share
+/// it. Replies, 评论详情, the composer, pictures and delete are the video page's, in this page's Stack.
 class DynamicPostPage extends StatefulWidget {
   const DynamicPostPage({
     super.key,
@@ -74,9 +77,11 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
   final _noScroll = ScrollController();
   final _area = GlobalKey();
   final _authorKey = GlobalKey();
+  final _pages = PageController();
+  PostTab _tab = PostTab.comments;
 
-  /// The post above the tabs, measured as it lays out, for the filler under the comments and the scroll to them.
-  final _postHeight = _Height();
+  /// The comments and the 赞和转发 take turns calling.
+  final _calls = PagedCalls();
 
   AppServices? _services;
   ValueListenable<int>? _logins;
@@ -87,7 +92,14 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
   int _loads = 0;
 
   CommentsModel? _comments;
-  NearEndPaging? _paging;
+  NearEnd? _paging;
+  PagedList<DynamicReaction>? _reactions;
+  NearEnd? _reactionsPaging;
+  PagedPhase? _reactionsPhase;
+  final _reactionFollows = PostReactionFollows();
+
+  /// The account read logged in when it last changed.
+  bool _accountIn = false;
   final _drafts = CommentDrafts();
   final _overlays = CommentOverlayController();
   bool _threadOpen = false;
@@ -124,19 +136,30 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
     super.didChangeDependencies();
     if (_services != null) return;
     final services = _services = AppScope.of(context);
-    _logins = services.environment.logins..addListener(_loggedIn);
+    final environment = services.environment..addListener(_accountChanged);
+    _accountIn = environment.account is LoggedIn;
+    _logins = environment.logins..addListener(_loggedIn);
     services.dynamicLikes.addListener(_likesChanged);
     _inline = FeedInlineHost(viewport: _viewport, pip: services.pipKeeper, autoplay: InlineAutoplay.list);
+    final reactions = _reactions = postReactionsList(
+      services.dynamicApi,
+      widget.id,
+      calls: _calls,
+      isLoggedIn: () => environment.account is LoggedIn,
+    )..addListener(_reactionsChanged);
+    _reactionsPaging = postReactionsPaging(reactions);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _services?.environment.removeListener(_accountChanged);
     _logins?.removeListener(_loggedIn);
     _services?.dynamicLikes.removeListener(_likesChanged);
     _inline?.dispose();
     _scroll.dispose();
     _noScroll.dispose();
+    _pages.dispose();
     _overlays
       ..removeListener(_overlaysChanged)
       ..dispose();
@@ -144,6 +167,11 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
     _comments
       ?..removeListener(_commentsChanged)
       ..dispose();
+    _reactionsPaging?.dispose();
+    _reactions
+      ?..removeListener(_reactionsChanged)
+      ..dispose();
+    _reactionFollows.dispose();
     super.dispose();
   }
 
@@ -195,6 +223,7 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
       accountMid: () => environment.mid,
       requestLogin: _askLogin,
       toast: _toast,
+      calls: _calls,
     )..addListener(_commentsChanged);
     _paging = commentsPaging(comments);
     return comments;
@@ -230,14 +259,63 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
     if (mounted) setState(() {});
   }
 
-  /// The account changed under the page: the rows ask again whose comments offer 删除.
-  void _loggedIn() => _comments?.refreshAccount();
-
-  /// Where the tabs sit right under the bar.
-  double get _commentsOffset {
-    final position = _scroll.position;
-    return math.min(_postHeight.value, position.maxScrollExtent);
+  /// Bilibili answered the 赞和转发 -101 though the account reads logged in: the login, once each time it says so.
+  /// Logged out the list shows its 登录 and waits for a tap.
+  void _reactionsChanged() {
+    final phase = _reactions?.phase;
+    final askedLoggedIn = _services?.environment.account is LoggedIn;
+    if (phase == PagedPhase.needsLogin && _reactionsPhase != PagedPhase.needsLogin && askedLoggedIn) _askLogin();
+    _reactionsPhase = phase;
   }
+
+  /// The account came to read logged in, as at launch once the check answers: 赞和转发 asks if it showed its 登录.
+  /// Only the turn counts, so an account check that finds it as it was asks nothing.
+  void _accountChanged() {
+    final loggedIn = _services?.environment.account is LoggedIn;
+    if (loggedIn && !_accountIn) _reactionsAgain();
+    _accountIn = loggedIn;
+  }
+
+  /// The account changed under the page: the rows ask again whose comments offer 删除, and 赞和转发 asks again if it
+  /// was waiting for a login.
+  void _loggedIn() {
+    _comments?.refreshAccount();
+    _reactionsAgain();
+  }
+
+  void _reactionsAgain() {
+    final reactions = _reactions;
+    if (reactions != null && reactions.phase == PagedPhase.needsLogin) unawaited(reactions.refresh());
+  }
+
+  /// Where the tabs sit right under the bar: the post scrolled away.
+  double get _commentsOffset => _scroll.position.maxScrollExtent;
+
+  void _choose(PostTab tab) {
+    if (tab != _tab) setState(() => _tab = tab);
+    if (_pages.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pages.jumpToPage(tab.index);
+      } else {
+        unawaited(
+          _pages.slideToPage(tab.index, duration: DynamicReactionsTheme.slide, curve: DynamicReactionsTheme.slideCurve),
+        );
+      }
+    }
+    _shownTab(tab);
+  }
+
+  void _paged(int index) {
+    final tab = PostTab.values[index];
+    if (tab != _tab) setState(() => _tab = tab);
+    _shownTab(tab);
+  }
+
+  /// A tab switched to may already show its list's end.
+  void _shownTab(PostTab tab) => switch (tab) {
+    PostTab.comments => _paging?.check(),
+    PostTab.reactions => _reactionsPaging?.check(),
+  };
 
   void _scrolled() {
     final box = _authorKey.currentContext?.findRenderObject();
@@ -302,7 +380,10 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
       }
       if (_overlays.value is ComposeOverlay && !_drafts.anyPosting) _overlays.close();
       final loggedIn = await services.loginGate.request(context);
-      if (loggedIn && mounted) _comments?.refreshAccount();
+      if (loggedIn && mounted) {
+        _comments?.refreshAccount();
+        _reactionsAgain();
+      }
     } catch (error) {
       Logger.shared.warn(LogCategory.ui, 'login failed', {'error': '${error.runtimeType}'});
       _toast('无法打开登录');
@@ -361,6 +442,7 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
 
   void _toComments() {
     if (!_scroll.hasClients) return;
+    _choose(PostTab.comments);
     final target = _commentsOffset;
     if (MediaQuery.disableAnimationsOf(context)) {
       _scroll.jumpTo(target);
@@ -493,31 +575,67 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
   };
 
   Widget _content(BuildContext context, DynamicItem post) {
-    final comments = _comments;
     final stat = _services!.dynamicLikes.stat(post.id, post.stat);
-    final scrollView = CustomScrollView(
+    final scrollView = NestedScrollView(
       controller: _scroll,
-      slivers: [
-        SliverToBoxAdapter(
-          child: _HeightProbe(height: _postHeight, child: _postBlock(context, post)),
-        ),
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: PostTabsDelegate(
-            PostTabs(comments: _commentCount(stat), reactions: stat.like + stat.forward, onReactions: _soonToast),
+      headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: _postBlock(context, post))],
+      // The tabs head the body, so they stop under the bar just as the post has gone and stay out of the slide.
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PostTabs(
+            comments: _commentCount(stat),
+            reactions: stat.like + stat.forward,
+            chosen: _tab,
+            pages: _pages,
+            onComments: () => _choose(PostTab.comments),
+            onReactions: () => _choose(PostTab.reactions),
           ),
-        ),
-        if (comments != null) ...commentListSlivers(model: comments, callbacks: _callbacks, headerKept: _listShown),
-        _TailFiller(postHeight: _postHeight),
-      ],
+          Expanded(
+            child: SidewaysPager(
+              viewKey: const ValueKey('post-pages'),
+              controller: _pages,
+              onPageChanged: _paged,
+              children: [
+                _commentsPage(),
+                PostReactionsView(
+                  key: const ValueKey('post-reactions'),
+                  list: _reactions!,
+                  paging: _reactionsPaging!,
+                  follows: _reactionFollows,
+                  onLogin: _askLogin,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         _inline?.onScroll(notification);
         return false;
       },
-      child: KeyedSubtree(key: _area, child: _paging?.listen(scrollView) ?? scrollView),
+      child: KeyedSubtree(key: _area, child: scrollView),
     );
+  }
+
+  /// 评论's list, scrolled with the post through the page's nested scroll; its place is kept while 赞和转发 shows.
+  Widget _commentsPage() {
+    final comments = _comments;
+    final list = ColoredBox(
+      key: const ValueKey('post-comments-page'),
+      color: DynamicPostTheme.page,
+      child: CustomScrollView(
+        key: const PageStorageKey('post-comments-list'),
+        primary: true,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (comments != null) ...commentListSlivers(model: comments, callbacks: _callbacks, headerKept: _listShown),
+        ],
+      ),
+    );
+    return _paging?.listen(list) ?? list;
   }
 
   /// The author, the text, the body and, for a picture or text post, IP属地 under it (140); elsewhere it is under the
@@ -584,50 +702,4 @@ class _DynamicPostPageState extends State<DynamicPostPage> {
       _ => null,
     };
   }
-}
-
-/// A height a child had at its last layout, read where the build mustn't depend on it.
-class _Height {
-  double value = 0;
-}
-
-/// Reports its child's height into [height] each layout, before the slivers after it lay out.
-class _HeightProbe extends SingleChildRenderObjectWidget {
-  const _HeightProbe({required this.height, required super.child});
-
-  final _Height height;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderHeightProbe(height);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderHeightProbe renderObject) => renderObject.height = height;
-}
-
-class _RenderHeightProbe extends RenderProxyBox {
-  _RenderHeightProbe(this.height);
-
-  _Height height;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    height.value = size.height;
-  }
-}
-
-/// However few the comments, the post can still scroll away and the tabs pin under the bar.
-class _TailFiller extends StatelessWidget {
-  const _TailFiller({required this.postHeight});
-
-  final _Height postHeight;
-
-  @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, constraints) => SliverToBoxAdapter(
-      child: SizedBox(
-        height: math.max(0, constraints.viewportMainAxisExtent + postHeight.value - constraints.precedingScrollExtent),
-      ),
-    ),
-  );
 }

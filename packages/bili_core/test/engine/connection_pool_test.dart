@@ -14,7 +14,6 @@ Future<void> _waitUntil(bool Function() condition) async {
   fail('condition never became true');
 }
 
-/// Swift's `Task.yield()`.
 Future<void> _yield() => Future<void>.delayed(Duration.zero);
 
 void main() {
@@ -253,8 +252,8 @@ void main() {
     expect(order, ['newer', 'unbounded']);
   });
 
-  // Swift races a task's start against its cancellation. In one isolate the cancellation can come before the
-  // call, between the grant and the caller resuming, or a microtask later; each ordering is tried.
+  // The cancellation can come before the call, between the grant and the caller resuming, or a microtask later;
+  // each ordering is tried.
   test('cancellation racing a free pool never leaks a permit', () async {
     final pool = ConnectionPool(1);
     for (var index = 0; index < 300; index++) {

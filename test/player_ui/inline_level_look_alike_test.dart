@@ -17,9 +17,9 @@ import '../support/stand_in_fonts.dart';
 import '../video/mixed_lines.dart' show appTheme;
 import 'player_gestures_test.dart' show Rig;
 
-/// The small player's brightness level mid-drag on KaiC's iPhone, layered as the page lays it (gestures, controls,
-/// HUD). No official screenshot shows one; with BILIFAST_SHOTS naming a folder outside the repo, the shot is saved
-/// there to look at.
+/// The small player's brightness level mid-drag on an iPhone 17 Pro Max, layered as the page lays it (gestures,
+/// controls, HUD). No official screenshot shows one; with BILIFAST_SHOTS naming a folder outside the repo, the shot is
+/// saved there to look at.
 void main() {
   testWidgets("the level sits centred in the 440 × 247.5 box at 0.8×, clear of the controls' rows", (tester) async {
     final saved = BiliFonts.family;

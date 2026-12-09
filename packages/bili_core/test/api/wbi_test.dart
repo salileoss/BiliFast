@@ -2,7 +2,7 @@ import 'package:bili_core/api.dart';
 import 'package:test/test.dart';
 
 void main() {
-  // MD5 now comes from package:crypto; the vectors stay to prove the wrapper.
+  // MD5 comes from package:crypto; the vectors prove the wrapper.
   test('MD5 vectors', () {
     expect(MD5.hex(''), 'd41d8cd98f00b204e9800998ecf8427e');
     expect(MD5.hex('a'), '0cc175b9c0f1b6a831c399e269772661');

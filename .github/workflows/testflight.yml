@@ -59,7 +59,7 @@ env:
   ASC_APP_ID: "6823476667"
   # Must match pubspec.yaml's version. Build numbers count from 1 within each version: iOS needs them unique only
   # per version (the Swift app shipped 0.1.0 (1-8), the first Flutter builds 0.2.0 (100)).
-  BUILD_NAME: 1.6.0
+  BUILD_NAME: 1.6.1
   FLUTTER_VERSION: 3.47.7
   # Flutter 3.47.7 with Xcode 26.6 is the pair Kazumi has proven. The image keeps the
   # Xcode_26.6.app path across patch releases, so the build number is checked too.
@@ -557,6 +557,6 @@ jobs:
           gh release create "v$BUILD_NAME-$BUILD_NUMBER" "$1" "$RUNNER_TEMP/source.json" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "BiliFast $BUILD_NAME ($BUILD_NUMBER)" \
+            --title "BiliFast $BUILD_NAME$([ "$BUILD_NUMBER" = 1 ] || echo " ($BUILD_NUMBER)")" \
             --notes-file "$notes" \
             --latest

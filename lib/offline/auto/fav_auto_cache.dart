@@ -15,17 +15,14 @@ import 'favourite_parts.dart';
 
 /// 收藏后自动缓存 (离线缓存设置): a video favourited while the switch is on goes into 离线缓存, every part at the 缓存
 /// sheet's default quality. One favourited on the video page is queued at once, under the folder it was added to; one
-/// favourited elsewhere (the official app, the website) is found by a sync of 视频's first page at launch, on a return
-/// to the app at most once per [returnGap], when the switch goes on, and on a login, and goes under the first folder
-/// holding it. The first sync after the switch goes on only notes what 视频 lists, so favourites from before it are
-/// never queued. With 仅Wi-Fi下自动缓存 nothing is queued off Wi-Fi (an unknown network may be mobile data): what is
-/// found waits in the store, and Wi-Fi coming back queues it. A video with a part in 离线缓存 already gets its other
-/// parts on that part's line, not the folder's.
+/// favourited elsewhere (the official app, the website) is found by a sync of 视频's first page and goes under the
+/// first folder holding it. The first sync after the switch goes on only notes what 视频 lists, so favourites from
+/// before it are never queued. With 仅Wi-Fi下自动缓存 nothing is queued off Wi-Fi (an unknown network may be mobile
+/// data): it waits in the store until Wi-Fi comes back.
 ///
 /// One run at a time and nothing asked again in a loop: -101 stops the account's runs until a login, risk control holds
 /// every run for [riskHold] (across launches), and so does the library's own hold for it until the library lifts it;
-/// any other failure leaves the rest for the next sync. What it queues never lifts the library's hold. Logged out it
-/// asks nothing.
+/// any other failure leaves the rest for the next sync. What it queues never lifts the library's hold.
 class FavAutoCache {
   FavAutoCache({
     required this.api,
@@ -104,7 +101,7 @@ class FavAutoCache {
       (_) {},
       onError: (Object error, StackTrace stack) {
         _logger.warn(LogCategory.app, 'fav auto cache library not started', {'error': '${error.runtimeType}'});
-        // Listening marks it handled; passed on, it still reaches the crash log as main's unawaited start did.
+        // Listening marks it handled; passed on, it still reaches the crash log.
         Zone.current.handleUncaughtError(error, stack);
       },
     );

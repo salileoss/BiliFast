@@ -73,10 +73,10 @@ double offlineStart(OfflineItem? item) {
   );
 }
 
-/// Where a cached part starts for an account that may have watched it elsewhere since (KaiC watches on several
-/// devices): Bilibili's last place in this part ([ask], `/x/player/wbi/v2`), by [offlineStart]'s rule, when it answers
-/// within [wait] with a place in this part. Otherwise, or while a report of this part from this phone is still [unsent]
-/// (newer than anything Bilibili has), [offlineStart]'s. Logs `offline resume` in whole seconds.
+/// Where a cached part starts for an account that may have watched it elsewhere since: Bilibili's last place in this
+/// part ([ask], `/x/player/wbi/v2`), by [offlineStart]'s rule, when it answers within [wait] with a place in this part.
+/// Otherwise, or while a report of this part from this phone is still [unsent] (newer than anything Bilibili has),
+/// [offlineStart]'s. Logs `offline resume` in whole seconds.
 Future<double> offlineResume(
   OfflineItem item, {
   required Future<PlayerInfo> Function() ask,
@@ -124,7 +124,7 @@ Future<double> offlineResume(
 }
 
 /// An offline page's 选集, ⏭ and 自动连播: the finished parts of the line its part shows under in 离线缓存 (its 收藏夹,
-/// 合集 or video, [shelfGroupOf]) in that line's order, or that part alone, so a lone video ends there (KaiC). The line
+/// 合集 or video, [shelfGroupOf]) in that line's order, or that part alone, so a lone video ends there. The line
 /// is part [cid]'s, the page's first; it moves only when [playing] plays a cached part outside it (a row of the page's
 /// list), and keeps through a delete of the part it was taken from. It notifies only when the list itself changes,
 /// not for every download's progress.

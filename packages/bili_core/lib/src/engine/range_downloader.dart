@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's RangeDownloader.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:async';
 import 'dart:collection';
@@ -15,8 +15,8 @@ import 'primary_assigner.dart';
 import 'resolver.dart';
 import 'transport.dart';
 
-/// Port of RangeDownloader.swift. Its task groups become races that, like a task group, end only once every
-/// child has: the first success or the first failure decides, then the rest are cancelled and awaited.
+/// Its races end only once every child has: the first success or the first failure decides, then the rest are
+/// cancelled and awaited.
 final class RangeDownloader {
   RangeDownloader(this.ctx) : pieces = PieceDownloader(ctx);
 
@@ -290,8 +290,8 @@ final class RangeDownloader {
   }
 
   /// A seek's head, first [RipperConfig.seekBurstBytes] of it in 64 KiB pieces, all asked for at once: the first on
-  /// [RipperConfig.seekBurstCopies] nodes together, the others on two, so the first piece of a cold seek no longer
-  /// waits 250-600 ms for its second copy. The rest of the range is placed as a startup range's, at once when the
+  /// [RipperConfig.seekBurstCopies] nodes together, the others on two, so the first piece of a cold seek doesn't
+  /// wait 250-600 ms for its second copy. The rest of the range is placed as a startup range's, at once when the
   /// nodes are measured; otherwise the first piece is the probe, raced over every candidate, and the rest waits for
   /// what it measures. In the pool the rest queues behind the head, whose pieces are critical.
   Future<void> _burst(
@@ -458,8 +458,6 @@ final class _TotalCheck {
   }
 }
 
-/// Pieces of one range, run together and handed on in the order they were added. The first failure cancels the
-/// rest; like Swift's task group, [close] ends only once every piece has.
 /// At most [limit] pieces of one range downloading at once, the rest waiting their turn in order.
 final class _Window {
   _Window(this.limit);
@@ -501,6 +499,8 @@ final class _Window {
   }
 }
 
+/// Pieces of one range, run together and handed on in the order they were added. The first failure cancels the
+/// rest; [close] ends only once every piece has.
 final class _InOrder {
   _InOrder(CancelToken? cancel, {required this.check, required this.emit}) : _local = CancelToken(cancel);
 

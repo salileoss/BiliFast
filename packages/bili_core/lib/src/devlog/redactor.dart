@@ -103,7 +103,7 @@ abstract final class Redactor {
     final parts = _rfc3986.hasMatch(unescaped) ? _urlParts.firstMatch(unescaped) : null;
     final authority = parts == null ? null : _authority(parts[2]!);
     if (parts == null || authority == null) {
-      // Not a URL Foundation's URLComponents would parse; never pass the query through.
+      // Not a well-formed URL; never pass the query through.
       final end = unescaped.indexOf(RegExp('[?#]'));
       return end < 0 ? unescaped : unescaped.substring(0, end);
     }
@@ -118,7 +118,7 @@ abstract final class Redactor {
         final equals = item.indexOf('=');
         final name = _decode(equals < 0 ? item : item.substring(0, equals));
         if (name != 'deadline') continue;
-        // Like URLComponents' `first(where:)`: only the first `deadline` item counts, even without a value.
+        // Only the first `deadline` item counts, even without a value.
         if (equals >= 0) buffer.write('?deadline=${_decode(item.substring(equals + 1))}');
         break;
       }
@@ -159,7 +159,7 @@ abstract final class Redactor {
 
   static String mid(int mid) => _hashed(mid.toString());
 
-  /// FNV-1a 64; Dart ints wrap at 64 bits, so the arithmetic matches Swift's `&*` on UInt64.
+  /// FNV-1a 64; Dart ints wrap at 64 bits, as its multiply needs.
   static String _hashed(String text) {
     var hash = 0xcbf29ce484222325;
     for (final byte in utf8.encode(text)) {

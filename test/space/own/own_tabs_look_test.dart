@@ -26,7 +26,7 @@ const _body = 1650.5 / 3;
 const _coinsHeader = 451 / 3;
 const _garbsHeader = 2205 / 3;
 
-// Made-up content shaped like KaiC's: the same lengths, scripts and counts, so lines break where theirs do.
+// Made-up content shaped like the screenshots': the same lengths, scripts and counts, so lines break where theirs do.
 final _home114 = OwnSpace(
   favourites: const SpaceSection(
     count: 2,
@@ -90,7 +90,7 @@ FakeFavouritesApi _folders116() => FakeFavouritesApi(
   ],
 );
 
-/// The own space's tab bodies as KaiC's iPhone draws them, under the system font, against 108's and 114-117's
+/// The own space's tab bodies as an iPhone 17 Pro Max draws them, under the system font, against 108's and 114-117's
 /// measures (px / 3), each under a blank stand-in for the page's header ending where the tab row does. With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {

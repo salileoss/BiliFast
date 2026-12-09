@@ -1,6 +1,6 @@
 ---
 name: slice-checker
-description: Checks one aspect of a BiliFast change (code review, silent failures, test gaps, spec, comments, look-alike, Swift) and reports verified findings only. Use for every checker of a slice's check round and for the review of a pull request.
+description: Checks one aspect of a BiliFast change (code review, silent failures, test gaps, spec, comments, structure, look-alike, Swift) and reports verified findings only. Use for every checker of a slice's check round and for the review of a pull request.
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell
 model: opus
 ---
@@ -16,6 +16,8 @@ that file again.
   `fvm dart run tool/codemap.dart outline <file>`, `uses <Name>`, `impact <file>`.
 - Report only what you verified: reproduced with a test, or traced through the code to the line where it goes wrong.
   A suspicion you could not verify goes under "Not checked", never under Findings.
+- When the brief names a rubric file, read it first and judge the diff by it. Its findings go in the format below
+  whatever format the rubric asks for, and anything it says about making changes doesn't apply: you report.
 
 ## Leave the tree as you found it
 

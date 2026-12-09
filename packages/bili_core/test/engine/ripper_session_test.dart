@@ -161,8 +161,6 @@ int deliveredBytes(ScriptedTransport transport) =>
     transport.cdn.deliveredBytes.values.fold(0, (sum, bytes) => sum + bytes);
 
 void main() {
-  // Port of RipperSessionTests.swift.
-
   test('headers, segments and prefetch', () async {
     final cdn = SimCDN(size: size);
     final session = makeSession(cdn);
@@ -301,8 +299,6 @@ void main() {
     expect(session.prefetchedBytes(TrackKind.audio), 0);
   });
 
-  // BiliFast: VideoPageModel.swift's cover() called the session's dropCache(); here that is dropPrefetch(), since
-  // dropCache() trims for a memory warning.
   group('dropPrefetch (a covered page)', () {
     test('drops every cached segment, the back buffer too, where a memory warning keeps what is near', () async {
       final config = TestEngine.config.copyWith(
@@ -684,8 +680,6 @@ void main() {
     }
   });
 
-  // Not in RipperSessionTests.swift.
-
   test('without a fixed count the pool starts at the shared count, and a fixed count ignores it', () {
     final auto = AutoConcurrency();
     final following = makeSession(SimCDN(size: 1024), config: automaticConfig(), auto: auto);
@@ -697,7 +691,6 @@ void main() {
   });
 
   group('reads (slice 1)', () {
-    // Pieces and nodes in a read, which RipperSessionTests.swift leaves to the downloader's tests.
     test('reads come back byte-exact and in order across many pieces and nodes', () async {
       // Different speeds finish the pieces out of order.
       final cdn = SimCDN(

@@ -1,6 +1,6 @@
 import 'package:bili_core/engine.dart';
 
-/// What the 显示统计 overlay shows (port of OverlayStats.swift). The playback controller fills it in.
+/// What the 显示统计 overlay shows. The playback controller fills it in.
 final class OverlayStats {
   const OverlayStats({
     this.mode,

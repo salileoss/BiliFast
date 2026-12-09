@@ -33,7 +33,7 @@ class OwnSpaceHeader extends StatelessWidget {
 
   final SpaceProfile profile;
 
-  /// What isn't built yet: 编辑资料, the pills, 详情, 👕 and link tags.
+  /// 编辑资料, the pills, 详情, 👕 and link tags.
   final VoidCallback onSoon;
 
   /// 粉丝 and 关注's counts.

@@ -1,5 +1,5 @@
-/// Swift takes a TimeZone here. Dart's DateTime only knows local and UTC, so the calendar functions take a fixed
-/// `utcOffset` instead; null means the device's own offset at the instant being formatted.
+/// Dart's DateTime only knows local and UTC, so the calendar functions take a fixed `utcOffset`; null means the
+/// device's own offset at the instant being formatted.
 abstract final class TimeFormat {
   static String clock(double seconds) {
     final total = seconds.isFinite && seconds > 0 ? seconds.toInt() : 0;

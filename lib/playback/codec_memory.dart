@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 
-/// Codec kinds the player refused on this phone, so they are not tried first again (port of CodecMemory.swift, which
-/// kept them in UserDefaults `playback.failedCodecs`), as a small JSON file in the support folder.
+/// Codec kinds the player refused on this phone, so they are not tried first again, as a small JSON file in the
+/// support folder.
 final class CodecMemory {
   /// Kept in memory only, for tests and for platforms without a support folder.
   CodecMemory({Logger? logger}) : this._(null, const {}, false, logger ?? Logger.shared);

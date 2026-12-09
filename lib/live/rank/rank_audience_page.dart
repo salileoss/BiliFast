@@ -23,7 +23,7 @@ class RankAudiencePage extends StatefulWidget {
   final String ownFace;
   final double bottomInset;
 
-  /// ⓘ, 贡献值 ⇌ and 去投喂: 暂未开放.
+  /// ⓘ, 贡献值 ⇌ and 去投喂.
   final VoidCallback onUnavailable;
 
   @override

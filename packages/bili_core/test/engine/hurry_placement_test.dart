@@ -111,7 +111,7 @@ void main() {
     expect(_counts(primaries), {fast: 5, slowOne: 3, slowTwo: 2});
   });
 
-  // Review focus 1: an Akamai-only account has one host; the half-share rule must not push pieces nowhere.
+  // An Akamai-only account has one host; the half-share rule must not push pieces nowhere.
   test('a single host takes every piece', () {
     final stats = NodeStats();
     final akamai = _url('upos-hz-mirrorakam.akamaized.net', 'os=akam');

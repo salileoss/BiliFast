@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's PieceDownloader.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:async';
 import 'dart:math';
@@ -98,7 +98,6 @@ final class _Kept {
   Prefix prefix = Prefix.empty;
 }
 
-/// Port of PieceDownloader.swift.
 final class PieceDownloader {
   PieceDownloader(this.ctx) : runner = AttemptRunner(ctx);
 
@@ -210,9 +209,9 @@ final class PieceDownloader {
     throw lastError;
   }
 
-  /// Copy k waits on copy k - 1; a copy that is never needed ends without sending a request. As with Swift's task
-  /// group, the race ends only once every copy has, so a losing copy has reported to the node records and the
-  /// resolver by the time the piece is returned.
+  /// Copy k waits on copy k - 1; a copy that is never needed ends without sending a request. The race ends only once
+  /// every copy has, so a losing copy has reported to the node records and the resolver by the time the piece is
+  /// returned.
   Future<AttemptOutput> _race(
     CopyTargets targets,
     List<AttemptProgress> copies,

@@ -186,9 +186,9 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     if (_tab != HomeTab.messages) setState(() => _tab = HomeTab.messages);
   }
 
-  /// 首页 again on 首页 refreshes 推荐, and 关注 again on 关注 its list, closing the face sheet first (a guess: no
-  /// recording); coming back from another place only shows it, where it was. 关注 opened over its count also clears
-  /// the count and refreshes its list.
+  /// 首页 again on 首页 refreshes its page on screen, and 关注 again on 关注 its list, closing the face sheet first (a
+  /// guess: no recording); coming back from another place only shows it, where it was. 关注 opened over its count also
+  /// clears the count and refreshes its list.
   void _tapped(HomeTab tab) {
     switch (tab) {
       case HomeTab.home when _tab == HomeTab.home:

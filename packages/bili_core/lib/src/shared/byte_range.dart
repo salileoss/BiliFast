@@ -7,7 +7,7 @@ final class ByteRange {
   final int start;
   final int end;
 
-  /// The checked constructor: null where Swift's failable init returns nil.
+  /// The checked constructor: null for a range the unnamed one would refuse.
   static ByteRange? of(int start, int end) => start >= 0 && end >= start ? ByteRange(start, end) : null;
 
   int get length => end - start + 1;

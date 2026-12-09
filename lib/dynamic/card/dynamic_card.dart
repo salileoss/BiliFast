@@ -23,8 +23,8 @@ import 'dynamic_rich_text.dart';
 import 'dynamic_video_box.dart';
 
 /// One post in a list (127, 128, 135, 136, 139): the author row with ⋮, the text, the body (pictures, the video box,
-/// a repost's grey block), UP主的推荐 and the 转发 / 评论 / 赞 row. A video post opens the player; any other the post
-/// page. [inline] plays its video muted when the list's host picks it.
+/// a repost's grey block), UP主的推荐 and the 转发 / 评论 / 赞 row. A video post opens the player; any other but 直播 and
+/// 番剧 the post page. [inline] plays its video when the list's host picks it.
 class DynamicCard extends StatefulWidget {
   const DynamicCard({super.key, required this.item, this.inline, this.space = false});
 

@@ -13,9 +13,8 @@ import 'page_tabs.dart';
 import 'player_box.dart';
 import 'player_session.dart';
 
-/// The room each tab's scroll view leaves above its content for the shrinking player (BiliNative
-/// `CollapsingPlayer`'s reserve). Each tab's list starts with a gap this tall and scrolls with the page's primary
-/// scroll controller.
+/// The room each tab's scroll view leaves above its content for the shrinking player. Each tab's list starts with a
+/// gap this tall and scrolls with the page's primary scroll controller.
 class PlayerReserve extends InheritedWidget {
   const PlayerReserve({super.key, required this.height, required super.child});
 
@@ -61,11 +60,11 @@ class CollapseReserve extends StatelessWidget {
   );
 }
 
-/// The small player's height as the shown tab scrolls (BiliNative `CollapsingPlayer` and `PlayerArea`, 11, 12, 21).
-/// Its full height is 16:9, or an upright video's own shape (17) until the end screen takes 16:9 again (18). Playing,
-/// an upright video's box gives up its height above 16:9 one for one with the scroll and then stays 16:9 as the tab
-/// scrolls under it; paused, it gives up whatever the tab scrolls after the pause, down to the bar, and once it plays
-/// it grows back to its playing height. It notifies only when the height or the progress changes.
+/// The small player's height as the shown tab scrolls (11, 12, 21). Its full height is 16:9, or an upright video's own
+/// shape (17) until the end screen takes 16:9 again (18). Playing, an upright video's box gives up its height above
+/// 16:9 one for one with the scroll and then stays 16:9 as the tab scrolls under it; paused, it gives up whatever the
+/// tab scrolls after the pause, down to the bar, and once it plays it grows back to its playing height. It notifies
+/// only when the height or the progress changes.
 class CollapsingPlayer extends ChangeNotifier {
   CollapsingPlayer({required this.tabs, required TickerProvider vsync})
     : _grow = AnimationController(vsync: vsync, duration: CollapseTheme.resume),
@@ -97,6 +96,20 @@ class CollapsingPlayer extends ChangeNotifier {
   /// Each tab's offset when playback paused: the player shrinks only by what is scrolled after it, so a pause halfway
   /// down a tab doesn't snap it to the bar, and switching to a tab scrolled while playing doesn't either.
   final _from = <PageTab, double>{};
+
+  /// How far each tab's content is scrolled past the offset its height is read at. Above 16:9 an upright box's height
+  /// comes from the offset alone, so a tab further down than that height asks takes it by its lead and keeps its
+  /// content where it is (30); the lead gives way as the tab scrolls back up, or as the box shrinks again.
+  final _lead = <PageTab, double>{};
+
+  /// How far [_keepInStep] has scrolled each tab on with the box since the tab last scrolled itself. As the box grows
+  /// back the tab goes back up by as much before it holds the height, so what it was carried with doesn't stay hidden
+  /// under the box.
+  final _stepped = <PageTab, double>{};
+
+  /// Each tab's offset and list as [_scrolled] last saw them, to tell the tab's own scrolling and a new list (the next
+  /// video's) from a step.
+  final _seen = <PageTab, (double, ScrollPosition?)>{};
 
   PlayerSession? _session;
   double _width = 0;
@@ -213,7 +226,7 @@ class CollapsingPlayer extends ChangeNotifier {
     // Every change to the grow notifies, so the pause points and the flag are in place before it.
     if (value) {
       for (final tab in PageTab.values) {
-        _from[tab] = tabs.offsetOf(tab);
+        _from[tab] = _offset(tab);
       }
       _paused = true;
       _grow.value = 0;
@@ -342,7 +355,17 @@ class CollapsingPlayer extends ChangeNotifier {
         if (position.hasPixels) position.correctBy(moved);
       }
       _from[tab] = math.max(0, (_from[tab] ?? 0) + moved);
+      final now = tabs.offsetOf(tab);
+      if (_lead[tab] case final lead?) _lead[tab] = math.min(lead, now);
+      if (_stepped[tab] case final stepped?) _stepped[tab] = math.min(stepped, now);
+      _seen[tab] = (now, _seen[tab]?.$2);
     }
+  }
+
+  /// [tab]'s offset less its lead: what its height follows.
+  double _offset(PageTab tab) {
+    final offset = tabs.offsetOf(tab);
+    return offset - (_lead[tab] ?? 0).clamp(0.0, math.max(0.0, offset));
   }
 
   void _scrolled() {
@@ -350,55 +373,103 @@ class CollapsingPlayer extends ChangeNotifier {
       // A tab with no list in this layout keeps its pause point for when it has one again.
       if (_only != null && _only != tab) continue;
       final offset = tabs.offsetOf(tab);
-      if (offset < (_from[tab] ?? 0)) _from[tab] = math.max(0, offset);
+      final positions = tabs.scrollOf(tab).positions;
+      final list = positions.isEmpty ? null : positions.last;
+      if (_seen[tab] case (final seen, final was)?) {
+        if (was != null && list != null && !identical(was, list)) {
+          _lead.remove(tab);
+          _stepped.remove(tab);
+        } else if (!_steppingIn && offset != seen) {
+          _stepped.remove(tab);
+        }
+      }
+      _seen[tab] = (offset, list);
+      if (_lead[tab] case final lead? when offset < lead) _lead[tab] = math.max(0, offset);
+      final at = _offset(tab);
+      if (at < (_from[tab] ?? 0)) _from[tab] = math.max(0, at);
     }
-    _keepInStep();
     _update();
   }
 
   /// The tab out of sight scrolls on with the shown one as far as it must to be at the box's height, so switching
   /// tabs never grows the box back: the official page keeps it small whichever tab shrank it. A tab further down
-  /// keeps its content where it is and takes the box's height by its pause point instead, so a swipe to it doesn't
-  /// shrink the box either (30): the box is one height whichever tab shows.
+  /// keeps its content where it is and takes the box's height by its pause point or its lead instead, so a swipe to it
+  /// doesn't shrink the box either (30): the box is one height whichever tab shows. A tab at the end of its list,
+  /// which can scroll on no further, holds the smaller height the same way.
   void _keepInStep() {
-    if (_only != null || _steppingIn || (!_paused && _grow.isAnimating)) return;
+    if (_only != null || _steppingIn) return;
     final position = tabs.position;
     if ((position - position.roundToDouble()).abs() > 1e-6) return;
     final shown = PageTab.values[position.round().clamp(0, PageTab.values.length - 1)];
-    final height = _following(shown).$1;
+    // While the box grows back after a pause, a carried tab only comes back up, toward the playing height the box is
+    // growing to, so a swipe begun meanwhile finds it there; stepping on and holding wait for the grow to end.
+    final growing = !_paused && _grow.value > 0;
+    final height = growing ? playingHeight(full: _full, floor: _floor, offset: _offset(shown)) : _following(shown).$1;
     for (final tab in PageTab.values) {
       if (tab == shown) continue;
       final needed = _offsetAt(tab, height);
-      final offset = tabs.offsetOf(tab);
+      final offset = _offset(tab);
       if (offset > needed + 1e-6) {
-        if (_paused && _following(tab).$1 < height - 1e-6) _from[tab] = _pauseFor(offset, height);
+        final back = math.min(_stepped[tab] ?? 0, offset - needed);
+        if (back > 0) {
+          final before = tabs.offsetOf(tab);
+          if (!_step(tab, before - back)) continue;
+          _stepped[tab] = math.max(0, (_stepped[tab] ?? 0) - (before - tabs.offsetOf(tab)));
+        }
+        if (!growing && _following(tab).$1 < height - 1e-6) _hold(tab, height);
         continue;
       }
-      if (offset >= needed - 1e-6) continue;
-      final positions = tabs.scrollOf(tab).positions;
-      if (positions.isEmpty) {
-        tabs.carry(tab, needed);
-        continue;
+      if (growing || offset >= needed - 1e-6) continue;
+      final lead = tabs.offsetOf(tab) - offset;
+      if (lead > 0) {
+        _lead[tab] = math.max(0, lead - (needed - offset));
+        if (lead >= needed - offset) continue;
       }
-      final scroll = positions.last;
-      if (!scroll.hasContentDimensions) continue;
-      _steppingIn = true;
-      try {
-        scroll.jumpTo(math.min(needed, scroll.maxScrollExtent));
-      } finally {
-        _steppingIn = false;
-      }
+      final before = tabs.offsetOf(tab);
+      if (!_step(tab, before + needed - _offset(tab))) continue;
+      _stepped[tab] = (_stepped[tab] ?? 0) + tabs.offsetOf(tab) - before;
+      // Short of it only at the list's end; there it holds the height unless the box would leave a gap above it.
+      if (_following(tab).$1 > height + 1e-6 && tabs.offsetOf(tab) >= _full - height - 1e-6) _hold(tab, height);
     }
   }
 
   bool _steppingIn = false;
 
-  /// The pause point at which a tab at [offset], further down than the box's [height] asks, holds it at that height:
-  /// past `full - floor` the start is the floor, so the height is the floor less what is scrolled after the point. An
-  /// upright video's box taller than 16:9 can't be held that far down, and takes the tallest it can there.
-  double _pauseFor(double offset, double height) => math.min(offset, height + offset - _floor);
+  /// Moves [tab], out of sight, to [offset] within its list, or carries it to a list not yet built; false while its
+  /// list has no size yet.
+  bool _step(PageTab tab, double offset) {
+    final positions = tabs.scrollOf(tab).positions;
+    if (positions.isEmpty) {
+      tabs.carry(tab, offset);
+      _seen[tab] = (offset, null);
+      return true;
+    }
+    final scroll = positions.last;
+    if (!scroll.hasContentDimensions) return false;
+    _steppingIn = true;
+    try {
+      scroll.jumpTo(offset.clamp(scroll.minScrollExtent, scroll.maxScrollExtent));
+    } finally {
+      _steppingIn = false;
+    }
+    return true;
+  }
 
-  /// The offset at which [tab] would hold the box at [height].
+  /// Holds [tab], further down than the box's [height] asks or at its list's end, at that height with its content where
+  /// it is. At 16:9 or below its pause point does it: past `full - floor` the start is the floor, so the height is the
+  /// floor less what is scrolled after the point. Above it, its lead reads its offset back to where the box has that
+  /// height.
+  void _hold(PageTab tab, double height) {
+    if (height <= _floor) {
+      _from[tab] = height + _offset(tab) - _floor;
+      return;
+    }
+    final at = _full - height;
+    _lead[tab] = tabs.offsetOf(tab) - at;
+    _from[tab] = at;
+  }
+
+  /// The offset at which [tab] would hold the box at [height], less its lead.
   double _offsetAt(PageTab tab, double height) {
     if (!_paused) return _full - height;
     final from = _from[tab] ?? 0;
@@ -416,7 +487,7 @@ class CollapsingPlayer extends ChangeNotifier {
 
   /// [tab]'s height and progress.
   (double, double) _following(PageTab tab) {
-    final offset = tabs.offsetOf(tab);
+    final offset = _offset(tab);
     final from = _from[tab] ?? 0;
     final start = playingHeight(full: _full, floor: _floor, offset: from);
     final paused = heightFor(full: _full, offset: offset, from: from, start: start, bar: _bar);
@@ -428,7 +499,10 @@ class CollapsingPlayer extends ChangeNotifier {
     return (lerpDouble(playingHeight(full: _full, floor: _floor, offset: offset), paused, left)!, shrink * left);
   }
 
+  /// Puts the tab out of sight in step first: the box changes height with the grow after a pause and with a change of
+  /// shape as well as with a scroll, and a swipe begun after either finds the tabs at one height.
   void _update() {
+    _keepInStep();
     final (height, progress) = _compute();
     if (height == _height && progress == _progress) return;
     _height = height;

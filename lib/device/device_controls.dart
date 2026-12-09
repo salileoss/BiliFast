@@ -1,7 +1,6 @@
 import 'dart:async';
 
-/// Screen brightness and the system volume for the full-screen level gestures (BiliNative `DeviceControls.swift`).
-/// Levels run from 0 to 1.
+/// Screen brightness and the system volume for the full-screen level gestures. Levels run from 0 to 1.
 abstract interface class DeviceControls {
   Future<double> brightness();
 

@@ -1,4 +1,4 @@
-/// A field missing or of the wrong type, the counterpart of Swift's DecodingError.
+/// A field missing or of the wrong type.
 final class DecodeError implements Exception {
   const DecodeError(this.message);
 
@@ -8,8 +8,8 @@ final class DecodeError implements Exception {
   String toString() => 'DecodeError: $message';
 }
 
-/// The decoding rules of Swift's keyed containers: a key that is absent or null reads as absent, a value of the
-/// wrong type throws. Bilibili spells many fields two ways (baseUrl/base_url); the first present one wins.
+/// A key that is absent or null reads as absent, a value of the wrong type throws. Bilibili spells many fields two
+/// ways (baseUrl/base_url); the first present one wins.
 extension type const JsonObject(Map<String, Object?> map) {
   static JsonObject from(Object? value, [String what = 'object']) {
     if (value is Map<String, Object?>) return JsonObject(value);
@@ -34,7 +34,7 @@ extension type const JsonObject(Map<String, Object?> map) {
   List<Object?>? list(String key, [String? alt]) =>
       _first(_keys(key, alt), (v) => v is List ? List<Object?>.of(v) : null, 'array');
 
-  /// The first key holding an object; never throws.
+  /// The object under [key], or null; never throws.
   JsonObject? nested(String key) {
     final value = map[key];
     return value is Map<String, Object?> ? JsonObject(value) : null;
@@ -102,7 +102,7 @@ int? asInt(Object? value) {
 
 double? asDouble(Object? value) => value is num ? value.toDouble() : null;
 
-/// Swift's `try?` over a decode: a DecodeError reads as null.
+/// A DecodeError reads as null.
 T? attempt<T extends Object>(T? Function() decode) {
   try {
     return decode();

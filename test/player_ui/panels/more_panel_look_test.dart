@@ -17,7 +17,7 @@ import '../../support/stand_in_fonts.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// Landscape ⋮ as KaiC's iPhone draws it (21), under the system font, scrolled as 21 is: 自动连播's row cut at the
+/// Landscape ⋮ as an iPhone 17 Pro Max draws it (21), under the system font, scrolled as 21 is: 自动连播's row cut at the
 /// top. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved there for tools/screen_diff.py.
 void main() {
   testWidgets('21: ⋮ in landscape, 后台听视频 on between 镜像翻转 and 画面尺寸', (tester) async {

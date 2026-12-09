@@ -55,8 +55,7 @@ abstract final class TrackSelector {
     return first == null ? null : TrackChoice(video: first, audio: audio);
   }
 
-  /// AAC only: 30280 (192K) > 30232 (132K) > 30216 (64K). Hi-Res is [Dash.flac], through [choose]; Dolby is a later
-  /// milestone.
+  /// AAC only: 30280 (192K) > 30232 (132K) > 30216 (64K). Hi-Res is [Dash.flac], through [choose].
   static DashStream? bestAudio(List<DashStream> audio) {
     const rank = {30280: 3, 30232: 2, 30216: 1};
     DashStream? best;

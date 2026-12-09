@@ -2,9 +2,9 @@ import 'package:bili_core/devlog.dart';
 
 import 'keychain_store.dart';
 
-/// Writes the cookie jar back to the keychain, one write at a time, each with the jar's latest state
-/// (BiliNative `AppEnvironment.swift`). After a failed read nothing is written until a read succeeds or the
-/// user logs in or out: a transient keychain failure must not wipe the login.
+/// Writes the cookie jar back to the keychain, one write at a time, each with the jar's latest state. After a failed
+/// read nothing is written until a read succeeds or the user logs in or out: a transient keychain failure must not
+/// wipe the login.
 class CookiePersistence {
   CookiePersistence(this._keychain, {Logger? logger}) : _logger = logger ?? Logger.shared;
 

@@ -7,8 +7,7 @@ import '../space_api.dart';
 import 'own_tab_cards.dart';
 import 'own_tab_paging.dart';
 
-/// 追番 (117): three posters a row with the title and progress over each, paged, ending in 再怎么找也没有啦. 番剧 isn't
-/// built, so a poster says so.
+/// 追番 (117): three posters a row with the title and progress over each, paged, ending in 再怎么找也没有啦.
 class OwnBangumiSliver extends StatefulWidget {
   const OwnBangumiSliver({super.key, required this.pager});
 

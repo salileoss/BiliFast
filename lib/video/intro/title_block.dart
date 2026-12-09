@@ -247,7 +247,7 @@ class _ChevronPainter extends CustomPainter {
 }
 
 /// ▶ 3.7万  ☰ 337  2026年10月11日 21:05, then the viewers mark and 53人正在看. Only N人正在看 rebuilds when the count
-/// changes; a line too long for the width shrinks a little rather than cut, as Swift's did.
+/// changes; a line too long for the width shrinks a little rather than cut.
 class _MetaLine extends StatelessWidget {
   const _MetaLine({required this.detail, required this.online});
 
@@ -506,7 +506,6 @@ class IntroDescription extends StatelessWidget {
   );
 }
 
-/// A plain tag leads nowhere until there is a search page, so it is not a button (as in Swift).
 class _PlainTag extends StatelessWidget {
   const _PlainTag({required this.name});
 

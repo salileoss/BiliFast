@@ -60,7 +60,7 @@ void main() {
   });
   tearDownAll(() => _pictures.dispose());
 
-  /// [skin] measured as the model measures it, then the shell over it on KaiC's iPhone, 我的 from [me].
+  /// [skin] measured as the model measures it, then the shell over it on an iPhone 17 Pro Max, 我的 from [me].
   Future<FixedSkinModel> show(WidgetTester tester, Skin skin, {FakeMeApi? me}) async {
     tester.view
       ..physicalSize = const Size(440, 956)

@@ -5,6 +5,7 @@ import 'package:bili_core/devlog.dart';
 import 'package:bilifast/comments/comment_callbacks.dart';
 import 'package:bilifast/comments/comments_model.dart';
 import 'package:bilifast/comments/comments_tab.dart';
+import 'package:bilifast/shared/paging/paged_list.dart';
 import 'package:bilifast/video/fake_page_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,7 @@ FakePageApi threadApi() {
     ..threadReplies = {1: replies};
 }
 
-/// The real 评论 tab over [model] on KaiC's phone, pumped until its pages have landed.
+/// The real 评论 tab over [model] on an iPhone 17 Pro Max, pumped until its pages have landed.
 Future<void> hostTab(WidgetTester tester, CommentsModel model) async {
   tester.view.physicalSize = const Size(440, 956);
   tester.view.devicePixelRatio = 1;
@@ -344,6 +345,37 @@ void main() {
       await load;
       expect(rig.model.comments, isEmpty);
     });
+
+    test("a page waits behind the page's other list's call on the shared line", () async {
+      final api = pagedApi();
+      final calls = PagedCalls();
+      final model = CommentsModel(
+        aid: testAid,
+        upMid: 42,
+        api: api,
+        drafts: CommentDrafts(),
+        isLoggedIn: () => true,
+        accountMid: () => 1,
+        requestLogin: () {},
+        toast: (_) {},
+        calls: calls,
+        logger: Logger(session: 'test'),
+      );
+      addTearDown(model.dispose);
+      final other = Completer<void>();
+      final otherDone = calls.run(() => other.future);
+
+      final load = model.loadMore();
+      await pumpEventQueue();
+      expect(api.calls.where((call) => call.startsWith('comments')), isEmpty);
+      expect(model.loading, isTrue);
+
+      other.complete();
+      await otherDone;
+      await load;
+      expect(api.calls.where((call) => call.startsWith('comments')), ['comments sort=hot offset=']);
+      expect(rpids(model.comments), [1, 2]);
+    });
   });
 
   group('reactions', () {
@@ -485,6 +517,35 @@ void main() {
       expect(failed[0]['stack']?.toJson(), contains('comments_model'));
       expect(failed[1].containsKey('stack'), isFalse);
       expect(failed[2]['stack']?.toJson(), isNotEmpty, reason: 'a caller with no stack gets where it was called');
+    });
+
+    test('a transport failure logs its type alone, never its text with the request\'s address', () async {
+      final logs = MemorySink();
+      final rig = CommentsRig(
+        api: threadApi(),
+        logger: Logger(session: 'test')..add(logs),
+      );
+      rig.api.failures['comments'] = const _TransportFailure();
+      await rig.model.loadMore();
+      rig.api.failures.remove('comments');
+      await rig.model.loadMore();
+      rig.api.failures['thread'] = const _TransportFailure();
+      await rig.model.openThread(rig.model.comments.first);
+      rig.api.failures['likeComment'] = const _TransportFailure();
+      await rig.model.toggleLike(rig.model.comments.first);
+
+      final failed = {
+        for (final event in logs.events)
+          if (event.msg.endsWith('failed'))
+            event.msg: {for (final MapEntry(:key, :value) in event.f.entries) key: value.toJson()},
+      };
+      expect(failed.keys, unorderedEquals(['comments failed', 'comment thread failed', 'comment action failed']));
+      for (final MapEntry(key: message, value: fields) in failed.entries) {
+        expect(fields['error'], '_TransportFailure', reason: message);
+        expect('$fields', isNot(contains('example.invalid')), reason: message);
+      }
+      expect(failed['comments failed']!.keys, ['error'], reason: 'no stack');
+      expect(failed['comment thread failed']!.keys, ['error'], reason: 'no stack');
     });
 
     test('isOwn compares the comment\'s mids with the account\'s', () {
@@ -750,4 +811,12 @@ void main() {
     expect(notified, 1);
     expect(rig.api.calls, isEmpty);
   });
+}
+
+/// A transport error whose text, like package:http's, carries the request's address.
+class _TransportFailure implements Exception {
+  const _TransportFailure();
+
+  @override
+  String toString() => 'ClientException: Connection reset, uri=https://example.invalid/x/v2/reply?key=made-up';
 }

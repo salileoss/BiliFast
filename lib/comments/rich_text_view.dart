@@ -56,9 +56,9 @@ int? spaceMid(Uri link) {
   return mid != null && mid > 0 ? mid : null;
 }
 
-/// A comment's text (BiliNative `RichTextView`): emotes inline, sized from the text (large ones bigger), @mentions
-/// that open the space, links and video ids in the link blue, timestamps that seek, a 笔记 link as a "[笔记]" lead.
-/// [leading] goes first, as a reply preview's "name: ".
+/// A comment's text: emotes inline, sized from the text (large ones bigger), @mentions that open the space, links and
+/// video ids in the link blue, timestamps that seek, a 笔记 link as a "[笔记]" lead. [leading] goes first, as a reply
+/// preview's "name: ".
 class CommentText extends StatefulWidget {
   const CommentText({
     super.key,

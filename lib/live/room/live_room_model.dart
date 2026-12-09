@@ -6,6 +6,7 @@ import 'package:bili_core/devlog.dart';
 import 'package:bili_core/live.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../space/follow_book.dart';
 import '../live_api.dart';
 import '../live_entry.dart';
 import 'live_chat_item.dart';
@@ -42,9 +43,12 @@ class LiveRoomModel extends ChangeNotifier {
     DateTime Function()? now,
     this.viewer,
     this.inline = false,
+    this._follows,
     Logger? logger,
   }) : now = now ?? DateTime.now,
-       _logger = logger ?? Logger.shared;
+       _logger = logger ?? Logger.shared {
+    _follows?.addListener(_followChanged);
+  }
 
   /// 系统提示's text, first in every room's chat (207).
   static const systemNotice =
@@ -80,6 +84,9 @@ class LiveRoomModel extends ChangeNotifier {
   /// 首页's carousel card: it shows only the stream and its flying danmaku, so it asks the play info alone (no info,
   /// history or 醒目留言) and doesn't put the room in 历史记录 (`roomEntryAction`).
   final bool inline;
+
+  /// 关注 as every page knows it: a room starts from it, writes what Bilibili accepted, and follows other pages'.
+  final FollowBook? _follows;
   final Logger _logger;
 
   LiveRoomState _state = LiveRoomState.loading;
@@ -317,19 +324,23 @@ class LiveRoomModel extends ChangeNotifier {
     _notify();
   }
 
-  /// 关注 at once, back as it was if the call fails (which throws). Logged out, it throws [LiveNotLoggedIn].
+  /// 关注 at once. A call that fails throws and shows the app's book for the anchor when a change made elsewhere was
+  /// accepted meanwhile, else 关注 as it was. Logged out, it throws [LiveNotLoggedIn].
   Future<void> setFollowing(bool on) async {
     if (!loggedIn()) throw const LiveNotLoggedIn();
     if (_followBusy || _following == on) return;
+    final mid = anchorUid;
     _followBusy = true;
     _following = on;
     _notify();
     try {
-      await api.follow(anchorUid, on: on);
+      await api.follow(mid, on: on);
+      _follows?.changed(mid, following: on);
     } catch (error) {
       _logger.warn(LogCategory.api, 'live follow failed', {'error': _reason(error)});
       if (!_disposed) {
-        _following = !on;
+        // A change accepted elsewhere while this call was out is what Bilibili holds now.
+        _following = _follows?.following(mid) ?? !on;
         _notify();
       }
       rethrow;
@@ -340,6 +351,7 @@ class LiveRoomModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _follows?.removeListener(_followChanged);
     _likeTimer?.cancel();
     if (_likeClicks > 0) unawaited(_sendLikes());
     _disposed = true;
@@ -373,7 +385,15 @@ class LiveRoomModel extends ChangeNotifier {
     _onlineCount = info.onlineCount;
     _topFaces = List.unmodifiable(info.topFaces);
     _watchedText = info.watchedText;
-    _following = info.following;
+    _following = _follows?.following(anchorUid) ?? info.following;
+  }
+
+  /// A 关注 accepted elsewhere shows at once; a tap here still out keeps its own.
+  void _followChanged() {
+    final change = _follows?.last;
+    if (change == null || change.mid != anchorUid || _followBusy || change.following == _following) return;
+    _following = change.following;
+    _notify();
   }
 
   void _takePlay(LivePlayInfo play) {

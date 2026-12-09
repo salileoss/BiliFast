@@ -181,7 +181,7 @@ OfflineRequest offlineRequest({
 );
 
 /// One library on a temporary folder, with the canned API, a fake engine and host, and the pictures answered from
-/// memory. [reopen] makes another on the same folder, as a relaunch would.
+/// memory. [make] makes another on the same folder, as a relaunch would.
 final class Rig {
   Rig({FakeOfflineHost? host, CodecMemory? memory, this.danmakuGap = Duration.zero})
     : host = host ?? FakeOfflineHost(),

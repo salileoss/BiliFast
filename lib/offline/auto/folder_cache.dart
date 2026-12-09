@@ -63,7 +63,7 @@ final class FolderCacheOutcome {
   /// Videos whose every part was already in 离线缓存.
   final int alreadyCached;
 
-  /// 已失效 videos (and pages the app can't show), skipped.
+  /// 已失效 or gone videos, and those that redirect (a 番剧), skipped.
   final int invalid;
   final FolderCacheStop stop;
 }
