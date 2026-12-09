@@ -177,7 +177,7 @@ final class Measure: XCTestCase {
 
     @MainActor
     private func recogniseOnce() throws -> Time? {
-        // Never look at the screen unless the official app is the one on it.
+        // Never look at the screen unless the app measured is the one on it.
         guard app.state == .runningForeground else {
             throw XCTSkip("the official app left the screen (phone in use?); stopped")
         }

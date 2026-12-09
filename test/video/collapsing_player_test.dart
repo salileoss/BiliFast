@@ -822,6 +822,326 @@ void main() {
       shaped();
       collapse = CollapsingPlayer(tabs: tabs, vsync: const TestVSync());
     });
+
+    for (final paused in [false, true]) {
+      testWidgets('${paused ? 'paused' : 'playing'}, 评论 further down takes the tall box\'s height 简介 gave it and '
+          'keeps its place; scrolled back up it grows to full, then rides the box to its top (30)', (tester) async {
+        session.videoShape = upright;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        if (paused) collapse.paused = true;
+        await showComments(tester);
+        scroll(PageTab.comments).jumpTo(2000);
+        await showIntro(tester);
+        scroll(PageTab.intro).jumpTo(100);
+        expect(collapse.height, closeTo(tall - 100, 1e-9));
+        expect(tabs.offsetOf(PageTab.comments), 2000);
+
+        await showComments(tester);
+        expect(collapse.height, closeTo(tall - 100, 1e-9));
+        expect(tabs.offsetOf(PageTab.comments), 2000, reason: '评论 keeps its content where it was read');
+        scroll(PageTab.comments).jumpTo(2050);
+        expect(collapse.height, closeTo(tall - 150, 1e-9));
+        scroll(PageTab.comments).jumpTo(1000);
+        expect(collapse.height, closeTo(tall, 1e-9));
+        scroll(PageTab.comments).jumpTo(0);
+        await tester.pump();
+        expect(collapse.height, closeTo(tall, 1e-9));
+        expect(top(tester, '评论 0') + bar, closeTo(tall, 0.01), reason: 'no gap under the box at its top');
+        scroll(PageTab.comments).jumpTo(100);
+        expect(collapse.height, closeTo(tall - 100, 1e-9), reason: 'from its top it shrinks one for one again');
+        expect(collapse.progress, paused ? closeTo(100 / (tall - bar), 1e-9) : 0);
+      });
+    }
+
+    for (final paused in [false, true]) {
+      testWidgets('${paused ? 'paused' : 'playing'}, 评论 holding the tall box gives up its lead as 简介 shrinks the '
+          'box again, so it stays where it was read however often 简介 goes up and down', (tester) async {
+        session.videoShape = upright;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        if (paused) collapse.paused = true;
+        await showComments(tester);
+        scroll(PageTab.comments).jumpTo(2000);
+        await showIntro(tester);
+        for (var i = 0; i < 3; i++) {
+          scroll(PageTab.intro).jumpTo(100);
+          scroll(PageTab.intro).jumpTo(300);
+          expect(tabs.offsetOf(PageTab.comments), 2000, reason: 'round $i');
+        }
+        scroll(PageTab.intro).jumpTo(100);
+        await showComments(tester);
+        expect(collapse.height, closeTo(tall - 100, 1e-9));
+        expect(tabs.offsetOf(PageTab.comments), 2000);
+      });
+    }
+
+    for (final (name, video, paused) in [
+      ('3:4', upright, false),
+      ('3:4', upright, true),
+      ('landscape', (width: 1920, height: 1080), true),
+    ]) {
+      testWidgets('$name, ${paused ? 'paused' : 'playing'}: 评论 comes back up with the box by as much as the box '
+          'carried it on, so its top shows under the box, and stops where it was read', (tester) async {
+        session.videoShape = video;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        if (paused) collapse.paused = true;
+        final big = collapse.height;
+        scroll(PageTab.intro).jumpTo(150);
+        expect(tabs.offsetOf(PageTab.comments), closeTo(150, 1e-9));
+        scroll(PageTab.intro).jumpTo(0);
+        expect(collapse.height, closeTo(big, 1e-9));
+        expect(tabs.offsetOf(PageTab.comments), closeTo(0, 1e-9), reason: 'back up with the box');
+        await showComments(tester);
+        expect(top(tester, '评论 0') + bar, closeTo(big, 0.01));
+
+        scroll(PageTab.comments).jumpTo(150);
+        await showIntro(tester);
+        scroll(PageTab.intro).jumpTo(300);
+        expect(tabs.offsetOf(PageTab.comments), greaterThan(150));
+        scroll(PageTab.intro).jumpTo(0);
+        expect(tabs.offsetOf(PageTab.comments), closeTo(150, 1e-9), reason: 'it was read there');
+        await showComments(tester);
+        expect(collapse.height, closeTo(big, 1e-9));
+      });
+    }
+
+    for (final (name, video) in [('3:4', upright), ('landscape', (width: 1920, height: 1080))]) {
+      testWidgets('$name: 继续播放 brings 评论 back up with the box once it has grown, so a swipe keeps the height', (
+        tester,
+      ) async {
+        session.videoShape = video;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        final big = collapse.height;
+        collapse.paused = true;
+        scroll(PageTab.intro).jumpTo(150);
+        expect(tabs.offsetOf(PageTab.comments), closeTo(150, 1e-9));
+
+        tabs.scrollToTop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        collapse.paused = false;
+        await tester.pumpAndSettle();
+        expect(collapse.height, closeTo(big, 1e-9));
+        expect(tabs.offsetOf(PageTab.comments), closeTo(0, 1e-9));
+        tabs.pager.jumpTo(220);
+        await tester.pump();
+        expect(collapse.height, closeTo(big, 1e-9), reason: 'mid-swipe');
+      });
+    }
+
+    for (final (name, video) in [('3:4', upright), ('landscape', (width: 1920, height: 1080))]) {
+      testWidgets('$name: a finger swipe begun while the box grows back after 继续播放 lands on 评论 in step', (
+        tester,
+      ) async {
+        session.videoShape = video;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        collapse.paused = true;
+        scroll(PageTab.intro).jumpTo(150);
+
+        tabs.scrollToTop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 32));
+        collapse.paused = false;
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.timedDrag(
+          find.byKey(const ValueKey('page-tabs')),
+          const Offset(-300, 0),
+          const Duration(milliseconds: 120),
+        );
+        final intro = tabs.offsetOf(PageTab.intro);
+        await tester.pumpAndSettle();
+        expect(tabs.selected, PageTab.comments);
+        expect(tabs.offsetOf(PageTab.intro), closeTo(intro, 0.01), reason: '简介 stays where the finger stopped it');
+        expect(top(tester, '评论 0') + bar, closeTo(collapse.height, 0.01), reason: 'riding the box, none hidden');
+        final height = collapse.height;
+        tabs.pager.jumpTo(220);
+        await tester.pump();
+        expect(collapse.height, closeTo(height, 1e-9), reason: 'mid-swipe back');
+      });
+    }
+
+    testWidgets('landscape: played again where it was paused, 评论 comes back to its top under the 16:9 box', (
+      tester,
+    ) async {
+      session.videoShape = (width: 1920, height: 1080);
+      collapse
+        ..session = session
+        ..width = 440;
+      await host(tester);
+      collapse.paused = true;
+      scroll(PageTab.intro).jumpTo(150);
+      collapse.paused = false;
+      await tester.pumpAndSettle();
+      expect(collapse.height, full);
+      expect(tabs.offsetOf(PageTab.comments), closeTo(0, 1e-9));
+      await showComments(tester);
+      expect(top(tester, '评论 0') + bar, closeTo(full, 0.01));
+    });
+
+    testWidgets('after the end screen\'s 重播, 评论 is in step with the 16:9 box again, so a swipe keeps it', (
+      tester,
+    ) async {
+      session.videoShape = upright;
+      collapse
+        ..session = session
+        ..width = 440;
+      await host(tester);
+      await showComments(tester);
+      await showIntro(tester);
+      scroll(PageTab.intro).jumpTo(600);
+      expect(tabs.offsetOf(PageTab.comments), closeTo(tall - full, 1e-9));
+      shaped(ended: true);
+      await tester.pumpAndSettle();
+      shaped();
+      await tester.pumpAndSettle();
+      expect(collapse.height, closeTo(full, 1e-9));
+      expect(tabs.offsetOf(PageTab.comments), closeTo(tall - full, 1e-9));
+      tabs.pager.jumpTo(220);
+      await tester.pump();
+      expect(collapse.height, closeTo(full, 1e-9), reason: 'mid-swipe');
+    });
+
+    testWidgets('a lead goes with its list: the next video\'s 评论 shrinks the box from its own top', (tester) async {
+      tester.view.physicalSize = const Size(440, 956);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      session.videoShape = upright;
+      collapse
+        ..session = session
+        ..width = 440;
+      Future<void> pump(String comments) => tester.pumpWidget(
+        MaterialApp(
+          home: CollapseReserve(
+            collapse: collapse,
+            child: PageTabs(controller: tabs, intro: list('简介'), comments: list(comments)),
+          ),
+        ),
+      );
+      await pump('评论');
+      await showComments(tester);
+      scroll(PageTab.comments).jumpTo(2000);
+      await showIntro(tester);
+      scroll(PageTab.intro).jumpTo(100);
+      await showComments(tester);
+      expect(collapse.height, closeTo(tall - 100, 1e-9));
+
+      await pump('评论 next');
+      expect(tabs.offsetOf(PageTab.comments), 0);
+      scroll(PageTab.comments).jumpTo(12);
+      expect(collapse.height, closeTo(tall - 12, 1e-9));
+    });
+
+    for (final (name, video, paused) in [
+      ('3:4', upright, false),
+      ('3:4', upright, true),
+      ('landscape', (width: 1920, height: 1080), true),
+    ]) {
+      testWidgets('$name, ${paused ? 'paused' : 'playing'}: 评论 at the very end of its list takes the small box 简介 '
+          'gave it, though it can scroll no further, keeps its place, and grows as it scrolls back up', (tester) async {
+        session.videoShape = video;
+        collapse
+          ..session = session
+          ..width = 440;
+        await host(tester);
+        if (paused) collapse.paused = true;
+        await showComments(tester);
+        final end = scroll(PageTab.comments).position.maxScrollExtent;
+        scroll(PageTab.comments).jumpTo(end);
+        await showIntro(tester);
+        scroll(PageTab.intro).jumpTo(0);
+        final big = collapse.height;
+        scroll(PageTab.intro).jumpTo(2000);
+        final small = collapse.height;
+        expect(small, lessThan(big - 100));
+        expect(tabs.offsetOf(PageTab.comments), closeTo(end, 1e-9));
+
+        await showComments(tester);
+        expect(collapse.height, closeTo(small, 1e-9), reason: 'not back to $big');
+        expect(tabs.offsetOf(PageTab.comments), closeTo(end, 1e-9));
+        scroll(PageTab.comments).jumpTo(end - 10);
+        expect(collapse.height, closeTo(small + 10, 1e-9));
+      });
+    }
+
+    for (final (name, video) in [
+      ('3:4', upright),
+      ('9:16', (width: 1080, height: 1920)),
+      ('landscape', (width: 1920, height: 1080)),
+    ]) {
+      for (final paused in [false, true]) {
+        testWidgets('$name, ${paused ? 'paused' : 'playing'}: flung at the phone\'s speed, switching tabs either way '
+            'keeps the height the scrolled tab gave the box, and the tab switched to keeps its content (30)', (
+          tester,
+        ) async {
+          tester.view.physicalSize = const Size(440, 956);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          session.videoShape = video;
+          collapse
+            ..session = session
+            ..width = 440;
+          const physics = BouncingScrollPhysics();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: CollapseReserve(
+                collapse: collapse,
+                child: PageTabs(
+                  controller: tabs,
+                  intro: list('简介', physics: physics),
+                  comments: list('评论', physics: physics),
+                ),
+              ),
+            ),
+          );
+          if (paused) collapse.paused = true;
+
+          Future<void> fling(PageTab tab, double by) async {
+            final shown = find.byKey(PageStorageKey(tab == PageTab.intro ? '简介' : '评论'));
+            await tester.fling(shown, Offset(0, by), 1500);
+            await tester.pumpAndSettle();
+          }
+
+          Future<void> switchTo(PageTab tab, String step) async {
+            final height = collapse.height;
+            final other = tabs.offsetOf(tab);
+            tabs.select(tab);
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+              expect(collapse.height, closeTo(height, 0.01), reason: '$step, frame $i');
+            }
+            await tester.pumpAndSettle();
+            expect(collapse.height, closeTo(height, 0.01), reason: step);
+            if (other > tabs.offsetOf(tab) + 0.01) fail('$step: the tab switched to moved its content up');
+          }
+
+          await fling(PageTab.intro, -300);
+          await switchTo(PageTab.comments, '简介 flung down, to 评论');
+          await fling(PageTab.comments, 200);
+          await switchTo(PageTab.intro, '评论 flung back up, to 简介');
+          await fling(PageTab.intro, 150);
+          await switchTo(PageTab.comments, '简介 flung back up, to 评论');
+          await fling(PageTab.comments, -300);
+          await switchTo(PageTab.intro, '评论 flung down, to 简介');
+          await fling(PageTab.intro, 2000);
+          await fling(PageTab.intro, 2000);
+          await switchTo(PageTab.comments, '简介 back at its top, to 评论');
+        });
+      }
+    }
   });
 
   group('the bar (11, 12)', () {

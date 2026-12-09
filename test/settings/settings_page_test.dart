@@ -433,6 +433,14 @@ void main() {
     expect(buildVersionLabel(), isNotEmpty);
   });
 
+  test('a version shows its build only when it is not 1', () {
+    expect(versionLabel('1.6.1', '1'), '1.6.1');
+    expect(versionLabel('1.6.1', 1), '1.6.1');
+    expect(versionLabel('1.6.1', null), '1.6.1');
+    expect(versionLabel('1.6.1', '2612071640'), '1.6.1 (2612071640)');
+    expect(versionLabel('1.6.1', 2), '1.6.1 (2)');
+  });
+
   group('退出登录', () {
     testWidgets('asks with 51\'s alert, then logs out and goes back home', (tester) async {
       await show(tester, account: const LoggedIn(name: '小明', vip: false));

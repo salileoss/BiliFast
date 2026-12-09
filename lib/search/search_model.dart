@@ -4,15 +4,14 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import 'search_api.dart';
 import 'search_filters.dart';
 import 'search_history_store.dart';
+import '../shared/request_failure.dart';
 
 /// What the page shows under the field: the empty page (52-54), suggestions (55), or results (56-61).
 enum SearchStage { home, typing, results }
 
-/// The result tabs built so far.
 enum SearchTab {
   all('综合'),
   users('用户');
@@ -54,15 +53,11 @@ class SearchResults<T> {
 
 /// 搜索's state, one per search page.
 ///
-/// Search calls go out one at a time, whatever asks for them: Bilibili answers -412 to a search sent too soon after
-/// another, and it is KaiC's account. A page asked for while another is out waits its turn. If it goes stale first (a
-/// new search, 筛选 changed) it is never sent; one already out is answered and dropped. Suggestions share that one
-/// line: a page waits for a suggestion call that is out (whose answer a search then drops), and a suggestion waits
-/// for a page that is out.
-///
-/// A page also goes no sooner than [searchGap] after the last page answered, so a load that asks on through pages
-/// the 筛选 cut, or a user scrolling fast, doesn't send them back to back. A page asked for later than that, a new
-/// search's first one included, goes at once. Suggestions neither wait for the gap nor start it.
+/// One search call is out at a time, suggestions included: Bilibili answers -412 to a search sent too soon after
+/// another. A call asked for meanwhile waits its turn; a page that goes stale first (a new search, 筛选 changed) is
+/// never sent, and one already out is answered and dropped, as is a suggestion answered after a search. A page also
+/// goes no sooner than [searchGap] after the last page answered, so a load that asks on through pages the 筛选 cut, or
+/// a user scrolling fast, doesn't send them back to back. Suggestions neither wait for the gap nor start it.
 class SearchModel extends ChangeNotifier {
   SearchModel({
     required this._api,
@@ -320,7 +315,7 @@ class SearchModel extends ChangeNotifier {
   /// The shown tab's failed page again.
   Future<void> retry() => _request(_lane(_tab));
 
-  /// 关注 pressed on a 用户 row: the row shows [following] at once.
+  /// 关注 pressed on a 用户 row, or turned back: the results' copy of [mid] takes [following] at once.
   void setFollowing(int mid, {required bool following}) {
     if (_disposed) return;
     final now = _users.results;

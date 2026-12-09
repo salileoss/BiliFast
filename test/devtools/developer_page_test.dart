@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../playback/fakes.dart';
 import 'developer_world.dart';
 
-/// 开发者's page: its groups in order in 设置's look, slice 1's player and switches gone, 状态 read from the app's
+/// 开发者's page: its groups in order in 设置's look, no player or player switches, 状态 read from the app's
 /// services, and 官方接口.
 void main() {
   Finder row(String key) => find.byKey(ValueKey(key));

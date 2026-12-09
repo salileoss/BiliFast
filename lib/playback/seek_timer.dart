@@ -1,7 +1,6 @@
 import 'dart:math';
 
-/// Times a user's seek from the jump until playback moves again (port of SeekTimer.swift). Times are
-/// milliseconds on a monotonic clock.
+/// Times a user's seek from the jump until playback moves again. Times are milliseconds on a monotonic clock.
 final class SeekTimer {
   ({double atMs, double position, bool exact})? _started;
   bool _reloading = false;
@@ -60,7 +59,7 @@ final class SeekTimer {
 }
 
 /// AVPlayer reports a stall for the wait after a drag too, sometimes just before the jump itself is reported.
-/// A stall counts only when no jump came within a second before it or 0.75 s after (port of StallFilter).
+/// A stall counts only when no jump came within a second before it or 0.75 s after.
 final class StallFilter {
   static const beforeMs = 1000.0;
   static const afterMs = 750.0;

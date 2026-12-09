@@ -22,7 +22,7 @@ import '../video/mixed_lines.dart' show appTheme;
 import 'vertical_chrome_test.dart' show Rig;
 import 'vertical_clean_test.dart' show storyRig;
 
-/// 竖屏 paused as KaiC's iPhone draws it, against 118 (00:05 / 01:02, 合集 · 第18集) and 16 (a 3:4 video), at 3×. With
+/// 竖屏 paused as an iPhone 17 Pro Max draws it, against 118 (00:05 / 01:02, 合集 · 第18集) and 16 (a 3:4 video), at 3×. With
 /// BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there for tools/screen_diff.py.
 void main() {
   // 118's video: 16:9 across the width, centred at the 竖屏 line.

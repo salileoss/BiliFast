@@ -38,7 +38,7 @@ FakeFavouritesApi _api() => FakeFavouritesApi(
   contents: {1: const [], 2: _rows},
 );
 
-/// 我的收藏 as KaiC's iPhone draws it, under the system font, against 80-84 (px / 3). With BILIFAST_SHOTS naming a
+/// 我的收藏 as an iPhone 17 Pro Max draws it, under the system font, against 80-84 (px / 3). With BILIFAST_SHOTS naming a
 /// folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> show(WidgetTester tester, Widget page, FakeFavouritesApi api) async {

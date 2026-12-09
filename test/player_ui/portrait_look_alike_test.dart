@@ -16,8 +16,9 @@ import '../support/stand_in_fonts.dart';
 import '../video/mixed_lines.dart' show appTheme;
 import 'portrait_controls_test.dart' show Rig;
 
-/// The small player's controls as KaiC's iPhone draws them, against 17 (a 3:4 video paused at 00:00/00:31), measured
-/// in px at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shot is saved there for tools/screen_diff.py.
+/// The small player's controls as an iPhone 17 Pro Max draws them, against 17 (a 3:4 video paused at 00:00/00:31),
+/// measured in px at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shot is saved there for
+/// tools/screen_diff.py.
 void main() {
   testWidgets('17: an upright video\'s row ends at 竖屏, its corners, pill, time and bar where 17 has them', (
     tester,

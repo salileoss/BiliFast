@@ -10,7 +10,7 @@
 PingFang and SF are Apple's, licensed only for Apple devices, so the PC can't have them, and tests of the system path
 drew Flutter's square test font. These are open fonts bent towards them: Noto Sans SC for PingFang SC and Inter for
 SF (both OFL, from Google Fonts at a pinned commit). Each takes the line metrics of the font it stands in for, and its
-glyphs are scaled (and Inter's spacing tracked) to the ink KaiC's phone shots show, measured with
+glyphs are scaled (and Inter's spacing tracked) to the ink the phone shots show, measured with
 tools/screen_diff.py; the numbers below say which shot settled them. Widths of Chinese text match exactly (every Han
 glyph is one em in both); Latin letters are a different design and only come close.
 

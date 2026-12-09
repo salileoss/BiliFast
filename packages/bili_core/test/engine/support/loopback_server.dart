@@ -52,7 +52,7 @@ final class StaleReuse extends LoopbackRoute {
   final int size;
 }
 
-/// Port of the Swift tests' LoopbackServer on a raw socket, so a test sees exactly when the client closes.
+/// A server on a raw socket, so a test sees exactly when the client closes.
 /// Answers with `Connection: close` unless the route keeps connections alive.
 final class LoopbackServer {
   LoopbackServer._(this._socket, this._routes);

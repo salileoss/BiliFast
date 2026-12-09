@@ -59,7 +59,7 @@ class SpaceHeader extends StatelessWidget {
   /// 已关注, which opens the 取消关注 sheet.
   final VoidCallback onFollowed;
 
-  /// What isn't built yet: 充电, ▽, 详情, the cards and link tags.
+  /// 充电, ▽, 详情, the cards and link tags.
   final VoidCallback onSoon;
   final double stretch;
 

@@ -345,7 +345,7 @@ String _watched(JsonObject? show, {required bool large}) {
   return large ? _firstText([big, small]) : _firstText([small, big]);
 }
 
-/// No capture names the 👍 field yet; these are the likely spellings.
+/// No capture names the 👍 field; these are the likely spellings.
 String _likeText(JsonObject card) => _firstText([
   card.nested('like_info')?.text('text'),
   card.nested('like_info_v3')?.text('text'),

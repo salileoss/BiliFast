@@ -18,7 +18,7 @@ enum MpvSource {
   /// has cached: such a seek, or a start position, runs straight to the end.
   hls,
 
-  /// The spike's EDL of [PlayerSource.video] and [PlayerSource.audio]; seeks land where asked.
+  /// An EDL of [PlayerSource.video] and [PlayerSource.audio]; seeks land where asked.
   edl,
 }
 

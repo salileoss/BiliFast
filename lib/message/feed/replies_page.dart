@@ -12,11 +12,11 @@ import '../../comments/comment_overlays.dart';
 import '../../comments/comments_model.dart';
 import '../../dynamic/following/following_page.dart' show FollowingBarLook;
 import '../../shared/loading_tv.dart';
+import '../../shared/paging/paged_list.dart';
 import '../../shared/theme.dart';
 import '../../skin/skin.dart';
 import '../../space/uploader_tap.dart';
 import 'feed_bar.dart';
-import 'feed_lane.dart';
 import 'feed_list.dart';
 import 'feed_page_state.dart';
 import 'feed_parts.dart';
@@ -48,23 +48,23 @@ class RepliesPage extends StatefulWidget {
 }
 
 class _RepliesPageState extends State<RepliesPage> with SkinRefreshRoom, FeedPageState {
-  final _calls = FeedCalls();
-  late final _all = FeedLane<ReplyNotice>(
+  final _calls = PagedCalls();
+  late final _all = PagedList<ReplyNotice>(
     name: 'replies',
     calls: _calls,
     idOf: (notice) => notice.id,
     fetch: (after) async {
       final page = await services.messageApi.replies(cursor: after as NoticeCursor?);
-      return FeedChunk(page.items, next: page.next);
+      return PageChunk(page.items, next: page.next);
     },
   );
-  late final _at = FeedLane<ReplyNotice>(
+  late final _at = PagedList<ReplyNotice>(
     name: 'mentions',
     calls: _calls,
     idOf: (notice) => notice.id,
     fetch: (after) async {
       final page = await services.messageApi.mentions(cursor: after as NoticeCursor?);
-      return FeedChunk(page.items, next: page.next);
+      return PageChunk(page.items, next: page.next);
     },
   );
   final _allScroll = ScrollController();
@@ -90,12 +90,12 @@ class _RepliesPageState extends State<RepliesPage> with SkinRefreshRoom, FeedPag
   );
 
   @override
-  List<FeedLane<Object?>> get lanes => [_all, _at];
+  List<PagedList<Object?>> get lanes => [_all, _at];
 
   @override
   FeedOpeners get opens => widget.opens;
 
-  FeedLane<ReplyNotice> get _shown => _mentions ? _at : _all;
+  PagedList<ReplyNotice> get _shown => _mentions ? _at : _all;
 
   @override
   void initState() {
@@ -111,8 +111,8 @@ class _RepliesPageState extends State<RepliesPage> with SkinRefreshRoom, FeedPag
   /// it only once @我 is read: so its first page is asked as well while there are unread mentions.
   @override
   void startLists() {
-    unawaited(_shown.start());
-    if (!_mentions && services.messages.unread.at > 0) unawaited(_at.start());
+    startLane(_shown);
+    if (!_mentions && services.messages.unread.at > 0) startLane(_at);
   }
 
   @override
@@ -148,7 +148,7 @@ class _RepliesPageState extends State<RepliesPage> with SkinRefreshRoom, FeedPag
     if (!loggedOut) startLists();
   }
 
-  FeedLane<ReplyNotice> _laneOf(NoticeFeed feed) => feed == NoticeFeed.at ? _at : _all;
+  PagedList<ReplyNotice> _laneOf(NoticeFeed feed) => feed == NoticeFeed.at ? _at : _all;
 
   bool get _loggedIn => environment.account is LoggedIn;
 
@@ -329,7 +329,7 @@ class _RepliesPageState extends State<RepliesPage> with SkinRefreshRoom, FeedPag
     );
   }
 
-  Widget _list(FeedLane<ReplyNotice> lane, ScrollController scroll) => FeedList<ReplyNotice>(
+  Widget _list(PagedList<ReplyNotice> lane, ScrollController scroll) => FeedList<ReplyNotice>(
     name: lane.name,
     lane: lane,
     scroll: scroll,

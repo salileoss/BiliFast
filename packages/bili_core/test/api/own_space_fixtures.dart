@@ -57,7 +57,7 @@ abstract final class OwnSpaceFixtures {
 "favourite2":[],"season":{"count":"--","item":"none"},"coin_archive":{"count":2},"like_archive":null,
 "fans_dress":{"count":1,"total":"7779","item":[{"image":"//i0.hdslb.com/bfs/garb/made-up/odd.png"}]}}}''';
 
-  /// A 收藏集 card's 空间头图 as KaiC's answer shapes it (2026-11-09, `local/space-live/space-shape.txt`): no
+  /// A 收藏集 card's 空间头图 as a live answer shapes it (2026-11-09, `local/space-live/space-shape.txt`): no
   /// picture, an `animation` and an `additional_animation`, each with its videos, stills, size and four-part
   /// `location`, the card's own art as `title_icon`, and `digital_extra`.
   static const collectibleTop = r'''

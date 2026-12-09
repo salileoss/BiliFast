@@ -35,9 +35,9 @@ import UIKit
     OfflineTransfers.shared.handleEvents(identifier: identifier, completion: completionHandler)
   }
 
-  /// Full screen is the same page rotated, so the app turns only when Dart's DeviceChannel allows it. An override:
-  /// Swift mirrors UIApplicationDelegate's methods onto FlutterAppDelegate, which adopts the protocol, as with
-  /// didFinishLaunchingWithOptions above.
+  /// Full screen is the same page rotated, so the app turns only when Dart allows it through DeviceChannel. An
+  /// override: Swift mirrors UIApplicationDelegate's methods onto FlutterAppDelegate, which adopts the protocol, as
+  /// with didFinishLaunchingWithOptions above.
   override func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
     MainActor.assumeIsolated { DeviceChannel.mask }
   }

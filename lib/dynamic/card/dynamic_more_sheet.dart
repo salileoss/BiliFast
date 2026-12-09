@@ -63,7 +63,7 @@ Future<void> _watchLater(BuildContext context, int aid) async {
   }
 }
 
-/// Asked first in Bilibili's own white alert (KaiC's choice over the official app's iOS one on 263).
+/// Asked first in Bilibili's own white alert (ours, over the official app's iOS one on 263).
 Future<void> _unfollow(BuildContext context, int mid) async {
   final services = AppScope.of(context);
   if (services.environment.account case LoggedOut() || LoginExpired()) {

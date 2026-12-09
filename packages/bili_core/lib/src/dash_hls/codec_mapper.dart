@@ -57,7 +57,7 @@ abstract final class CodecMapper {
 
   static final _decimal = RegExp(r'^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$');
 
-  /// Swift's `Double(String)` for decimal text: no surrounding whitespace, unlike double.tryParse. Its
-  /// hex floats (`0x1Ep0`) are not read; Bilibili sends decimals.
+  /// Decimal text only: no surrounding whitespace, unlike double.tryParse, and no hex floats (`0x1Ep0`); Bilibili
+  /// sends decimals.
   static double? _swiftDouble(String text) => _decimal.hasMatch(text) ? double.parse(text) : null;
 }

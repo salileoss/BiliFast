@@ -28,7 +28,7 @@ bool offlineVip(AppEnvironment environment) => switch (environment.account) {
   LoggedOut() || LoginExpired() => false,
 };
 
-/// The page's frame: the skin's bar look, the status bar by its fill, a white Scaffold and back closing [onBack]'s
+/// The page's frame: the skin's bar look, the status bar by its fill, the page's Scaffold and back closing [onBack]'s
 /// layers first while [canPop] is false.
 Widget offlineScaffold({
   required ValueListenable<Skin?> skin,

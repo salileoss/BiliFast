@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'support/sim_cdn.dart';
 
-// Port of NetworkChangeTests.swift.
-
 const primary = 'https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/1/2/3/v.m4s?deadline=9&os=cosbv';
 
 Resolver resolverAt(ManualClock manual) =>

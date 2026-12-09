@@ -6,13 +6,15 @@ import 'package:flutter/widgets.dart';
 import '../shared/theme.dart';
 import '../video/player_session.dart';
 import 'panels/panel_controller.dart';
+import 'player_notes_view.dart';
 import 'player_ui.dart';
 import 'seek_bar.dart';
 
-/// The small player's controls, filling the player (BiliNative `PortraitControls.swift`, laid out as the official
-/// app's 15): back and ⋮ at the top; play, the bar with the TV face, the time, 竖屏 and full screen at the bottom. An
-/// upright video's row ends at 竖屏, in full screen's place, the bar taking the room (17), unless 竖屏模式设置 sends its
-/// full screen to landscape. While they are hidden the thin line runs along the bottom edge instead.
+/// The small player's controls, filling the player (laid out as the official app's 15): back and ⋮ at the top; play,
+/// the bar with the TV face, the time, 竖屏 and full screen at the bottom. An upright video's row ends at 竖屏, in full
+/// screen's place, the bar taking the room (17), unless 竖屏模式设置 sends its full screen to landscape. While they
+/// are hidden the thin line runs along the bottom edge instead. The player's notes stand over the bottom row either
+/// way, centred as 竖屏's (307).
 class PortraitControls extends StatefulWidget {
   const PortraitControls({super.key, required this.ui});
 
@@ -134,6 +136,7 @@ class _PortraitControlsState extends State<PortraitControls> {
                 ),
               ),
             ),
+            OverVideoNotes(session: _session, floor: CentredNoteTheme.smallRows),
           ],
         );
       },
@@ -174,6 +177,7 @@ class _PortraitControlsState extends State<PortraitControls> {
               buffered: () => _session.readout.bufferedEnd(_session.position),
               repaint: _bar,
               chapters: _session.chapterBar ? _session.chapters : const [],
+              marks: _session.barMarks,
               onScrub: _scrub,
               onCommit: _commit,
               onCancel: _cancel,

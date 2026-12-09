@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's ConnectionPool.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:async';
 
@@ -6,7 +6,7 @@ import '../shared/clock.dart';
 import 'cancel.dart';
 
 enum QueueClass {
-  /// Init/index and the first probe of a range.
+  /// Init/index, the first probe of a range, and burst pieces (`PieceMode.burst`).
   critical,
   startup,
   ordinary,
@@ -36,7 +36,7 @@ final class _Waiter {
   final completer = Completer<void>();
 }
 
-/// BTR's `Semaphore` (port of ConnectionPool.swift): a connection budget whose waiters are served by class,
+/// BTR's `Semaphore`: a connection budget whose waiters are served by class,
 /// deadline urgency and age.
 final class ConnectionPool {
   ConnectionPool(int limit, {MonotonicClock? clock})

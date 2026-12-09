@@ -5,13 +5,13 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/widgets.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../shared/loading_tv.dart';
 import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
 import 'watch_later_api.dart';
 import 'watch_later_glyphs.dart';
 import 'watch_later_text.dart';
+import '../shared/request_failure.dart';
 
 sealed class WatchLaterSheet {
   const WatchLaterSheet();

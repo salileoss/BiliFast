@@ -101,7 +101,7 @@ Future<void> _showHome(WidgetTester tester, FeedHttp http, {required bool landsc
 
 Rect _rect(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-/// 首页 as KaiC's iPad draws it, under the system font, against ipad/01's and 02's measures (px / 2). With
+/// 首页 as an iPad Pro 11" draws it, under the system font, against ipad/01's and 02's measures (px / 2). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 2× shots are saved there for tools/screen_diff.py.
 void main() {
   for (final landscape in [true, false]) {

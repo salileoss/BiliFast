@@ -10,7 +10,7 @@ import '../offline_size.dart';
 import 'sheet_art.dart';
 
 /// 画质 (142): its own light sheet over everything, the screen dimmed behind it, one card of the qualities best first,
-/// the chosen one pink and bold, 大会员 tagged, and (KaiC) each one's size for the part playing at the right. A pick
+/// the chosen one pink and bold, 大会员 tagged, and (ours) each one's size for the part playing at the right. A pick
 /// or a tap outside slides it away, then [dismissed] takes it off.
 class QualityPicker extends StatefulWidget {
   const QualityPicker({

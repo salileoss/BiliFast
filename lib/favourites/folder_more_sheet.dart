@@ -36,7 +36,7 @@ class FolderMoreSheet extends StatefulWidget {
   /// 缓存全部; the sheet closes first.
   final VoidCallback onCacheAll;
 
-  /// Every other row (暂未开放); the sheet closes first.
+  /// Every other row; the sheet closes first.
   final VoidCallback onSoon;
 
   @override

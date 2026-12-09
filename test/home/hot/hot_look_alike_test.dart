@@ -14,8 +14,8 @@ import 'hot_support.dart';
 
 const _screen = ValueKey('screen');
 
-/// The rows under 204's header as KaiC's iPhone draws them, under the system font, the list starting 142 down. With
-/// BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved there for tools/screen_diff.py.
+/// The rows under 204's header as an iPhone 17 Pro Max draws them, under the system font, the list starting 142 down.
+/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved there for tools/screen_diff.py.
 void main() {
   Future<HotHarness> show(WidgetTester tester, List<PopularVideo> videos, {bool sheet = false}) async {
     final saved = BiliFonts.family;

@@ -11,6 +11,7 @@ import '../../app/app_scope.dart';
 import '../../shared/loading_tv.dart';
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
+import '../../space/follow_book.dart';
 import '../../video/actions/actions_model.dart' show ActionsModel;
 import '../search_filters.dart';
 import '../search_glyphs.dart';
@@ -64,8 +65,10 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
   late ValueNotifier<bool> _filterOpenNotifier;
   bool _filterOpen = false;
 
-  /// Uploaders whose 关注 call is out: a press meanwhile is ignored, so a rollback can't leave the wrong state.
-  final _followsOut = <int>{};
+  /// Uploaders whose 关注 call is out, with what their pill shows until it answers: a press meanwhile is ignored, so a
+  /// rollback can't leave the wrong state.
+  final _followsOut = <int, bool>{};
+  FollowBook? _follows;
   late final AnimationController _filter = AnimationController(vsync: this, duration: SearchResultTheme.filterMotion);
   late final CurvedAnimation _filterCurve = CurvedAnimation(
     parent: _filter,
@@ -115,6 +118,11 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final follows = AppScope.of(context).follows;
+    if (!identical(follows, _follows)) {
+      _follows?.removeListener(_followsChanged);
+      _follows = follows..addListener(_followsChanged);
+    }
     final still = MediaQuery.disableAnimationsOf(context);
     _filter
       ..duration = still ? Duration.zero : SearchResultTheme.filterMotion
@@ -125,6 +133,7 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
   @override
   void dispose() {
     _model.removeListener(_changed);
+    _follows?.removeListener(_followsChanged);
     _filterOpenNotifier.removeListener(_filterNotified);
     _ownFilterOpen?.dispose();
     for (final scroll in _scrolls.values) {
@@ -253,21 +262,33 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
 
   void _toggleFilter() => setState(() => _setFilter(!_filterOpen));
 
+  void _followsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// What a row's 关注 shows: its press still out, else a change Bilibili took on any page this run, which the
+  /// search's answer may be behind, else that answer.
+  bool _following(SearchUser user) => _followsOut[user.mid] ?? _follows?.following(user.mid) ?? user.following;
+
   /// Logged out it asks for a login and changes nothing; otherwise the pill turns at once and turns back with a toast
-  /// if Bilibili refuses.
+  /// if Bilibili refuses. Once Bilibili takes it, every page showing the uploader is told.
   Future<void> _follow(SearchUser user) async {
     final services = AppScope.of(context);
     if (services.environment.account case LoggedOut() || LoginExpired()) {
       await services.loginGate.request(context);
       return;
     }
-    if (!_followsOut.add(user.mid)) return;
-    final on = !user.following;
-    _model.setFollowing(user.mid, following: on);
+    final mid = user.mid;
+    if (_followsOut.containsKey(mid)) return;
+    final on = !_following(user);
+    setState(() => _followsOut[mid] = on);
+    _model.setFollowing(mid, following: on);
     try {
-      await services.pageApi.follow(mid: user.mid, on: on);
+      await services.pageApi.follow(mid: mid, on: on);
+      services.follows.changed(mid, following: on);
     } catch (error) {
-      _model.setFollowing(user.mid, following: !on);
+      _model.setFollowing(mid, following: !on);
+      if (mounted) setState(() => _followsOut[mid] = !on);
       if (error is BiliError && error.needsLogin) {
         if (mounted) await services.loginGate.request(context);
         return;
@@ -275,7 +296,8 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
       Logger.shared.warn(LogCategory.ui, 'search follow failed', {'error': searchLogReason(error)});
       if (mounted) showToast(context, ActionsModel.failureMessage(error));
     } finally {
-      _followsOut.remove(user.mid);
+      _followsOut.remove(mid);
+      if (mounted) setState(() {});
     }
   }
 
@@ -334,6 +356,7 @@ class _ResultsViewState extends State<ResultsView> with TickerProviderStateMixin
                         row: (user) => SearchUserRow(
                           key: ValueKey('search-row-user-${user.mid}'),
                           user: user,
+                          following: _following(user),
                           onOpen: () => widget.onOpenUser(user),
                           onFollow: () => unawaited(_follow(user)),
                         ),
@@ -755,7 +778,7 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// 用户's 默认排序 ⌄ and 全部用户 ⌄ (60), not built yet; both toast 暂未开放.
+/// 用户's 默认排序 ⌄ and 全部用户 ⌄ (60).
 class _SortRow extends StatelessWidget {
   const _SortRow();
 

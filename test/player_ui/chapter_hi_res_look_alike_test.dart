@@ -21,9 +21,9 @@ import '../video/mixed_lines.dart' show appTheme;
 import 'landscape_chapter_line_test.dart' show chapters;
 import 'landscape_chrome_test.dart' show twoParts;
 
-/// 274 (01:48/04:01 in 2.3, Hi-Res on, its two notes) and 273 (章节's strip) as KaiC's iPhone draws them, measured in
-/// px at 3× on black (the notes on grey, to find their boxes). With BILIFAST_SHOTS naming a folder outside the repo,
-/// the shots are saved there.
+/// 274 (01:48/04:01 in 2.3, Hi-Res on, its two notes) and 273 (章节's strip) as an iPhone 17 Pro Max draws them,
+/// measured in px at 3× on black (the notes on grey, to find their boxes). With BILIFAST_SHOTS naming a folder outside
+/// the repo, the shots are saved there.
 void main() {
   late FakePlayerSession session;
   late PanelController panels;

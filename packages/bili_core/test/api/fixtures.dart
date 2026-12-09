@@ -1,4 +1,4 @@
-// Raw JSON replies the API tests answer with, carried over from BiliAPITests/Fixtures.swift.
+// Raw JSON replies the API tests answer with.
 abstract final class Fixtures {
   static const navLoggedOut = r'''
 {"code":-101,"message":"账号未登录","ttl":1,"data":{"isLogin":false,"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png","sub_url":"https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png"}}}''';

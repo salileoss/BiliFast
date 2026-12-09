@@ -55,7 +55,7 @@ Future<void> openDynamicVideo(
   ),
 );
 
-/// A post opened from a card: a video post plays, 直播 and 番剧 aren't built, anything else opens on its own page.
+/// A post opened from a card: a video post plays, anything else but 直播 and 番剧 opens on its own page.
 Future<void> openDynamicItem(BuildContext context, DynamicItem item, {bool toComments = false}) async {
   if (item.major case final DynamicVideo video) return openDynamicVideo(context, video);
   if (item.kind == DynamicKind.live || item.kind == DynamicKind.pgc) {
@@ -94,7 +94,6 @@ Future<void> openDynamicLink(BuildContext context, String url) async {
   if (!opened && context.mounted) showToast(context, '无法打开链接');
 }
 
-/// What a tap on anything not built yet says.
 const notBuilt = '暂未开放';
 
 /// The card's words, read from [BiliFonts.family] where they're built.

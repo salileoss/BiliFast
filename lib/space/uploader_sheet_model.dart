@@ -4,8 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import 'space_api.dart';
+import '../shared/request_failure.dart';
 
 /// What the uploader sheet shows of one uploader: the space's counts, and their videos newest first, a page at a time.
 /// One call for the videos at a time; a failed page waits for 重试, and a page that adds nothing ends the list, so

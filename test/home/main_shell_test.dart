@@ -47,8 +47,8 @@ void main() {
     dynamicApi = FakeDynamicApi(posts: posts(30), upList: faces);
   });
 
-  /// The shell at [size] (440×956 unless given) over a 34 pt home indicator; [phone] makes it KaiC's iPhone at 3×
-  /// under the system font. [messages] builds 消息's model in place of the app's; 关注's count is [badge].
+  /// The shell at [size] (440×956 unless given) over a 34 pt home indicator; [phone] makes it an iPhone 17 Pro Max
+  /// at 3× under the system font. [messages] builds 消息's model in place of the app's; 关注's count is [badge].
   Future<AppEnvironment> show(
     WidgetTester tester, {
     bool phone = false,
@@ -504,8 +504,9 @@ void main() {
     await settle(tester, 40);
   });
 
-  /// The bar as KaiC's iPhone draws it under the system font, against 01 (首页 selected) and 02 (我的 selected). With
-  /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+  /// The bar as an iPhone 17 Pro Max draws it under the system font, against 01 (首页 selected) and 02 (我的
+  /// selected). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+  /// tools/screen_diff.py.
   for (final (selected, shot) in [(HomeTab.home, '01'), (HomeTab.mine, '02')]) {
     testWidgets('under the system font, the bar with ${selected.label} selected where $shot has it', (tester) async {
       await show(tester, phone: true);

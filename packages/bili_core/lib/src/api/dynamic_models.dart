@@ -9,8 +9,7 @@ import 'json.dart';
 import 'skin_models.dart' show argbColour;
 
 /// What a post is, from its `type` (`DYNAMIC_TYPE_…`). [live] and [pgc] (直播, 番剧, 课程) and [other] (音频, deleted,
-/// unknown kinds) have no screenshot yet: drawn with their author, text and counts only, logged by their
-/// [DynamicItem.typeName].
+/// unknown kinds) are drawn with their author, text and counts only, and logged by their [DynamicItem.typeName].
 enum DynamicKind { video, draw, word, forward, article, live, pgc, other }
 
 /// Which feed 关注 shows: 全部 or 视频.
@@ -135,7 +134,7 @@ final class DynamicVideoLinkNode extends DynamicNode {
   final String bvid;
 }
 
-/// 🎁 互动抽奖, 投票, goods and any other kind: drawn as a link, tapped to a toast.
+/// 🎁 互动抽奖, 投票, goods and any other kind: drawn as a link.
 final class DynamicBadgeNode extends DynamicNode {
   const DynamicBadgeNode(super.text, {required this.kind});
 
@@ -177,7 +176,7 @@ final class DynamicVideo extends DynamicMajor {
   final String plays;
   final String danmaku;
 
-  /// `badge.text`: 动态视频 (pink, 128); 投稿视频 is sent as empty.
+  /// `badge.text`: 动态视频 (pink, 128); 投稿视频 reads as empty.
   final String badge;
 }
 
@@ -197,7 +196,7 @@ final class DynamicPictures extends DynamicMajor {
   final String title;
 }
 
-/// Any other `major` (live, 番剧, music, a deleted original): nothing drawn but what the decoder knows.
+/// Any other `major` (live, 番剧, music, a deleted original): not drawn, save a deleted original's [title].
 final class DynamicOtherMajor extends DynamicMajor {
   const DynamicOtherMajor({required this.typeName, this.title = '', this.cover = ''});
 
@@ -207,7 +206,7 @@ final class DynamicOtherMajor extends DynamicMajor {
   final String cover;
 }
 
-/// UP主的推荐 (`additional.goods`, 127, 135): drawn, its 去看看 toasts.
+/// UP主的推荐 (`additional.goods`, 127, 135).
 final class DynamicGoods {
   const DynamicGoods({required this.headText, required this.items});
 
@@ -384,7 +383,7 @@ final class DynamicUpList {
   List<int> get liveMids => [for (final up in liveUps) up.mid];
 }
 
-/// 我的关注's sort (130). 推荐排序 has no known web call and asks as 最常访问 does (KaiC's call, 2026-10-26).
+/// 我的关注's sort (130). 推荐排序 has no known web call and asks as 最常访问 does.
 enum FollowingOrder {
   recommended('attention'),
   mostVisited('attention'),
@@ -441,6 +440,56 @@ final class FollowedBangumiPage {
   final List<FollowedBangumi> items;
   final int total;
   final bool hasMore;
+}
+
+/// What a row of a post's 赞和转发 did: `action` 赞了 or 转发了.
+enum DynamicReactionKind { like, forward }
+
+/// A row of a post's 赞和转发 (`/x/polymer/web-dynamic/v1/detail/reaction`). A user who liked and forwarded has two
+/// rows, so a row is known by [key], not by [mid].
+final class DynamicReaction {
+  const DynamicReaction({
+    required this.mid,
+    required this.name,
+    required this.face,
+    required this.kind,
+    this.attend = 0,
+    this.desc = '',
+  });
+
+  final int mid;
+  final String name;
+  final String face;
+  final DynamicReactionKind kind;
+
+  /// `attend` as Bilibili sends it: 2 when 发送者 follows them, 1 when only they follow 发送者. 发送者 is read as the
+  /// account asking, since each row's ＋关注 is that account's.
+  final int attend;
+  final String desc;
+
+  ({int mid, DynamicReactionKind kind}) get key => (mid: mid, kind: kind);
+}
+
+final class DynamicReactionPage {
+  const DynamicReactionPage({
+    required this.items,
+    this.offset = '',
+    this.hasMore = false,
+    this.total = 0,
+    this.skipped = 0,
+  });
+
+  final List<DynamicReaction> items;
+
+  /// Where the next page starts, as the answer gave it (a JSON object in a string); empty at the end.
+  final String offset;
+  final bool hasMore;
+
+  /// The likes and forwards together.
+  final int total;
+
+  /// The answer's rows left out of [items] because they wouldn't decode.
+  final int skipped;
 }
 
 /// The decoders, filled in by the 动态 client: every one takes the envelope's `data`.
@@ -517,6 +566,21 @@ abstract final class DynamicDecode {
       items: lossy(raw, _bangumi),
       total: total,
       hasMore: raw.isNotEmpty && page * pageSize < total,
+    );
+  }
+
+  /// A row with another action or without a mid is left out, counted in [DynamicReactionPage.skipped]. Logged out,
+  /// the answer has no rows.
+  static DynamicReactionPage reactions(Object? json) {
+    final data = JsonObject.from(json, 'dynamic reactions');
+    final raw = _list(data.map['items']);
+    final items = lossy(raw, _reaction);
+    return DynamicReactionPage(
+      items: items,
+      offset: _string(data.map['offset']),
+      hasMore: data.flag('has_more'),
+      total: data.count('total'),
+      skipped: raw.length - items.length,
     );
   }
 }
@@ -930,6 +994,25 @@ FollowedBangumi _bangumi(Object? json) {
     title: season.text('title') ?? '',
     cover: season.text('cover') ?? '',
     progress: season.nested('new_ep')?.text('index_show') ?? '',
+  );
+}
+
+DynamicReaction _reaction(Object? json) {
+  final row = JsonObject.from(json, 'reaction');
+  final mid = _int(row.map['mid']);
+  if (mid == null || mid <= 0) throw const DecodeError('reaction: missing mid');
+  final kind = switch (row.text('action')) {
+    '赞了' => DynamicReactionKind.like,
+    '转发了' => DynamicReactionKind.forward,
+    _ => throw const DecodeError('reaction: unknown action'),
+  };
+  return DynamicReaction(
+    mid: mid,
+    name: row.text('name') ?? '',
+    face: row.text('face') ?? '',
+    kind: kind,
+    attend: row.count('attend'),
+    desc: row.text('desc') ?? '',
   );
 }
 

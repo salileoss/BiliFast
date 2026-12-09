@@ -1,8 +1,8 @@
 import Flutter
 import Foundation
 
-/// The one UserDefaults value the Swift BiliFast left behind that Dart reads: 最近打开 under `home.recents`
-/// (BiliNative `Home/RecentStore.swift`), JSON Data handed over as a UTF-8 string, nil when there is none.
+/// The one UserDefaults value the Swift BiliFast left behind that Dart reads: 最近打开 under `home.recents`, JSON
+/// Data handed over as a UTF-8 string, nil when there is none.
 enum LegacyDefaults {
   private static let recentsKey = "home.recents"
 

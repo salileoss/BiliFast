@@ -12,7 +12,7 @@ final class FakePlayerHost extends PlayerHostApi {
   final calls = <String>[];
   Map<String, String>? headers;
 
-  /// Each load's holdFrame, kept apart from the calls so lists of them read as before.
+  /// Each load's holdFrame, kept apart from the calls so a test's expected calls need not list them.
   final holdFrames = <bool>[];
 
   /// While set, load replies only once it completes, as the native side does after replacing the item.

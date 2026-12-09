@@ -87,6 +87,14 @@ extension BiliClientDynamic on BiliClient {
     decode: DynamicDecode.detail,
   );
 
+  /// A post's 赞和转发, from [offset] (the last page's, sent back as it came; null for the first).
+  Future<DynamicReactionPage> dynamicReactions(String id, {String? offset}) => get(
+    '/x/polymer/web-dynamic/v1/detail/reaction',
+    query: {'id': id, if (offset != null && offset.isNotEmpty) 'offset': offset, 'web_location': '333.1369'},
+    signed: false,
+    decode: DynamicDecode.reactions,
+  );
+
   /// 👍 on a post (`up` 1) or taken back (2).
   Future<void> likeDynamic(String id, {required bool on}) async {
     final envelope = await _postJsonEnvelope(

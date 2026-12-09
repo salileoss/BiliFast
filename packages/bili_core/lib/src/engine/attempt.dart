@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's Attempt.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:async';
 import 'dart:math';
@@ -42,8 +42,8 @@ final class EngineContext {
   final Meter meter;
   final EngineStats stats;
 
-  /// Null when the connection count is fixed, and while a warm session waits for its promotion
-  /// (`RipperSession.promote`).
+  /// Null when the connection count is fixed, for offline downloads, and while a warm session waits for its
+  /// promotion (`RipperSession.promote`).
   AutoConcurrency? auto;
   final MonotonicClock clock;
   final Logger logger;
@@ -259,13 +259,12 @@ final class AttemptProgress {
   Prefix prefix() => Prefix(bytes: base.bytes + received, chunks: [...base.chunks, ...chunks]);
 }
 
-/// Port of Attempt.swift's `AttemptRunner`.
 final class AttemptRunner {
   AttemptRunner(this.ctx);
 
   final EngineContext ctx;
 
-  /// Swift's `run(url:)`. Without [resumeBase] the whole piece is asked for.
+  /// [run] on [url]. Without [resumeBase] the whole piece is asked for.
   Future<AttemptOutput> runAt(
     String url, {
     required ByteRange piece,
@@ -455,8 +454,8 @@ final class AttemptRunner {
       request.dispose();
     }
 
-    // One timer armed for the next deadline rather than Swift's 25 ms poll: the same three checks, without
-    // waking every copy 40 times a second.
+    // One timer armed for the next deadline rather than a 25 ms poll: the same three checks, without waking every
+    // copy 40 times a second.
     void arm() {
       final now = ctx.clock.nowMs();
       if (!progress.gotHeaders && now - started > config.firstByteTimeoutMs) {

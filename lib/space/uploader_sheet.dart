@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app_environment.dart' show LoggedIn;
 import '../app/app_scope.dart';
-import '../comments/comments_tab.dart' show NearEndPaging;
+import '../shared/paging/near_end.dart';
 import '../shared/remote_image.dart';
 import '../shared/sheet_pull.dart';
 import '../shared/theme.dart';
@@ -395,7 +395,7 @@ class UploaderSheet extends StatefulWidget {
 class _UploaderSheetState extends State<UploaderSheet> with SingleTickerProviderStateMixin {
   UploaderSheetModel? _model;
   SpaceFollow? _follow;
-  late final _paging = NearEndPaging(canAsk: () => _model?.canLoadMore ?? false, ask: () => _model!.loadMore());
+  late final _paging = NearEnd(canAsk: () => _model?.canLoadMore ?? false, ask: () => _model!.loadMore());
   final _scroll = ScrollController();
 
   /// How far a drag has pulled the sheet down, and its spring back when let go short of closing.

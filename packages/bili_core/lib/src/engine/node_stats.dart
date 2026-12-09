@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's NodeStats.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -59,7 +59,7 @@ final class NodeStats {
 
   /// Off: in a hurry, nodes under 1/`HurryPlacement.slowShare` of the best known speed take no pieces, and nodes not
   /// known yet take none once two known nodes are left; both go last for backup copies. Exploring belongs to
-  /// prefetch, where nobody waits. On (Swift): an unknown node takes a share at twice the best cost.
+  /// prefetch, where nobody waits. On: an unknown node takes a share at twice the best cost.
   bool exploreInHurry;
 
   /// On: `HurryPlacement.tailBackupDue` may give the last piece of a hurried range an early backup copy.

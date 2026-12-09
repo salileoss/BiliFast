@@ -18,6 +18,7 @@ import '../player_ui/player_loading.dart';
 import '../shared/cover_placeholder.dart';
 import '../shared/cover_preset.dart';
 import '../shared/remote_image.dart';
+import '../shared/request_failure.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
 import '../video/actions/actions_model.dart' show ActionsModel;
@@ -28,7 +29,7 @@ import 'feed_dislike.dart';
 import 'feed_exposure.dart';
 import 'feed_inline_gestures.dart';
 import 'feed_inline_player.dart';
-import 'feed_model.dart' show CardDislike, feedLogFields;
+import 'feed_model.dart' show CardDislike;
 import 'feed_more_sheet.dart';
 import 'feed_share.dart';
 
@@ -46,7 +47,7 @@ abstract final class FeedBigCardSize {
       FeedBigCardTheme.bylineLine;
 }
 
-/// 推荐's big card (`large_cover_v9`, 122-126): full width, its video playing inline and muted while
+/// 推荐's big card (`large_cover_v9`, 122-126): full width, its video playing inline while
 /// [FeedInlineHost] picks it, danmaku over it, 弹 and the speaker bottom right; on the cover a ▶ and the duration. Under
 /// it the title, 👍 with its count and ⋮. A tap on the video or the title opens the page, taking the running video
 /// with it ([onOpen] gets the playback, or the position to start from when it has none).
@@ -147,7 +148,7 @@ class _FeedBigCardViewState extends State<FeedBigCardView> with TickerProviderSt
       });
     } catch (error) {
       widget.host?.metadata.remove(card.bvid);
-      Logger.shared.warn(LogCategory.ui, 'feed metadata failed', feedLogFields(error));
+      Logger.shared.warn(LogCategory.ui, 'feed metadata failed', failureLogFields(error));
     }
   }
 
@@ -320,7 +321,7 @@ class _FeedBigCardViewState extends State<FeedBigCardView> with TickerProviderSt
     try {
       await services.pageApi.like(aid: card.aid, bvid: card.bvid, on: on);
     } catch (error) {
-      Logger.shared.warn(LogCategory.api, 'feed like failed', feedLogFields(error));
+      Logger.shared.warn(LogCategory.api, 'feed like failed', failureLogFields(error));
       if (mounted) setState(() => _setLiked(!on));
       if (!mounted) return;
       if (error is BiliError && error.needsLogin) {

@@ -46,7 +46,7 @@ abstract final class LocalSource {
   static PlaybackAssets assets(PreparedPlayback prepared, LocalPlaybackRequest request) => PlaybackBuilder.ripperAssets(
     prepared,
     read: (kind, range) => _read(_path(request, kind), range),
-    // The app's engine declares the peak too (engine B): AVPlayer complained of segments over 1.5x the average.
+    // The app's engine declares the peak too: AVPlayer complained of segments over 1.5x the average.
     peakBandwidth: true,
   );
 

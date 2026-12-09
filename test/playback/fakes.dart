@@ -62,7 +62,8 @@ final class FakeEngine implements PlaybackEngine {
   /// Thrown by every ensureServing while set.
   Object? ensureError;
 
-  /// As IsolatePlaybackEngine once its isolate exited: every call fails with RipperError(closed).
+  /// As IsolatePlaybackEngine once its isolate exited: preparing, warming, serving and starting a download fail with
+  /// RipperError(closed).
   bool closed = false;
 
   /// Thrown by every release while set.
@@ -574,7 +575,7 @@ abstract final class Canned {
   static const view = r'''
 {"code":0,"message":"0","ttl":1,"data":{"bvid":"BV1GJ411x7h7","aid":80433022,"title":"测试视频","owner":{"mid":1,"name":"UP主"},"pages":[{"cid":137649199,"page":1,"part":"第一集","duration":712},{"cid":137649200,"page":2,"part":"第二集","duration":100}]}}''';
 
-  /// 4K in HEVC (hev1 label) and AVC, 1080P in AV1, two AAC tracks; every URL signed until [deadline].
+  /// 4K in HEVC (hev1 label) and AVC, 1080P in AV1, one AAC track; every URL signed until [deadline].
   static String playUrl({String tag = 'a'}) =>
       '''
 {"code":0,"message":"0","ttl":1,"data":{"quality":120,"accept_quality":[126,125,120,80],"accept_description":["杜比视界","真彩 HDR","超清 4K","高清 1080P"],

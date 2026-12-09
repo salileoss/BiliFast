@@ -40,13 +40,12 @@ String loggableError(Object error) => switch (error) {
   _ => '${error.runtimeType}',
 };
 
-/// Port of PlaybackBuilder.swift's `PlaybackError`.
 final class PlaybackError implements Exception {
   const PlaybackError(this.kind, [this.detail]);
 
   final PlaybackErrorKind kind;
 
-  /// For [PlaybackErrorKind.codecUnplayable]: why the init segment can't play.
+  /// What went wrong, for the log; for [PlaybackErrorKind.codecUnplayable], why the init segment can't play.
   final String? detail;
 
   String get userMessage => kind.userMessage;
@@ -157,7 +156,7 @@ final class NodeStatus {
   }
 }
 
-/// Port of EngineStats.swift's `RipperStats`, plus what the overlay needs from the isolate.
+/// A session's figures, plus what the overlay needs from the isolate.
 final class EngineSnapshot {
   const EngineSnapshot({
     this.deliveredBytes = 0,
@@ -238,16 +237,14 @@ abstract interface class PlaybackEngine {
   /// [token] is released.
   Future<Uri> prepareFast(String token);
 
-  /// The index [prepareFast] needs for [request]'s streams, made before any token plays them: heads only, nothing
-  /// registered, primed or prefetched, as many at once as [prepareFast] reads and behind every player's own reads. It
-  /// is kept per stream (across tokens, refreshed URLs and releases) for the last few streams, so a later
-  /// [prepareFast] over the same streams reads only the heads it lacks, and each new player item of `fast.mp4` reads
-  /// its opening MiB from memory. A newer call replaces one still running, which then fails with [RipperError] closed,
-  /// as [cancelWarmFast] does, and as a [prepareFast] over any of its streams does, which reads the rest at its own
-  /// pace. Reads through a playback of the same streams when there is one (a BTR one released, it fails closed); else
-  /// loads the headers itself, on connections of its own. While a [prepareFast] over any of its streams is running, it
-  /// reads nothing and completes once that build ends, whatever its end, unless the build's playback is released, when
-  /// it fails closed. Throws [PlaybackError] as [prepareFast] does.
+  /// The heads [prepareFast] needs for [request]'s streams, read before any token plays them: nothing registered,
+  /// primed or prefetched, and behind every player's own reads. They are kept per stream for the last few streams,
+  /// across tokens, refreshed URLs and releases, so a later [prepareFast] reads only the heads it lacks and each new
+  /// player item of `fast.mp4` reads its opening MiB from memory. Fails with [RipperError] closed once stopped: by a
+  /// newer call, [cancelWarmFast], a [prepareFast] over any of its streams, or the release of the BTR playback it
+  /// reads through. Beside a running [prepareFast] over its streams it reads nothing and completes when that build
+  /// ends, whatever its end, failing closed only if the build's playback is released. Throws [PlaybackError] as
+  /// [prepareFast] does.
   Future<void> warmFast(PlaybackRequest request);
 
   /// Stops a [warmFast] still running; what it had read stays kept.
@@ -276,11 +273,12 @@ abstract interface class PlaybackEngine {
   /// The player stalled while playing.
   void reportStall(String token);
 
-  /// Memory pressure: every BTR playback drops its cached and still-downloading prefetched segments.
+  /// Memory pressure: every BTR playback drops its cached and still-downloading prefetched segments, only those far
+  /// from the playhead under `RipperConfig.trimOnMemoryWarning`.
   void dropCache();
 
   /// The page playing [token] was covered: that playback drops everything it cached or is still prefetching, kept
-  /// back buffer included (Swift's `session.dropCache()` on cover). Its reads go on; the others are untouched.
+  /// back buffer included. Its reads go on; the others are untouched.
   void dropPrefetch(String token);
 
   /// The page or card playing [token] is out of use (a card paused, a page covered) or back ([idle] false). An idle

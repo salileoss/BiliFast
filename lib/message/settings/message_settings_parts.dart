@@ -13,8 +13,8 @@ import '../../video/intro/collection_row.dart' show Chevron;
 
 typedef _T = MessageSettingsTheme;
 
-/// The bar's colours: the equipped 装扮's second-page colour and text colour (188's green is KaiC's skin's
-/// `color_second_page`), else white. The status bar goes by the fill.
+/// The bar's colours: the equipped 装扮's second-page colour and text colour (188's green is its skin's
+/// `color_second_page`), else the card colour. The status bar goes by the fill.
 final class MessageSettingsBarLook {
   const MessageSettingsBarLook({required this.fill, required this.ink, required this.lightStatus});
 

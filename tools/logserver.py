@@ -18,7 +18,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# The Swift app's service type: the phone browses exactly this one.
+# The phone browses exactly this type (LogServerDiscovery.swift).
 SERVICE_TYPE = "_bilinative-log._tcp.local."
 DEFAULT_PLAN = ROOT / "tools" / "speedtest_plan.json"
 COLORS = {"debug": "\033[90m", "info": "\033[0m", "warn": "\033[33m", "error": "\033[31m"}

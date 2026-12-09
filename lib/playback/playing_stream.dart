@@ -1,7 +1,7 @@
 import 'package:bili_core/api.dart';
 
 /// The video stream handed to the player. Direct mode can play another codec than BTR mode, so the overlay
-/// shows it (port of OverlayStats.swift's `PlayingStream`).
+/// shows it.
 final class PlayingStream {
   PlayingStream(DashStream stream) : quality = stream.id, codec = codecName(stream), bandwidth = stream.bandwidth;
 

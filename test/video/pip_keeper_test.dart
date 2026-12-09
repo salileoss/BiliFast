@@ -31,8 +31,8 @@ final class FakeKept implements KeptPlayback {
   }
 }
 
-/// BiliNative's PiPKeeper rules (VideoPageModelTests): one video at a time, a popped page kept while the small window
-/// plays it, the restore button bringing it back, ✕ and another video releasing it.
+/// The keeper's rules: one video at a time, a popped page kept while the small window plays it, the restore button
+/// bringing it back, ✕ and another video releasing it.
 void main() {
   late MemorySink logs;
   late PipKeeper keeper;

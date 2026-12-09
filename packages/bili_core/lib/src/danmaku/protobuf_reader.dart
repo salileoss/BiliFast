@@ -33,7 +33,7 @@ final class ProtobufReader {
     return (field: tag >>> 3, wireType: tag & 7);
   }
 
-  /// The raw 64 bits; a value above 2^63 - 1 comes back negative, as Swift's `Int64(bitPattern:)` would give.
+  /// The raw 64 bits; a value above 2^63 - 1 comes back negative.
   int varint() {
     var result = 0;
     var shift = 0;

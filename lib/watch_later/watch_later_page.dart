@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import '../account/login_gate.dart';
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
-import '../comments/comments_tab.dart' show NearEndPaging;
 import '../favourites/new_folder_page.dart';
 import '../shared/loading_tv.dart';
+import '../shared/paging/near_end.dart';
 import '../shared/release_refresh.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
@@ -48,7 +48,7 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
   WatchLaterModel? _model;
   AppEnvironment? _environment;
   final _sheet = ValueNotifier<WatchLaterSheet?>(null);
-  late final _paging = NearEndPaging(canAsk: () => _model?.canLoadMore ?? false, ask: () async => _model?.loadMore());
+  late final _paging = NearEnd(canAsk: () => _model?.canLoadMore ?? false, ask: () async => _model?.loadMore());
 
   @override
   void didChangeDependencies() {

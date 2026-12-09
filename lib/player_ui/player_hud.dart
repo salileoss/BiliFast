@@ -11,8 +11,8 @@ import 'player_ui.dart';
 import 'portrait_controls.dart' show ChromeTap;
 import 'speed_lock.dart';
 
-/// The gesture HUD in the middle of the player: 倍速中, the seek time, brightness and volume (BiliNative
-/// `PlayerHUD.swift`, measured on the official app's 25). It fills the player and takes no touches.
+/// The gesture HUD in the middle of the player: 倍速中, the seek time, brightness and volume (measured on the official
+/// app's 25). It fills the player and takes no touches.
 class PlayerHud extends StatelessWidget {
   const PlayerHud({super.key, required this.ui});
 

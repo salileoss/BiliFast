@@ -5,8 +5,8 @@ import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// A part opened from a pasted link, as 最近打开 lists it (port of PlayerRoute in RecentStore.swift). The Swift app's
-/// entries, and ours from before the avatar page, have no cover, duration, time or progress.
+/// A part opened from a pasted link, as 最近打开 lists it. Entries carried over from the Swift app, and older ones of
+/// ours, have no cover, duration, time or progress.
 @immutable
 final class RecentVideo {
   const RecentVideo({
@@ -94,8 +94,7 @@ typedef SwiftRecentsReader = Future<String?> Function();
 /// of `[PlayerRoute]`, whose fields are [RecentVideo]'s.
 Future<String?> readSwiftRecents() => const MethodChannel('bilifast/legacy_defaults').invokeMethod<String>('recents');
 
-/// 最近打开: the last [limit] parts opened from links, newest first, kept in a JSON file in the support folder
-/// (Swift kept them in UserDefaults).
+/// 最近打开: the last [limit] parts opened from links, newest first, kept in a JSON file in the support folder.
 class RecentStore extends ChangeNotifier {
   RecentStore._(this._path, this._items, this._logger, this._now);
 

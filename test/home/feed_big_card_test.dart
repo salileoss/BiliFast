@@ -1077,14 +1077,13 @@ void main() {
   });
 
   testWidgets("the big card's ⋮ offers 稍后再看, as a small card's does", (tester) async {
-    http.canned.routes['/x/v2/history/toview/add'] = (200, '{"code":0,"message":"0"}');
     await show(tester);
     await frames(tester);
     await tester.tap(inCard(_bv, const ValueKey('big-card-more')));
     await frames(tester, 10);
     await tester.tap(find.text('添加至稍后再看'));
     await frames(tester, 10);
-    expect(http.canned.requests.where((request) => request.url.path == '/x/v2/history/toview/add'), hasLength(1));
+    expect(pageApi.calls.where((call) => call.startsWith('addToWatchLater')), hasLength(1));
     expect(find.text('已添加至稍后再看'), findsOneWidget);
     await frames(tester, 60);
   });

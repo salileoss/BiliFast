@@ -778,7 +778,7 @@ final class NativePlayer {
       return
     }
     // Until the seek lands, currentTime is the old position, already loaded: judged there, the start ended at once
-    // and AVPlayer's own rule decided at the new one, waiting up to 17 s on a cold CDN (phone, 1.0.0 (2)).
+    // and AVPlayer's own rule decided at the new one, waiting up to 17 s on a cold CDN (phone).
     guard pendingSeeks == 0 else { return }
     let reason = player.reasonForWaitingToPlay
     guard wantsPlay, player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
@@ -1000,7 +1000,8 @@ final class NativePlayer {
 
   private func makeNextPlayer() -> AVPlayer {
     let next = AVPlayer()
-    // setRate(_:time:atHostTime:) raises on a player that waits to minimize stalls; back on once it has taken over.
+    // setRate(_:time:atHostTime:) raises on a player that waits to minimize stalls; back on from its first pause, seek
+    // or load after it has taken over (waitOutStalls).
     trace?.call(next, "waits", .flag(false))
     next.automaticallyWaitsToMinimizeStalling = false
     next.isMuted = player.isMuted

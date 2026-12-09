@@ -4,10 +4,10 @@ import 'package:bili_core/api.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../shared/loading_tv.dart';
 import '../shared/theme.dart';
 import 'space_header.dart';
+import '../shared/request_failure.dart';
 
 /// Why a space didn't load, and whether asking again could help.
 typedef SpaceFailure = ({String message, bool retry});

@@ -7,7 +7,7 @@ import 'room_actions.dart';
 import 'room_glyphs.dart';
 
 /// 207's bottom bar: ⋯ (221), the 弹幕 input with its emote button, the gift and the + capsule with the viewer's face.
-/// The input opens the 弹幕 input once logged in; the gift and + aren't built.
+/// The input opens the 弹幕 input once logged in.
 class RoomBottomBar extends StatelessWidget {
   const RoomBottomBar({super.key, required this.overlays, required this.ownFace});
 

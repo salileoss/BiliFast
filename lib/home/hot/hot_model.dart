@@ -4,8 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../feed_model.dart' show feedLogFields, requestFailureMessage;
 import 'hot_api.dart';
+import '../../shared/request_failure.dart';
 
 /// 热门's pages (204): the videos shown, a page at a time. One call is out at a time; a page that adds no video ends
 /// the list, and a failure waits for 重试, so nothing loops against the website.
@@ -119,7 +119,7 @@ class HotModel extends ChangeNotifier {
       _hasMore = answer.hasMore && fresh.isNotEmpty;
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'hot page failed', {...feedLogFields(error), 'page': page});
+      _logger.warn(LogCategory.ui, 'hot page failed', {...failureLogFields(error), 'page': page});
       if (generation != _generation || _disposed) return null;
       final message = requestFailureMessage(error);
       if (page == 1 && _videos.isNotEmpty) return message;

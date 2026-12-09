@@ -7,8 +7,8 @@ import 'package:bili_core/devlog.dart';
 
 import '../video/page_api.dart';
 
-/// 最近使用 (BiliNative `RecentEmotes`): the emotes picked last, newest first, at most [limit], kept across launches
-/// in `emotes_recent.json` in the app's support folder (in memory only when [load] has no path).
+/// 最近使用: the emotes picked last, newest first, at most [limit], kept across launches in `emotes_recent.json` in
+/// the app's support folder (in memory only when [load] has no path).
 class RecentEmotes {
   RecentEmotes.memory({Logger? logger}) : this._(null, [], logger ?? Logger.shared);
 
@@ -105,8 +105,8 @@ class EmoteCatalog {
   PageApi? _api;
   Future<List<EmotePackage>>? _packages;
 
-  /// The packages, asking the server only the first time (and again after a failure or an empty answer, as Swift
-  /// did). Every composer waiting meanwhile shares the one call. A failure reaches the caller.
+  /// The packages, asking the server only the first time (and again after a failure or an empty answer). Every
+  /// composer waiting meanwhile shares the one call. A failure reaches the caller.
   Future<List<EmotePackage>> load(PageApi api) {
     // Tests each bring their own fake; the app has one api for its whole life.
     if (!identical(api, _api)) {

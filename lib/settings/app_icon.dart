@@ -1,5 +1,5 @@
 /// The home screen icons 设置 → 应用图标 offers. [iconSet] names the asset catalog's icon set (listed in the
-/// project's ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES); null is the primary icon, the cat since 1.5.0.
+/// project's ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES); null is the primary icon, the cat.
 enum AppIconChoice {
   standard(null, '默认', 'assets/app_icons/cat.png'),
   tv('AppIconTV', '小电视', 'assets/app_icons/tv.png');

@@ -43,11 +43,12 @@ import 'home_header.dart';
 import 'hot/hot_list.dart';
 import 'live/live_tab.dart';
 import 'tab_bar_icons.dart' show SkinDecodeGate;
+import '../shared/request_failure.dart';
 
-/// 首页 (01, 204, 205, port of HomeView.swift): the avatar and the search entry, the tab row, and 直播, 推荐's feed and
+/// 首页 (01, 204, 205): the avatar and the search entry, the tab row, and 直播, 推荐's feed and
 /// 热门 side by side as pages, swiped between or chosen in the row, opening on 推荐, above the bottom bar `MainShell`
 /// holds. The iPad has 推荐 alone under its one row. The entry opens 搜索 with the default word; the avatar opens its
-/// page (49), with 设置, the shortcuts and the last of 最近打开.
+/// page (49), with 设置, the shortcuts and the last videos watched.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.developerPage, this.initialLink, this.reloads, this.skin});
 
@@ -57,7 +58,8 @@ class HomePage extends StatefulWidget {
   /// Opened as a pasted link once home is up (`--play=<BV or link>` on the PC).
   final String? initialLink;
 
-  /// Notifies for each tap on the bar's 首页 while 首页 shows: 推荐 goes back to the top and refreshes.
+  /// Notifies for each tap on the bar's 首页 while 首页 shows: the page on screen reloads, 推荐 going back to the top
+  /// and refreshing.
   final Listenable? reloads;
 
   /// The equipped 装扮: with a `head_bg` it dresses the top (110).
@@ -303,8 +305,8 @@ class _HomePageState extends State<HomePage> {
 
   void _pullDisarmed() => _feed?.pullDisarmed();
 
-  /// Back on home from a pushed page, an account check that failed is tried again, as Swift's HomeView.task did on
-  /// every return; one still running is left to answer.
+  /// Back on home from a pushed page, an account check that failed is tried again; one still running is left to
+  /// answer.
   Future<void> _visit(Future<void> pushed) async {
     await pushed;
     if (mounted && _environment.account is AccountUnknown && _environment.accountCheckFailed) {
@@ -378,14 +380,14 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     try {
-      await _environment.client.addToWatchLater(aid: card.aid);
+      await _services.pageApi.addToWatchLater(aid: card.aid);
       if (mounted) showToast(context, '已添加至稍后再看');
     } catch (error) {
       if (error is BiliError && error.needsLogin) {
         if (mounted) await _services.loginGate.request(context);
         return;
       }
-      Logger.shared.warn(LogCategory.ui, 'watch later failed', feedLogFields(error));
+      Logger.shared.warn(LogCategory.ui, 'watch later failed', failureLogFields(error));
       if (mounted) showToast(context, requestFailureMessage(error));
     }
   }
@@ -729,7 +731,7 @@ class _FeedGridState extends State<_FeedGrid> with SingleTickerProviderStateMixi
   bool _reloadHeader = false;
 
   /// 首页's tap is taking 推荐 back to the top: the header opens at the tap, alongside the scroll, as the official
-  /// app's does (`differences/23`: both start in the tap's frame; ours used to wait for the scroll's last 6 pt).
+  /// app's does (`differences/23`: both start in the tap's frame).
   bool _toTop = false;
 
   late final AnimationController _handOff = AnimationController(vsync: this, duration: HomeTabBarTheme.handOff)

@@ -102,7 +102,7 @@ final class FakePlayer implements BiliPlayer {
   @override
   Future<void> setMirrored(bool mirrored) async => _record('mirrored $mirrored');
 
-  /// Kept apart from the calls, so lists of them read as before.
+  /// Kept apart from the calls, so a test's expected calls need not list them.
   final forwardBuffers = <Duration>[];
 
   @override

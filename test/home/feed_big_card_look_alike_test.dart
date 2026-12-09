@@ -30,8 +30,8 @@ import 'feed_fakes.dart';
 
 const _screen = ValueKey('screen');
 
-/// The big card playing as KaiC's iPhone draws it (123, 126), under the system font. With BILIFAST_SHOTS naming a folder
-/// outside the repo, the 3× shot is saved there for tools/screen_diff.py and the measuring scripts.
+/// The big card playing as an iPhone 17 Pro Max draws it (123, 126), under the system font. With BILIFAST_SHOTS
+/// naming a folder outside the repo, the 3× shot is saved there for tools/screen_diff.py and the measuring scripts.
 void main() {
   setUp(() {
     FeedInlineChoices.reset();

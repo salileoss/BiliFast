@@ -1,5 +1,3 @@
-// Port of BiliNative's RangeDownloaderTests.swift.
-
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
@@ -206,7 +204,7 @@ void main() {
     expect(sent[_akamai] ?? 0, greaterThan(mirrorMost), reason: 'the fastest node carries the most bytes: $sent');
   });
 
-  // Akamai's copy of KaiC's q80 file, 2026-10-16: bytes 109972 through the end of the first MiB were missing, the
+  // Akamai's copy of one q80 file, 2026-10-16: bytes 109972 through the end of the first MiB were missing, the
   // rest was whole and far faster than any mirror.
   test('a node with a damaged span keeps serving the rest', () async {
     final missing = ByteRange(109972, 1048575);
@@ -283,7 +281,7 @@ void main() {
     await expectLater(_collect(cdn, ByteRange(0, 99999)), throwsA(isA<RipperError>()));
   });
 
-  // Review focus 5: a Wi-Fi to cellular switch makes every node fail for a moment.
+  // A Wi-Fi to cellular switch makes every node fail for a moment.
   test('a short network blip is ridden out', () async {
     final cdn = SimCDN(
       size: 2000000,
@@ -711,7 +709,7 @@ void main() {
 
     ByteRange head(ByteRange range) => ByteRange(range.start, range.start + 65535);
 
-    // Review focus 3: with no node known the head is still raced over every node.
+    // With no node known the head is still raced over every node.
     final first = _mebibyte;
     final cold = await read(first);
     expect(
@@ -927,7 +925,7 @@ void main() {
       expect(pieces.values.every((nodes) => nodes.length <= 3), isTrue, reason: '$pieces');
     });
 
-    // Review focus 4: outside a hurry a piece never gets a third copy.
+    // Outside a hurry a piece never gets a third copy.
     test('without a hurry gets no third copy', () async {
       final (_, requests) = await coldRangeRun();
       final pieces = copiesByPiece(requests);

@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:bili_core/engine.dart' show DownloadRanges, TrackKind;
 import 'package:bili_core/shared.dart' show ByteRange;
 
-/// Where 离线缓存 keeps things under its folder: `library.json`, and a folder per part named by its cid holding
-/// `entry.json`, `v.m4s`, `a.m4s`, `cover.jpg`, `face.jpg` and `dm/<n>.so`.
+/// Where 离线缓存 keeps things under its folder: `library.json`, `trials.json`, and a folder per part named by its cid
+/// holding `entry.json`, `v.m4s`, `a.m4s`, `cover.jpg`, `face.jpg` and `dm/<n>.so`.
 final class OfflineFiles {
   OfflineFiles(this.root);
 

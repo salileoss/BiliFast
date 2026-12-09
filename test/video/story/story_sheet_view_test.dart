@@ -91,7 +91,7 @@ ScrollPosition listOf(WidgetTester tester, String name) => tester
 
 final header = find.byKey(const ValueKey('story-sheet-header'));
 
-/// About 1500 px/s, in moves a frame apart.
+/// A drag in moves a frame apart; the moves carry no time stamps, so the sheet sees the finger let go at rest.
 Future<void> move(WidgetTester tester, TestGesture gesture, double dy, {int steps = 10}) async {
   for (var i = 0; i < steps; i++) {
     await gesture.moveBy(Offset(0, dy / steps));

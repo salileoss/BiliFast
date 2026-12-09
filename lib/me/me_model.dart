@@ -5,9 +5,9 @@ import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
 import '../app/app_environment.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import 'me_api.dart';
 import 'me_profile_store.dart';
+import '../shared/request_failure.dart';
 
 /// What 我的's header shows of the account.
 @immutable

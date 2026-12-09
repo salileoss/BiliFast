@@ -57,8 +57,8 @@ final class Rig {
     );
   }
 
-  /// On KaiC's phone under the system font's stand-ins, in the box the page gives the video's shape (17's 3:4 is
-  /// 586.67 pt tall), under the island.
+  /// On an iPhone 17 Pro Max under the system font's stand-ins, in the box the page gives the video's shape (17's 3:4
+  /// is 586.67 pt tall), under the island.
   Future<void> mountAsPhone(WidgetTester tester) async {
     final saved = BiliFonts.family;
     addTearDown(() => BiliFonts.family = saved);

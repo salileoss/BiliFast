@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 /// What a tap asks the page to put up; [ActionOverlays] takes it and clears it at once.
 enum ActionPrompt { coin, favourites, unfollow, share }
 
-/// 点赞, 不喜欢, 三连, 投币, 收藏, 分享 and 关注 for the video on the page (BiliNative `ActionsModel.swift`), shared by
-/// the action row, the full-screen chrome and the end screens. Every change shows at once and is taken back, field by
-/// field, if the server refuses it. Logged out, every action but 分享 asks for a login and sends nothing; logged in
-/// without the app token, 不喜欢 asks for that first.
+/// 点赞, 不喜欢, 三连, 投币, 收藏, 分享 and 关注 for the video on the page, shared by the action row, the full-screen
+/// chrome and the end screens. Every change shows at once and is taken back, field by field, if the server refuses
+/// it. Logged out, every action but 分享 asks for a login and sends nothing; logged in without the app token, 不喜欢
+/// asks for that first.
 abstract interface class VideoActions implements Listenable {
   bool get liked;
 
@@ -82,8 +82,8 @@ abstract interface class VideoActions implements Listenable {
   void ask(ActionPrompt prompt);
 }
 
-/// The favourites sheet's folders and ticks (BiliNative `FavouriteSheet.swift`'s model). [commit] sends only the
-/// difference from what the folders held when they loaded.
+/// The favourites sheet's folders and ticks. [commit] sends only the difference from what the folders held when they
+/// loaded.
 abstract interface class FavouriteFolders implements Listenable {
   bool get loading;
 

@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bili_core/api.dart' show VideoCodec;
+import 'package:bili_core/api.dart' show SponsorCategory, VideoCodec;
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/player/bili_player.dart';
+import 'package:bilifast/sponsor/sponsor_look.dart';
 import 'package:bilifast/video/player_prefs.dart';
 import 'package:bilifast/video/player_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -376,5 +377,91 @@ void main() {
     await prefs.settle();
     expect(prefs.autoplay, isFalse);
     expect(folder.listSync(), isEmpty);
+  });
+
+  group('空降助手', () {
+    test('its switches and modes come back on the next launch; at their defaults they write no key', () async {
+      final prefs = await PlayerPrefs.load(path, logger: logger)
+        ..autoplay = false;
+      await prefs.settle();
+      final defaults = jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
+      expect(defaults.keys.where((key) => key.startsWith('sponsor')), isEmpty);
+      expect(prefs.sponsorOn, isFalse);
+      expect(prefs.sponsorBar, isTrue);
+      expect(prefs.sponsorReport, isTrue);
+      for (final category in SponsorCategory.values) {
+        expect(prefs.sponsorMode(category), category.defaultMode);
+      }
+
+      prefs
+        ..sponsorOn = true
+        ..sponsorBar = false
+        ..sponsorReport = false
+        ..setSponsorMode(SponsorCategory.intro, SkipMode.auto)
+        ..setSponsorMode(SponsorCategory.jumpscare, SkipMode.off);
+      await prefs.settle();
+      final written = jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
+      expect(
+        written,
+        allOf(containsPair('sponsorOn', true), containsPair('sponsorBar', false), containsPair('sponsorReport', false)),
+      );
+      expect(written['sponsorModes'], {'intro': 'auto', 'jumpscare': 'off'}, reason: 'only the ones changed');
+
+      final again = await PlayerPrefs.load(path, logger: logger);
+      expect(again.sponsorOn, isTrue);
+      expect(again.sponsorBar, isFalse);
+      expect(again.sponsorReport, isFalse);
+      expect(again.sponsorMode(SponsorCategory.intro), SkipMode.auto);
+      expect(again.sponsorMode(SponsorCategory.jumpscare), SkipMode.off);
+      expect(again.sponsorMode(SponsorCategory.sponsor), SkipMode.auto);
+      expect(logs.events.map((event) => event.msg), isNot(contains('player prefs value ignored')));
+    });
+
+    test('a bad value is dropped alone, logged by its key, never its value', () async {
+      File(path).writeAsStringSync(
+        jsonEncode({
+          'sponsorOn': 'yes',
+          'sponsorBar': false,
+          'sponsorModes': {'chapter': 'auto', 'intro': 'skip', 'jumpscare': 'manual', 'outro': 3, 'sponsor': 'off'},
+        }),
+      );
+      final prefs = await PlayerPrefs.load(path, logger: logger);
+      expect(prefs.sponsorOn, isFalse);
+      expect(prefs.sponsorBar, isFalse, reason: 'a good neighbour is kept');
+      expect(prefs.sponsorMode(SponsorCategory.sponsor), SkipMode.off, reason: 'a good mode is kept');
+      expect(prefs.sponsorMode(SponsorCategory.intro), SkipMode.manual);
+      expect(prefs.sponsorMode(SponsorCategory.jumpscare), SkipMode.auto, reason: '惊吓片段 has no manual mode');
+      expect(prefs.sponsorMode(SponsorCategory.outro), SkipMode.manual);
+      final ignored = logs.events.where((event) => event.msg == 'player prefs value ignored').toList();
+      expect(ignored.map((event) => event.f['key']), const [LogString('sponsorOn'), LogString('sponsorModes')]);
+      expect(ignored.map((event) => event.f.keys.toList()), everyElement(['key']), reason: 'never the value');
+    });
+
+    test('sponsorModes that is a list is ignored, its modes at their defaults', () async {
+      File(path).writeAsStringSync('{"sponsorOn":true,"sponsorModes":["sponsor","off"]}');
+      final prefs = await PlayerPrefs.load(path, logger: logger);
+      expect(prefs.sponsorOn, isTrue);
+      for (final category in SponsorCategory.values) {
+        expect(prefs.sponsorMode(category), category.defaultMode);
+      }
+      final ignored = logs.events.where((event) => event.msg == 'player prefs value ignored').toList();
+      expect(ignored.map((event) => event.f['key']), const [LogString('sponsorModes')]);
+    });
+
+    test('each of its settings, and none of the others, says it changed', () {
+      final prefs = PlayerPrefs.memory(logger: logger);
+      var changes = 0;
+      prefs.sponsorChanges.addListener(() => changes += 1);
+      prefs
+        ..autoplay = false
+        ..chapterBar = false;
+      expect(changes, 0);
+      prefs
+        ..sponsorOn = true
+        ..sponsorBar = false
+        ..sponsorReport = false
+        ..setSponsorMode(SponsorCategory.sponsor, SkipMode.manual);
+      expect(changes, 4);
+    });
   });
 }

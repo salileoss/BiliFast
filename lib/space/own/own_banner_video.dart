@@ -13,10 +13,9 @@ import '../../shared/remote_image.dart' show secureImageUrl;
 import '../../skin/skin_package.dart' show SkinPackageError, downloadSkinPackage, isBannerVideoUrl;
 import '../../skin/skin_video.dart';
 
-/// The 空间头图's video as a file, which SkinVideo plays: kept in the caches beside the pictures, named by the hash of
-/// its address's path (the query can be a signature that changes with every answer), downloaded once. Storing the
-/// one asked last deletes the others; one asked before it that finishes later is kept until then, so a new 空间头图 is
-/// never deleted by the old one's download.
+/// The 空间头图's video as a file, which SkinVideo plays, named by the hash of its address's path (the query can be a
+/// signature that changes with every answer). Storing the one asked last deletes the others; one asked before it that
+/// finishes later is kept until then, so a new 空间头图 is never deleted by the old one's download.
 ///
 /// The address comes from an answer, so it is fetched as a 装扮 package is: only from Bilibili's CDN and video hosts
 /// ([isBannerVideoUrl]), each redirect held to the same rule, with the pictures' Referer, and dropped past

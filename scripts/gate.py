@@ -69,7 +69,7 @@ def lanes(quick: bool) -> dict[str, list[Step]]:
 
 
 # Below normal on Windows, so the lanes (and the test processes they start, which inherit it) give way to whatever
-# KaiC is doing on the PC; when nothing else wants the CPU they run as fast as before.
+# else the PC is doing; when nothing else wants the CPU they run as fast as before.
 LOW_PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 

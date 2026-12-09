@@ -35,8 +35,8 @@ final class _Rig {
   PanelController get panels => ui.panels;
 }
 
-/// The layer in landscape full screen on KaiC's iPhone (its 62 pt sides and 21 pt home indicator), at 1×. Unsettled,
-/// it pumps through the slide in, for moving bars that no pumpAndSettle outlasts.
+/// The layer in landscape full screen on an iPhone 17 Pro Max (its 62 pt sides and 21 pt home indicator), at 1×.
+/// Unsettled, it pumps through the slide in, for moving bars that no pumpAndSettle outlasts.
 Future<_Rig> _pump(
   WidgetTester tester, {
   List<Chapter> chapters = _chapters,
@@ -172,7 +172,7 @@ void main() {
     expect(find.descendant(of: _rowOf('2.3'), matching: bars), findsOneWidget);
     expect(tester.widget<PlayingBars>(bars).color, const Color(0xFFFB7299));
     expect(tester.widget<PlayingBars>(bars).height, ChapterPanelTheme.barsHeight);
-    // Before the title, a point above its middle.
+    // Before the title, a point and a half above its middle.
     expect(tester.getRect(bars).right, lessThan(tester.getTopLeft(find.text('2.3')).dx));
     expect(
       tester.getCenter(bars).dy,

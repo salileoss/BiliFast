@@ -17,8 +17,8 @@ import '../video/mixed_lines.dart' show appTheme;
 import 'seek_preview_test.dart' show testSheets;
 import 'vertical_chrome_test.dart' show Rig;
 
-/// 竖屏 with the bar held, as KaiC's iPhone draws it, against 19 (a 3:4 video at 00:06 / 00:31) and 20 (a 16:9 video),
-/// measured in px at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there.
+/// 竖屏 with the bar held, as an iPhone 17 Pro Max draws it, against 19 (a 3:4 video at 00:06 / 00:31) and 20 (a 16:9
+/// video), measured in px at 3×. With BILIFAST_SHOTS naming a folder outside the repo, the shots are saved there.
 void main() {
   Future<_Shot> hold(WidgetTester tester, {required bool upright, required double duration}) async {
     final saved = BiliFonts.family;

@@ -23,7 +23,8 @@ final class CookieLoadFailed extends CookieLoad {
   final int status;
 }
 
-/// The keychain items the Swift BiliFast wrote (`ios/Runner/KeychainChannel.swift`), so its login carries over.
+/// The login's keychain items (`ios/Runner/KeychainChannel.swift`), named as an earlier install wrote them, so its
+/// login carries over.
 abstract interface class KeychainStore {
   Future<CookieLoad> loadCookies();
 
@@ -40,8 +41,7 @@ abstract interface class KeychainStore {
   /// Throws as [deleteCookies].
   Future<void> deleteAppToken();
 
-  /// The iOS keychain on the phone; elsewhere (the Windows development build) nothing is stored and the app
-  /// runs logged out.
+  /// The iOS keychain on the phone; elsewhere nothing is stored and the app runs logged out.
   factory KeychainStore.platform() => Platform.isIOS ? ChannelKeychainStore() : const NoKeychainStore();
 }
 

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../playback/fakes.dart';
 import '../support/fake_player.dart';
+import '../support/fake_sponsor_api.dart';
 
 /// A finished part, in a 合集 at place [episode] (null: cached before places were kept) unless not [inSeason].
 OfflineItem _part(int cid, {int? episode, bool inSeason = true, int minute = 0}) => OfflineItem(
@@ -253,7 +254,7 @@ void main() {
     late List<String> opened;
 
     /// An offline page's session opened on [cid]; the demo's 合集 line by default.
-    PagePlayerSession offlineSession({PlayerPrefs? prefs, int cid = 7002}) {
+    PagePlayerSession offlineSession({PlayerPrefs? prefs, int cid = 7002, SponsorApi? sponsor}) {
       opened = [];
       final session = PagePlayerSession(
         controller: controller,
@@ -267,6 +268,7 @@ void main() {
         isLoggedIn: () => false,
         requestLogin: () {},
         prefs: prefs ?? PlayerPrefs.memory(),
+        sponsorApi: sponsor ?? const NoSponsorApi(),
         playlist: OfflinePlaylist(library, cid: cid, playing: controller),
         coverFile: (url) async => fail('an offline page asks for no picture'),
         startTimer: timers.start,
@@ -274,6 +276,16 @@ void main() {
       addTearDown(session.dispose);
       return session;
     }
+
+    test('cached playback makes no segment lookup even with 空降助手 enabled', () async {
+      final sponsor = FakeSponsorApi();
+      final session = offlineSession(prefs: PlayerPrefs.memory()..sponsorOn = true, sponsor: sponsor);
+      await controller.openLocal(() => part(7002));
+      await settle();
+      expect(controller.isLocal, isTrue);
+      expect(sponsor.lookups, isEmpty);
+      expect(session.barMarks.value, isEmpty);
+    });
 
     test('the lock screen shows the cached part: its title, uploader and saved cover; no 人像防挡 mask', () async {
       final cover = '${Directory.systemTemp.path}${Platform.pathSeparator}7003${Platform.pathSeparator}cover.jpg';

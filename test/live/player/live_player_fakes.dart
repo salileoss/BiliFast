@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
+import 'package:bili_core/shared.dart' show ManualClock;
 import 'package:bilifast/account/keychain_store.dart';
 import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
@@ -21,7 +22,7 @@ import '../../home/fake_login_gate.dart';
 import '../../playback/fakes.dart';
 import '../../support/fake_player.dart';
 
-/// 207's box on KaiC's 440 pt screen, under its 62 pt safe area, as the room page places it.
+/// 207's box on a 440 pt screen, under its 62 pt safe area, as the room page places it.
 const liveBoxTop = 62 + LiveRoomTheme.boxTop;
 const liveBoxBottom = liveBoxTop + 440 * 9 / 16;
 
@@ -127,9 +128,10 @@ class FakeRoom extends LiveRoomModel {
   }
 }
 
-/// What a test drives: the services, the room, the player the controller makes and the controller itself.
+/// What a test drives: the services, the room, the player the controller makes, the controller itself and its clock,
+/// which stands still until told to move.
 final class LiveRig {
-  LiveRig(this.services, this.room, this.player, this.controller, this.gate, this.shared);
+  LiveRig(this.services, this.room, this.player, this.controller, this.gate, this.shared, this.time);
 
   final AppServices services;
   final FakeRoom room;
@@ -137,6 +139,7 @@ final class LiveRig {
   final LivePlayerController controller;
   final FakeLoginGate gate;
   final List<Uri> shared;
+  final ManualClock time;
 }
 
 Future<LiveRig> liveRig({
@@ -163,6 +166,7 @@ Future<LiveRig> liveRig({
   final room = FakeRoom(loggedIn: () => loggedIn);
   final made = player ?? FakePlayer();
   final shared = <Uri>[];
+  final time = ManualClock(10000);
   final controller = LivePlayerController(
     room: room,
     services: services,
@@ -175,9 +179,10 @@ Future<LiveRig> liveRig({
     },
     coverFile: (url) async => '/covers/room.jpg',
     stallLimit: const Duration(seconds: 2),
+    clock: time.clock,
   );
   // Torn down last in, first out: the controller lets go of the room before it goes.
   addTearDown(room.dispose);
   addTearDown(controller.dispose);
-  return LiveRig(services, room, made, controller, gate, shared);
+  return LiveRig(services, room, made, controller, gate, shared, time);
 }

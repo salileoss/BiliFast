@@ -41,7 +41,6 @@ void main() {
         contains('#EXT-X-MAP:URI="https://primary.invalid/upgcxcode/80.m4s?deadline=1&upsig=sig",BYTERANGE="24@0"'),
       );
       expect(video, contains('#EXT-X-BYTERANGE:1000@68'));
-      // Swift's direct playlists named each other through the bilinative:// scheme; here they are relative.
       final master = playlists['master.m3u8']!;
       expect(master, endsWith('\nv.m3u8\n'));
       expect(master, contains('URI="a.m3u8"'));

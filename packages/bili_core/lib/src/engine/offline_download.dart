@@ -208,7 +208,7 @@ final class OfflineDownloads {
     _ctx.nodes.reset();
   }
 
-  /// Running downloads, for the engine's own bookkeeping.
+  /// Running downloads; for tests.
   Iterable<String> get running => [
     for (final download in _downloads.values)
       if (!download.ending) download.id,

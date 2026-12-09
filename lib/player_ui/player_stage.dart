@@ -16,8 +16,8 @@ import 'player_readout.dart';
 import 'seek_bar.dart';
 import 'stats_overlay.dart';
 
-/// The player as the page shows it: the video, danmaku over it, the stats overlay and the controls.
-/// The video takes no touches; this widget's gesture layer handles them.
+/// The player as the developer page's speed test shows it: the video, danmaku over it, the stats overlay and the
+/// controls. The video takes no touches; this widget's gesture layer handles them.
 class PlayerStage extends StatefulWidget {
   const PlayerStage({
     super.key,

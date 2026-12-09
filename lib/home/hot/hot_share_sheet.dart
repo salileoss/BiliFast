@@ -13,7 +13,7 @@ import '../../search/results/video_row.dart' show searchStyle;
 import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import '../../video/actions/actions_model.dart' show ActionsModel;
-import '../feed_model.dart' show feedLogFields;
+import '../../shared/request_failure.dart';
 
 /// 217's share targets, in its order. The row runs on past QQ off the screen; 217 shows no further.
 enum HotShareTarget {
@@ -47,8 +47,8 @@ final class _WatchLater extends _Choice {
   const _WatchLater();
 }
 
-/// ⋮ on a 热门 row (217): 分享's targets, then 稍后再看, over the dimmed page and the bar. A target hands the video's
-/// link to iOS's share sheet through [share] (tests pass their own: Windows freezes on it), 下载分享 isn't built, and
+/// ⋮ on a 热门 row (217): 分享's targets, then 稍后再看, over the dimmed page and the bar. Every target but 下载分享
+/// hands the video's link to iOS's share sheet through [share] (tests pass their own: Windows freezes on it), and
 /// 稍后再看 adds the video; ×, the dim and back close it.
 Future<void> showHotShareSheet(BuildContext context, PopularVideo video, {ShareLink share = shareThroughSystem}) async {
   final choice = await Navigator.of(context)
@@ -68,7 +68,7 @@ Future<void> _share(BuildContext context, PopularVideo video, ShareLink share) a
   try {
     await share(Uri.parse('https://www.bilibili.com/video/${video.card.bvid}'));
   } catch (error) {
-    Logger.shared.warn(LogCategory.ui, 'hot share failed', feedLogFields(error));
+    Logger.shared.warn(LogCategory.ui, 'hot share failed', failureLogFields(error));
     if (context.mounted) showToast(context, '分享失败');
   }
 }
@@ -85,7 +85,7 @@ Future<void> _watchLater(BuildContext context, PopularVideo video) async {
     await services.pageApi.addToWatchLater(aid: video.card.aid);
     if (context.mounted) showToast(context, '已添加至稍后再看');
   } catch (error) {
-    Logger.shared.warn(LogCategory.ui, 'hot watch later failed', feedLogFields(error));
+    Logger.shared.warn(LogCategory.ui, 'hot watch later failed', failureLogFields(error));
     if (!context.mounted) return;
     if (error is BiliError && error.needsLogin) {
       await services.loginGate.request(context);

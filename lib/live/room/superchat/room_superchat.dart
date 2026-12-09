@@ -250,7 +250,7 @@ class RoomSuperChatCard extends StatelessWidget {
   }
 }
 
-/// 229: the card's ⋮ sheet over a further dim: 管理本条醒目留言 and 举报 (neither built), then 取消.
+/// 229: the card's ⋮ sheet over a further dim: 管理本条醒目留言 and 举报, then 取消.
 class RoomSuperChatActions extends StatelessWidget {
   const RoomSuperChatActions({super.key, required this.onManage, required this.onReport, required this.onCancel});
 

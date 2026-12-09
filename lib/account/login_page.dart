@@ -12,9 +12,9 @@ import '../shared/theme.dart';
 import 'qr_login.dart';
 import 'web_cookies.dart';
 
-/// 登录: Bilibili's own login page in a web view (BiliNative `LoginView.swift`); on the PC, which has no web view, the
-/// website's QR login (`qr_login.dart`) in a `--real-account` run, else a note to log in on the phone. Leaves with true
-/// once the account is logged in.
+/// 登录: Bilibili's own login page in a web view; on the PC, which has no web view, the website's QR login
+/// (`qr_login.dart`) in a `--real-account` run, else a note to log in on the phone. Leaves with true once the account
+/// is logged in.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.expectedMid});
 
@@ -257,8 +257,8 @@ class LoginFlow extends ChangeNotifier {
   bool get signingIn => _signingIn;
   LoginProblem? get problem => _problem;
 
-  /// A SESSDATA left from an expired login would count as a fresh login at once (LoginView.swift :65-84), so the
-  /// page loads only after the old bilibili.com cookies are gone, and not while they can't be removed.
+  /// A SESSDATA left from an expired login would count as a fresh login at once, so the page loads only after the
+  /// old bilibili.com cookies are gone, and not while they can't be removed.
   Future<void> start() async {
     _show(null);
     try {
@@ -381,9 +381,9 @@ class _Retry extends StatelessWidget {
 }
 
 /// Watches the web view's cookie store for Bilibili's SESSDATA and hands over every bilibili.com cookie the first
-/// time a non-empty one is there. BiliNative observed `WKHTTPCookieStore`; webview_flutter has no such hook, so this
-/// reads on every page finish and URL change and once a second in between. After [failureLimit] failed reads in a
-/// row it stops and calls [onUnreadable].
+/// time a non-empty one is there. webview_flutter has no hook on `WKHTTPCookieStore`'s changes, so this reads on
+/// every page finish and URL change and once a second in between. After [failureLimit] failed reads in a row it
+/// stops and calls [onUnreadable].
 class LoginWatcher {
   LoginWatcher({
     required this.cookies,

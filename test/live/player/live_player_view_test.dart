@@ -29,8 +29,15 @@ Future<void> _tapToast(WidgetTester tester, String key, String toast) async {
   await tester.pump(const Duration(seconds: 3));
 }
 
+/// [rig]'s account logged out: a made-up account's logout touches neither the keychain nor Bilibili.
+Future<void> logOut(LiveRig rig) async {
+  final environment = rig.services.environment;
+  environment.useFakeAccount();
+  await environment.logout();
+}
+
 void main() {
-  /// [rig]'s player on the page, playing; a host shows the overlays the player opens, as the room page will.
+  /// [rig]'s player on the page, playing; a host shows the overlays the player opens, as the room page does.
   Future<LiveOverlays> show(
     WidgetTester tester,
     LiveRig rig, {
@@ -139,7 +146,9 @@ void main() {
       await finish(tester, rig);
     });
 
-    testWidgets('a double tap is 点赞; logged out it opens the login page', (tester) async {
+    testWidgets('a double tap is 点赞; logged out it opens the login page, and a login there likes nothing', (
+      tester,
+    ) async {
       final rig = await liveRig();
       await show(tester, rig, landscape: false);
       final box = tester.getCenter(_key('live-box-gestures'));
@@ -151,6 +160,7 @@ void main() {
       await finish(tester, rig);
 
       final out = await liveRig(loggedIn: false);
+      await logOut(out);
       await show(tester, out, landscape: false);
       await tester.tapAt(box);
       await tester.pump(const Duration(milliseconds: 60));
@@ -159,6 +169,18 @@ void main() {
       expect(out.room.asked, isEmpty);
       expect(out.gate.requests, 1);
       await finish(tester, out);
+
+      final signing = await liveRig(loggedIn: false);
+      await logOut(signing);
+      signing.gate.answer = true;
+      await show(tester, signing, landscape: false);
+      await tester.tapAt(box);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(box);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(signing.gate.requests, 1);
+      expect(signing.room.asked, isEmpty, reason: 'nothing pressed is sent after the login page');
+      await finish(tester, signing);
     });
 
     testWidgets('the loading TV while waiting, 重试 after a failure', (tester) async {

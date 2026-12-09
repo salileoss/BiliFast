@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// The panels over the player (BiliNative `Player/Panels/`): a right-side panel in landscape, a bottom sheet in
-/// portrait, both inside the page.
+/// The panels over the player: a right-side panel in landscape, a bottom sheet in portrait, both inside the page.
 enum PlayerPanel {
   quality,
   codec,

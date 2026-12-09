@@ -409,7 +409,7 @@ class _SkinPicture extends StatelessWidget {
   }
 }
 
-/// 投屏, 扫一扫 and 装扮, not built yet, and 夜间模式's ☾ (日间模式's ☀ in dark), which switches the mode.
+/// 投屏, 扫一扫 and 装扮, and 夜间模式's ☾ (日间模式's ☀ in dark), which switches the mode.
 class _TopRow extends StatelessWidget {
   const _TopRow({required this.onTap, required this.onDayNight, required this.color});
 

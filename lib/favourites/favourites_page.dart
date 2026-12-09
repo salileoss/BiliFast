@@ -10,11 +10,10 @@ import '../account/login_gate.dart';
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
 import '../app/swipe_back_route.dart';
-import '../comments/comments_tab.dart' show NearEndPaging;
 import '../history/history_glyphs.dart' show HistoryBackPainter;
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../player_ui/end_screen_portrait.dart' show ShareLink, shareThroughSystem;
 import '../shared/loading_tv.dart';
+import '../shared/paging/near_end.dart';
 import '../shared/release_refresh.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
@@ -27,6 +26,7 @@ import 'favourites_model.dart';
 import 'folder_page.dart';
 import 'new_folder_page.dart';
 import 'unfavourite_sheet.dart';
+import '../shared/request_failure.dart';
 
 /// 收藏夹 or 视频, the chips under the bar.
 enum FavouritesChip { folders, videos }
@@ -34,13 +34,13 @@ enum FavouritesChip { folders, videos }
 /// 收藏夹's two layouts: 80's cards with three covers each, or 99's list with one cover and ▶ 播放.
 enum FavouritesLayout { cards, list }
 
-/// The layout chosen last, kept while the app runs: 我的收藏 has no settings file to keep it in across launches.
+/// The layout chosen last, kept while the app runs.
 @visibleForTesting
 FavouritesLayout favouritesLayout = FavouritesLayout.cards;
 
-/// 我的收藏 (80, 83, 84, 99), from the shortcut on the avatar page (49) and 我的 (87): 收藏 (追更 is 暂未开放), then
-/// 收藏夹, the account's folders as cards or a list, or 视频, every favourite across them. A folder opens its page
-/// (81); + and 新建收藏夹 open 创建 (100).
+/// 我的收藏 (80, 83, 84, 99), from the shortcut on the avatar page (49) and 我的 (87): 收藏, then 收藏夹, the
+/// account's folders as cards or a list, or 视频, every favourite across them. A folder opens its page (81); + and
+/// 新建收藏夹 open 创建 (100).
 class FavouritesPage extends StatefulWidget {
   const FavouritesPage({super.key, this.api, this.loginGate, this.share = shareThroughSystem, this.open});
 
@@ -73,7 +73,11 @@ class _FavouritesPageState extends State<FavouritesPage> {
   /// 播放 is finding a folder's first video.
   bool _playing = false;
   final _sheet = ValueNotifier<FavouriteRow?>(null);
-  late final _paging = NearEndPaging(canAsk: () => _videos?.canLoadMore ?? false, ask: () => _videos!.loadMore());
+  late final _paging = NearEnd(
+    canAsk: () => _videos?.canLoadMore ?? false,
+    ask: () => _videos!.loadMore(),
+    rows: () => _videos?.rows.length ?? 0,
+  );
 
   @override
   void didChangeDependencies() {
@@ -387,7 +391,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
   );
 }
 
-/// ‹, then 收藏 (chosen) and 追更 (暂未开放) in the middle.
+/// ‹, then 收藏 (chosen) and 追更 in the middle.
 class _Bar extends StatelessWidget {
   const _Bar({required this.onFollowing});
 

@@ -30,7 +30,7 @@ void _measure(NodeStats stats, String url, {required double ttfbMs, required dou
     ..end(url, receiving: true);
 }
 
-/// The phone's overseas nodes as the Swift logs measured them (13.9k pieces): first byte p50 and body speed.
+/// The phone's overseas nodes as measured over 13.9k pieces: first byte p50 and body speed.
 NodeStats _phone({bool exploreInHurry = false, bool tailBackups = false}) {
   final stats = NodeStats(exploreInHurry: exploreInHurry, tailBackups: tailBackups);
   _measure(stats, _akamai, ttfbMs: 29, bytesPerSecond: 17.5e6);
@@ -58,7 +58,7 @@ void main() {
     test('nodes far slower than the best take no piece', () {
       final stats = _phone();
       expect(HurryPlacement.kept([_akamai, _aliov, _cosov, _hk], stats), [_akamai, _aliov]);
-      // With three hosts no node takes more than half, so in Swift cosov takes what Akamai may not.
+      // With three hosts no node takes more than half, so while exploring cosov takes what Akamai may not.
       final urls = [_akamai, _cosov, _hk];
       stats.exploreInHurry = true;
       final halved = _assign(urls, stats, count: 16);
@@ -224,7 +224,7 @@ void main() {
       expect(due(_phone(), url: _cosov, backup: _akamai, elapsedMs: 100), isFalse);
     });
 
-    // cosov and the HK nodes finished the last piece of 16% of segments, 0.8-1.8 s at p50 (phone, Swift).
+    // cosov and the HK nodes finished the last piece of 16% of segments, 0.8-1.8 s at p50 (phone).
     test("a slow node's copy waiting for its first byte is backed up at once", () {
       final stats = _phone(tailBackups: true);
       // cosov: 558 ms more to its usual first byte and 44 ms of body; Akamai about 33 ms.

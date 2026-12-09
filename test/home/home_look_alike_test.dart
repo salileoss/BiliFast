@@ -73,7 +73,7 @@ Future<void> _showHome(WidgetTester tester, FeedHttp http) async {
   }
 }
 
-/// 首页 as KaiC's iPhone draws it, under the system font, against 01's and 14's measures (px / 3). With
+/// 首页 as an iPhone 17 Pro Max draws it, under the system font, against 01's and 14's measures (px / 3). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   testWidgets('首页 under the system font: the top row and the bottom bar where 01 has them', (tester) async {

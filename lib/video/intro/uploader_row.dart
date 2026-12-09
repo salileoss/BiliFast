@@ -23,7 +23,7 @@ class UploaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final follow = _FollowListener(actions: actions, cardFollowing: card?.following ?? false);
-    // Swift shows the staff only for more than one member; a lone member is just the uploader.
+    // A lone staff member is just the uploader.
     final body = detail.staff.length > 1 ? _StaffRow(staff: detail.staff, follow: follow) : _single(follow);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1,

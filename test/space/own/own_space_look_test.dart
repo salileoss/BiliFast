@@ -33,7 +33,7 @@ const _screen = ValueKey('screen');
 const _banner = 'https://i1.hdslb.com/bfs/garb/look-banner.png';
 const _vipLabel = 'https://i1.hdslb.com/bfs/vip/look-label.png';
 
-/// KaiC's own space as 108, 114 and 115 show it: a 年度大会员 at LV5 with 14805/28800, the 空间头图's label, four tabs.
+/// The own space as 108, 114 and 115 show it: a 年度大会员 at LV5 with 14805/28800, the 空间头图's label, four tabs.
 /// [label] is 24's collectible's instead.
 SpaceProfile _kaic({
   SpaceTabKind defaultTab = SpaceTabKind.contribute,
@@ -149,7 +149,8 @@ Future<void> _cacheStandIns(WidgetTester tester) async {
   });
 }
 
-/// The own space for [profile] at 3× under the system font, as KaiC's iPhone draws it, inside a boundary keyed [_screen].
+/// The own space for [profile] at 3× under the system font, as an iPhone 17 Pro Max draws it, inside a boundary keyed
+/// [_screen].
 Future<void> _show(WidgetTester tester, SpaceProfile profile, {Skin? skin}) async {
   final saved = BiliFonts.family;
   addTearDown(() => BiliFonts.family = saved);
@@ -212,7 +213,7 @@ Future<void> _shoot(WidgetTester tester, String name) async {
 
 Rect _rect(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-/// The own space against KaiC's official screenshots (px / 3). With BILIFAST_SHOTS naming a folder outside the repo,
+/// The own space against the official screenshots (px / 3). With BILIFAST_SHOTS naming a folder outside the repo,
 /// the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   testWidgets('108: the tall banner with its label, the face, 编辑资料, the name line, the level and 投稿', (tester) async {
@@ -234,7 +235,7 @@ void main() {
     final medal = _rect(tester, 'own-space-medal');
     expect(medal.height, 16);
     expect(medal.center.dy, closeTo(400.33, 0.5));
-    // The stand-in's Latin draws KaiC5504 2 pt wider than SF, so the line is placed by its gaps: the label 5.33
+    // The stand-in's Latin draws the name 2 pt wider than SF, so the line is placed by its gaps: the label 5.33
     // after the name, the pills 6.67 after the label and 6.33 apart. The label's picture is 19.56 tall for 24's
     // 14.67 pill.
     final label = _rect(tester, 'own-space-vip-label');

@@ -63,7 +63,6 @@ class SearchHistoryStore extends ChangeNotifier {
     _changed();
   }
 
-  /// Drops one word.
   void remove(String word) {
     if (_words.remove(word.trim())) _changed();
   }

@@ -16,8 +16,8 @@ import 'settings_fakes.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// 设置 with 推送设置 (50) and 推送设置 at its top and scrolled to its end (189, 190) as KaiC's iPhone draws them, under
-/// the system font, notifications allowed and the five kept switches on as on his screenshots. With BILIFAST_SHOTS
+/// 设置 with 推送设置 (50) and 推送设置 at its top and scrolled to its end (189, 190) as an iPhone 17 Pro Max draws them, under
+/// the system font, notifications allowed and the five kept switches on as on the screenshots. With BILIFAST_SHOTS
 /// naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py (the official bar is 10 pt
 /// taller: `--anchor 106:116`).
 void main() {

@@ -38,7 +38,7 @@ FakeDynamicApi _api() => FakeDynamicApi(
   upList: [for (var mid = 1; mid <= 10; mid++) DynamicUp(mid: mid, name: '', face: '', hasUpdate: true)],
 );
 
-/// 我的关注 as KaiC's iPhone draws it, under the system font and his skin's bar, against 129 and 130 (px / 3). With
+/// 我的关注 as an iPhone 17 Pro Max draws it, under the system font and a skin's bar, against 129 and 130 (px / 3). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> show(WidgetTester tester) async {

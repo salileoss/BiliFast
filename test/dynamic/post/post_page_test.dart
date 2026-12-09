@@ -497,15 +497,11 @@ void main() {
     await back(tester, harness);
   });
 
-  testWidgets('⭐ shows only with a 收藏 count and toasts; 赞和转发 toasts', (tester) async {
+  testWidgets('⭐ shows only with a 收藏 count and toasts', (tester) async {
     var harness = await show(tester);
     expect(key('post-favourite'), findsOneWidget);
     expect(find.text('414'), findsOneWidget);
     await tester.tap(key('post-favourite'));
-    await tester.pump();
-    expect(find.text('暂未开放'), findsOneWidget);
-    await settleToast(tester);
-    await tester.tap(key('post-tab-reactions'));
     await tester.pump();
     expect(find.text('暂未开放'), findsOneWidget);
     await settleToast(tester);

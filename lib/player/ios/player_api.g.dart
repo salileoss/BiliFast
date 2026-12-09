@@ -103,8 +103,8 @@ enum NativePlayerStatus { idle, loading, buffering, playing, paused, ended }
 /// A lock-screen or Control Center button (MPRemoteCommandCenter), or the headphones' and car's.
 enum NativeRemoteCommand { play, pause, toggle, seek, next, previous }
 
-/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate come from the AVPlayer
-/// itself (MPNowPlayingSession publishes them).
+/// What the lock screen and Control Center show for a player. Elapsed time, duration and rate are read from the
+/// AVPlayer and published by NowPlaying.swift.
 class NativeNowPlaying {
   NativeNowPlaying({
     required this.title,
@@ -574,7 +574,7 @@ class PlayerHostApi {
   }
 
   /// A page kept for the small window can come back for this player: the restore button then waits for its view to be
-  /// back in a window (up to 3 s) rather than ending at once.
+  /// back in a window (up to 2.5 s) rather than ending at once.
   Future<void> setRestorable(int playerId, bool restorable) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.bilifast.PlayerHostApi.setRestorable$pigeonVar_messageChannelSuffix';
@@ -693,7 +693,7 @@ abstract class PlayerEventApi {
   /// picture stood still across the hand-over (-1 when it couldn't be measured).
   Future<void> onHandedOver(int playerId, int queueId, double seconds, double gapMs);
 
-  /// Queue [queueId]'s item won't take over: [why] names the reason (`unsupported`, `paused`, `pip`, `end`, `failed`,
+  /// Queue [queueId]'s item won't take over: [why] names the reason (`late`, `paused`, `pip`, `end`, `failed`,
   /// ...).
   Future<void> onQueueDropped(int playerId, int queueId, String why);
 

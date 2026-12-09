@@ -70,19 +70,15 @@ abstract class StoryHost extends ChangeNotifier {
 ///
 /// Given a [list] (the 竖屏 sheet's 相关视频, [listedMost] at most), the feed is that list alone, from the card the
 /// page has open: nothing is asked, its ends are the feed's, and [counter] shows the place. Its videos report as the
-/// related lists' do, the card the page has open as the entered video. A video the page opens that the feed didn't
-/// starts the feed over as above, the list given up (it no longer holds what plays), as does a page whose video
-/// isn't in the list.
+/// related lists' do, the card the page has open as the entered video. A start over gives the list up, and a page
+/// whose video isn't in the list never takes it.
 ///
-/// With [detail], each video the page settles on has the next one's details asked once, kept in memory while it is a
-/// neighbour, and handed to its open. With [warmsNext] too, the next video is then loaded ahead on the page's player
-/// ([StoryHost.warm]) once the video settled on has shown its first frame and holds enough ahead: once for each video
-/// settled on (a warm the page couldn't start yet, covered, is asked again when it can), never while halted, let go
-/// when the feed starts over or 竖屏 ends. Let go towards a neighbour whose details are in hand and that isn't loaded
-/// ahead yet, the page loads it at once, without waiting for the first frame or the buffer, so it loads during the
-/// settle. One per release, and none towards the video before while the next one is loaded ahead; let go if the page
-/// goes back, unless it is the next video and its ordinary warm is due now anyway, and the next video's warm is then
-/// asked again.
+/// With [detail], each video settled on has the next one's details asked once, kept while it is a neighbour and
+/// handed to its open. With [warmsNext] too, the next video is loaded ahead on the page's player ([StoryHost.warm])
+/// once the one settled on has shown its first frame and holds enough ahead: once per video settled on, never while
+/// halted, let go when the feed starts over or 竖屏 ends. Let go towards a neighbour whose details are in hand, the
+/// page loads it at once, so it loads during the settle: one per release, none towards the video before while the next
+/// is loaded ahead, and let go if the page goes back, unless it is the next video and its own warm is due anyway.
 class StoryList extends StoryFeed {
   StoryList({
     required StoryHost host,

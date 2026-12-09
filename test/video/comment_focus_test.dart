@@ -38,7 +38,7 @@ import '../support/look_alike.dart';
 const bv = 'BV1GJ411x7h7';
 const p1 = 137649199;
 
-/// KaiC's iPad Pro 11" upright and sideways, in points.
+/// An iPad Pro 11" upright and sideways, in points.
 const tall = Size(834, 1194);
 const wide = Size(1194, 834);
 
@@ -87,7 +87,7 @@ void main() {
     required Listenable logins,
   }) => FakePageDetails();
 
-  /// KaiC's iPhone, or his iPad held [padSize].
+  /// An iPhone 17 Pro Max, or the iPad held [padSize].
   Future<void> host(WidgetTester tester, {Size? padSize}) async {
     if (padSize == null) {
       tester.view

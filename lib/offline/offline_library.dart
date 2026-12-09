@@ -95,8 +95,8 @@ abstract class OfflineLibrary extends ChangeNotifier {
 /// through iOS's background transfers, whichever [trials] picks for the trip.
 ///
 /// A part's signed addresses live only in memory. Waiting parts start oldest first, up to [concurrency] at a time;
-/// each asks playurl for the best streams the account gets, saves its cover, face and danmaku, then hands its two
-/// tracks to the engine, which keeps what it has across stops and launches.
+/// each asks playurl for the best streams the account gets, saves its cover and face, then hands its two tracks to the
+/// engine, which keeps what it has across stops and launches; its danmaku is saved while the media downloads.
 class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
   DiskOfflineLibrary({
     required this.folder,
@@ -938,7 +938,8 @@ class DiskOfflineLibrary extends OfflineLibrary with WidgetsBindingObserver {
   }
 
   /// Takes a downloading part to the engine: its pictures, its streams (asked again when the addresses are close to
-  /// their deadline), its danmaku, then the download. Stops quietly once the part is paused, deleted or failed.
+  /// their deadline), then the download, with its danmaku saved alongside. Stops quietly once the part is paused,
+  /// deleted or failed.
   Future<void> _run(_Part part) async {
     final epoch = part.epoch;
     bool live() => _isLive(part, epoch);

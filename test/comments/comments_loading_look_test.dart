@@ -42,9 +42,9 @@ class _NoLogin implements LoginGate {
   Future<bool> request(BuildContext context) async => false;
 }
 
-/// 评论's first load on the video page as KaiC's iPhone draws it, under the system font, against 64 (0.5 s before the
-/// page's detail, 1.0 s after). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
-/// tools/screen_diff.py.
+/// 评论's first load on the video page as an iPhone 17 Pro Max draws it, under the system font, against 64 (0.5 s before
+/// the page's detail, 1.0 s after). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there
+/// for tools/screen_diff.py.
 void main() {
   testWidgets('评论 loading: the TV before the aid is known, then over what is left above the write bar', (tester) async {
     final saved = BiliFonts.family;

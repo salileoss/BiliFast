@@ -44,7 +44,8 @@ const _word = '黄泉v4';
 
 const _fold = HomeHeaderTheme.fold;
 
-/// 首页's header folding its top row away as 推荐 scrolls (121), on KaiC's iPhone: 440 × 956 with the 62 pt status bar.
+/// 首页's header folding its top row away as 推荐 scrolls (121), on an iPhone 17 Pro Max: 440 × 956 with the 62 pt
+/// status bar.
 void main() {
   setUpAll(() async => _pictures = await SkinPictures.draw());
   tearDownAll(() => _pictures.dispose());

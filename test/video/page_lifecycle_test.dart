@@ -63,10 +63,9 @@ class _NoLogin implements LoginGate {
 // ignore: invalid_use_of_protected_member
 bool listened(ChangeNotifier notifier) => notifier.hasListeners;
 
-/// Stacked video pages and the small window (BiliNative's PageLifecycle and PiPKeeper, phone checklist items 33-42
-/// and 67): each page plays on a controller of its own with the app's own session; a covered page pauses and comes
-/// back without a reload; a page popped while the small window plays it is kept until ✕, its restore button or
-/// another video.
+/// Stacked video pages and the small window (phone checklist items 33-42 and 67): each page plays on a controller of
+/// its own with the app's own session; a covered page pauses and comes back without a reload; a page popped while the
+/// small window plays it is kept until ✕, its restore button or another video.
 void main() {
   late CannedHttp http;
   late AppEnvironment environment;

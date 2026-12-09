@@ -1,9 +1,9 @@
 import Flutter
 import Network
 
-/// The phone's network path for the engine (port of PlaybackController.swift's NWPathMonitor), reported through
-/// DeviceEventApi.onNetworkChanged: bans and backoffs earned on the old path would keep the engine off nodes that
-/// work on the new one. The path's kind also feeds the status bar landscape full screen draws (StatusEvents).
+/// The phone's network path for the engine, reported through DeviceEventApi.onNetworkChanged: bans and backoffs
+/// earned on the old path would keep the engine off nodes that work on the new one. The path's kind also feeds the
+/// status bar landscape full screen draws (StatusEvents).
 @MainActor
 enum NetworkMonitor {
   /// One for the app's life.

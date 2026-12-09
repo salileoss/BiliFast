@@ -56,7 +56,7 @@ import 'mixed_lines.dart' show appTheme;
 const bv = 'BV1GJ411x7h7';
 const p1 = 137649199;
 
-/// KaiC's iPad Pro 11" in points: 834 × 1194 upright, its page 32 pt down (03, 05, 06).
+/// An iPad Pro 11" in points: 834 × 1194 upright, its page 32 pt down (03, 05, 06).
 const wide = Size(1194, 834);
 const tall = Size(834, 1194);
 const band = PadPageTheme.statusBand;

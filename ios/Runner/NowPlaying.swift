@@ -129,7 +129,7 @@ enum NowPlaying {
 
     private func setUpSession() {
       // Its own publishing (automaticallyPublishesNowPlayingInfo) left the timeline at -:-- until a seek on the phone
-      // and then fought ours over the position, so everything is published here, by publish().
+      // and then fought ours over the position, so everything is published here, by refreshPlayback() and attach(_:).
       session.delegate = self
       let center = session.remoteCommandCenter
       handle(center.playCommand, .play)
@@ -216,8 +216,8 @@ enum NowPlaying {
         command.isEnabled = false
       }
       session.nowPlayingInfoCenter.nowPlayingInfo = nil
-      // No removePlayer: it removes KVO observers MediaPlayer may not have added (the first phone build crashed in it
-      // on leaving a page); the session lets the player go when it is released.
+      // No removePlayer: it removes KVO observers MediaPlayer may not have added (it crashed the app on leaving a
+      // page); the session lets the player go when it is released.
       session.delegate = nil
     }
 

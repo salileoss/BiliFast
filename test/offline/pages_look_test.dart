@@ -43,7 +43,7 @@ class _ShotLibrary extends FakeOfflineLibrary {
   int get usedBytes => _used;
 }
 
-/// KaiC's skin as 143 shows it: #D9E8D3 behind black words.
+/// The skin 143 shows: #D9E8D3 behind black words.
 final _green = ValueNotifier<Skin?>(
   const Skin(
     equip: SkinEquip(
@@ -143,8 +143,9 @@ List<OfflineItem> _xingtie3() => [
   ),
 ];
 
-/// 离线缓存's pages as KaiC's iPhone draws them, under the system font and his skin's bar, against 143-157 (px / 3).
-/// With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// 离线缓存's pages as an iPhone 17 Pro Max draws them, under the system font and that skin's bar, against 143-157
+/// (px / 3). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for
+/// tools/screen_diff.py.
 void main() {
   Future<AppServices> services(FakeOfflineLibrary offline) async {
     final logger = Logger(session: 'test');

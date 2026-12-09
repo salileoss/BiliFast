@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 class InterfacePrefs extends ChangeNotifier {
   InterfacePrefs._(this._path, this._glassBar, this._logger) : _saved = _glassBar;
 
-  /// Kept in memory only, for tests and for platforms without a support folder.
+  /// Kept in memory only, for tests and AppScope's default.
   factory InterfacePrefs.memory({bool glassBar = false, Logger? logger}) =>
       InterfacePrefs._(null, glassBar, logger ?? Logger.shared);
 

@@ -23,7 +23,7 @@ enum DanmakuPosition {
   final int mode;
 }
 
-/// The look of the next danmaku the user sends; kept for the life of the page (BiliNative `DanmakuStyle`).
+/// The look of the next danmaku the user sends; kept for the life of the page.
 @immutable
 final class DanmakuStyle {
   const DanmakuStyle({
@@ -112,7 +112,7 @@ class DanmakuSendModel extends ChangeNotifier {
 
   bool get canSend => !sending && text.trim().isNotEmpty;
 
-  /// A's red dot shows until A is first pressed, once for the app (BiliNative `danmaku.styleHintSeen`).
+  /// A's red dot shows until A is first pressed, once for the app.
   bool get styleHintSeen => _shared.danmakuStyleHintSeen;
 
   void sawStyleHint() {

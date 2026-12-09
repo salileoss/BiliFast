@@ -5,7 +5,7 @@ import '../shared/byte_range.dart';
 import 'cancel.dart';
 import 'transport.dart';
 
-/// dart:io (HTTP/1.1): Windows, Android until cronet_http, and the tests.
+/// dart:io (HTTP/1.1): Windows, Android and the tests.
 final class IoRangeTransport implements RangeTransport, WarmableTransport {
   IoRangeTransport({this.headers = const {}, this.connectionsPerHost = 8})
     : _client = HttpClient()

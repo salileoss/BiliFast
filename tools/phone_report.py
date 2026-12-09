@@ -430,7 +430,7 @@ CYCLE_KINDS = ("cycle", "cycle done", "cycle off")
 NATIVE_KINDS = ("alongside", "completion", "drawn", "picture gone", "fallback")
 SYSTEM_STYLE = "系统"
 FAIL_KEYS = ("fallback", "late", "stale", "unasked", "picture", "lost", "≠native")
-# 旋转动画's labels (lib/device/turn_style.dart) as the native lines name them: 1.0.0 (15)'s 自绘 and 系统, and (14)'s
+# 旋转动画's labels (lib/devtools/developer_page.dart) as the native lines name them: 1.0.0 (15)'s 自绘 and 系统, and (14)'s
 # 请求前关 with its picture. 1.0.0 (13)'s other methods are read without this check.
 NATIVE_METHODS = {"系统": "system", "自绘": "quietRequest", "请求前关": "quietRequest"}
 NATIVE_PICTURES = {"直接切": "cut", "淡出": "fade", "无截图": "none"}

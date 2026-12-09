@@ -13,8 +13,9 @@ import 'rank_support.dart';
 
 const _screen = ValueKey('screen');
 
-/// 230-233 as KaiC's iPhone draws them, under the system font; faces and chips are drawn by the room's own widgets ([LiveFace], the chips). With
-/// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// 230-233 as an iPhone 17 Pro Max draws them, under the system font; faces and chips are drawn by the room's own
+/// widgets ([LiveFace], the chips). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there
+/// for tools/screen_diff.py.
 void main() {
   final names = ['演示观众1_o', '-演示观众演示-', '演示观众_3', '演示观众4', '演示观众5', '演示 观众6iii', '演示观众7-o', '演示观众'];
   final scores = [12002, 9000, 6005, 6004, 5001, 5000, 3011, 3000];

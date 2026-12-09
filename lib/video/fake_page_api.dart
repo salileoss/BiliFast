@@ -7,7 +7,7 @@ import 'package:bili_core/danmaku.dart';
 import 'page_api.dart';
 
 /// A [PageApi] that answers from memory: the tests' fake, and the actions' backend in `--fake-account` runs on the
-/// PC, so every button can be pressed there without a call reaching Bilibili or KaiC's account.
+/// PC, so every button can be pressed there without a call reaching Bilibili or the account.
 class FakePageApi implements PageApi {
   FakePageApi({
     this.relationValue = const VideoRelation(like: false, dislike: false, favorite: false, attention: false, coins: 0),
@@ -562,11 +562,6 @@ class FakePageApi implements PageApi {
     return [for (final (_, comment) in indexed) comment];
   }
 
-  /// 评论 for the PC run: a pinned comment and 25 more over two pages, VIP and plain names at levels 2-6, pictures,
-  /// timestamps, a BV id and an @, threads that page in both sorts, a comment and a reply of 测试账号's to delete,
-  /// three emote packages (one of 颜文字) and people to @. The images are public ones on Bilibili's CDN, asked for with
-  /// no cookies so the PC run looks like the phone: Bilibili's own accounts' avatars, its emotes and decorations, and
-  /// game studios' video covers. Tests never draw them.
   /// About 30 rows over 今天, 昨天 and 更早 (two pages), watched on the phone and the PC, one to the end and one
   /// hours long; no covers, so nothing is fetched.
   void _fillDemoHistory(DateTime now) {
@@ -608,6 +603,11 @@ class FakePageApi implements PageApi {
     ];
   }
 
+  /// 评论 for the PC run: a pinned comment and 25 more over two pages, VIP and plain names at levels 2-6, pictures,
+  /// timestamps, a BV id and an @, threads that page in both sorts, a comment and a reply of 测试账号's to delete,
+  /// three emote packages (one of 颜文字) and people to @. The images are public ones on Bilibili's CDN, asked for with
+  /// no cookies so the PC run looks like the phone: Bilibili's own accounts' avatars, its emotes and decorations, and
+  /// game studios' video covers. Tests never draw them.
   void _fillDemoComments(DateTime now) {
     final demo = _DemoComments(now.millisecondsSinceEpoch ~/ 1000);
     emotes = _DemoComments.emotes;

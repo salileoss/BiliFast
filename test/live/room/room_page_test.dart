@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:bili_core/api.dart';
+import 'package:bilifast/app/app_environment.dart';
 import 'package:bilifast/app/app_scope.dart';
 import 'package:bilifast/app/route_observer.dart';
 import 'package:bilifast/live/danmaku/live_send_input.dart';
+import 'package:bilifast/live/fake_live_api.dart';
+import 'package:bilifast/live/live_login.dart';
 import 'package:bilifast/live/player/live_player_panels.dart';
 import 'package:bilifast/live/player/live_player_view.dart';
 import 'package:bilifast/live/rank/live_rank_sheet.dart';
@@ -22,6 +25,7 @@ import 'package:flutter/rendering.dart' show debugOnProfilePaint;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../home/fake_login_gate.dart';
+import '../../playback/fakes.dart' show Canned, CannedHttp;
 import 'room_support.dart';
 
 void main() {
@@ -115,6 +119,30 @@ void main() {
     expect(harness.model!.follows, isEmpty);
   });
 
+  testWidgets('logged out, a login on the login page follows nothing; nor does the bar input open', (tester) async {
+    gate.answer = true;
+    final harness = await pumpRoom(tester, await roomServices(loggedIn: false, gate: gate));
+    await tester.tap(key('live-follow'));
+    await settle(tester);
+    expect(gate.requests, 1);
+    expect(harness.model!.follows, isEmpty);
+
+    await tester.tap(key('live-bar-input'));
+    await settle(tester);
+    expect(gate.requests, 2);
+    expect(find.byType(LiveSendInput), findsNothing);
+  });
+
+  testWidgets('a -101 from Bilibili logged in on the login page is not sent again', (tester) async {
+    gate.answer = true;
+    final model = TestRoomModel(info: roomInfo())..followError = const BiliAPIError(code: -101, message: '账号未登录');
+    await pumpRoom(tester, await roomServices(gate: gate), model: model);
+    await tester.tap(key('live-follow'));
+    await settle(tester);
+    expect(gate.requests, 1);
+    expect(model.follows, [true]);
+  });
+
   testWidgets('a 关注 Bilibili answers with a login request opens the login page; another failure toasts', (
     tester,
   ) async {
@@ -129,6 +157,178 @@ void main() {
     await settle(tester);
     expect(find.text('不能关注自己'), findsOneWidget);
     await toastGone(tester);
+  });
+
+  testWidgets("关注 shares the app's book: it starts from it, writes to it, and follows a change made elsewhere", (
+    tester,
+  ) async {
+    final services = await roomServices(
+      gate: gate,
+      liveApi: FakeLiveApi(rooms: {roomEntry.roomId: roomInfo()}),
+    );
+    services.follows.changed(roomEntry.uid, following: true);
+    await pumpRoom(tester, services, realModel: true);
+    expect(key('live-follow'), findsNothing, reason: 'followed elsewhere, though the info says not');
+
+    services.follows.changed(roomEntry.uid, following: false);
+    await settle(tester);
+    expect(key('live-follow'), findsOneWidget);
+
+    await tester.tap(key('live-follow'));
+    await settle(tester);
+    expect(key('live-follow'), findsNothing);
+    expect(services.follows.last, (mid: roomEntry.uid, following: true));
+  });
+
+  group('an account still unknown', () {
+    const checkFailed = '账号确认失败，请稍后重试';
+    late CannedHttp http;
+    late AppServices services;
+
+    Future<RoomHarness> open(WidgetTester tester, {bool loggedIn = true, bool landscape = false}) async {
+      http = Canned.http(loggedIn: loggedIn);
+      services = await roomServices(gate: gate, http: http, checkAccount: false);
+      final environment = services.environment;
+      final model = TestRoomModel(info: roomInfo(), loggedIn: () => environment.account is LoggedIn);
+      final harness = await pumpRoom(tester, services, model: model, landscape: landscape);
+      expect(services.environment.account, isA<AccountUnknown>());
+      return harness;
+    }
+
+    /// Asks as a control in the room does; the answer lands in the list once it comes.
+    List<bool> ask(WidgetTester tester) {
+      final answers = <bool>[];
+      unawaited(tester.widget<LiveLoginScope>(find.byType(LiveLoginScope)).request().then(answers.add));
+      return answers;
+    }
+
+    testWidgets('is checked again first; found logged in, nothing shows and the 关注 goes out once', (tester) async {
+      final harness = await open(tester, landscape: true);
+      harness.controller!.full = true;
+      await tester.tap(key('live-follow'));
+      await settle(tester);
+      expect(services.environment.account, isA<LoggedIn>());
+      expect(harness.model!.follows, [true]);
+      expect(gate.requests, 0);
+      expect(harness.controller!.fullScreenAsks, isEmpty, reason: 'nothing turns upright');
+      expect(find.text(checkFailed), findsNothing);
+    });
+
+    testWidgets('found logged in, the 关注 tap that asked still follows, on the real model', (tester) async {
+      final api = FakeLiveApi(rooms: {roomEntry.roomId: roomInfo()});
+      services = await roomServices(gate: gate, http: Canned.http(), checkAccount: false, liveApi: api);
+      await pumpRoom(tester, services, realModel: true);
+      expect(services.environment.account, isA<AccountUnknown>());
+      await tester.tap(key('live-follow'));
+      await settle(tester);
+      expect(services.environment.account, isA<LoggedIn>());
+      expect(gate.requests, 0);
+      expect(api.calls.where((call) => call.startsWith('follow')), ['follow ${roomEntry.uid} on=true']);
+      expect(key('live-follow'), findsNothing);
+    });
+
+    testWidgets('found logged in, the double tap that asked still likes once, on the real model', (tester) async {
+      final api = FakeLiveApi(rooms: {roomEntry.roomId: roomInfo()});
+      services = await roomServices(gate: gate, http: Canned.http(), checkAccount: false, liveApi: api);
+      await pumpRoom(tester, services, realModel: true);
+      expect(services.environment.account, isA<AccountUnknown>());
+      final box = tester.getCenter(key('live-box-gestures'));
+      await tester.tapAt(box);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(box);
+      await settle(tester, 30);
+      expect(services.environment.account, isA<LoggedIn>());
+      expect(gate.requests, 0);
+      expect(api.calls.where((call) => call.startsWith('like')), ['like ${roomEntry.roomId} clicks=1']);
+    });
+
+    testWidgets('a room popped while it is checked shows no login page as it slides out', (tester) async {
+      await open(tester, loggedIn: false);
+      final check = http.gates[Canned.navPath] = Completer<void>();
+      final answers = ask(tester);
+      await tester.pump();
+      unawaited(tester.binding.handlePopRoute());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      check.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(LiveRoomPage), findsOneWidget, reason: 'still sliding out');
+      expect(services.environment.account, isA<LoginExpired>());
+      await settle(tester);
+      expect(find.byType(LiveRoomPage), findsNothing);
+      expect(answers, [false]);
+      expect(gate.requests, 0);
+    });
+
+    testWidgets('a check that fails again says so instead of offering a second login', (tester) async {
+      await open(tester);
+      http.routes.remove(Canned.navPath);
+      await tester.tap(key('live-follow'));
+      await settle(tester);
+      expect(gate.requests, 0);
+      expect(toast(checkFailed), findsOneWidget);
+      await toastGone(tester);
+
+      final answers = ask(tester);
+      await settle(tester);
+      expect(answers, [false]);
+      expect(gate.requests, 0);
+      await toastGone(tester);
+    });
+
+    testWidgets('found logged out, 关注 goes on to the login page', (tester) async {
+      await open(tester, loggedIn: false);
+      await tester.tap(key('live-follow'));
+      await settle(tester);
+      expect(services.environment.account, isA<LoginExpired>());
+      expect(gate.requests, 1);
+    });
+
+    testWidgets('found logged out, a login on the login page answers no and the 关注 is not sent', (tester) async {
+      final harness = await open(tester, loggedIn: false);
+      gate.answer = true;
+      await tester.tap(key('live-follow'));
+      await settle(tester);
+      expect(gate.requests, 1);
+      expect(harness.model!.follows, isEmpty);
+
+      final answers = ask(tester);
+      await settle(tester);
+      expect(gate.requests, 2);
+      expect(answers, [false]);
+    });
+
+    testWidgets('a page over the room while it is checked: no login page and no toast', (tester) async {
+      final harness = await open(tester);
+      final check = http.gates[Canned.navPath] = Completer<void>();
+      final answers = ask(tester);
+      await tester.pump();
+      harness.navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const SizedBox.expand()));
+      await settle(tester);
+      http.routes.remove(Canned.navPath);
+      check.complete();
+      await settle(tester);
+      expect(answers, [false]);
+      expect(gate.requests, 0);
+      expect(find.text(checkFailed), findsNothing);
+    });
+
+    testWidgets('a room left while it is checked asks nothing more', (tester) async {
+      await open(tester);
+      final check = http.gates[Canned.navPath] = Completer<void>();
+      final answers = ask(tester);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byType(LiveRoomPage), findsNothing);
+      http.routes.remove(Canned.navPath);
+      check.complete();
+      await settle(tester);
+      expect(answers, [false]);
+      expect(gate.requests, 0);
+      expect(find.text(checkFailed), findsNothing);
+    });
   });
 
   testWidgets('the rank chips and 更多直播 toast 暂未开放', (tester) async {
@@ -559,6 +759,23 @@ void main() {
         ..padding = const FakeViewPadding(top: 62, bottom: 34);
       await settle(tester, 20);
       expect(gate.requests, 1);
+    });
+
+    testWidgets('logged out, a login on the login page from full screen follows nothing', (tester) async {
+      gate.answer = true;
+      final harness = await pumpRoom(tester, await roomServices(loggedIn: false, gate: gate), landscape: true);
+      harness.controller!.full = true;
+      await tester.tap(key('live-follow'));
+      await tester.pump();
+      await tester.pump();
+      expect(harness.controller!.fullScreenAsks, [false], reason: 'upright first');
+
+      tester.view
+        ..physicalSize = const Size(440, 956)
+        ..padding = const FakeViewPadding(top: 62, bottom: 34);
+      await settle(tester, 20);
+      expect(gate.requests, 1);
+      expect(harness.model!.follows, isEmpty);
     });
 
     testWidgets('back closes an overlay, then leaves full screen, never the page', (tester) async {

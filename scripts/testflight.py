@@ -6,8 +6,8 @@
 
 start builds origin/main's head and publishes the unsigned IPA for sideloading, with source.json, as
 the GitHub release v<version>-<build>. --testflight also signs the build and uploads it to TestFlight
-(opt-in since 2026-11-19: KaiC installs dev builds from the Mac); the release then waits for Apple to
-accept it. --dry-run publishes nothing: it builds the unsigned IPA, and with --testflight also signs
+(opt-in: dev builds reach the phone from the Mac); the release then waits for Apple to accept it.
+--dry-run publishes nothing: it builds the unsigned IPA, and with --testflight also signs
 and checks the signed one, which makes it the check after a change to signing. --create-signing
 (with --testflight) registers the bundle id and creates the profile or renews an expired certificate.
 --again rebuilds a commit that already shipped.

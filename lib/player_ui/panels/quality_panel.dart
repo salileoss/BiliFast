@@ -9,7 +9,7 @@ import '../../shared/theme.dart';
 import '../../video/player_session.dart';
 import 'panel_parts.dart';
 
-/// 清晰度 (05): 自动 and every quality the playurl offered, best first (port of BiliNative `QualityPanel.swift`).
+/// 清晰度 (05): 自动 and every quality the playurl offered, best first.
 class QualityPanel extends StatelessWidget {
   const QualityPanel({
     super.key,

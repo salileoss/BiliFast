@@ -9,10 +9,10 @@ import 'package:bili_core/shared.dart';
 
 typedef HeaderFixture = ({TrackChoice choice, Uint8List bytes, int total});
 
-/// Port of DebugSupport.headerFixture: ftyp, optionally a moov, then a version 0 sidx with one 1000-byte,
-/// 2-second reference. The moov is empty, or holds one HEVC sample entry of type [videoEntry] whose hvcC
-/// carries [nalTypes] (VPS, SPS and PPS by default). Both tracks of the choice point at the same layout,
-/// each with a primary address on primary.invalid and one backup per host in [backupHosts].
+/// ftyp, optionally a moov, then a version 0 sidx with one 1000-byte, 2-second reference. The moov is empty, or holds
+/// one HEVC sample entry of type [videoEntry] whose hvcC carries [nalTypes] (VPS, SPS and PPS by default). Both tracks
+/// of the choice point at the same layout, each with a primary address on primary.invalid and one backup per host in
+/// [backupHosts].
 HeaderFixture headerFixture({
   required bool withMoov,
   List<String> backupHosts = const ['backup.invalid'],
@@ -107,9 +107,9 @@ enum FixtureAnswer {
   stallBody,
 }
 
-/// Port of DebugSupport.FixtureTransport: serves `bytes` as the start of a `total`-byte file, and hosts in
-/// [answers] misbehave instead. A body that must not be read to the end never closes, so a builder that
-/// waited on it would hang, and its cancellation shows in [cancelledBodies].
+/// Serves `bytes` as the start of a `total`-byte file, and hosts in [answers] misbehave instead. A body that must not
+/// be read to the end never closes, so a builder that waited on it would hang, and its cancellation shows in
+/// [cancelledBodies].
 final class FixtureTransport implements RangeTransport {
   FixtureTransport({required this.bytes, required this.total, this.answers = const {}});
 

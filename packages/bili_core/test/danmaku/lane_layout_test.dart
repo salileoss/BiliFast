@@ -77,7 +77,7 @@ void main() {
     final elems = <DanmakuElem>[];
     var seed = 42;
     int random(int bound) {
-      // Dart ints wrap at 64 bits, matching Swift's &* and &+ on UInt64; >>> is the unsigned shift.
+      // Dart ints wrap at 64 bits; >>> is the unsigned shift.
       seed = seed * 6364136223846793005 + 1442695040888963407;
       return (seed >>> 33) % bound;
     }
@@ -115,7 +115,7 @@ void main() {
     final layout = LaneLayout(lanes: 30, width: 800, scrollDuration: 7);
     var placed = 0;
     for (final item in shown) {
-      // runes stand in for Swift's Character count; the words here have no multi-code-point graphemes.
+      // runes stand in for a grapheme count; the words here have no multi-code-point graphemes.
       if (layout.place(LaneKind.scroll, width: item.text.runes.length * 25.0, at: item.elem.progressMs / 1000) !=
           null) {
         placed += 1;

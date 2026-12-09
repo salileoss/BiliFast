@@ -23,9 +23,9 @@ final class PanelConfirm {
   final VoidCallback onConfirm;
 }
 
-/// 弹幕设置 (port of BiliNative `DanmakuSettingsPanel.swift`): a right-side strip in landscape (07, 08, 24, 29, 292,
-/// 294), the light sheet under the small player (293, 295) and in 竖屏 (40, 41), each change showing at once through
-/// `ui.danmaku.settings` (字体大小 once it holds, and only for the presentation it is open in).
+/// 弹幕设置: a right-side strip in landscape (07, 08, 24, 29, 292, 294), the light sheet under the small player (293,
+/// 295) and in 竖屏 (40, 41), each change showing at once through `ui.danmaku.settings` (字体大小 once it holds, and
+/// only for the presentation it is open in).
 class DanmakuSettingsPanel extends StatefulWidget {
   const DanmakuSettingsPanel({
     super.key,

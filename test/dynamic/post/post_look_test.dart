@@ -41,16 +41,17 @@ const _org = DynamicAuthor(
   verify: DynamicVerify.organisation,
 );
 
-/// The post page as KaiC's iPhone draws it, under the system font, for 131, 132 and 140. The text, pictures and the
-/// repost's block draw here too but are judged in dynamic_card_look_alike_test.dart, so the bar, the author block, the
-/// tabs, the comments and the bottom bar are what these measure. With BILIFAST_SHOTS naming a folder outside the repo,
-/// the 3× shots are saved there for tools/screen_diff.py.
+/// The post page as an iPhone 17 Pro Max draws it, under the system font, for 131, 132, 140 and 306. The text, pictures and
+/// the repost's block draw here too but are judged in dynamic_card_look_alike_test.dart, so the bar, the author block,
+/// the tabs, the comments and the bottom bar are what these measure. With BILIFAST_SHOTS naming a folder outside the
+/// repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> shoot(
     WidgetTester tester, {
     required DynamicItem post,
     List<Comment> comments = const [],
     int? total,
+    List<DynamicReaction> reactions = const [],
     required String name,
     required void Function(WidgetTester tester) check,
     Future<void> Function(WidgetTester tester, Future<void> Function(String name) save)? then,
@@ -71,7 +72,7 @@ void main() {
       playback: playback,
       recents: await RecentStore.load(null, logger: logger),
       pageApi: FakePageApi()..commentPage = CommentPage(comments: comments, total: total ?? comments.length),
-      dynamicApi: FakeDynamicApi(posts: [post]),
+      dynamicApi: FakeDynamicApi(posts: [post], postReactions: {post.id: reactions}, pageSize: 20),
       loginGate: FakeLoginGate(),
     );
     BiliFonts.family = BiliFonts.system;
@@ -240,6 +241,64 @@ void main() {
         expect(find.text('IP属地：上海'), findsOneWidget);
         expect(find.text('评论 4515'), findsOneWidget);
         bottomBar(tester, pillRight: 258, actions: ['post-comments', 'post-favourite', 'post-like']);
+      },
+    );
+  });
+
+  testWidgets('306: 赞和转发, scrolled under the pinned tabs', (tester) async {
+    await shoot(
+      tester,
+      name: '306-post',
+      post: const DynamicItem(
+        id: '5',
+        kind: DynamicKind.draw,
+        author: _org,
+        nodes: [DynamicTextNode('文')],
+        stat: DynamicStat(forward: 8000, comment: 314, like: 20000, favourite: 87),
+        comments: CommentArea(oid: 5, type: 11),
+      ),
+      reactions: [
+        for (var i = 0; i < 20; i++)
+          DynamicReaction(
+            mid: 3000 + i,
+            name: '演示网友${3000 + i}',
+            face: '',
+            kind: i % 3 == 0 ? DynamicReactionKind.like : DynamicReactionKind.forward,
+            attend: i == 4 ? 2 : 0,
+          ),
+      ],
+      check: (tester) => expect(find.text('赞和转发 2.8万'), findsOneWidget),
+      then: (tester, save) async {
+        await tester.tap(find.byKey(const ValueKey('post-tab-reactions')));
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.drag(
+          find.descendant(of: find.byKey(const ValueKey('post-reactions')), matching: find.byType(CustomScrollView)),
+          const Offset(0, -400),
+        );
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(rect(tester, 'post-tab-reactions').top, 62 + DynamicPostTheme.barRow);
+        // 306: rows 56 apart, the face 40 across 12 in, + 关注 72 × 24 12 from the right, centred on the face.
+        final row = rect(tester, 'post-reaction-3005-forward');
+        expect(row.height, DynamicReactionsTheme.rowHeight);
+        final face = tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('post-reaction-3005-forward')),
+            matching: find.byKey(const ValueKey('post-reaction-face')),
+          ),
+        );
+        expect(face, rectMoreOrLessEquals(Rect.fromLTWH(12, row.top + 8, 40, 40)));
+        final follow = tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('post-reaction-3005-forward')),
+            matching: find.byKey(const ValueKey('post-reaction-follow')),
+          ),
+        );
+        expect(follow, rectMoreOrLessEquals(Rect.fromLTWH(440 - 12 - 72, row.top + 16, 72, 24)));
+        await save('306-reactions');
       },
     );
   });

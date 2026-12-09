@@ -28,7 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../app/fake_keychain.dart';
 import '../playback/fakes.dart';
 
-/// 87's account: KaiC5504, LV5, 年度大会员, B币 2.3 and 硬币 878, wearing a frame.
+/// 87's account: LV5, 年度大会员, B币 2.3 and 硬币 878, wearing a frame.
 const kaiProfile = MeProfile(
   mid: 2233,
   name: 'KaiC5504',
@@ -168,8 +168,8 @@ class MeHarness {
   final List<FriendsTab> friends;
 }
 
-/// 我的 above a 83 pt stand-in for the bottom bar, as MainShell lays it out (the page's bottom padding taken off), on
-/// KaiC's iPhone at [pixelRatio]; wrapped in a RepaintBoundary keyed `screen`. [dark] starts it in 深色模式; the app
+/// 我的 above a 83 pt stand-in for the bottom bar, as MainShell lays it out (the page's bottom padding taken off), on an
+/// iPhone 17 Pro Max at [pixelRatio]; wrapped in a RepaintBoundary keyed `screen`. [dark] starts it in 深色模式; the app
 /// redraws on the services' [AppearanceModel] as BiliFastApp does.
 Future<MeHarness> showMe(
   WidgetTester tester, {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app/app_scope.dart';
 import '../../player_ui/landscape_chrome.dart' show fullScreenText, fullScreenStrut;
 import '../../player_ui/player_loading.dart';
 import '../../player_ui/player_notes.dart';
@@ -13,6 +14,7 @@ import '../danmaku/live_danmaku_layer.dart';
 import '../live_login.dart';
 import '../room/live_overlays.dart';
 import '../room/live_room_model.dart';
+import '../room/room_actions.dart' show roomLoggedOut;
 import 'live_full_screen.dart';
 import 'live_player_controller.dart';
 
@@ -176,19 +178,29 @@ class LivePhaseLayer extends StatelessWidget {
   }
 }
 
-/// A double tap's 点赞, through the login page when logged out.
+/// A double tap's 点赞. Logged out, it asks for the login and likes nothing; refused by the model while the account
+/// was still unknown, it likes once the account is found logged in.
 void likeRoom(BuildContext context, LiveRoomModel room) {
-  if (!room.loggedIn()) {
+  if (roomLoggedOut(AppScope.of(context))) {
     unawaited(requestLiveLogin(context));
     return;
   }
+  if (!_like(room)) unawaited(_likeAfterLogin(context, room));
+}
+
+/// False when the model refused the 点赞 for want of a login.
+bool _like(LiveRoomModel room) {
   try {
     room.like();
+    return true;
   } catch (error) {
-    // The model refuses a logged-out 点赞; the account may have gone between the check and the call.
     Logger.shared.info(LogCategory.ui, 'live like refused', {'error': '${error.runtimeType}'});
-    if (!room.loggedIn()) unawaited(requestLiveLogin(context));
+    return error is! LiveNotLoggedIn;
   }
+}
+
+Future<void> _likeAfterLogin(BuildContext context, LiveRoomModel room) async {
+  if (await requestLiveLogin(context) && context.mounted) _like(room);
 }
 
 /// 207's box: the picture, a double tap's 点赞, and 弹 and the full-screen button at its bottom right; 208's note under

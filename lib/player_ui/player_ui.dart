@@ -62,11 +62,11 @@ final class PlayerUi {
   /// player's drag leaves that edge to it, as it does to the route's own swipe back.
   final ValueListenable<bool>? edgeTaken;
 
-  /// The page's danmaku: settings, 屏蔽词, sending; null outside a video page.
+  /// The page's danmaku: settings, 屏蔽词, sending; null outside a video page and the live room's 弹幕设置.
   final DanmakuSession? danmaku;
 
   /// What the page has laid out, which trails the orientation through a turn until the screen has its new shape;
-  /// null outside a video page, where the orientation's presentation is the layout.
+  /// null leaves the layout to the orientation's presentation.
   final ValueListenable<Presentation>? layout;
 
   /// The battery and network for the status bar landscape full screen draws (04); null draws none.

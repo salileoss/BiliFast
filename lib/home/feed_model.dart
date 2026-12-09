@@ -1,5 +1,4 @@
-import 'dart:async' show Completer, TimeoutException, Timer, unawaited;
-import 'dart:io' show IOException;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:bili_core/api.dart';
@@ -8,23 +7,11 @@ import 'package:flutter/foundation.dart';
 
 import '../app/form_factor.dart';
 import '../devtools/crash_log.dart';
-import '../playback/playback_controller.dart' show PlaybackFailure;
 import '../shared/cover_format.dart';
 import '../shared/image_disk_cache.dart';
 import '../shared/remote_image.dart' show secureImageUrl;
+import '../shared/request_failure.dart';
 import 'feed_preferences.dart';
-
-/// The words for a failed request: the BiliError's or PlaybackFailure's message (a 番剧 link), a network message
-/// when the connection failed or timed out, otherwise [fallback].
-String requestFailureMessage(Object error, {String fallback = '加载失败，请稍后重试'}) {
-  if (error is BiliError) return error.userMessage;
-  if (error is PlaybackFailure) return error.userMessage;
-  // package:http's ClientException, which the app does not import, from both transports.
-  if (error is IOException || error is TimeoutException || '$error'.startsWith('ClientException')) {
-    return '网络连接失败，请检查网络后重试';
-  }
-  return fallback;
-}
 
 /// Where the cards on screen came from.
 enum FeedSource {
@@ -52,14 +39,6 @@ final class DislikeError extends DislikeFailure {
 final class DislikeTokenRefused extends DislikeFailure {
   const DislikeTokenRefused();
 }
-
-/// A failure's log fields: its type, and Bilibili's code or the HTTP status. Never `'$error'`, as a transport
-/// error's text can carry the request's URL and with it the app token.
-Map<String, Object> feedLogFields(Object error) => {
-  'error': '${error.runtimeType}',
-  if (error case BiliAPIError(:final code)) 'code': code,
-  if (error case BiliHTTPError(:final status)) 'status': status,
-};
 
 typedef _Page = ({List<FeedCard> cards, List<FeedCard> remaining, FeedSource source, int index, int received});
 
@@ -223,10 +202,10 @@ class CardDislike {
   final FeedReason? feedback;
 }
 
-/// The 推荐 feed (port of FeedModel.swift): page 1 on refresh, then the next index for every load more. With the app
-/// token and 开发者's 推荐 on 官方 it reads the official app's feed; without the token it never asks it, since the
-/// feed is generic without one. When the official feed answers that the token is refused, the same load is done
-/// from the website's, so 推荐 never goes blank.
+/// The 推荐 feed: page 1 on refresh, then the next index for every load more. With the app token it reads the
+/// official app's feed; without the token it never asks it, since the feed is generic without one. When the
+/// official feed answers that the token is refused, the same load is done from the website's, so 推荐 never goes
+/// blank.
 ///
 /// A refresh with cards on screen keeps them as the official app does (122): its page on top, then 刚刚看到这里，点击刷新
 /// ([dividerAt]), then the cards before it, with load more still adding at the bottom.
@@ -397,16 +376,13 @@ class FeedModel extends ChangeNotifier {
   /// cards must not stay). With cards on screen a failure (or an empty page) keeps them, and its words come back for a
   /// toast; with none, it becomes [error]. Null otherwise.
   ///
-  /// A [pulled] refresh takes the page [pullArmed] asked for, if it still counts, instead of asking again; any other
-  /// refresh drops it. With cards on screen, a page that comes sooner than [minimumRefresh] waits out the rest before
-  /// it shows, counted for a held pull from when it armed, so a long hold still shows the page at the release; a
-  /// failure doesn't wait.
+  /// A [pulled] refresh takes the page [pullArmed] asked for, if it still counts; any other refresh drops it. With
+  /// cards on screen, a page sooner than [minimumRefresh] waits out the rest, counted for a held pull from its arming;
+  /// a failure doesn't wait.
   ///
-  /// With 每次刷新数量 above one page, an official page 1 is followed by the next pages one at a time from the moment
-  /// it is in, so they come while the TV is held (for a held pull, from the release: a cancelled pull still costs
-  /// one call). Those in by the swap show with page 1, the rest go in under it as they come; their new cards join
-  /// [newest], above 刚刚看到这里, and [loading] holds until they are in, so load more asks nothing meanwhile. The swap
-  /// never waits for them.
+  /// With 每次刷新数量 above one page, the next official pages are asked one at a time once page 1 is in (for a held
+  /// pull, from the release, so a cancelled pull costs one call). The swap never waits for them: those in by then show
+  /// with page 1, the rest go in under it, and [loading] holds until they are in, so load more asks nothing meanwhile.
   Future<String?> refresh({bool pulled = false, bool replace = false}) async {
     final early = pulled ? _joinable() : null;
     _early = null;
@@ -492,7 +468,7 @@ class FeedModel extends ChangeNotifier {
       }
     } catch (error) {
       if (mine != _generation || !_currentRequest(request)) return null;
-      _logger.warn(LogCategory.ui, 'feed refresh failed', feedLogFields(error));
+      _logger.warn(LogCategory.ui, 'feed refresh failed', failureLogFields(error));
       failure = requestFailureMessage(error);
     } finally {
       if (!_disposed && mine == _generation) {
@@ -539,7 +515,7 @@ class FeedModel extends ChangeNotifier {
       }
     } catch (error) {
       if (mine != _generation || !_currentRequest(request)) return _stopped();
-      _logger.warn(LogCategory.ui, 'feed extra page failed', {...feedLogFields(error), 'page': asked + 1});
+      _logger.warn(LogCategory.ui, 'feed extra page failed', {...failureLogFields(error), 'page': asked + 1});
     } finally {
       extras.done = true;
       if (!_disposed && mine == _generation && extras.shown) {
@@ -617,7 +593,7 @@ class FeedModel extends ChangeNotifier {
       _exhausted = added == 0;
     } catch (error) {
       if (mine != _generation || !_currentRequest(request)) return;
-      _logger.warn(LogCategory.ui, 'feed load more failed', feedLogFields(error));
+      _logger.warn(LogCategory.ui, 'feed load more failed', failureLogFields(error));
       _error = requestFailureMessage(error);
     } finally {
       if (mine == _generation) {
@@ -666,7 +642,7 @@ class FeedModel extends ChangeNotifier {
             ..landed = _now()
             ..failed = true;
           if (!_disposed && identical(_early, early)) {
-            _logger.warn(LogCategory.ui, 'feed early page failed', feedLogFields(error));
+            _logger.warn(LogCategory.ui, 'feed early page failed', failureLogFields(error));
           }
         },
       ),
@@ -890,7 +866,7 @@ class FeedModel extends ChangeNotifier {
         if (extra.isEmpty) break;
       } catch (error) {
         _checkRequest(request);
-        _logger.warn(LogCategory.ui, 'feed extra page unavailable', feedLogFields(error));
+        _logger.warn(LogCategory.ui, 'feed extra page unavailable', failureLogFields(error));
         break;
       }
     }
@@ -942,7 +918,7 @@ class FeedModel extends ChangeNotifier {
       } catch (error) {
         _checkRequest(request);
         if (!_refused(error)) rethrow;
-        _logger.warn(LogCategory.ui, 'official feed refused, web feed instead', feedLogFields(error));
+        _logger.warn(LogCategory.ui, 'official feed refused, web feed instead', failureLogFields(error));
         if (!early && (generation == null || generation == _generation)) _officialRefused = true;
       } finally {
         if (cold) _coldOut = false;
@@ -993,7 +969,7 @@ class FeedModel extends ChangeNotifier {
       await _send(data, reason);
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'feed dislike failed', feedLogFields(error));
+      _logger.warn(LogCategory.ui, 'feed dislike failed', failureLogFields(error));
       _dislikes.remove(key);
       return _failure(error);
     } finally {
@@ -1020,7 +996,7 @@ class FeedModel extends ChangeNotifier {
       );
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'feed dislike undo failed', feedLogFields(error));
+      _logger.warn(LogCategory.ui, 'feed dislike undo failed', failureLogFields(error));
       _dislikes[key] = standing;
       return _failure(error);
     } finally {
@@ -1041,7 +1017,7 @@ class FeedModel extends ChangeNotifier {
       await _send(data, feedback);
       return null;
     } catch (error) {
-      _logger.warn(LogCategory.ui, 'feed dislike reason failed', feedLogFields(error));
+      _logger.warn(LogCategory.ui, 'feed dislike reason failed', failureLogFields(error));
       if (_dislikes[key]?.feedback == feedback) _dislikes[key] = standing;
       return _failure(error);
     } finally {

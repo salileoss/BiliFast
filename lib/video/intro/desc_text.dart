@@ -10,8 +10,7 @@ import '../../shared/theme.dart';
 import '../../space/space_route.dart';
 import '../../space/uploader_tap.dart';
 
-/// Mentions come from `desc_v2`'s typed parts; web addresses, timestamps and video ids are found in the plain parts
-/// (BiliNative `TitleBlock.descriptionRuns`).
+/// Mentions come from `desc_v2`'s typed parts; web addresses, timestamps and video ids are found in the plain parts.
 List<RichRun> descriptionRuns(List<DescPart> parts) => [
   for (final part in parts)
     if (part.mentionMid case final mid?) RichRun.mention(name: part.text, mid: mid) else ..._plainRuns(part.text),

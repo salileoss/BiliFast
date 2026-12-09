@@ -32,7 +32,7 @@ final class BackgroundArm {
 
   static const continuedArm = BackgroundArm.continued();
 
-  /// The hand-offs tried; the first is 1.3.0 (4)'s, and the one used until the others have numbers.
+  /// The hand-offs tried; the first is the one used until the others have numbers.
   static const handOffArms = [
     BackgroundArm.handOff(connections: OfflineHost.defaultConnections, maxPieceBytes: backgroundRangeMaxBytes),
     BackgroundArm.handOff(connections: 2, maxPieceBytes: 64 << 20),

@@ -68,7 +68,7 @@ final _rows70 = [
   _video(5, 'landscape风景推荐【北方星】篇', duration: 99, play: 3100, danmaku: 40, date: '昨天 09:00'),
 ];
 
-/// 投稿 as KaiC's iPhone draws it, under the system font, against 69's, 70's and 74's measures (px / 3). With
+/// 投稿 as an iPhone 17 Pro Max draws it, under the system font, against 69's, 70's and 74's measures (px / 3). With
 /// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 void main() {
   Future<void> show(

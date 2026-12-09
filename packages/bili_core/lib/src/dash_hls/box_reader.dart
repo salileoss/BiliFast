@@ -39,7 +39,7 @@ abstract final class BoxReader {
     return value;
   }
 
-  /// The raw 64 bits: a value above 2^63 - 1 comes back negative, as Swift's `Int64(bitPattern:)` would give.
+  /// The raw 64 bits: a value above 2^63 - 1 comes back negative.
   static int uint64(Uint8List bytes, int offset) {
     var value = 0;
     for (var i = 0; i < 8; i++) {

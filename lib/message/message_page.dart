@@ -10,10 +10,10 @@ import '../app/app_environment.dart';
 import '../app/app_scope.dart';
 import '../dynamic/card/dynamic_open.dart' show DynamicArt;
 import '../dynamic/follow_tab/follow_parts.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../home/home_tab_bar.dart' show TabCount;
 import '../home/tab_bar_icons.dart' show SkinDecodeGate;
 import '../shared/loading_tv.dart';
+import '../shared/paging/near_end.dart';
 import '../shared/release_refresh.dart';
 import '../shared/theme.dart';
 import '../shared/toast.dart';
@@ -24,6 +24,7 @@ import 'message_routes.dart';
 import 'message_sheets.dart';
 import 'session_row.dart';
 import 'session_swipe.dart';
+import '../shared/request_failure.dart';
 
 /// The bottom bar's 消息 (196): the header with 一键已读 and ⋮, the three entries, and the session list.
 class MessagePage extends StatefulWidget {
@@ -78,12 +79,13 @@ class _MessagePageState extends State<MessagePage> with SkinRefreshRoom, Widgets
   /// Rows with a 置顶 or 删除 out, from its tap to Bilibili's answer: their actions only close the row meanwhile.
   final _busy = <String>{};
 
-  late final _paging = FollowPaging(
+  late final _paging = NearEnd(
     canAsk: () {
       final model = _model!;
       return model.hasMore && model.error == null && !model.loading && model.sessions.isNotEmpty;
     },
     ask: () => _model!.loadMore(),
+    rows: () => _model?.sessions.length ?? 0,
   );
 
   /// The refresh running, from a pull, a tap on 消息 or the page showing; another waits on it.
@@ -367,7 +369,7 @@ class _MessagePageState extends State<MessagePage> with SkinRefreshRoom, Widgets
 
   static String _rowId(ChatSession session) => session.box?.name ?? '${session.sessionType}-${session.talkerId}';
 
-  /// Notice boxes don't swipe (KaiC: no screenshot of one swiped).
+  /// Notice boxes don't swipe (no screenshot of one swiped).
   Widget _sessionRow(BuildContext context, ChatSession session, {required DateTime now, required bool counts}) {
     final id = _rowId(session);
     final name = session.box?.name ?? '${session.talkerId}';
@@ -482,7 +484,6 @@ class _MessagePageState extends State<MessagePage> with SkinRefreshRoom, Widgets
     final room = refreshRoom;
     final bottom = MediaQuery.paddingOf(context).bottom;
     return _paging.listen(
-      _scroll,
       NotificationListener<ScrollStartNotification>(
         onNotification: (notification) {
           if (notification.dragDetails != null) _swipes.closeAll();

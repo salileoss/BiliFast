@@ -16,9 +16,9 @@ typedef OpenLink = Future<bool> Function(Uri link);
 
 Future<bool> _openExternally(Uri link) => launchUrl(link);
 
-/// 投币 (15): the one- and two-coin crates, 22娘, the balance and 同时点赞内容, over the whole page (BiliNative
-/// `CoinDialog.swift`). Arrows, a sideways swipe or a tap on the other crate picks; a swipe up or a tap on 22娘 (or
-/// on the picked crate) throws, and the coin goes out when the throw ends, as the dialog closes.
+/// 投币 (15): the one- and two-coin crates, 22娘, the balance and 同时点赞内容, over the whole page. Arrows, a sideways
+/// swipe or a tap on the other crate picks; a swipe up or a tap on 22娘 (or on the picked crate) throws, and the coin
+/// goes out when the throw ends, as the dialog closes.
 class CoinDialog extends StatefulWidget {
   const CoinDialog({super.key, required this.actions, required this.onClose, this.openLink = _openExternally});
 
@@ -28,7 +28,7 @@ class CoinDialog extends StatefulWidget {
   /// Tests pass their own so nothing reaches the platform.
   final OpenLink openLink;
 
-  /// 如何获取硬币？, as BiliNative opens it.
+  /// Where 如何获取硬币？ leads.
   static final helpLink = Uri.parse('https://www.bilibili.com/blackboard/help.html');
 
   /// 同时点赞内容, on by default and remembered across launches.

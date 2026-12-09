@@ -12,9 +12,9 @@ import '../support/stand_in_fonts.dart';
 import '../video/mixed_lines.dart' show appTheme;
 import 'player_gestures_test.dart' show Rig;
 
-/// 竖屏's speed lock as KaiC's iPhone draws it, at 3× under the system font: the hint against 182, the armed band against
-/// 183 and the locked pill against 186 at 15.5 s. With BILIFAST_SHOTS naming a folder outside the repo, the shots are
-/// saved there for tools/screen_diff.py.
+/// 竖屏's speed lock as an iPhone 17 Pro Max draws it, at 3× under the system font: the hint against 182, the armed
+/// band against 183 and the locked pill against 186 at 15.5 s. With BILIFAST_SHOTS naming a folder outside the repo,
+/// the shots are saved there for tools/screen_diff.py.
 void main() {
   late Rig rig;
 

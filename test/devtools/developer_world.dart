@@ -201,7 +201,7 @@ final class DeveloperWorld {
   }
 
   /// Shows a blank home, runs [before], then pushes the page; [height] tall at one pixel a point, so every row is
-  /// built, or as KaiC's iPhone with [phone].
+  /// built, or as an iPhone 17 Pro Max with [phone].
   Future<void> show(
     WidgetTester tester, {
     double height = 2400,

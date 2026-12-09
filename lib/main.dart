@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemEntity, Platform;
 
+import 'package:bili_core/api.dart' show ClientSponsorApi;
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/cupertino.dart' show CupertinoThemeData;
 import 'package:flutter/material.dart';
@@ -152,8 +153,8 @@ Future<void> main(List<String> args) async {
   }
   AutoplayPolicy.shared = AutoplayPolicy.platform();
   // PC checks and the Mac's simulator (`--dart-define=FAKE_ACCOUNT=true`) only: the page's actions, 搜索, UP主空间,
-  // 我的收藏 and 稍后再看 answer from memory, and the app token reads authorized, so every button can be pressed with
-  // no account traffic.
+  // 我的收藏, 稍后再看, 我的, 动态, 消息, 直播, 装扮 and 离线缓存 answer from memory, and the app token reads authorized,
+  // so every button can be pressed with no account traffic.
   final fakeAccount =
       (!Platform.isIOS && args.contains('--fake-account')) || const bool.fromEnvironment('FAKE_ACCOUNT');
   if (fakeAccount) environment.useFakeAccount();
@@ -215,6 +216,7 @@ Future<void> main(List<String> args) async {
     feedPreferences: feedPreferences,
     device: device,
     pageApi: fakeAccount ? FakePageApi.demo() : null,
+    sponsorApi: ClientSponsorApi(httpTransportOrFallback(platformHttpTransport, Logger.shared)),
     searchApi: fakeAccount ? FakeSearchApi.demo() : null,
     spaceApi: fakeAccount ? FakeSpaceApi.demo() : null,
     favouritesApi: fakeAccount ? FakeFavouritesApi.demo() : null,
@@ -275,10 +277,9 @@ Future<void> main(List<String> args) async {
   runApp(BiliFastApp(services: services, initialLink: _argument(args, '--play=')));
 }
 
-/// Every PC run goes through the guard (reads only, paced and capped per run). KaiC's real login (2026-10-22) is
-/// loaded and offered only with [realAccount] (`--real-account`): his last fallback for checking APIs, never for
-/// everyday development or tests, and launched only with his OK each time. It is kept DPAPI-encrypted in the
-/// support folder, and 退出登录 ends the session on Bilibili's side too.
+/// Every PC run goes through the guard (reads only, paced and capped per run). The real login is loaded and offered
+/// only with [realAccount] (`--real-account`): the last fallback for checking APIs, never for everyday development
+/// or tests. It is kept DPAPI-encrypted in the support folder, and 退出登录 ends the session on Bilibili's side too.
 Future<AppEnvironment> loadWindowsEnvironment({bool realAccount = false}) {
   final loginFile = realAccount ? supportFilePath('login.bin') : null;
   return AppEnvironment.load(
@@ -300,8 +301,8 @@ Future<bool> readLegacyAuthDeclined(String? path) async {
   }
 }
 
-/// The launch's account check fails without a network; as Swift's RootView did on becoming active, coming back to
-/// the foreground asks again while the account is still unknown.
+/// The launch's account check fails without a network; coming back to the foreground asks again while the account
+/// is still unknown.
 void recheckUnknownAccount(AppEnvironment environment) {
   if (environment.account is AccountUnknown) unawaited(environment.refreshAccount());
 }

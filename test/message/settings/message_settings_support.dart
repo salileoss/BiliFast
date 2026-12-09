@@ -51,7 +51,7 @@ class FixedSkins extends SkinModel {
   Skin? get value => _skin;
 }
 
-/// 188's skin: KaiC's green second-page colour, black text.
+/// 188's skin: a green second-page colour, black text.
 const greenSkin = Skin(
   equip: SkinEquip(
     id: 1,

@@ -15,7 +15,7 @@ import '../shared/toast.dart';
 import '../skin/skin.dart';
 import 'tab_bar_icons.dart' show SkinDecodeGate;
 
-/// 首页's tabs (204) in the row's order. 直播, 推荐 and 热门 have pages; the others say 暂未开放.
+/// 首页's tabs (204) in the iPhone row's order. 直播, 推荐 and 热门 have pages.
 enum HomeTopTab {
   live('直播', 'home-tab-live'),
   recommend('推荐', 'home-tab-recommend'),
@@ -740,7 +740,7 @@ class _Tab extends StatelessWidget {
 }
 
 /// The iPad's top (ipad/01, 02): the avatar and the search entry at the left, 直播 推荐 热门 追番 影视 centred on the
-/// screen, scan, 历史记录 and 消息 at the right, all on one row. Only 推荐 answers; the other tabs are drawn, not built.
+/// screen, scan, 历史记录 and 消息 at the right, all on one row. 推荐 is drawn chosen over its feed; no tab takes a tap.
 class _PadRow extends StatelessWidget {
   const _PadRow({
     required this.face,

@@ -34,7 +34,8 @@ final class OfflineCollection {
   int get hashCode => Object.hash(id, title, index);
 }
 
-/// The 收藏夹 a part was cached for by 收藏后自动缓存; 离线缓存 groups its parts under [title], as of the caching.
+/// The 收藏夹 a part was cached for by 收藏后自动缓存 or 缓存全部; 离线缓存 groups its parts under [title], as of the
+/// caching.
 @immutable
 final class OfflineFavFolder {
   const OfflineFavFolder({required this.id, required this.title});
@@ -96,11 +97,11 @@ final class OfflineRequest {
   final String? partTitle;
   final OfflineCollection? collection;
 
-  /// Set only on parts 收藏后自动缓存 queued: 离线缓存 groups them by the folder rather than by [collection].
+  /// Set only on parts 收藏后自动缓存 or 缓存全部 queued: 离线缓存 groups them by the folder rather than by [collection].
   final OfflineFavFolder? favFolder;
 
-  /// Queued by 收藏后自动缓存 without a folder, to join a video's parts already cached elsewhere; with [favFolder], what
-  /// 仅Wi-Fi下自动缓存 holds back.
+  /// Queued by 收藏后自动缓存 or 缓存全部 without a folder, to join a video's parts already cached elsewhere; with
+  /// [favFolder], what 仅Wi-Fi下自动缓存 holds back.
   final bool autoCached;
 
   bool get isAutoCached => autoCached || favFolder != null;

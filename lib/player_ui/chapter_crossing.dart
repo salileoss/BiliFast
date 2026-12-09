@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:bili_core/api.dart' show Chapter;
 import 'package:flutter/services.dart';
 
-/// A drag passing a chapter's dot taps the hand (KaiC, 2026-11-25).
+/// A drag passing a chapter's dot taps the hand.
 abstract final class ChapterCrossing {
   /// How far, in points along the drag, the position must go from the dot it last ticked before that dot ticks again.
   static const slackPoints = 1.0;

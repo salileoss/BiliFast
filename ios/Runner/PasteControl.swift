@@ -2,9 +2,9 @@ import Flutter
 import UIKit
 
 /// The link field's paste button for Dart's PasteButton: the system's UIPasteControl, which pastes without the
-/// "Allow Paste?" prompt that reading UIPasteboard from code brings up on every tap (the Swift app used SwiftUI's
-/// PasteButton). Each view has its own `bilifast/paste_control/<id>` channel to Dart: `paste` with the text (empty
-/// when none loaded), and `layout` once with the room it got against the room it wants.
+/// "Allow Paste?" prompt that reading UIPasteboard from code brings up on every tap. Each view has its own
+/// `bilifast/paste_control/<id>` channel to Dart: `paste` with the text (empty when none loaded), and `layout` once
+/// with the room it got against the room it wants.
 enum PasteControl {
   static let viewType = "bilifast/paste_control"
 
@@ -70,7 +70,7 @@ final class PasteTargetView: UIView {
     let configuration = UIPasteControl.Configuration()
     configuration.displayMode = .iconOnly
     configuration.cornerStyle = .capsule
-    // Opaque, as the Swift app's PasteButton was: the control checks it can be seen before it pastes.
+    // Opaque: the control checks it can be seen before it pastes.
     configuration.baseBackgroundColor = fill
     configuration.baseForegroundColor = glyph
     control = UIPasteControl(configuration: configuration)
@@ -82,10 +82,10 @@ final class PasteTargetView: UIView {
     pasteConfiguration = UIPasteConfiguration(forAccepting: NSString.self)
     control.frame = bounds
     control.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    // 1.0.0 (4) drew a blue box: the control takes its fill from the tint, not only the configuration.
+    // The control takes its fill from the tint, not only the configuration; without this it drew a blue box.
     control.tintColor = fill
-    // Squeezed below the size it wants, the control drops its glyph and turns itself off (1.0.0 (4): an empty box
-    // in the 34 pt field); the smallest text size wants the least room.
+    // Squeezed below the size it wants, the control drops its glyph and turns itself off (an empty box in the 34 pt
+    // field); the smallest text size wants the least room.
     control.maximumContentSizeCategory = .extraSmall
     control.target = self
     addSubview(control)

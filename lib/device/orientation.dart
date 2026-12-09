@@ -18,19 +18,15 @@ enum Presentation {
   bool get fullScreen => this != inline;
 }
 
-/// Full screen is the same page laid out again, never a new route (port of BiliNative `OrientationController.swift`).
-/// The rules live here; the host only applies masks and reports the phone's orientation. Without a host (Windows)
-/// every move applies at once.
-///
-/// Pages stack: the latest [begin] wins, and a covered page's late [end] does nothing.
+/// Full screen is the same page laid out again, never a new route. The rules live here; the host only applies masks
+/// and reports the phone's orientation. Without a host (Windows) every move applies at once.
 ///
 /// The iPad (read from [FormFactor.device] at each move) turns freely on every screen and is never asked to rotate:
 /// full screen is entered and left only by the controls, in whichever way the iPad is held, and has no 竖屏 (an
 /// upright video's full screen is [Presentation.landscape]). Its lock only shows as on.
 ///
 /// On the iPhone an upright video's full screen is 竖屏 unless 竖屏模式设置 (173) turns that off; then it is landscape,
-/// pillarboxed, and turns with the phone as a wide one does. The choice is [PlayerPrefs.shared]'s unless a test passes
-/// its own.
+/// pillarboxed, and turns with the phone as a wide one does.
 class OrientationController extends ChangeNotifier {
   OrientationController({
     DeviceControls? controls,
@@ -201,7 +197,7 @@ class OrientationController extends ChangeNotifier {
     _move(Presentation.landscape);
     final host = _host;
     if (host == null || !_awaitingLandscape || _pad) return;
-    // The last event may be older than the phone's turn; ask, as Swift read UIDevice at once.
+    // The last event may be older than the phone's turn, so ask.
     final request = _requests;
     host.deviceOrientation().then((orientation) {
       if (request == _requests && orientation.isLandscape) _awaitingLandscape = false;

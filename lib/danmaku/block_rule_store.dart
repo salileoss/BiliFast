@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../video/page_api.dart';
 
-/// The account's 弹幕屏蔽词 (BiliNative `BlockRuleStore.swift`), shared by every page: fetched from the server and
-/// kept for 10 minutes, added to and deleted from there, so the official app sees the same list.
+/// The account's 弹幕屏蔽词, shared by every page: fetched from the server and kept for 10 minutes, added to and
+/// deleted from there, so the official app sees the same list.
 class BlockRuleStore extends ChangeNotifier {
   BlockRuleStore({required this._api, required this._isLoggedIn, DateTime Function()? now, Logger? logger})
     : _now = now ?? DateTime.now,
@@ -89,7 +89,8 @@ class BlockRuleStore extends ChangeNotifier {
   }
 
   /// The message to show, or null once it is added. A user rule's text is a uid, stored as the CRC-32 that rides on
-  /// each danmaku, or that hash typed directly; a regex rule keeps the slashes it was typed with, as BiliNative sends it and the matcher expects.
+  /// each danmaku, or that hash typed directly; a regex rule keeps the slashes it was typed with, as the matcher
+  /// expects.
   Future<String?> add(BlockRuleKind kind, String filter) async {
     if (!_isLoggedIn()) return needLogin;
     final text = filter.trim();

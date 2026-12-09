@@ -15,10 +15,13 @@ import 'package:bilifast/space/space_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../home/fake_login_gate.dart';
 import '../../playback/fakes.dart' show Canned;
 import 'following_support.dart';
 
 Finder _key(String key) => find.byKey(ValueKey(key));
+
+const _expired = BiliError.api(code: -101, message: '账号未登录');
 
 /// Opens 我的关注 over [api], with [services] made for it when given.
 Future<FakeDynamicApi> _open(
@@ -375,6 +378,77 @@ void main() {
     await settle(tester);
     expect(_key('following-row-3'), findsOneWidget);
     expect(_count(api, 'followings'), 2);
+  });
+
+  testWidgets('an expired login under the list asks for the login once, with 登录 in place of 重试', (tester) async {
+    final gate = FakeLoginGate();
+    final api = FakeDynamicApi(following: followingUsers(3))..failures['followings'] = _expired;
+    await _open(
+      tester,
+      api,
+      services: await followingServices(api: api, loginGate: gate),
+    );
+    expect(gate.requests, 1);
+    expect(_key('following-logged-out'), findsOneWidget);
+    expect(find.text('登录后查看我的关注'), findsOneWidget);
+    expect(_key('following-failed'), findsNothing);
+    expect(_key('following-retry'), findsNothing);
+    expect(_count(api, 'followings'), 1);
+
+    api.failures.remove('followings');
+    gate.answer = true;
+    await tester.tap(_key('following-login'));
+    await settle(tester);
+    expect(gate.requests, 2);
+    expect(_key('following-logged-out'), findsNothing);
+    expect(_key('following-row-3'), findsOneWidget);
+    expect(api.calls.where((call) => call.startsWith('followings')), [
+      'followings recommended page=1',
+      'followings recommended page=1',
+    ]);
+  });
+
+  testWidgets('after an expired login, a login made on another page loads the list without asking again', (
+    tester,
+  ) async {
+    final gate = FakeLoginGate();
+    final api = FakeDynamicApi(following: followingUsers(3))..failures['followings'] = _expired;
+    final services = await followingServices(api: api, loginGate: gate);
+    await _open(tester, api, services: services);
+    expect(_key('following-logged-out'), findsOneWidget);
+
+    api.failures.remove('followings');
+    unawaited(services.environment.didLogin(Canned.cookies));
+    await settle(tester);
+    expect(_key('following-logged-out'), findsNothing);
+    expect(_key('following-row-3'), findsOneWidget);
+    expect(gate.requests, 1);
+    expect(_count(api, 'followings'), 2);
+  });
+
+  testWidgets('an expired login under a search asks for the login once, and the next text asks nothing', (
+    tester,
+  ) async {
+    final gate = FakeLoginGate();
+    final api = FakeDynamicApi(following: followingUsers(3));
+    await _open(
+      tester,
+      api,
+      services: await followingServices(api: api, loginGate: gate),
+    );
+    api.failures['searchFollowings'] = _expired;
+    await tester.enterText(_key('following-search-field'), '关注');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(gate.requests, 1);
+    expect(_key('following-logged-out'), findsOneWidget);
+    expect(_key('following-retry'), findsNothing);
+
+    await tester.enterText(_key('following-search-field'), '关注1');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(_count(api, 'searchFollowings'), 1);
+    expect(gate.requests, 1);
   });
 
   group('the bar', () {

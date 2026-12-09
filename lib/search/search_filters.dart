@@ -13,7 +13,7 @@ enum FilterOrder {
   final SearchOrder order;
 }
 
-/// 58's 发布时间. The custom date range under it is left out.
+/// 58's 发布时间.
 enum FilterPublished {
   any('不限', null),
   day('最近一天', Duration(days: 1)),
@@ -51,7 +51,7 @@ enum FilterLength {
   }
 }
 
-/// 综合's 筛选 (58), without its 音画质量 and 范围 rows.
+/// 综合's 筛选 (58).
 class SearchFilters {
   const SearchFilters({
     this.order = FilterOrder.relevance,

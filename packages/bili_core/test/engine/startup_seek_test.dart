@@ -1,4 +1,4 @@
-// BiliFast's own startup and seek speed-ups (the RipperConfig knobs after hurryAheadSeconds); not in Swift.
+// BiliFast's own startup and seek speed-ups (the RipperConfig knobs after hurryAheadSeconds).
 
 import 'dart:async';
 import 'dart:math';
@@ -459,7 +459,8 @@ void main() {
 
       final behind = await audioFirstByte(on: false);
       final first = await audioFirstByte(on: true);
-      // A 128 KiB piece takes at least 128 ms at 1 MB/s: Swift's audio waited for two rounds of video pieces.
+      // A 128 KiB piece takes at least 128 ms at 1 MB/s: without audioFirst the audio waits for two rounds of video
+      // pieces.
       expect(behind, greaterThanOrEqualTo(300));
       expect(first, lessThan(behind - 100));
     });

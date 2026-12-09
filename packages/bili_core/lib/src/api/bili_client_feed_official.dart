@@ -34,8 +34,8 @@ const _officialFeedQuery = {
   'voice_balance': '0',
 };
 
-/// The query 推荐 asked before (38), PiliPlus's own: the iPad's, which shows no big inline card. The server sends that
-/// card only to the Android phone app.
+/// PiliPlus's own query (38), the iPad's, which shows no big inline card. The server sends that card only to the
+/// Android phone app.
 const _officialPadFeedQuery = {
   'build': '8430300',
   'c_locale': 'zh_CN',
@@ -96,8 +96,8 @@ const _iphoneFeedQuery = {
   'window_size_type': '1',
 };
 
-/// The big inline card's fields, left out for the iPad as the Android iPad query has none. A guess: no iPad's
-/// request under the iPhone identity has been read.
+/// The big inline card's fields, which the iPad's request goes without, as the Android iPad query does. A guess: no
+/// iPad's request under the iPhone identity has been read.
 const _iphoneInlineFields = {'autoplay_card', 'inline_danmu', 'inline_sound', 'inline_sound_cold_state'};
 
 /// `flush` is the Android app's `PegasusFlush`: 0 for the launch's first page, 6 for a pull down, 8 for more below.
@@ -145,7 +145,7 @@ FeedCard? _officialFeedItem(Object? json) {
 
 /// An ad's `ad_info` names it (`is_ad`, a creative). A big card placed in an ad slot carries only the slot's fields
 /// (`is_ad_loc`, as the banner does) and is an ordinary video, which the official app shows unlabelled on top; a small
-/// card with any `ad_info` is still dropped, since a promoted one (创作推广) would need its label drawn.
+/// card with any `ad_info` is still dropped.
 bool _isAd(Map<String, Object?> json, String? goto) {
   final info = json['ad_info'];
   if (info == null) return false;

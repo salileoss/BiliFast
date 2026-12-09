@@ -8,18 +8,17 @@ import 'page_playback.dart';
 import 'queue/play_queue.dart';
 import 'video_page.dart';
 
-/// What opens a video page (port of VideoRoute.swift). Without a [cid] the page plays the part Bilibili saw this
-/// account watch last, or the first. Without a [start] it resumes per ResumePoint: only on the part it was saved on,
-/// and not within 5 s of the end. [title] (from the card, link, 最近打开 or 历史记录) shows until the video's own
-/// arrives; [cover] (from cards and 最近打开 rows) flies in from the card and covers the player until the video first
-/// plays. [view] is the video a pasted link already resolved, so the page doesn't ask Bilibili for it again, and
-/// [detail] the signed view that resolved it, when that one answered (its 合集 and counts). [zoomSource] (推荐 cards
-/// only) is the card the swipe back, 〈 and system back fly the page into. [playback] is a closed page's, brought back
-/// by the small window's restore button: the page takes it over instead of opening the video. An [offline] route plays
-/// the 离线缓存 part [cid] from the phone, never asking Bilibili for it (`openOfflinePage`); without a [start] it
-/// resumes where the library saw it stop. [source] names where the page was opened from (a 推荐 card's carries its
-/// track data). [comment] opens the page on 评论 with that thread up (a reply notification's). [cidHint] is the part a
-/// card names, which chooses nothing (a video in parts still opens the part it was left on): the open only asks for its
+/// What opens a video page. Without a [cid] the page plays the part Bilibili saw this account watch last, or the
+/// first. Without a [start] it resumes per ResumePoint: only on the part it was saved on, and not within 5 s of the
+/// end. [title] shows until the video's own arrives; [cover] flies in from the card and covers the player until the
+/// video first plays. [view] is the video a pasted link already resolved, so the page doesn't ask Bilibili for it
+/// again, and [detail] the signed view that resolved it, when that one answered (its 合集 and counts). [zoomSource]
+/// (推荐 cards only) is the card the swipe back, 〈 and system back fly the page into. [playback] is a closed page's,
+/// brought back by the small window's restore button: the page takes it over instead of opening the video. An
+/// [offline] route plays the 离线缓存 part [cid] from the phone, never asking Bilibili for it (`openOfflinePage`);
+/// without a [start] it resumes where the library saw it stop. [source] names where the page was opened from (a 推荐
+/// card's carries its track data). [comment] opens the page on 评论 with that thread up. [cidHint] is the part a card
+/// names, which chooses nothing (a video in parts still opens the part it was left on): the open only asks for its
 /// streams beside the view, and keeps them if that part is the one played.
 @immutable
 final class VideoRoute {
@@ -59,7 +58,7 @@ final class VideoRoute {
   final CommentFocus? comment;
 
   /// A card tapped in the 竖屏 sheet's 相关视频 (270): the page opens straight into 竖屏, its feed that list from the
-  /// card tapped, and is pushed over the page it came from (KaiC: stacked, as the official app does).
+  /// card tapped, and is pushed over the page it came from (stacked, as the official app does).
   final RelatedStory? relatedStory;
 
   /// The 收藏夹 or 稍后再看 the video was opened from (296, 304): the page plays on through it and shows its sheet.
@@ -95,7 +94,8 @@ final class CommentFocus {
   final int? reply;
 }
 
-/// Every way of opening a video page from elsewhere (feed cards, pasted links, 最近打开, a space) comes through here.
+/// Every way of opening a video page from elsewhere (feed cards, pasted links, 最近打开, a space) comes through here,
+/// except a 离线缓存 part's (`openOfflinePage`).
 /// The iPad's page slides in and swipes back as a plain page, from 推荐 too (21).
 Future<void> openVideoPage(BuildContext context, VideoRoute route) {
   if (route.cover case final cover? when cover.isNotEmpty) VideoPage.precacheCover(context, cover);
@@ -108,9 +108,9 @@ Future<void> openVideoPage(BuildContext context, VideoRoute route) {
 }
 
 /// A video opened on a video page (a related video, a link in 简介 or a comment, the uploader sheet's videos) takes
-/// that page's place, so back goes to what the first page was opened from: video pages never stack (KaiC), except a
-/// related video tapped in the 竖屏 sheet's 简介, which is pushed over the page ([openVideoPage]) as the official app
-/// does. The page replaced leaves as a popped one does. [page] builds the new page; tests give theirs.
+/// that page's place, so back goes to what the first page was opened from: video pages never stack, except a related
+/// video tapped in the 竖屏 sheet's 简介, which is pushed over the page ([openVideoPage]) as the official app does.
+/// The page replaced leaves as a popped one does. [page] builds the new page; tests give theirs.
 Future<void> replaceVideoPage(BuildContext context, VideoRoute route, {Widget Function(VideoRoute route)? page}) {
   if (route.cover case final cover? when cover.isNotEmpty) VideoPage.precacheCover(context, cover);
   final build = page ?? (route) => VideoPage(route: route);

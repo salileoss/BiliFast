@@ -54,7 +54,7 @@ class SkinModel extends ChangeNotifier implements ValueListenable<Skin?> {
   /// logout's write never waits for one.
   Future<void> _disk = Future.value();
 
-  /// Packages that failed to install this run, by [_installKey], until the equip names another.
+  /// Packages that failed to install this run, by [_installKey].
   final Set<String> _failed = {};
 
   /// Versions whose skipped files were logged.

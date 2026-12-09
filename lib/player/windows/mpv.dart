@@ -4,7 +4,7 @@ import 'package:flutter/painting.dart';
 
 import '../bili_player.dart';
 
-/// The spike's EDL: mpv opens both DASH files as one source, so they start loading at once.
+/// An EDL: mpv opens both DASH files as one source, so they start loading at once.
 String edlUrl(Uri video, Uri audio) {
   String part(Uri uri) {
     final text = uri.toString();
@@ -14,7 +14,7 @@ String edlUrl(Uri video, Uri audio) {
   return 'edl://!no_chapters;${part(video)};!new_stream;!no_chapters;${part(audio)}';
 }
 
-/// User-Agent and Referer go to mpv's own options, as in the spike; anything else to http-header-fields.
+/// User-Agent and Referer go to mpv's own options; anything else to http-header-fields.
 ({String? userAgent, String? referer, Map<String, String> others}) splitHeaders(Map<String, String> headers) {
   String? userAgent, referer;
   final others = <String, String>{};

@@ -1,6 +1,6 @@
-"""Static checks on .github/workflows/testflight.yml (ported from Kazumi's test/ci). The
-repo is public, so the workflow's logs and artifacts are too; these keep the signing
-secrets out of both, and keep a dry run from ever uploading."""
+"""Static checks on .github/workflows/testflight.yml. The repo is public, so the workflow's
+logs and artifacts are too; these keep the signing secrets out of both, and keep a dry run
+from ever uploading."""
 
 import json
 import plistlib
@@ -73,7 +73,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual((True, False), (inputs[name]["required"], inputs[name]["default"]), name)
 
     def test_signing_runs_only_for_testflight(self):
-        # Opt-in (KaiC, 2026-11-19): a plain release neither signs nor talks to TestFlight beyond the build number.
+        # Opt-in: a plain release neither signs nor talks to TestFlight beyond the build number.
         signed = {"Create signing files", "Apply signing settings", "Build IPA", "Describe the IPA", "Check the IPA"}
         for _, step in self.steps("build"):
             label = step.get("name", step.get("uses"))
@@ -185,7 +185,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertIs(True, upload["with"]["overwrite"])
 
     def test_the_unsigned_ipa_never_meets_a_secret(self):
-        # The signed IPA's profile and certificate carry KaiC's legal name; the public one is built apart.
+        # The signed IPA's profile and certificate carry the developer's legal name; the public one is built apart.
         for name in ("sideload", "release"):
             job = self.jobs[name]
             self.assertNotIn("environment", job, name)
@@ -388,7 +388,7 @@ class WorkflowTest(unittest.TestCase):
         # A failed check is retried a few times, then fails the step with its error, never loops for the hour.
         self.assertIn('state="no answer', wait["run"])
         self.assertIn('if [ "$misses" -ge 8 ]', wait["run"])
-        # macOS runners have no GNU timeout (build 100's wait failed every call on it).
+        # macOS runners have no GNU timeout: a wait that used it failed every call.
         self.assertNotRegex(wait["run"], r"(^|[\s(])timeout ")
         # An hour of processing has to fit in the job.
         self.assertGreaterEqual(self.jobs["build"]["timeout-minutes"], 75)

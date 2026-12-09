@@ -7,8 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../playback/playback_setup.dart';
 
-/// The log kept on the phone (BiliNative `DevLogSetup`'s FileSink, the last 20 MB), for 开发者's 清除日志 and
-/// 开发者's 导出日志.
+/// The log kept on the phone (the last 20 MB), for 开发者's 清除日志 and 开发者's 导出日志.
 abstract interface class LogFiles {
   /// Attaches the file sink to `Logger.shared` where there is a place to keep it.
   factory LogFiles.platform() {
@@ -22,7 +21,7 @@ abstract interface class LogFiles {
   Future<String?> export();
 }
 
-/// iPhone: `Library/Caches/logs`, as the Swift app kept it. Windows: `logs` beside the support files.
+/// iPhone: `Library/Caches/logs`. Windows: `logs` beside the support files.
 String? logDirectoryPath() {
   if (Platform.isIOS) {
     final home = Platform.environment['HOME'];

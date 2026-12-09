@@ -51,7 +51,7 @@ class MenuRow extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
 
-  /// Shown at the right of a row that does nothing yet.
+  /// Shown at the right of the row.
   final String? note;
 
   @override

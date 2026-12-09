@@ -7,10 +7,9 @@ import 'package:bili_core/danmaku.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-/// One video's danmaku (the data half of DanmakuController.swift): `seg.so` segments fetched as the
-/// playhead reaches them, filtered, and added to one timeline that the player stage draws from. At most the
-/// next segment is fetched ahead, and only while playing. A segment holds thousands of danmaku, so it is decoded
-/// and filtered in a short-lived isolate rather than between frames.
+/// One video's danmaku: `seg.so` segments fetched as the playhead reaches them, filtered, and added to one timeline
+/// that the player stage draws from. At most the next segment is fetched ahead, and only while playing. A segment
+/// holds thousands of danmaku, so it is decoded and filtered in a short-lived isolate rather than between frames.
 class DanmakuFeed extends ChangeNotifier {
   DanmakuFeed({required this._client, Logger? logger, this._options = const DanmakuFilterOptions()})
     : _logger = logger ?? Logger.shared;
@@ -67,7 +66,7 @@ class DanmakuFeed extends ChangeNotifier {
 
   /// Null until the first segment arrives, and after the uploader closed danmaku. Replaced by a new one when what
   /// shows changes (the filter, an own danmaku, a hidden one), and the stage then lays the screen out again from
-  /// the playhead, as Swift's rebuild does.
+  /// the playhead.
   DanmakuTimeline? get timeline => _timeline;
 
   /// The uploader closed danmaku for this video.
@@ -171,7 +170,7 @@ class DanmakuFeed extends ChangeNotifier {
   void addOwn(DanmakuDraft draft, {required int dmid}) {
     // The post is awaited, so the page may have moved to another video or part by now.
     if (_cid == 0 || _closed || draft.cid != _cid) return;
-    // At the playhead rather than where the send began, as Swift's showOwn does, so it enters from the edge.
+    // At the playhead rather than where the send began, so it enters from the edge.
     final elem = DanmakuElem(
       id: dmid,
       idStr: dmid > 0 ? '$dmid' : '',

@@ -9,8 +9,8 @@ import 'sideload_section.dart';
 /// Models whose banner has logged its showing: once a launch, however often 首页's list builds it again.
 final _logged = Expando<bool>('release banner shown');
 
-/// 首页's row for a newer release while [SideloadModel.showsReleaseBanner] (ours: the official app has none, and KaiC's
-/// rule for our own notices is that nothing pops up uninvited): 有新版本 x (y), a pink 更新 and a ✕, in the expiry
+/// 首页's row for a newer release while [SideloadModel.showsReleaseBanner] (ours: the official app has none, and our
+/// own notices never pop up uninvited): 有新版本 and its [releaseLabel], a pink 更新 and a ✕, in the expiry
 /// banner's row. A tap on it asks the shell for the change list ([SideloadModel.requestReleaseNotes]); the ✕ folds it
 /// away and closes it for that release. A sliver of 推荐's scroll view, taking no room while it doesn't show.
 ///

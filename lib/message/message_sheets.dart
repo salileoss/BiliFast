@@ -40,7 +40,7 @@ enum MessageSheetChoice {
 }
 
 /// ⋮ on 消息 (212): 消息设置 opens its page; 社区中心, 服务通知 and 创作助手 their sessions in [sessions] (暂无消息 while the
-/// list has none), 系统通知 its own list; the rest say 暂未开放. [now] dates 系统通知's stand-in session.
+/// list has none), 系统通知 its own list. [now] dates 系统通知's stand-in session.
 Future<void> showMessageMoreSheet(
   BuildContext context, {
   required List<ChatSession> sessions,

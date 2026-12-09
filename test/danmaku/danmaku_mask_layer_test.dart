@@ -81,7 +81,7 @@ final class Rig {
   }
 }
 
-/// The mask's 160×90 box, filled but for a person standing in its middle third.
+/// The mask's 160×90 box, filled but for a person standing in its middle quarter.
 MaskFrame person() => (
   path: Path()
     ..fillType = PathFillType.evenOdd
@@ -148,7 +148,7 @@ void main() {
 
     test('the frame stretched onto the picture: the person is cut out, the rest of the picture and the bars kept', () {
       final path = maskClipPath(person(), picture: picture, mirrored: false, size: size);
-      // The person's third, 150 to 250 across, in the picture.
+      // The person's quarter, 150 to 250 across, in the picture.
       expect(
         path,
         isPathThat(

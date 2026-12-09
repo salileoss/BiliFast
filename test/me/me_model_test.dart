@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/app/app_environment.dart';
-import 'package:bilifast/home/feed_model.dart' show requestFailureMessage;
 import 'package:bilifast/me/fake_me_api.dart';
 import 'package:bilifast/me/me_model.dart';
 import 'package:bilifast/me/me_profile_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bilifast/shared/request_failure.dart';
 
 /// The account half [MeModel] follows: the test sets the account and counts the logins.
 class _Environment extends ChangeNotifier implements AppEnvironment {

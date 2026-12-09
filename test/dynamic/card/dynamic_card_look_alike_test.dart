@@ -12,9 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/look_alike.dart';
 import 'card_host.dart';
 
-/// The cards as KaiC's iPhone draws them (127, 128, 135, 136, 139, 29's long picture in a repost, and 132's repost
-/// block on the post page), under the system font, 440 wide at 3×. With BILIFAST_SHOTS naming a folder outside the
-/// repo, each card's shot is saved there for tools/screen_diff.py. Names and words are made up, of the screenshots'
+/// The cards as an iPhone 17 Pro Max draws them (127, 128, 135, 136, 139, 29's long picture in a repost, and 132's
+/// repost block on the post page), under the system font, 440 wide at 3×. With BILIFAST_SHOTS naming a folder outside
+/// the repo, each card's shot is saved there for tools/screen_diff.py. Names and words are made up, of the screenshots'
 /// lengths and scripts.
 void main() {
   const author127 = DynamicAuthor(

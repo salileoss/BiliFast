@@ -439,24 +439,68 @@ void main() {
 
   testWidgets('a failed next page retries from the footer on a VoiceOver press', (tester) async {
     final semantics = tester.ensureSemantics();
-    api.historyPageSize = 2;
+    final failing = _LaterPagesFail()..historyPageSize = 2;
+    api = failing;
     final model = await show(tester);
-    api.failures['history'] = const BiliError.http(502);
-    await model.loadMore();
-    await tester.pumpAndSettle();
     await tester.dragUntilVisible(
       find.byKey(const ValueKey('history-footer-retry')),
       find.byKey(const ValueKey('history-list')),
       const Offset(0, -300),
     );
-    api.failures.remove('history');
+    failing.failing = false;
     final footer = find.semantics.byLabel('加载失败，点击重试');
     expect(footer.evaluate().single.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     tester.semantics.tap(footer);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('history-footer-retry')), findsNothing);
-    expect(model.items, hasLength(4));
+    expect(model.list.items, hasLength(4));
     semantics.dispose();
+  });
+
+  testWidgets('pages that only repeat the rows shown stop on 加载失败，点击重试, which asks on from them', (tester) async {
+    final rows = [...today];
+    final repeating = _RepeatingApi([
+      HistoryPage(items: rows, next: const HistoryCursor(max: 2, viewAt: 1)),
+      for (var i = 2; i <= 4; i++)
+        HistoryPage(
+          items: rows,
+          next: HistoryCursor(max: 2, viewAt: i),
+        ),
+      HistoryPage(items: yesterday, next: null),
+    ]);
+    api = repeating;
+    await show(tester);
+    expect(repeating.afters, hasLength(4), reason: 'the first page, then three that add nothing');
+    final footer = find.byKey(const ValueKey('history-footer-retry'));
+    expect(footer, findsOneWidget);
+    expect(find.byKey(const ValueKey('history-end')), findsNothing);
+
+    await tester.tap(footer);
+    await tester.pumpAndSettle();
+    expect(repeating.afters.last, const HistoryCursor(max: 2, viewAt: 4));
+    expect(find.text('昨天看的'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-end')), findsOneWidget);
+  });
+
+  testWidgets('a failed next page\'s 加载失败，点击重试 hides while a pull is out', (tester) async {
+    final failing = _LaterPagesFail()..historyPageSize = 2;
+    api = failing;
+    await show(tester);
+    final footer = find.byKey(const ValueKey('history-footer-retry'), skipOffstage: false);
+    expect(footer, findsOneWidget);
+
+    failing.failing = false;
+    final hold = Completer<void>();
+    api.holds['history'] = hold;
+    await tester.fling(find.byKey(const ValueKey('history-list')), const Offset(0, 300), 1500);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.calls.last, 'history after=0');
+    expect(footer, findsNothing, reason: 'its 重试 waits for the pull');
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(footer, findsNothing);
   });
 
   testWidgets('the 登录 pill hugs its words, centred', (tester) async {
@@ -511,4 +555,31 @@ void main() {
   testWidgets('with no Material above it, the page names the system font fallback itself', (tester) async {
     await expectSystemFallback(tester, () => show(tester), find.text('今天看的一'));
   });
+}
+
+/// Answers [pages] in turn, whatever the cursor, and keeps the cursors it was asked after.
+class _RepeatingApi extends FakePageApi {
+  _RepeatingApi(this.pages);
+
+  final List<HistoryPage> pages;
+  final List<HistoryCursor?> afters = [];
+  var _next = 0;
+
+  @override
+  Future<HistoryPage> history({HistoryCursor? after}) async {
+    afters.add(after);
+    return _next < pages.length ? pages[_next++] : const HistoryPage(items: [], next: null);
+  }
+}
+
+/// Fails each page after the first while [failing].
+class _LaterPagesFail extends FakePageApi {
+  bool failing = true;
+
+  @override
+  Future<HistoryPage> history({HistoryCursor? after}) {
+    if (!failing || after == null) return super.history(after: after);
+    calls.add('history after=${after.max}');
+    return Future.error(const BiliError.http(502));
+  }
 }

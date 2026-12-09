@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../playback/fakes.dart';
 import 'feed_fakes.dart';
 
+import 'package:bilifast/shared/request_failure.dart';
+
 /// Stands in for the iPhone's picture connection: records each request and answers it at once, or once [hold] does;
 /// [error] is thrown in place of an answer.
 final class _PictureHttp implements HTTPTransport {

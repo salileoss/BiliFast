@@ -92,7 +92,7 @@ void main() {
     expect(HTTPRequestParser.parse(oneOver), const HTTPParseInvalid());
   });
 
-  // Review focus 4: whatever range AVPlayer sends gets the right bytes.
+  // Whatever range AVPlayer sends gets the right bytes.
   test('range variants', () {
     expect(RangeRequest.parse(null, totalSize: 1000), const RangeRequest.full());
     expect(RangeRequest.parse('bytes=0-99', totalSize: 1000), RangeRequest.range(ByteRange(0, 99)));

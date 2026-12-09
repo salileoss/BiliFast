@@ -374,8 +374,8 @@ class OfflineApiPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
 }
 
 
-/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSession
-/// (`com.kaichuan.bilifast.offline`), which writes each finished range into its part file itself.
+/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSessions
+/// (`com.kaichuan.bilifast.offline`, `.c2` and `.c6`), which write each finished range into its part file themselves.
 ///
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol OfflineHostApi {
@@ -384,7 +384,7 @@ protocol OfflineHostApi {
   /// UIApplication's applicationState is background: iOS launched the app for the background session.
   func inBackground() throws -> Bool
   func excludeFromBackup(path: String) throws
-  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes from its expiration handler.
+  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes once under 8 s of it are left.
   func beginGrace() throws
   func endGrace() throws
   /// On the background session that runs [connections] at a time per host (2, 3 or 6; each its own identifier).
@@ -450,7 +450,7 @@ class OfflineHostApiSetup {
     } else {
       excludeFromBackupChannel.setMessageHandler(nil)
     }
-    /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes from its expiration handler.
+    /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes once under 8 s of it are left.
     let beginGraceChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bilifast.OfflineHostApi.beginGrace\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       beginGraceChannel.setMessageHandler { _, reply in

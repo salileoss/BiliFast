@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:bili_core/api.dart' show Comment, CommentSort;
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart' show Icons;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../shared/loading_tv.dart';
+import '../shared/paging/near_end.dart';
 import '../shared/theme.dart';
 import '../video/collapsing_player.dart';
 import '../video/queue/queue_sheet.dart' show QueueBarRoom;
@@ -29,7 +29,7 @@ class CommentsTab extends StatefulWidget {
 }
 
 class _CommentsTabState extends State<CommentsTab> {
-  late NearEndPaging _paging = commentsPaging(widget.model);
+  late NearEnd _paging = commentsPaging(widget.model);
 
   /// The sort header stays once a list has shown, so another sort's first load keeps its toggle.
   bool _listShown = false;
@@ -116,10 +116,11 @@ class _CommentsTabState extends State<CommentsTab> {
   }
 }
 
-/// [model]'s list asks for its next page as the end of the scroll view [NearEndPaging.listen] wraps nears.
-NearEndPaging commentsPaging(CommentsModel model) => NearEndPaging(
+/// [model]'s list asks for its next page as the end of the scroll view [NearEnd.listen] wraps nears.
+NearEnd commentsPaging(CommentsModel model) => NearEnd(
   canAsk: () => model.hasLoaded && !model.loading && !model.isEnd && model.error == null && model.closedMessage == null,
   ask: model.loadMore,
+  rows: () => model.comments.length,
 );
 
 /// Nothing to show yet: the first page (of a sort) is out or not yet asked for.
@@ -197,56 +198,6 @@ SliverList commentRows(List<Comment> comments, Widget Function(Comment comment) 
     itemBuilder: (context, index) => row(comments[index]),
     findChildIndexCallback: (key) => key is ValueKey<int> ? indexes[key.value] : null,
   );
-}
-
-/// Asks for the next page once the end of a list is within a screen: one ask at a time, and only while [canAsk],
-/// which a list makes false while loading, at its end and after a failure, so a failed page waits for 点击重试.
-class NearEndPaging {
-  NearEndPaging({required this.canAsk, required this.ask});
-
-  final bool Function() canAsk;
-  final Future<void> Function() ask;
-
-  bool _asking = false;
-  bool _disposed = false;
-
-  /// Watches [scrollView]: scrolling, and its content growing or shrinking without a scroll, as when a page arrives
-  /// that still leaves the end on screen.
-  Widget listen(Widget scrollView) => NotificationListener<ScrollMetricsNotification>(
-    onNotification: (notification) {
-      if (notification.depth == 0) _check(notification.metrics);
-      return false;
-    },
-    child: NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.depth == 0) _check(notification.metrics);
-        return false;
-      },
-      child: scrollView,
-    ),
-  );
-
-  void _check(ScrollMetrics metrics) {
-    if (_asking || _disposed || !metrics.hasContentDimensions || !canAsk()) return;
-    if (metrics.extentAfter > metrics.viewportDimension) return;
-    _asking = true;
-    // A scroll notification can come mid-layout, where the model's change must not rebuild anything yet.
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (!_disposed && canAsk()) {
-          _ask();
-        } else {
-          _asking = false;
-        }
-      });
-    } else {
-      _ask();
-    }
-  }
-
-  void _ask() => unawaited(ask().whenComplete(() => _asking = false));
-
-  void dispose() => _disposed = true;
 }
 
 /// 热门评论 … ≡ 按热度 over the list, 相关回复共N条 … ≡ 按时间 in a thread; a tap on the right switches the sort.
@@ -855,7 +806,7 @@ class PadCommentsSection extends StatefulWidget {
 }
 
 class _PadCommentsSectionState extends State<PadCommentsSection> {
-  late NearEndPaging _paging = commentsPaging(widget.model);
+  late NearEnd _paging = commentsPaging(widget.model);
   bool _listShown = false;
   ScrollPosition? _position;
 
@@ -896,17 +847,13 @@ class _PadCommentsSectionState extends State<PadCommentsSection> {
     super.dispose();
   }
 
-  void _scrolled() {
-    if (_position case final position? when position.hasPixels) _paging._check(position);
-  }
+  void _scrolled() => _paging.check(position: _position);
 
   void _changed() {
     if (!mounted) return;
     setState(() => _listShown |= !commentsFirstLoad(widget.model));
     // A page that lands still short of the screen asks for the next once laid out.
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scrolled();
-    });
+    _scrolled();
   }
 
   @override

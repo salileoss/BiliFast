@@ -184,7 +184,7 @@ final class LiveSocket implements LiveChannel {
     return {
       'uid': uid,
       'roomid': roomId,
-      // 2 asks zlib bodies; 3 would be brotli, which Dart can't open.
+      // 3 is brotli; 2 asks for zlib.
       'protover': 2,
       'buvid': ?buvid,
       'platform': 'web',

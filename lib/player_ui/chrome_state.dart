@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 enum LevelKind { brightness, volume }
 
-/// What shows in the middle of the player while a gesture runs (BiliNative `PlayerHUD.swift`).
+/// What shows in the middle of the player while a gesture runs.
 sealed class Hud {
   const Hud();
 }
@@ -43,8 +43,8 @@ final class LevelHud extends Hud {
   int get hashCode => Object.hash(kind, value);
 }
 
-/// Whether the player's controls show, and the gesture HUD (port of BiliNative `ChromeState.swift`). Shown controls
-/// hide after [hideDelay] while [autoHide] is on; the page turns it off while paused, scrubbing or a panel is open.
+/// Whether the player's controls show, and the gesture HUD. Shown controls hide after [hideDelay] while [autoHide]
+/// is on; the page turns it off while paused, scrubbing or a panel is open.
 class ChromeState extends ChangeNotifier {
   ChromeState({this.hideDelay = const Duration(seconds: 3)});
 

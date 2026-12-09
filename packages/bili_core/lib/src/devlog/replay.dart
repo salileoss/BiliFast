@@ -25,7 +25,7 @@ final class AckStore {
     } on FileSystemException {
       // Missing: start empty.
     } on FormatException {
-      // Corrupt: start empty, like the Swift store.
+      // Corrupt: start empty.
     }
     return AckStore._(file, state);
   }

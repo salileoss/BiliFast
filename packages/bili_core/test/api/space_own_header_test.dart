@@ -98,7 +98,7 @@ void main() {
   });
 
   group('an animated 空间头图', () {
-    /// An animation as KaiC's answer shapes it (2026-11-09: `animation` and `additional_animation` alike), every
+    /// An animation as a live answer shapes it (2026-11-09: `animation` and `additional_animation` alike), every
     /// address and number made up.
     Map<String, Object?> animation({
       String name = 'a',

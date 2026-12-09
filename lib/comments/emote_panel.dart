@@ -7,9 +7,8 @@ import 'package:flutter/widgets.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
 
-/// The emote panel in the keyboard's place under the composer (14, BiliNative `EmotePanel`): 最近使用 on the first
-/// package, 所有表情 for the selected one, and the package tabs along the bottom. Text (颜文字) packages show their
-/// emotes as text.
+/// The emote panel in the keyboard's place under the composer (14): 最近使用 on the first package, 所有表情 for the
+/// selected one, and the package tabs along the bottom. Text (颜文字) packages show their emotes as text.
 class EmotePanel extends StatefulWidget {
   const EmotePanel({
     super.key,

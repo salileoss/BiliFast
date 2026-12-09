@@ -32,9 +32,9 @@ import 'story/story_drag.dart';
 import 'story/story_pager.dart';
 import 'story/story_sheet.dart';
 
-/// The player as the video page shows it, in every presentation (BiliNative `PlayerBox` and `ChromeLayer.swift`): the
-/// video with danmaku over it, the stats overlay, the gesture layer, the chrome for [presentation] or the end screen,
-/// the HUD, and the cover, the loading TV and failure around them. It fills the space the page gives it.
+/// The player as the video page shows it, in every presentation: the video with danmaku over it, the stats overlay,
+/// the gesture layer, the chrome for [presentation] or the end screen, the HUD, and the cover, the loading TV and
+/// failure around them. It fills the space the page gives it.
 ///
 /// Every layer is keyed, so the native view and the cover's Hero keep their elements while the others come and go.
 class VideoPlayerArea extends StatelessWidget {
@@ -451,6 +451,18 @@ class VideoPlayerArea extends StatelessWidget {
 double verticalBand({required bool upright}) =>
     (upright ? BiliMetrics.verticalUprightCentre : BiliMetrics.verticalVideoCentre) * 2;
 
+/// Where the player draws the picture in 竖屏's band on a [screen] of that size, cut to the band: fitted for [fit] and
+/// the [video]'s shape, and before the shape is known a wide video's 16:9 or an upright one filling the band.
+Rect verticalPicture(Size screen, {required bool upright, required FitMode fit, Size? video}) {
+  final band = Offset.zero & Size(screen.width, screen.height * verticalBand(upright: upright));
+  return _verticalFit(band.size, upright: upright, fit: fit, video: video).intersect(band);
+}
+
+/// [verticalPicture]'s picture in any [box].
+Rect _verticalFit(Size box, {required bool upright, required FitMode fit, Size? video}) =>
+    videoPicture(box, fit: fit, video: video) ??
+    (upright ? Offset.zero & box : videoPicture(box, fit: FitMode.ratio16x9)!);
+
 /// With 竖屏's sheet at [position] (0 closed, 1 half, 2 full), the video's box on a [screen] of that size: the picture
 /// fitted into the room from [StorySheetRoomTheme.pictureTop] down to the sheet's top edge, sitting on that edge, in a
 /// box the screen's width so the player centres it across (264: an upright one fills the room's height; 269: a wide one
@@ -463,17 +475,14 @@ Rect storySheetRoom({
   required FitMode fit,
   Size? video,
 }) {
-  Rect fitted(Size box) =>
-      videoPicture(box, fit: fit, video: video) ??
-      (upright ? Offset.zero & box : videoPicture(box, fit: FitMode.ratio16x9)!);
-  final band = Size(screen.width, screen.height * verticalBand(upright: upright));
-  final picture = fitted(band);
-  final place = Rect.fromLTRB(0, math.max(picture.top, 0), screen.width, math.min(picture.bottom, band.height));
+  final place = verticalPicture(screen, upright: upright, fit: fit, video: video);
   const top = StorySheetRoomTheme.pictureTop;
   final roomTop = lerpDouble(math.min(place.top, top), top, position.clamp(0.0, 1.0))!;
   final bottom = math.max(roomTop, math.min(StorySheetController.topFor(position, screen.height), place.bottom));
   final room = Size(screen.width, bottom - roomTop);
-  final height = room.isEmpty ? 0.0 : math.min(fitted(room).height, room.height);
+  final height = room.isEmpty
+      ? 0.0
+      : math.min(_verticalFit(room, upright: upright, fit: fit, video: video).height, room.height);
   return Rect.fromLTRB(0, bottom - height, screen.width, bottom);
 }
 

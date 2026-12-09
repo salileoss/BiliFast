@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../../app/app_scope.dart';
 import '../../home/feed_inline_player.dart';
 import '../../shared/loading_tv.dart';
+import '../../shared/paging/near_end.dart';
 import '../../shared/sheet_pull.dart';
 import '../../shared/theme.dart';
 import 'follow_feed_model.dart';
@@ -86,7 +87,11 @@ class _FaceSheetLayerState extends State<FaceSheetLayer> with SingleTickerProvid
   ScrollController? _faces;
   final _list = GlobalKey();
   final _scroll = ScrollController();
-  late final _paging = FollowPaging(canAsk: () => _feed?.canLoadMore ?? false, ask: () => _feed!.loadMore());
+  late final _paging = NearEnd(
+    canAsk: () => _feed?.canLoadMore ?? false,
+    ask: () => _feed!.loadMore(),
+    rows: () => _feed?.items.length ?? 0,
+  );
   FeedInlineHost? _inline;
 
   /// Reduce Motion and the home indicator's inset, as the last build saw them.
@@ -409,7 +414,6 @@ class _FaceSheetLayerState extends State<FaceSheetLayer> with SingleTickerProvid
       );
     }
     return _paging.listen(
-      _scroll,
       NotificationListener<ScrollNotification>(
         onNotification: inline.onScroll,
         child: CustomScrollView(

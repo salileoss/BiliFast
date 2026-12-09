@@ -401,7 +401,7 @@ class PageTabRow extends StatelessWidget {
 }
 
 /// The toggle alone in a small grey capsule, or grown leftwards into 点我发弹幕 with the toggle on white. The offline
-/// page's (158) is [height] 28.
+/// page's (158) has its own [height] and [border].
 class DanmakuCapsule extends StatelessWidget {
   const DanmakuCapsule({
     super.key,

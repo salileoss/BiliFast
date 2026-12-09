@@ -1,4 +1,4 @@
-// Port of BTR's cdn-resolver node lists (see LICENSE-BTR.txt), by way of BiliNative's NodeCatalog.swift.
+// Port of BTR's cdn-resolver node lists (see LICENSE-BTR.txt).
 
 final class NodeAddress {
   NodeAddress(String host, {this.port}) : host = host.toLowerCase();

@@ -11,9 +11,9 @@ import '../../support/look_alike.dart';
 import '../../support/stand_in_fonts.dart';
 import '../mixed_lines.dart' show appTheme;
 
-/// The action row with 不喜欢 on (88) and off (89), under the system font as KaiC's iPhone draws it, with 88's counts.
-/// The row sits where 88's does: 点赞's ink starts 544.67 pt down, 2 pt into its 24 pt box. With BILIFAST_SHOTS naming
-/// a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
+/// The action row with 不喜欢 on (88) and off (89), under the system font as an iPhone 17 Pro Max draws it, with 88's
+/// counts. The row sits where 88's does: 点赞's ink starts 544.67 pt down, 2 pt into its 24 pt box. With
+/// BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are saved there for tools/screen_diff.py.
 const _rowTop = 544.67 - 2 - ActionTheme.topGap;
 
 void main() {

@@ -308,7 +308,7 @@ class _SeekPreviewState extends State<SeekPreview> {
     );
   }
 
-  /// 102 runs the time into the duration; 竖屏 (19, 20) sets them apart with a spaced slash, a point larger.
+  /// 102 runs the time into the duration; 竖屏 (19, 20) sets them apart with a spaced slash.
   Widget _time(double position, double duration, {required bool upright}) {
     final total = TimeFormat.clock(duration);
     return Text.rich(

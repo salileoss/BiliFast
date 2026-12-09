@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bili_core/api.dart';
 
@@ -6,8 +7,9 @@ import 'dynamic_api.dart';
 
 /// Made-up answers for tests and `--fake-account` on the PC: no 动态 call leaves the machine. Posts come [pageSize] to a
 /// page from [posts] (any feed) or [videoPosts] (视频), with offsets `p1`, `p2`…; a person's posts are those by that
-/// mid, or their [spacePages]. [calls] lists what was asked, in order; [failures] makes a call throw, [holds] keeps it
-/// waiting.
+/// mid, or their [spacePages]. A post's 赞和转发 come [pageSize] to a page from [postReactions], with offsets in
+/// Bilibili's form, a JSON object in a string (`{"page":2}`…). [calls] lists what was asked, in order; [failures] makes
+/// a call throw, [holds] keeps it waiting.
 class FakeDynamicApi implements DynamicApi {
   FakeDynamicApi({
     this.posts = const [],
@@ -17,6 +19,7 @@ class FakeDynamicApi implements DynamicApi {
     this.following = const [],
     this.bangumiList = const [],
     this.spacePages = const {},
+    this.postReactions = const {},
     this.pageSize = 10,
     this.newPosts = 0,
   }) : videoPosts =
@@ -41,6 +44,7 @@ class FakeDynamicApi implements DynamicApi {
       for (var i = 0; i < 6; i++)
         FollowedBangumi(seasonId: 70 + i, title: '演示番剧 第${i + 1}季', cover: '', progress: '全${12 + i}话'),
     ],
+    postReactions: demoReactions,
     newPosts: 3,
   );
 
@@ -56,7 +60,20 @@ class FakeDynamicApi implements DynamicApi {
   /// A person's 动态 answered exactly as given, the first for no offset and `pN`'s the one at N, and past them an
   /// empty last page: for answers [posts] can't make, as a page with nothing new that says there is more.
   final Map<int, List<DynamicPage>> spacePages;
+
+  /// A post's 赞和转发 by its id; a post not here has none.
+  final Map<String, List<DynamicReaction>> postReactions;
   final int pageSize;
+
+  /// How many rows from the end of the page before each later page of 赞和转发 starts with, as when a new 赞 arrives
+  /// between two asks and pushes the list down.
+  int repeatedReactions = 0;
+
+  /// Rows each page of 赞和转发 says it left out because they wouldn't decode.
+  int skippedReactions = 0;
+
+  /// Logged out, a post's 赞和转发 answer as Bilibili's do: an empty last page.
+  bool loggedIn = true;
 
   /// What [updateCount] answers.
   int newPosts;
@@ -164,6 +181,27 @@ class FakeDynamicApi implements DynamicApi {
       hasMore: end < all.length,
     );
   }
+
+  @override
+  Future<DynamicReactionPage> reactions(String id, {String? offset}) => _answer(
+    'reactions',
+    'reactions $id offset=${offset ?? ''}',
+    () {
+      if (!loggedIn) return const DynamicReactionPage(items: []);
+      final all = postReactions[id] ?? const <DynamicReaction>[];
+      final page = offset == null || offset.isEmpty ? 1 : (jsonDecode(offset) as Map<String, Object?>)['page']! as int;
+      final end = (page * pageSize).clamp(0, all.length);
+      final start = ((page - 1) * pageSize - (page > 1 ? repeatedReactions : 0)).clamp(0, end);
+      final hasMore = end < all.length;
+      return DynamicReactionPage(
+        items: all.sublist(start, end),
+        offset: hasMore ? '{"page":${page + 1}}' : '',
+        hasMore: hasMore,
+        total: all.length,
+        skipped: skippedReactions,
+      );
+    },
+  );
 
   @override
   Future<FollowedBangumiPage> bangumi(int mid, {required int page}) => _answer(
@@ -377,5 +415,33 @@ class FakeDynamicApi implements DynamicApi {
       major: DynamicOtherMajor(typeName: 'MAJOR_TYPE_LIVE_RCMD', title: '演示直播间'),
       stat: DynamicStat(comment: 3, like: 12),
     ),
+  ];
+
+  /// The demo's 赞和转发 by post: three pages under the picture post 9001, where 演示阿木 both 赞了 and 转发了, one or
+  /// two under the others, and none under the text-only 9005.
+  static final demoReactions = <String, List<DynamicReaction>>{
+    '9001': [
+      const DynamicReaction(mid: 102, name: '演示阿木', face: '', kind: DynamicReactionKind.forward, attend: 2),
+      const DynamicReaction(mid: 102, name: '演示阿木', face: '', kind: DynamicReactionKind.like, attend: 2),
+      ..._demoCrowd(24, from: 2001),
+    ],
+    '9002': _demoCrowd(14, from: 2101),
+    '9003': _demoCrowd(2, from: 2201, forwards: false),
+    '9004': _demoCrowd(8, from: 2301),
+    '9006': _demoCrowd(3, from: 2401, forwards: false),
+    '9007': _demoCrowd(6, from: 2501),
+    '9008': _demoCrowd(4, from: 2601),
+  };
+
+  /// [count] made-up people from mid [from], every fourth of them 转发了 unless not [forwards].
+  static List<DynamicReaction> _demoCrowd(int count, {required int from, bool forwards = true}) => [
+    for (var i = 0; i < count; i++)
+      DynamicReaction(
+        mid: from + i,
+        name: '演示网友${from + i}',
+        face: '',
+        kind: forwards && i % 4 == 3 ? DynamicReactionKind.forward : DynamicReactionKind.like,
+        attend: i % 3,
+      ),
   ];
 }

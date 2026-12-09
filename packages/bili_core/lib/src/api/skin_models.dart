@@ -70,7 +70,7 @@ final class SkinEquip {
   /// plain colour theme (its id among `skin_colors`), which has no package. Any other answer without a package throws a
   /// [DecodeError] naming the problem and the keys it found, never their values, so a changed answer never reads as
   /// none. A missing `package_md5` reads as empty, and the package is then refused before it is downloaded.
-  /// `common_equip` (an event's skin) is not read; `load_equip` is [SkinLoading]'s.
+  /// `load_equip` is [SkinLoading]'s.
   static SkinEquip? fromJson(Object? json) {
     final data = JsonObject.from(json, 'skin data');
     if (data.map.isEmpty) return null;
@@ -152,7 +152,7 @@ final class SkinWorn {
   final String? loadingError;
 
   /// One half not understood costs only itself, so a 加载动画 still shows beside a `user_equip` of a new shape. With
-  /// no 加载动画 to show, [SkinEquip.fromJson]'s [DecodeError] is thrown, as the client has always reported it.
+  /// no 加载动画 to show, [SkinEquip.fromJson]'s [DecodeError] is thrown.
   static SkinWorn fromJson(Object? json) {
     final data = JsonObject.from(json, 'skin data');
     SkinLoading? loading;

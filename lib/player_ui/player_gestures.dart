@@ -20,12 +20,11 @@ import 'player_ui.dart';
 import 'seek_bar.dart';
 import 'speed_lock.dart';
 
-/// The touch layer over the video, filling the player (port of BiliNative `PlayerGestureView.swift` and
-/// `ChromeState.swift`'s gestures): tap, double tap, hold for 2×, a sideways drag to seek, and up and down for
-/// brightness (left half) and volume (right half), the small player's too; full screen leaves the screen edges to
-/// the system. In 竖屏 the controls stay up, as in the official app: a tap plays or pauses at once and a double tap is
-/// two taps, a swipe right from the left edge is its ‹, up and down move the feed's page (no brightness or volume),
-/// and a hold dragged down onto the hint's band locks the 2× (182, 183, 186).
+/// The touch layer over the video, filling the player: tap, double tap, hold for 2×, a sideways drag to seek, and up
+/// and down for brightness (left half) and volume (right half), the small player's too; full screen leaves the screen
+/// edges to the system. In 竖屏 the controls stay up, as in the official app: a tap plays or pauses at once and a
+/// double tap is two taps, a swipe right from the left edge is its ‹, up and down move the feed's page (no brightness
+/// or volume), and a hold dragged down onto the hint's band locks the 2× (182, 183, 186).
 class PlayerGestureLayer extends StatefulWidget {
   const PlayerGestureLayer({super.key, required this.ui});
 

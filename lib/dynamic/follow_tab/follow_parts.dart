@@ -1,61 +1,9 @@
-import 'dart:async';
-
 import 'package:bili_core/api.dart' show DynamicItem;
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../home/feed_inline_player.dart';
 import '../../shared/theme.dart';
 import '../card/dynamic_card.dart';
-
-/// Asks for the next page once a list's end comes within a screen of the bottom. It reads the list's position after
-/// the frame rather than a notification's copy: metrics notifications arrive in a microtask, and a page answered just
-/// before one would be judged by the layout from before it landed.
-class FollowPaging {
-  FollowPaging({required this.canAsk, required this.ask});
-
-  final bool Function() canAsk;
-  final Future<void> Function() ask;
-
-  bool _queued = false;
-  bool _asking = false;
-  bool _disposed = false;
-
-  Widget listen(ScrollController controller, Widget scrollView) => NotificationListener<ScrollMetricsNotification>(
-    onNotification: (notification) {
-      if (notification.depth == 0) _soon(controller);
-      return false;
-    },
-    child: NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.depth == 0) _soon(controller);
-        return false;
-      },
-      child: scrollView,
-    ),
-  );
-
-  void _soon(ScrollController controller) {
-    if (_queued || _disposed) return;
-    _queued = true;
-    SchedulerBinding.instance
-      ..addPostFrameCallback((_) {
-        _queued = false;
-        _check(controller);
-      })
-      ..ensureVisualUpdate();
-  }
-
-  void _check(ScrollController controller) {
-    if (_asking || _disposed || !controller.hasClients || !canAsk()) return;
-    final position = controller.position;
-    if (!position.hasContentDimensions || position.extentAfter > position.viewportDimension) return;
-    _asking = true;
-    unawaited(ask().whenComplete(() => _asking = false));
-  }
-
-  void dispose() => _disposed = true;
-}
 
 /// A post in 关注's lists and the face sheet: its card on white. The card draws the grey band under itself, so only
 /// [bandAbove] (the 关注 list's first post, under the top section) adds one.

@@ -46,7 +46,7 @@ abstract final class GestureMath {
     return _min(_max(start - dy / height, 0), 1);
   }
 
-  // Swift's min/max: a NaN in the second argument loses instead of spreading, so a NaN duration clamps to 0.
+  // Unlike math's min/max, a NaN in the second argument loses instead of spreading, so a NaN duration clamps to 0.
   static double _max(double x, double y) => y >= x ? y : x;
   static double _min(double x, double y) => y < x ? y : x;
 }

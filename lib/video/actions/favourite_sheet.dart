@@ -18,9 +18,8 @@ import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import 'video_actions.dart';
 
-/// 收藏: the account's folders with ticks, 新建收藏夹 and 完成 (BiliNative `FavouriteSheet.swift`). A light sheet from
-/// the bottom in portrait, its top where the small player ends as 19's; a dark panel from the right in landscape
-/// ([dark]), as the player's own panels.
+/// 收藏: the account's folders with ticks, 新建收藏夹 and 完成. A light sheet from the bottom in portrait, its top where
+/// the small player ends as 19's; a dark panel from the right in landscape ([dark]), as the player's own panels.
 class FavouriteSheet extends StatefulWidget {
   const FavouriteSheet({
     super.key,

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/look_alike.dart';
 import 'follow_fixtures.dart';
 
-/// 关注 as KaiC's iPhone draws it under the system font, against 127 (全部), 128 (视频) and 139 (the face sheet),
+/// 关注 as an iPhone 17 Pro Max draws it under the system font, against 127 (全部), 128 (视频) and 139 (the face sheet),
 /// measured in px / 3. The cards are judged in `dynamic_card_look_alike_test.dart`, so only the header, the switch,
 /// 最常访问, 我的追番 · 追剧 and the sheet are judged here. With BILIFAST_SHOTS naming a folder outside the repo, the 3×
 /// shots are saved there for tools/screen_diff.py.

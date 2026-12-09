@@ -128,7 +128,7 @@ final class FileSink implements LogSink {
           final event = LogEvent.decode(utf8.decode(Uint8List.sublistView(bytes, start, index)));
           if (event != null) events.add(event);
         } on FormatException {
-          // A torn or corrupt line is skipped, like a failed decode in Swift.
+          // A torn or corrupt line is skipped.
         }
       }
       start = index + 1;
@@ -275,7 +275,7 @@ String _basename(String path) {
   return cut < 0 ? path : path.substring(cut + 1);
 }
 
-/// Digit runs compare by value, like Foundation's `.numeric` option: `s.2.jsonl` sorts before `s.10.jsonl`.
+/// Digit runs compare by value: `s.2.jsonl` sorts before `s.10.jsonl`.
 int _numericCompare(String a, String b) {
   var i = 0;
   var j = 0;

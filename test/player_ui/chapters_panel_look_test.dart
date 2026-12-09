@@ -17,7 +17,7 @@ import '../support/stand_in_fonts.dart';
 
 // Its own file: the stand-ins replace Roboto and the Cupertino families for every later test in the isolate.
 
-/// 章节 as KaiC's iPhone draws it (273), under the system font, 2.3 playing. With BILIFAST_SHOTS naming a folder
+/// 章节 as an iPhone 17 Pro Max draws it (273), under the system font, 2.3 playing. With BILIFAST_SHOTS naming a folder
 /// outside the repo, the 3× shot is saved there for tools/screen_diff.py.
 void main() {
   testWidgets('273: 章节 in landscape, 2.3 playing', (tester) async {

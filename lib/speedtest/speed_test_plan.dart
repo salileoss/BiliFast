@@ -112,7 +112,7 @@ final class SpeedTestPlan {
   final bool rotate;
 
   /// The 编码 every pass asks for, put back after the run; null keeps the app's. 直连 passes over streams labelled
-  /// hev1 that the player can't take straight, so BTR against 直连 pins one both play: H.264, as M1 did.
+  /// hev1 that the player can't take straight, so BTR against 直连 pins one both play: H.264.
   final VideoCodec? codec;
   final int seeks;
   final int hints;

@@ -4,6 +4,8 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
+import '../shared/paging/paged_list.dart' show PagedCalls;
+import '../shared/request_failure.dart' show failureLogFields;
 import '../video/page_api.dart';
 import 'composer_model.dart' show PickedPicture;
 
@@ -187,9 +189,9 @@ class ThreadState {
       Object.hash(root, Object.hashAll(replies), sort, page, isEnd, total, loading, error, prompt, focus);
 }
 
-/// One video's comments (BiliNative `CommentsModel`): 评论's list in either sort, paged by offset, the pinned comment
-/// on the first page, a section the uploader closed, reactions rolled back on failure, deletes made once the server
-/// agrees, and the open 评论详情. Nothing loads until [ensureLoaded], which the 评论 tab calls when it first shows.
+/// A video's or a 动态's comments: 评论's list in either sort, paged by offset, the pinned comment on the first page,
+/// a section the uploader closed, reactions rolled back on failure, deletes made once the server agrees, and the open
+/// 评论详情. Nothing loads until [ensureLoaded], which the 评论 tab calls when it first shows.
 class CommentsModel extends ChangeNotifier {
   CommentsModel({
     required this.aid,
@@ -201,6 +203,7 @@ class CommentsModel extends ChangeNotifier {
     required this._accountMid,
     required this._requestLogin,
     required this._toast,
+    this._calls,
     Logger? logger,
   }) : _logger = logger ?? Logger.shared;
 
@@ -230,6 +233,9 @@ class CommentsModel extends ChangeNotifier {
 
   final PageApi api;
   final CommentDrafts drafts;
+
+  /// Shared with the page's other lists, so the list's pages never go out while another list's call is.
+  final PagedCalls? _calls;
 
   final bool Function() _isLoggedIn;
   final int? Function() _accountMid;
@@ -324,7 +330,9 @@ class CommentsModel extends ChangeNotifier {
     _error = null;
     _notify();
     try {
-      final page = await api.comments(aid: aid, sort: _sort, offset: offset, type: type);
+      final sort = _sort;
+      Future<CommentPage> ask() => api.comments(aid: aid, sort: sort, offset: offset, type: type);
+      final page = await (_calls?.run(ask) ?? ask());
       if (started != _generation || _disposed) return;
       _loading = false;
       _answered = true;
@@ -350,16 +358,13 @@ class CommentsModel extends ChangeNotifier {
       _isEnd = page.isEnd || stuck;
       // The list scrolls on only when its content grows, so a page that adds nothing asks for the next itself.
       again = !_isEnd && added.isEmpty;
-    } catch (error, stack) {
+    } catch (error) {
       if (started != _generation || _disposed) return;
       _loading = false;
       if (error is BiliAPIError && closedCodes.contains(error.code)) {
         _closedMessage = error.message.isEmpty ? '评论区已关闭' : error.message;
       } else {
-        _logger.warn(LogCategory.api, 'comments failed', {
-          'error': '$error',
-          if (error is! BiliError) 'stack': '$stack',
-        });
+        _logger.warn(LogCategory.api, 'comments failed', failureLogFields(error));
         _error = messageFor(error);
       }
     }
@@ -514,7 +519,7 @@ class CommentsModel extends ChangeNotifier {
   /// composer's. Anything but a [BiliError] is logged with its stack, so a bug in the app isn't read as the network.
   void fail(Object error, [StackTrace? stack]) {
     _logger.warn(LogCategory.api, 'comment action failed', {
-      'error': '$error',
+      ...failureLogFields(error),
       if (error is! BiliError) 'stack': '${stack ?? StackTrace.current}',
     });
     if (_disposed) return;
@@ -671,13 +676,10 @@ class CommentsModel extends ChangeNotifier {
         loading: false,
         prompt: state.page == 0 ? () => page.childPrompt : null,
       );
-    } catch (error, stack) {
+    } catch (error) {
       final thread = _thread;
       if (started != _threadGeneration || thread == null || _disposed) return;
-      _logger.warn(LogCategory.api, 'comment thread failed', {
-        'error': '$error',
-        if (error is! BiliError) 'stack': '$stack',
-      });
+      _logger.warn(LogCategory.api, 'comment thread failed', failureLogFields(error));
       _thread = thread.copyWith(loading: false, error: () => messageFor(error));
     }
     _notify();

@@ -6,8 +6,7 @@ import '../../shared/theme.dart';
 import '../../shared/toast.dart';
 import 'dynamic_open.dart';
 
-/// UP主的推荐 (127, 135): the locked head, then the first item's box with its cover, name, brief and 去看看. Nothing in
-/// it is built yet: a tap toasts.
+/// UP主的推荐 (127, 135): the locked head, then the first item's box with its cover, name, brief and 去看看.
 class DynamicGoodsBlock extends StatelessWidget {
   const DynamicGoodsBlock({super.key, required this.goods});
 

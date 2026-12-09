@@ -668,7 +668,7 @@ LikeNotice _likeNotice(Object? json) {
 
 /// A session's name and face come from `account_info` (official accounts) or the group's, else from the user cards
 /// (`chatUserCards`). The website's list has no 服务通知 or 社区中心 type: an official account is boxed by its
-/// `account_info.name`, else by `system_msg_type` (5 系统通知, 7 UP主小助手 as 创作助手).
+/// `account_info.name`, else by `system_msg_type` 7 (UP主小助手) as 创作助手.
 ChatSession _session(Object? json) {
   final session = JsonObject.from(json, 'session');
   final talkerId = _id(session.map['talker_id']) ?? (throw const DecodeError('session: missing talker_id'));

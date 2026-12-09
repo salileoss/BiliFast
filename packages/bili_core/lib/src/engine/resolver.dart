@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's Resolver.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -22,7 +22,7 @@ final class _Route {
   double bps = 0;
 }
 
-/// BTR `createResolver`, one per track (port of Resolver.swift).
+/// BTR `createResolver`, one per track.
 final class Resolver {
   Resolver({
     required this._primary,
@@ -60,7 +60,7 @@ final class Resolver {
   final NodeStats? nodes;
 
   /// Off: a range in a hurry goes only to measured (or remembered) nodes, so unknown and stale ones are explored on
-  /// prefetch ranges alone. On (Swift): every range carries its exploration slots.
+  /// prefetch ranges alone. On: every range carries its exploration slots.
   final bool exploreInHurry;
 
   String _primary;
@@ -295,8 +295,8 @@ final class Resolver {
 
   /// [range] is the part this attempt asked for. A copy of a node that is up (it has sent bytes) which breaks
   /// off without a status, short of the end and not by a timeout, is a damaged copy at that position: the span
-  /// is avoided on that node, without strikes or backoff. Damage in a third block is struck as before and not
-  /// recorded. A network change forgets all damage.
+  /// is avoided on that node, without strikes or backoff. Damage in a third block is struck as any failure is and
+  /// not recorded. A network change forgets all damage.
   void failure(String url, {int? status, required int receivedBytes, ByteRange? range, bool timedOut = false}) {
     final delivered = bans?.hasDelivered(url) ?? false;
     final node = NodeCatalog.nodeKey(url);

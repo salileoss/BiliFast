@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shared/paging/near_end.dart';
 import '../shared/theme.dart';
 import 'comment_callbacks.dart';
 import 'comment_row.dart';
@@ -28,7 +29,7 @@ class ThreadView extends StatefulWidget {
 }
 
 class _ThreadViewState extends State<ThreadView> {
-  late NearEndPaging _paging = _pagingFor(widget.model);
+  late NearEnd _paging = _pagingFor(widget.model);
   final _scroll = ScrollController();
   final _focusKey = GlobalKey();
 
@@ -72,7 +73,7 @@ class _ThreadViewState extends State<ThreadView> {
     }
   }
 
-  NearEndPaging _pagingFor(CommentsModel model) => NearEndPaging(
+  NearEnd _pagingFor(CommentsModel model) => NearEnd(
     canAsk: () {
       final thread = model.thread;
       return thread != null &&
@@ -83,6 +84,7 @@ class _ThreadViewState extends State<ThreadView> {
           thread.error == null;
     },
     ask: model.loadMoreThread,
+    rows: () => model.thread?.replies.length ?? 0,
   );
 
   ThreadState get _shown => switch (widget.model.thread) {

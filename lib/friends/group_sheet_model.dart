@@ -2,10 +2,10 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:flutter/foundation.dart';
 
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../search/results/video_row.dart' show searchLogReason;
 import '../video/actions/actions_model.dart' show ActionsModel;
 import 'friends_api.dart';
+import '../shared/request_failure.dart';
 
 /// 设置分组 for one person (167): the account's 分组 (默认分组 left out: it is where nothing ticked goes), which of them
 /// hold the person, ticks changed on the sheet, and the save.

@@ -11,7 +11,6 @@ import '../account/app_auth.dart';
 import '../app/app_scope.dart';
 import '../app/form_factor.dart';
 import '../app/swipe_back_route.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../playback/playback_controller.dart';
 import '../playback/playback_setup.dart';
 import '../playback/shared_engine.dart';
@@ -30,6 +29,7 @@ import 'developer_speed_test.dart';
 import 'developer_status.dart';
 import 'log_forwarder.dart';
 import 'node_probe_section.dart';
+import '../shared/request_failure.dart';
 
 export 'developer_speed_test.dart' show StageBuilder;
 
@@ -307,7 +307,7 @@ class _DeveloperPageState extends State<DeveloperPage> with SingleTickerProvider
   }
 
   /// A Dart error the app doesn't catch, thrown from the next frame's callbacks, so the framework hands it to
-  /// CrashLog as it would any other. Native crashes aren't captured yet, so the app carries on.
+  /// CrashLog as it would any other, and the app carries on.
   void _crash() {
     Logger.shared.warn(LogCategory.ui, 'test crash');
     WidgetsBinding.instance
@@ -431,7 +431,6 @@ class _DeveloperPageState extends State<DeveloperPage> with SingleTickerProvider
   }
 }
 
-/// 开发者's confirms; the two clears are worded as they were in 设置.
 enum _DeveloperConfirm {
   codecMemory('重置编码记忆？', '本机播放失败过的编码会重新参与尝试。', '重置'),
   logs('清除日志？', '手机上保存的调试日志会被删除，已发送到电脑的不受影响。', '清除'),

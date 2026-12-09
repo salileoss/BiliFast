@@ -10,7 +10,7 @@ import 'chat_glyphs.dart';
 import 'chat_rows.dart' show chatStyle;
 
 /// 219's emote panel in the keyboard's place under a chat's composer: the shown package's emotes (🕒's recently used
-/// ones) under a grab handle, and the bar of ⚙, 🔍 and ★ (the page toasts 暂未开放), 🕒 and the packages.
+/// ones) under a grab handle, and the bar of ⚙, 🔍 and ★, 🕒 and the packages.
 class ChatEmotePanel extends StatefulWidget {
   const ChatEmotePanel({
     super.key,

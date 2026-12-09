@@ -1,4 +1,4 @@
-// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt), by way of BiliNative's HurryPlacement.swift.
+// Port of Bilibili-thread-ripper (see LICENSE-BTR.txt).
 
 import 'dart:math';
 
@@ -11,7 +11,7 @@ import 'node_stats.dart';
 /// lately. So unknown nodes take a share and, with three or more hosts, no node takes more than half.
 abstract final class HurryPlacement {
   /// With `NodeStats.exploreInHurry` off, a node under this share of the best known speed stays out of a hurry. On
-  /// the phone (Swift, 13.9k pieces) cosov ran at 1.5 MB/s and the HK nodes at 0.2 against Akamai's 17.5, aliov 4.4:
+  /// the phone (13.9k pieces) cosov ran at 1.5 MB/s and the HK nodes at 0.2 against Akamai's 17.5, aliov 4.4:
   /// cosov and the HK nodes finished the last piece of 16% of segments, taking 0.8-1.8 s at p50.
   static const slowShare = 8;
 
@@ -166,12 +166,10 @@ abstract final class HurryPlacement {
   /// BiliFast: whether the copy of the last unfinished piece of a range in a hurry should get its backup copy on
   /// [backupURL] (where the next copy would go) now, because the copy on [url] is expected to finish more than
   /// [tailFactor] times later than a fresh copy there would. `PieceDownloader.hurryHedgeDue` holds a copy to its own
-  /// node's expected time, so a slow node's copy waits up to 600 ms for its first byte and then twice its slow
-  /// expected time, and not at all once three quarters are in: on the phone the last piece of a segment, when cosov
-  /// or an HK node had it, took 0.8-1.8 s at p50 and up to 5.5 s at p90, while Akamai answers a 64 KiB piece in tens
-  /// of milliseconds. [elapsedMs] runs from the copy's request; [receivingMs] from its first byte (null before it);
-  /// [resumedBytes] is the prefix the copy resumed from and [receivedBytes] what it has received since. Off unless
-  /// `NodeStats.tailBackups`.
+  /// node's expected time, and not at all once three quarters are in: on the phone the last piece of a segment, when
+  /// cosov or an HK node had it, took 0.8-1.8 s at p50 and up to 5.5 s at p90, while Akamai answers a 64 KiB piece in
+  /// tens of milliseconds. [elapsedMs] runs from the copy's request; [receivingMs] from its first byte (null before
+  /// it); [resumedBytes] is the prefix the copy resumed from and [receivedBytes] what it has received since.
   static bool tailBackupDue({
     required String url,
     required String backupURL,

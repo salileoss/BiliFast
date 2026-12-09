@@ -69,8 +69,8 @@ final class CandidateTimeout implements Exception {
 
 typedef _Fetched = ({Uint8List bytes, int total, String url});
 
-/// Port of the app's PlaybackBuilder.swift. The playlists name each other relatively (`v.m3u8`, `a.m3u8`),
-/// so they resolve against the master's URL on the local server.
+/// The playlists name each other relatively (`v.m3u8`, `a.m3u8`), so they resolve against the master's URL on the
+/// local server.
 abstract final class PlaybackBuilder {
   /// Both tracks' headers are fetched at once, as in direct mode, so the modes start on equal terms.
   /// Throws [PlaybackError], or what [fetchHeaders] throws.
@@ -165,9 +165,8 @@ abstract final class PlaybackBuilder {
     }
   }
 
-  /// Like Swift's `try await (video, audio)` over two `async let`s: a video error wins, and an audio error
-  /// counts once the video is in. The video error is thrown at once, since Dart cannot cancel the audio
-  /// future the way leaving an `async let` scope cancels its task; [onVideoError] can.
+  /// A video error wins, and an audio error counts once the video is in. The video error is thrown at once, since
+  /// Dart cannot cancel the audio future; [onVideoError] can.
   static Future<(A, B)> _both<A, B>(Future<A> video, Future<B> audio, {void Function()? onVideoError}) async {
     // Handled here so an early audio failure isn't reported as uncaught while the video is awaited.
     unawaited(audio.then<void>((_) {}, onError: (Object _) {}));

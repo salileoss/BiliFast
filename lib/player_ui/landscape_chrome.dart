@@ -27,12 +27,12 @@ import 'uploader_source.dart';
 
 const _fade = Duration(milliseconds: 220);
 
-/// The landscape full-screen controls, filling the screen (BiliNative `LandscapeChrome.swift`, measured on 04 and 05):
-/// the drawn status bar, back and the title with N人正在看, the uploader's chip and the bgm under it, 点赞 评论 收藏 投币
-/// 充电 分享 and ⋮, 截图 and the rotation lock on the right edge, the time, the bar and the bottom row. The bars slide in
-/// from their edges as the controls show and stand aside while a panel is open; the status bar goes with the top one,
-/// as 25, 27 and the panels (05, 06, 20) show none. The page details' parts have their room kept until they arrive.
-/// While the bar is dragged everything but the bar fades for the seek preview (102).
+/// The landscape full-screen controls, filling the screen (measured on 04 and 05): the drawn status bar, back and the
+/// title with N人正在看, the uploader's chip and the bgm under it, 点赞 评论 收藏 投币 充电 分享 and ⋮, 截图 and the
+/// rotation lock on the right edge, the time, the bar and the bottom row. The bars slide in from their edges as the
+/// controls show and stand aside while a panel is open; the status bar goes with the top one, as 25, 27 and the panels
+/// (05, 06, 20) show none. The page details' parts have their room kept until they arrive. While the bar is dragged
+/// everything but the bar fades for the seek preview (102).
 class LandscapeChrome extends StatelessWidget {
   const LandscapeChrome({super.key, required this.ui, this.prefs});
 
@@ -76,7 +76,7 @@ class LandscapeChrome extends StatelessWidget {
             ),
             _chapterStrip(context, open: strip),
             _controls(context, insets, shown),
-            PlayerNotesView(notes: ui.session.notes),
+            CornerNotes(notes: ui.session.notes),
             SeekPreview(session: ui.session, shown: shown && ui.chrome.barHeld),
           ],
         );
@@ -87,8 +87,7 @@ class LandscapeChrome extends StatelessWidget {
   bool get _stripOpen =>
       ui.panels.value == PlayerPanel.chapters && ui.session.chapterBar && ui.session.chapters.isNotEmpty;
 
-  /// Under the 章节 panel's shade with 章节进度条 on (273); nothing there while the controls are only hidden (KaiC,
-  /// 2026-11-25).
+  /// Under the 章节 panel's shade with 章节进度条 on (273); nothing there while the controls are only hidden.
   Widget _chapterStrip(BuildContext context, {required bool open}) {
     final session = ui.session;
     final chapters = session.chapters;
@@ -1039,8 +1038,7 @@ Widget _fitted(ActionGlyph glyph, Widget icon) {
   );
 }
 
-/// An action's outline glyph, solid and pink while on (as BiliNative's `.fill` icons); it swells and settles as it
-/// turns on.
+/// An action's outline glyph, solid and pink while on; it swells and settles as it turns on.
 class ActionPop extends StatefulWidget {
   const ActionPop(
     this.glyph, {
@@ -1247,7 +1245,7 @@ class _ChipText extends StatelessWidget {
   }
 }
 
-/// 发现《…》 under the uploader (05). There is no music page yet, so it leads nowhere, as 简介's chip doesn't.
+/// 发现《…》 under the uploader (05).
 class _MusicChip extends StatelessWidget {
   const _MusicChip({required this.name});
 
@@ -1356,8 +1354,8 @@ class LandscapeOnline extends StatelessWidget {
 }
 
 /// 25's faint N人正在看 in the bottom-left corner, which takes no touches; [shown] while the controls are hidden and
-/// no panel is open (BiliNative `LandscapeChrome.swift`), and over the 章节 panel's strip, [lifted] clear of it (273).
-/// The end screen keeps it under its dim, as 27 does. 其它设置's 全屏播放面板展示同时在看人数 off, it never shows (285).
+/// no panel is open, and over the 章节 panel's strip, [lifted] clear of it (273). The end screen keeps it under its
+/// dim, as 27 does. 其它设置's 全屏播放面板展示同时在看人数 off, it never shows (285).
 class LandscapeCornerOnline extends StatelessWidget {
   const LandscapeCornerOnline({super.key, required this.ui, required this.shown, this.lifted = false, this.prefs});
 
@@ -1686,6 +1684,7 @@ class FullScreenSeekBar extends StatelessWidget {
       buffered: () => session.readout.bufferedEnd(session.position),
       repaint: repaint,
       chapters: chapters && session.chapterBar ? session.chapters : const [],
+      marks: session.barMarks,
       style: style,
       onScrub: session.scrub,
       onRest: session.hint,

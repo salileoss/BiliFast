@@ -54,8 +54,8 @@ final class GroupEntry extends ShelfEntry {
   int get hashCode => Object.hash(group, title, Object.hashAll(cids));
 }
 
-/// What a group gathers: the parts 收藏后自动缓存 cached for a 收藏夹 by its id, a 合集 by its id, or a video's parts by
-/// its BV. A part with a 收藏夹 is that folder's alone, whatever its 合集 (KaiC).
+/// What a group gathers: the parts cached for a 收藏夹 by its id, a 合集 by its id, or a video's parts by its BV. A
+/// part with a 收藏夹 is that folder's alone, whatever its 合集.
 @immutable
 final class ShelfGroup {
   const ShelfGroup.favourite(int this.favourite) : collection = null, bvid = null;

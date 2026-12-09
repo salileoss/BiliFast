@@ -59,8 +59,8 @@ class NativeBackgroundRangeResult {
   int received;
 }
 
-/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSession
-/// (`com.kaichuan.bilifast.offline`), which writes each finished range into its part file itself.
+/// 离线缓存's host (OfflineHost.swift): free space, backups, background time and the background URLSessions
+/// (`com.kaichuan.bilifast.offline`, `.c2` and `.c6`), which write each finished range into its part file themselves.
 @HostApi()
 abstract class OfflineHostApi {
   /// volumeAvailableCapacityForImportantUsage of the app's container; null when iOS doesn't say.
@@ -72,7 +72,7 @@ abstract class OfflineHostApi {
 
   void excludeFromBackup(String path);
 
-  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes from its expiration handler.
+  /// beginBackgroundTask; [OfflineEventApi.onGraceEnding] comes once under 8 s of it are left.
   void beginGrace();
 
   void endGrace();

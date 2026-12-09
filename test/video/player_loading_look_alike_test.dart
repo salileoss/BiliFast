@@ -20,7 +20,7 @@ import '../support/look_alike.dart';
 import '../support/stand_in_fonts.dart';
 import 'mixed_lines.dart';
 
-/// The player's 正在缓冲 as KaiC's iPhone draws it, under the system font, against 66 (the small player) and 65
+/// The player's 正在缓冲 as an iPhone 17 Pro Max draws it, under the system font, against 66 (the small player) and 65
 /// (landscape full screen), measured in px / 3. With BILIFAST_SHOTS naming a folder outside the repo, the 3× shots are
 /// saved there.
 /// The Lottie's ink centres 0.35 pt above its box's centre (12.1, 11.65 of 24).

@@ -182,6 +182,10 @@ Future<void> pumpInApp(WidgetTester tester, AppServices services, Widget child, 
   );
 }
 
+/// Some listener is still on [notifier].
+// ignore: invalid_use_of_protected_member
+bool listened(ChangeNotifier notifier) => notifier.hasListeners;
+
 Future<void> settle(WidgetTester tester, [int frames = 10]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 50));

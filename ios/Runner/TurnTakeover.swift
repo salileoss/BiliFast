@@ -12,7 +12,7 @@ import UIKit
 /// turn, and the picture is cut on its first frame (`turnDrawn`) or after a timeout. TurnProbe logs each turn.
 @MainActor
 enum TurnTakeover {
-  /// Set from Dart's 开发者 → 旋转动画 (DeviceHostApi.setTurnTakeover).
+  /// Set from Dart's 开发者 → 旋转动画 (DeviceHostApi.setTurnTakeover), on only while a page owns the orientation.
   private(set) static var enabled = false
 
   /// The last turn's id.

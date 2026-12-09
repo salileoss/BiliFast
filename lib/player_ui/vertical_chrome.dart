@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderProxyBox;
 import 'package:flutter/widgets.dart';
 
-import '../player/bili_player.dart' show PlayerStatus;
+import '../player/bili_player.dart' show FitMode, PlayerStatus;
 import '../shared/action_glyphs.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
@@ -16,29 +16,26 @@ import '../video/page_details.dart';
 import '../video/player_session.dart';
 import '../video/story/story_drag.dart';
 import '../video/story/story_feed.dart';
+import '../video/video_player_area.dart' show verticalPicture;
 import 'landscape_chrome.dart';
 import 'panels/panel_controller.dart';
 import 'player_gestures.dart';
+import 'player_notes_view.dart';
 import 'player_ui.dart';
 import 'portrait_controls.dart';
 import 'seek_bar.dart';
 import 'seek_preview.dart';
 import 'speed_lock.dart';
 
-/// 竖屏's controls, filling the screen (BiliNative `VerticalChrome.swift`, measured on 09): back, N人正在看 and ⋮ at
-/// the top (a page opened from the sheet's 相关视频 has 相关视频 (n/N) instead of N人正在看, 270), the action column
-/// down the right, the uploader with 粉丝 and 关注, the title and its plays over the bar (a tap opens the sheet on 简介,
-/// 265), then the 发弹幕 field with the 弹 toggle, 详情页 and the last button by the video's shape: 横屏全屏 for a wide video
-/// (09, 184), 清屏 for an upright or square one (16, 180). The search button has its room kept so nothing else moves
-/// when it comes, as the search row has for a video with one ([StoryEntry.searchRow]); so does whatever the page
-/// details haven't brought yet. As in the official app
-/// they stay up, hiding only for a panel or an action overlay; paused, the bar carries the TV and 118's ▶ and the time
-/// sit over the video. While the bar is dragged everything but the bar fades for the seek preview (19, 20), and while
-/// 2× is held everything but the progress line gives way to the lock's hint (182, 183). 清屏 keeps only 人正在看, the
-/// danmaku, the progress line, the bottom row and a play button with the time (180, 186). While the page moves under
-/// the finger everything but the top row moves with it, faint (185). The rows under the top row start inside the left
-/// edge's strip and leave it to the edge swipe: a touch landing there goes back or does nothing, as anywhere on that
-/// edge.
+/// 竖屏's controls, filling the screen (measured on 09): the top row, the action column down the right, and the rows
+/// from the uploader down, the bottom row's last button going by the video's shape: 横屏全屏 for a wide video (09, 184),
+/// 清屏 for an upright or square one (16, 180). As in the official app they stay up, hiding only for a panel or an
+/// action overlay. A dragged bar fades all but itself for the seek preview (19, 20), a held 2× gives all but the
+/// progress line to the lock's hint (182, 183), and a page moving under the finger takes all but the top row with it,
+/// faint (185). Whatever the page details haven't brought yet has its room kept, so nothing else moves when it comes;
+/// the rows under the top row leave the left edge's strip to the edge swipe. The player's notes stand centred over the
+/// video's bottom (307), above the rows from the uploader down, through a drag or a held 2×; while paused, above the ▶
+/// when they would reach it or its time.
 class VerticalChrome extends StatelessWidget {
   const VerticalChrome({super.key, required this.ui});
 
@@ -125,6 +122,11 @@ class VerticalChrome extends StatelessWidget {
                                   },
                                 )
                               : null,
+                          notes: (
+                            column: PlayerNoteColumn(notes: ui.session.notes, look: NoteLook.centred),
+                            video: _videoOf(ui.session),
+                            paused: paused && !clean,
+                          ),
                         ),
                       ],
                     ),
@@ -148,6 +150,16 @@ class VerticalChrome extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// What places the picture in 竖屏's band, as the player draws it.
+  static _Video _videoOf(PlayerSession session) {
+    final shape = session.videoShape;
+    return (
+      upright: uprightShape(session),
+      fit: session.fit,
+      shape: shape == null ? null : Size(shape.width.toDouble(), shape.height.toDouble()),
     );
   }
 
@@ -562,30 +574,87 @@ List<InlineSpan> _collection(int episode) => [
   ),
 ];
 
-/// Where a page's controls sit: the [block] of rows on the bottom, the [column] down the right above it.
+/// The video in 竖屏's band: its shape as the band takes it, the player's fit and the picture's size once known.
+typedef _Video = ({bool upright, FitMode fit, Size? shape});
+
+/// The notes' column and what places it: the [_Video] it stands over, and whether [_PausedPlay]'s ▶ shows.
+typedef _Notes = ({Widget column, _Video video, bool paused});
+
+enum _Part { block, column, notes }
+
+/// Where a page's controls sit: the [block] of rows on the bottom, the [column] down the right above it, and the
+/// [notes] centred over their video's bottom (307), kept above the block when the video reaches under it, and above
+/// the paused ▶ when they would reach it or its time.
 class _PageLayout extends StatelessWidget {
-  const _PageLayout({required this.block, this.column});
+  const _PageLayout({required this.block, this.column, this.notes});
 
   final Widget block;
   final Widget? column;
+  final _Notes? notes;
 
   @override
   Widget build(BuildContext context) {
     final bottom = math.max(MediaQuery.paddingOf(context).bottom - BiliMetrics.verticalBottomDrop, 0.0);
-    return Stack(
-      fit: StackFit.expand,
+    final notes = this.notes;
+    return CustomMultiChildLayout(
+      delegate: _PageDelegate(bottom: bottom, video: notes?.video, paused: notes?.paused ?? false),
       children: [
-        Positioned(left: 0, right: 0, bottom: bottom, child: block),
-        if (column case final column?)
-          Positioned(
-            right: VerticalActionTheme.columnTrailing,
-            bottom: bottom + VerticalActionTheme.columnLift,
-            width: VerticalActionTheme.columnWidth,
-            child: column,
-          ),
+        LayoutId(id: _Part.block, child: block),
+        if (column case final column?) LayoutId(id: _Part.column, child: column),
+        if (notes != null) LayoutId(id: _Part.notes, child: notes.column),
       ],
     );
   }
+}
+
+class _PageDelegate extends MultiChildLayoutDelegate {
+  _PageDelegate({required this.bottom, required this.video, required this.paused});
+
+  final double bottom;
+  final _Video? video;
+  final bool paused;
+
+  @override
+  void performLayout(Size size) {
+    final block = layoutChild(_Part.block, BoxConstraints.tightFor(width: size.width));
+    final blockTop = size.height - bottom - block.height;
+    positionChild(_Part.block, Offset(0, blockTop));
+    if (hasChild(_Part.column)) {
+      final column = layoutChild(_Part.column, const BoxConstraints.tightFor(width: VerticalActionTheme.columnWidth));
+      positionChild(
+        _Part.column,
+        Offset(
+          size.width - VerticalActionTheme.columnTrailing - column.width,
+          size.height - bottom - VerticalActionTheme.columnLift - column.height,
+        ),
+      );
+    }
+    if (hasChild(_Part.notes)) {
+      final notes = layoutChild(
+        _Part.notes,
+        BoxConstraints.tightFor(width: math.max(size.width - CentredNoteTheme.sideRoom * 2, 0)),
+      );
+      final over = switch (video) {
+        final video? =>
+          verticalPicture(size, upright: video.upright, fit: video.fit, video: video.shape).bottom -
+              CentredNoteTheme.overVideo,
+        null => double.infinity,
+      };
+      var notesBottom = math.min(over, blockTop - CentredNoteTheme.verticalRows);
+      if (paused) {
+        const clear = CentredNoteTheme.clearOfPausedPlay;
+        final playTop = _PausedPlay.playTop(size.height);
+        final reaches =
+            notesBottom > playTop - clear && notesBottom - notes.height < _PausedPlay.timeBottom(size.height) + clear;
+        if (reaches) notesBottom = playTop - clear;
+      }
+      positionChild(_Part.notes, Offset(CentredNoteTheme.sideRoom, notesBottom - notes.height));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_PageDelegate oldDelegate) =>
+      oldDelegate.bottom != bottom || oldDelegate.video != video || oldDelegate.paused != paused;
 }
 
 /// The rows from the uploader down: the uploader, the title, the search row's room when the video has one
@@ -1660,6 +1729,13 @@ class _PausedPlay extends StatelessWidget {
   /// The bar is held: both give way to the seek preview (19).
   final bool held;
 
+  /// The ▶'s top on a screen [height] tall.
+  static double playTop(double height) => height * BiliMetrics.verticalVideoCentre;
+
+  /// The bottom of the time's line under the ▶.
+  static double timeBottom(double height) =>
+      playTop(height) + VerticalActionTheme.pausedTimeTop + VerticalActionTheme.pausedTimeText;
+
   static TextStyle get _timeStyle => fullScreenText.merge(
     const TextStyle(
       color: BiliColors.onVideo,
@@ -1677,7 +1753,7 @@ class _PausedPlay extends StatelessWidget {
     final session = ui.session;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final top = constraints.maxHeight * BiliMetrics.verticalVideoCentre;
+        final top = playTop(constraints.maxHeight);
         return Stack(
           children: [
             Positioned(

@@ -16,7 +16,7 @@ final class DownloadEntry {
   /// The part playing: pink, with the playing bars.
   final bool current;
 
-  /// Only a 合集's videos draw a cover (144, KaiC); a video and its parts are title rows (141).
+  /// Only a 合集's videos draw a cover (144); a video and its parts are title rows (141).
   final String? cover;
 
   int get cid => request.cid;
@@ -143,8 +143,8 @@ SeasonSection? _section(VideoDetail? detail, String bvid) {
       sections.firstOrNull;
 }
 
-/// 画质's choices best first, and the one 缓存 opens on: the best the account can have (KaiC: the highest offered;
-/// a 大会员 quality only with 大会员, since the library would fall back below it anyway). The streams decide once
+/// 画质's choices best first, and the one 缓存 opens on: the best the account can have (the highest offered; a
+/// 大会员 quality only with 大会员, since the library would fall back below it anyway). The streams decide once
 /// they are known: the list names qualities the account doesn't get (logged out it lists 1080P while the streams stop
 /// at 480P), and a default without a stream would show no size.
 ({List<QualityOption> options, int? best}) downloadQualities(PlayerSession session) {

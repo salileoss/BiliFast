@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app_environment.dart';
 import '../app/app_scope.dart';
-import '../home/feed_model.dart' show requestFailureMessage;
 import '../player_ui/end_screen_portrait.dart' show ShareLink, shareThroughSystem;
 import '../search/results/video_row.dart' show searchLogReason;
 import '../shared/loading_tv.dart';
@@ -20,6 +19,7 @@ import 'space_api.dart';
 import 'space_video_glyphs.dart';
 import 'space_video_menu.dart';
 import 'space_video_row.dart';
+import '../shared/request_failure.dart';
 
 /// Opens a video from 投稿; the app pushes its page.
 typedef OpenSpaceVideo = void Function(BuildContext context, VideoRoute route);

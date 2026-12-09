@@ -18,7 +18,7 @@ TextStyle postStyle(double size, Color color, {double? line, FontWeight weight =
   decoration: TextDecoration.none,
 );
 
-/// One line of text in a box [line] tall, its glyphs centred in it.
+/// One line of text in a box its style's line height tall, its glyphs centred in it.
 Widget postLine(BuildContext context, String text, TextStyle style, {Key? key}) => Text(
   text,
   key: key,

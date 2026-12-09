@@ -42,9 +42,8 @@ Future<void> shareFromEndScreen(BuildContext context, PlayerUi ui, ShareLink sha
   }
 }
 
-/// The small player's end screen (BiliNative `EndScreens.swift`, laid out as the official app's 26): the last frame
-/// dimmed, back and ⋮, 推荐视频 with the first related video and 立即播放, then 重播 and 分享. It fills the player and
-/// its parts rise in one after another.
+/// The small player's end screen (laid out as the official app's 26): the last frame dimmed, back and ⋮, 推荐视频 with
+/// the first related video and 立即播放, then 重播 and 分享. It fills the player and its parts rise in one after another.
 class EndScreenPortrait extends StatefulWidget {
   const EndScreenPortrait({super.key, required this.ui, this.share = shareThroughSystem});
 

@@ -10,9 +10,9 @@ import 'package:objective_c/objective_c.dart' show NSDataExtensions;
 /// The iOS transport: URLSession through cupertino_http (HTTP/2 to the mirrors, 8 per host for Akamai).
 /// A top-level function, because it runs inside the engine isolate.
 ///
-/// Whether cupertino_http works from a background isolate only shows on the phone (spec 4.3), so if
-/// creating it, or its first requests, fail with anything but a network error, the engine carries on over
-/// dart:io and the stats overlay says `dart:io (fallback)`.
+/// Whether cupertino_http works from a background isolate only shows on the phone, so if creating it, or its first
+/// requests, fail with anything but a network error, the engine carries on over dart:io and the stats overlay says
+/// `dart:io (fallback)`.
 RangeTransport createCupertinoTransport({int connectionsPerHost = 8}) {
   final headers = BiliClient.mediaHeaders;
   try {
@@ -87,9 +87,9 @@ final class _FallbackTransport implements RangeTransport, WarmableTransport {
   }
 }
 
-/// Port of URLSessionRangeTransport.swift: an ephemeral session, no cache, no cookies, the body streamed from
-/// the task's delegate. Cancelling ends the call at once rather than when URLSession reports the cancellation,
-/// so a cancelled hedge copy gives its connection permit back immediately.
+/// An ephemeral session, no cache, no cookies, the body streamed from the task's delegate. Cancelling ends the call
+/// at once rather than when URLSession reports the cancellation, so a cancelled hedge copy gives its connection permit
+/// back immediately.
 final class CupertinoRangeTransport implements RangeTransport, WarmableTransport {
   CupertinoRangeTransport({this.headers = const {}, int maxConnectionsPerHost = 8})
     : connectionsPerHost = maxConnectionsPerHost {

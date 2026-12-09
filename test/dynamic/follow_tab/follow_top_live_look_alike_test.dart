@@ -13,7 +13,7 @@ import 'follow_fixtures.dart';
 
 const _bars = 'assets/images/live/live_ing.gif';
 
-/// 263's 最常访问 with two of the followed live, as KaiC's iPhone draws it under the system font, measured in px / 3
+/// 263's 最常访问 with two of the followed live, as an iPhone 17 Pro Max draws it under the system font, measured in px / 3
 /// (names made up, as long as 263's). With BILIFAST_SHOTS naming a folder outside the repo, the 3× shot is saved
 /// there for tools/screen_diff.py.
 void main() {

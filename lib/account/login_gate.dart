@@ -3,15 +3,14 @@ import 'package:flutter/material.dart';
 import '../app/app_environment.dart';
 import 'login_page.dart';
 
-/// Where a logged-out action goes (BiliNative `LoginGate`): the login page, completing with whether the user came
-/// back logged in. The caller turns the phone upright first when it is in landscape full screen.
+/// Where a logged-out action goes: the login page, completing with whether the user came back logged in. The caller
+/// turns the phone upright first when it is in landscape full screen.
 abstract interface class LoginGate {
   Future<bool> request(BuildContext context);
 }
 
 /// Pushes the login page over whatever is showing, even when the app reads logged in: callers ask for plain
-/// logged-out taps only when logged out, and otherwise only after Bilibili answered that the login is gone (as
-/// Swift's LoginGate, which always shows the page).
+/// logged-out taps only when logged out, and otherwise only after Bilibili answered that the login is gone.
 class LoginPageGate implements LoginGate {
   const LoginPageGate(this.environment);
 

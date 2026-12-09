@@ -12,7 +12,7 @@ import '../../player/player_factory.dart' as players;
 import '../../shared/theme.dart';
 import '../feed_inline_player.dart' show FeedInlineChoices;
 
-/// The carousel card's stream, played muted on a player of its own while [FeedInlineHost] picks the card: a
+/// The carousel card's stream, played on a player of its own while [FeedInlineHost] picks the card: a
 /// [LiveRoomModel] asks the stream and feeds the danmaku over it, its socket open only while the card plays with 弹 on.
 /// Paused (or the app away) it keeps both for [FeedBigCardTheme.releaseAfter]; back within
 /// [LiveTabTheme.resumeReloadAfter] it plays on, later it asks the stream again from the live edge. A player failure or

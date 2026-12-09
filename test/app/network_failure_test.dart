@@ -4,6 +4,7 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/devlog.dart';
 import 'package:bilifast/home/feed_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bilifast/shared/request_failure.dart';
 
 /// Fails as cupertino_http does offline: the message ends with the request's URL, the official query's access_key
 /// included.

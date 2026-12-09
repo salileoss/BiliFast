@@ -20,7 +20,7 @@ class RankGuardPage extends StatefulWidget {
   final LiveGuardTab tab;
   final ValueChanged<LiveGuardTab> onTab;
 
-  /// ⓘ and 立即上船: 暂未开放.
+  /// ⓘ and 立即上船.
   final VoidCallback onUnavailable;
 
   static const tabNames = {LiveGuardTab.weekly: '周榜', LiveGuardTab.monthly: '月榜', LiveGuardTab.companion: '陪伴榜'};

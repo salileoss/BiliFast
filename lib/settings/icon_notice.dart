@@ -11,8 +11,8 @@ import 'app_icon.dart';
 import 'app_icon_page.dart';
 import 'settings_confirm.dart';
 
-/// 1.5.0 made the cat the primary icon, so an install from before that showed the TV shows the cat after updating.
-/// It is told once, with the way back (`icon_notice.json`). A fresh install, or one that had picked the cat, isn't.
+/// An install from before the cat became the primary icon showed the TV, and shows the cat after updating. It is told
+/// once, with the way back (`icon_notice.json`). A fresh install, or one that had picked the cat, isn't.
 final class IconNotice {
   IconNotice._(this._path, this._due);
 

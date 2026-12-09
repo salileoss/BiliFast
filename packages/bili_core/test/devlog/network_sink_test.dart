@@ -111,7 +111,6 @@ void main() {
     expect(seqs, [3, 4, 5]);
   });
 
-  // Not in the Swift suite (its poster lives in the app): the dart:io poster against a loopback server.
   test('HTTP poster sends NDJSON to /logs and fails on a non-200 reply', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

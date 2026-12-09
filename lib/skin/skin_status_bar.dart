@@ -10,7 +10,7 @@ import '../app/phone_frame.dart';
 import '../shared/theme.dart';
 import 'skin.dart';
 
-/// How a header's picture lies on KaiC's iPhone: cover-fit in [box] from the screen's top-left, cropped about
+/// How a header's picture lies on screen: cover-fit in [box] from the screen's top-left, cropped about
 /// [alignment], over [backdrop].
 final class StatusBarPlacement {
   const StatusBarPlacement({required this.box, required this.alignment, required this.backdrop});

@@ -29,7 +29,7 @@ import 'playback/playback_settings_page.dart';
 import 'push_settings_page.dart';
 import 'settings_confirm.dart';
 
-/// What 设置 asks before doing (BiliNative SettingsView's `ClearAction`, and 51's 退出登录).
+/// What 设置 asks before doing (退出登录 as in 51).
 enum SettingsConfirmKind {
   recents('清除最近观看？', '「最近在看的视频」列表会被清空。', '清除'),
   images('清除图片缓存？', '保存在手机上的图片会被删除，再看到时会重新下载。', '清除'),
@@ -45,15 +45,19 @@ enum SettingsConfirmKind {
 /// A size as 设置 shows it, "12.3 MB".
 String megabytesLabel(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-/// The build's version, as "1.0.0 (9)".
-String buildVersionLabel() => switch ((appBuildName, appBuildNumber)) {
-  (final String name, final String number) => '$name ($number)',
-  (final String name, null) => name,
-  _ => '未知',
+/// A version as the app shows it: "1.6.1", with its build only when that isn't a release's 1, as a dev install's
+/// clock number "1.6.1 (2612071640)" or a rebuilt release's "1.6.1 (2)".
+String versionLabel(String name, Object? build) => build == null || '$build' == '1' ? name : '$name ($build)';
+
+/// This build's version, as [versionLabel] shows it.
+String buildVersionLabel() => switch (appBuildName) {
+  final String name => versionLabel(name, appBuildNumber),
+  null => '未知',
 };
 
-/// 设置 (50): 登录 while logged out, the playback pages, 离线缓存设置, 推送设置, 深色设置, 界面设置 on the iPhone, BTR, clearing
-/// what the app keeps, 开发者 in dev builds, a sideloaded install's 签名, 退出登录 (51), and the version under it all.
+/// 设置 (50): 登录 while logged out, the playback pages, 离线缓存设置, 推送设置, 深色设置, 界面设置 on the iPhone, BTR,
+/// 应用图标, clearing what the app keeps, 开发者 in dev builds, a sideloaded install's 签名, 退出登录 (51), and the version
+/// under it all.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -305,7 +309,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                       ),
                     ],
                   ),
-                  // The glass bar is the iPhone's alone for now, so on the iPad the page would hold nothing that works.
+                  // The glass bar is the iPhone's alone, so on the iPad the page would hold nothing that works.
                   if (!FormFactor.of(context).isPad)
                     SettingsSection(
                       children: [
