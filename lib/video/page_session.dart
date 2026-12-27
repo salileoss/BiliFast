@@ -412,10 +412,13 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
   }
 
   @override
-  bool get layoutVertical => opening && videoShape == null ? _shapeVertical : isVertical;
+  bool get layoutVertical => shapeVertical ?? false;
+
+  @override
+  bool? get shapeVertical => opening && videoShape == null ? _shapeVertical : isVertical;
 
   /// [isVertical] when a shape was last known.
-  bool _shapeVertical = false;
+  bool? _shapeVertical;
 
   @override
   ({int width, int height})? get videoShape {
@@ -751,6 +754,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       return;
     }
     _willPlay?.call();
+    _controller.playAsked();
     _quietly(player.play, 'play');
   }
 
@@ -1550,6 +1554,7 @@ class PagePlayerSession extends ChangeNotifier with WidgetsBindingObserver imple
       _resumeAfterInterruption = false;
       _updateNowPlaying();
     }
+    _controller.pauseAsked();
     _quietly(player.pause, 'pause');
   }
 

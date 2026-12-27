@@ -212,7 +212,8 @@ class _PortraitControlsState extends State<PortraitControls> {
             child: ChromeTap(
               key: const ValueKey('portrait-fullscreen'),
               label: '全屏',
-              onTap: _tap(_ui.orientation.enterLandscape),
+              // The video's own full screen: until its shape is in, the row is a wide video's and the press waits.
+              onTap: _tap(_ui.orientation.enterFullScreen),
               child: const CustomPaint(size: Size.square(BiliMetrics.fullScreenGlyph), painter: FullScreenPainter()),
             ),
           ),

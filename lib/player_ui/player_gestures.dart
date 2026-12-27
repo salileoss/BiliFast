@@ -24,7 +24,8 @@ import 'speed_lock.dart';
 /// and down for brightness (left half) and volume (right half), the small player's too; full screen leaves the screen
 /// edges to the system. In 竖屏 the controls stay up, as in the official app: a tap plays or pauses at once and a
 /// double tap is two taps, a swipe right from the left edge is its ‹, up and down move the feed's page (no brightness
-/// or volume), and a hold dragged down onto the hint's band locks the 2× (182, 183, 186).
+/// or volume), and a hold dragged down onto the hint's band locks the 2× (182, 183, 186). Under 锁屏 a tap only shows
+/// or hides the padlocks, at once, and nothing else answers.
 class PlayerGestureLayer extends StatefulWidget {
   const PlayerGestureLayer({super.key, required this.ui});
 
@@ -106,6 +107,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   StreamSubscription<double>? _hardwareVolume;
   Timer? _hardwareTimer;
 
+  bool _wasLocked = false;
+
   PlayerUi get _ui => widget.ui;
 
   @override
@@ -118,11 +121,13 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   void _listen(PlayerUi ui) {
     ui.session.addListener(_sessionChanged);
     ui.presentationChanges.addListener(_presentationChanged);
+    ui.orientation.addListener(_lockChanged);
   }
 
   void _unlisten(PlayerUi ui) {
     ui.session.removeListener(_sessionChanged);
     ui.presentationChanges.removeListener(_presentationChanged);
+    ui.orientation.removeListener(_lockChanged);
   }
 
   @override
@@ -139,7 +144,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.ui;
     if (old.session != _ui.session || old.chrome != _ui.chrome) _abandon(old);
-    if (old.session != _ui.session || old.presentationChanges != _ui.presentationChanges) {
+    if (old.session != _ui.session ||
+        old.presentationChanges != _ui.presentationChanges ||
+        old.orientation != _ui.orientation) {
       _unlisten(old);
       _listen(_ui);
     }
@@ -232,6 +239,26 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     });
   }
 
+  /// Locking drops whatever a finger was doing (a second finger can press the padlock mid-drag) and a tap waiting
+  /// for its double.
+  void _lockChanged() {
+    final locked = _screenLocked;
+    if (locked && !_wasLocked) {
+      _afterBuild(() {
+        if (!mounted) return;
+        _cancelTap();
+        _abandon(_ui);
+      });
+    }
+    _wasLocked = locked;
+  }
+
+  void _cancelTap() {
+    _tapTimer?.cancel();
+    _firstTap = null;
+    _secondTapDown = false;
+  }
+
   /// The page sets its layout while it builds, where nothing else may be marked to rebuild.
   void _afterBuild(VoidCallback action) {
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
@@ -264,11 +291,16 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
   bool _allowsTouch(PointerDownEvent event) => !_inSystemEdge(event.position) && !_inVerticalBackEdge(event.position);
 
-  bool _allowsDrag(PointerDownEvent event) => _allowsTouch(event) && !_inBackSwipeEdge(event.position);
+  bool _allowsHold(PointerDownEvent event) => _allowsTouch(event) && !_screenLocked;
+
+  bool _allowsDrag(PointerDownEvent event) =>
+      _allowsTouch(event) && !_inBackSwipeEdge(event.position) && !_screenLocked;
 
   bool _allowsEdgeSwipe(PointerDownEvent event) => _inVerticalBackEdge(event.position);
 
   bool get _vertical => _ui.presentation == Presentation.vertical;
+
+  bool get _screenLocked => _ui.screenLocked(_pad ? FormFactor.pad : FormFactor.phone);
 
   /// A seek across a chapter's dot ticks the hand as the bar's drag does: while 章节进度条 shows the dots, never on the
   /// iPad, whose bar keeps its dark ticks.
@@ -299,6 +331,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   }
 
   void _tapPointerDown(PointerDownEvent event) {
+    if (_screenLocked) return;
     final first = _firstTap;
     final timer = _tapTimer;
     if (first == null || timer == null || !timer.isActive) return;
@@ -312,6 +345,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   }
 
   void _tapUp(TapUpDetails details) {
+    if (_screenLocked) {
+      _cancelTap();
+      _singleTap();
+      return;
+    }
     if (_vertical && !_secondTapDown) {
       _singleTap();
       return;
@@ -338,8 +376,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   }
 
   void _holdBegan() {
-    // A paused player would start playing at 2×; a locked one already plays at 2×.
-    if (!_ui.session.readout.wantsPlay || _ui.speedLock?.value == SpeedLockPhase.locked) return;
+    // The finger may have come down before 锁屏 and won only now. A paused player would start playing at 2×; a locked
+    // 2× already plays at 2×.
+    if (_screenLocked || !_ui.session.readout.wantsPlay || _ui.speedLock?.value == SpeedLockPhase.locked) return;
     _holding = true;
     _ui.session.speedUp(true);
     unawaited(HapticFeedback.mediumImpact());
@@ -380,6 +419,8 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   }
 
   void _dragStart(GestureAxis axis, Offset local) {
+    // Locked after the finger came down, before the drag took an axis: it moves nothing until the lift.
+    if (_screenLocked) return;
     final size = context.size ?? Size.zero;
     if (axis == GestureAxis.horizontal) {
       if (!(_ui.session.duration.value > 0)) return;
@@ -566,7 +607,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
         _HoldRecognizer: GestureRecognizerFactoryWithHandlers<_HoldRecognizer>(
           () => _HoldRecognizer(debugOwner: this),
           (recognizer) => recognizer
-            ..allow = _allowsTouch
+            ..allow = _allowsHold
             ..onLongPressStart = ((_) => _holdBegan())
             ..onLongPressMoveUpdate = _holdMoved
             ..onLongPressEnd = ((_) => _holdLifted())

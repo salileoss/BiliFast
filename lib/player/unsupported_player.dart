@@ -69,9 +69,6 @@ final class UnsupportedPlayer implements BiliPlayer {
   bool get muted => _muted;
 
   @override
-  Future<void> setKeepAwake(bool on) async => _check();
-
-  @override
   Future<void> setFit(FitMode fit) async => _check();
 
   @override

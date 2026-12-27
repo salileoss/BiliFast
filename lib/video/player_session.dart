@@ -117,6 +117,9 @@ abstract interface class PlayerSession implements Listenable {
   /// band don't flip to a wide video's and back.
   bool get layoutVertical;
 
+  /// [layoutVertical], or null while the page's first open has no shape yet: what the orientation waits on.
+  bool? get shapeVertical;
+
   /// The video's width and height, rotation applied: the stream's once known, before that the signed view's; null
   /// until either is in.
   ({int width, int height})? get videoShape;

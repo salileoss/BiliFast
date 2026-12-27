@@ -134,12 +134,6 @@ final class IosPlayer implements BiliPlayer {
   bool get muted => _muted;
 
   @override
-  Future<void> setKeepAwake(bool on) async {
-    _check();
-    await _host.setKeepAwake(on);
-  }
-
-  @override
   Future<void> setFit(FitMode fit) async {
     _check();
     await _host.setFit(nativeId, switch (fit) {

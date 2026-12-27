@@ -94,9 +94,6 @@ final class FakePlayer implements BiliPlayer {
   }
 
   @override
-  Future<void> setKeepAwake(bool on) async => _record('keep awake $on');
-
-  @override
   Future<void> setFit(FitMode fit) async => _record('fit ${fit.name}');
 
   @override
