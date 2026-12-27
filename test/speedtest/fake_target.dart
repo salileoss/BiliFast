@@ -6,6 +6,7 @@ import 'package:bili_core/api.dart';
 import 'package:bili_core/engine.dart';
 import 'package:bilifast/devtools/log_server_discovery.dart';
 import 'package:bilifast/playback/playback_controller.dart';
+import 'package:bilifast/player/keep_awake.dart';
 import 'package:bilifast/speedtest/speed_test_plan.dart';
 import 'package:bilifast/speedtest/speed_test_runner.dart';
 
@@ -222,8 +223,8 @@ final class FakeTarget implements SpeedTestTarget {
     this.muted = muted;
   }
 
-  @override
-  Future<void> setKeepAwake(bool on) async => _note('awake $on');
+  /// The runner's hold on the screen, noted among the target's calls so its order shows.
+  late final keepAwake = KeepAwake((on) async => _note('awake $on'));
 }
 
 /// Hooks that hand out fake engines and record which variant each was for ('app' for the app's own).

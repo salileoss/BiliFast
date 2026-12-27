@@ -69,6 +69,12 @@ class FakePlayerSession extends ChangeNotifier implements PlayerSession {
   @override
   bool get layoutVertical => heldVertical ?? isVertical;
 
+  /// Set to stand for a first open whose shape isn't in yet.
+  bool shapeUnknown = false;
+
+  @override
+  bool? get shapeVertical => shapeUnknown ? null : layoutVertical;
+
   @override
   ({int width, int height})? videoShape;
 

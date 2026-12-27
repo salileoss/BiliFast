@@ -3,6 +3,7 @@ logs and artifacts are too; these keep the signing secrets out of both, and keep
 from ever uploading."""
 
 import json
+import os
 import plistlib
 import re
 import shutil
@@ -183,6 +184,17 @@ class WorkflowTest(unittest.TestCase):
                          uploads["sideload"]["with"]["path"].splitlines())
         for upload in uploads.values():
             self.assertIs(True, upload["with"]["overwrite"])
+
+    def test_the_ipa_is_named_by_its_version_and_only_a_rebuild_by_its_build(self):
+        build = self.step("sideload", "Build the unsigned IPA")["run"]
+        line = next(line.strip() for line in build.splitlines() if line.strip().startswith('name="BiliFast-'))
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("no bash")
+        for number, want in (("1", "BiliFast-1.6.1.ipa"), ("2", "BiliFast-1.6.1-2.ipa")):
+            result = subprocess.run([bash, "-c", line + '; printf %s "$name"'], capture_output=True, text=True,
+                                    env={**os.environ, "BUILD_NAME": "1.6.1", "BUILD_NUMBER": number})
+            self.assertEqual(want, result.stdout, result.stderr)
 
     def test_the_unsigned_ipa_never_meets_a_secret(self):
         # The signed IPA's profile and certificate carry the developer's legal name; the public one is built apart.

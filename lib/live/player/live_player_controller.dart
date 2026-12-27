@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../../app/app_scope.dart';
 import '../../device/orientation.dart';
 import '../../player/bili_player.dart';
+import '../../player/keep_awake.dart';
 import '../../player/player_factory.dart' as players;
 import '../../player_ui/end_screen_portrait.dart' show ShareLink, shareThroughSystem;
 import '../../player_ui/player_notes.dart';
@@ -56,12 +57,14 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
     this.awayGrace = const Duration(seconds: 1),
     MonotonicClock? clock,
     Logger? logger,
+    KeepAwake? keepAwake,
   }) : _createPlayer = createPlayer ?? players.createPlayer,
        _prefs = prefs ?? LivePlayerPrefs.shared,
        _share = share ?? shareThroughSystem,
        _coverFile = coverFile ?? cachedCoverFile,
        _monotonic = clock ?? MonotonicClock.system,
-       _logger = logger ?? Logger.shared {
+       _logger = logger ?? Logger.shared,
+       _keepAwake = keepAwake ?? KeepAwake.shared {
     services.device.orientation.addListener(_orientationChanged);
   }
 
@@ -93,6 +96,7 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   final CoverFile _coverFile;
   final MonotonicClock _monotonic;
   final Logger _logger;
+  final KeepAwake _keepAwake;
 
   /// 208's and 210's notes.
   final notices = PlayerNotes();
@@ -505,7 +509,23 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void notifyListeners() {
     _toldPhase = phase;
+    _holdScreen();
     super.notifyListeners();
+  }
+
+  /// The screen stays on while the stream plays, or loads or waits for data to play, on the page shown. Followed at
+  /// every [notifyListeners], and let go at dispose.
+  void _holdScreen() {
+    final wanted =
+        !_disposed &&
+        !_covered &&
+        _wantsPlay &&
+        !_pausedAway &&
+        switch (phase) {
+          LivePlayerPhase.waiting || LivePlayerPhase.loading || LivePlayerPhase.playing => true,
+          LivePlayerPhase.paused || LivePlayerPhase.ended || LivePlayerPhase.failed => false,
+        };
+    _keepAwake.hold(this, wanted);
   }
 
   void _load(BiliPlayer player, LivePlayInfo play) {
@@ -860,6 +880,7 @@ class LivePlayerController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _holdScreen();
     _stall?.cancel();
     _steady?.cancel();
     for (final ask in _freshAsks) {

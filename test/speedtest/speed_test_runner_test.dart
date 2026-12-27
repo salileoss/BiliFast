@@ -29,6 +29,7 @@ void main() {
     logger: Logger(session: 'test')..add(logs),
     newSeed: seed,
     rss: rss ?? () => 100 * 1024 * 1024,
+    keepAwake: target.keepAwake,
   );
 
   List<LogEvent> events(String msg) => logs.events.where((event) => event.msg == msg).toList();
@@ -526,6 +527,35 @@ void main() {
       async.elapse(const Duration(minutes: 1));
       expect(target.calls.skip(calls), isNot(contains('useEngine')));
       expect(hooks.engines, ['A', 'A'], reason: 'the warm-up open and the first pass, not the app\'s');
+    });
+  });
+
+  test('the run holds the screen through KeepAwake beside the page\'s hold, and lets go of its own', () {
+    onFakeClock((async) {
+      final page = Object();
+      final runner = make();
+      runner.start(links: [video]);
+      async.elapse(const Duration(milliseconds: 1500));
+      expect(target.keepAwake.on, isTrue);
+      target.keepAwake.hold(page, true);
+      runner.stop();
+      async.elapse(const Duration(seconds: 1));
+      expect(runner.running, isFalse);
+      expect(target.keepAwake.on, isTrue, reason: 'the page\'s video still holds it');
+      target.keepAwake.hold(page, false);
+      expect(target.calls.where((call) => call.startsWith('awake')), ['awake true', 'awake false']);
+    });
+  });
+
+  test('stopped during the mute, the run never holds the screen', () {
+    onFakeClock((async) {
+      final runner = make();
+      runner.start(links: [video]);
+      runner.stop();
+      async.elapse(const Duration(seconds: 1));
+      expect(runner.running, isFalse);
+      expect(target.keepAwake.on, isFalse);
+      expect(target.calls.where((call) => call.startsWith('awake')), isEmpty);
     });
   });
 

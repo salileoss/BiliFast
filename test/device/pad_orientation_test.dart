@@ -122,6 +122,15 @@ void main() {
       expect(host.requests, isEmpty);
     });
 
+    test('the lock, only a rotation lock here, stays on out of full screen and into the next', () {
+      orientation.enterLandscape();
+      orientation.toggleLock();
+      orientation.exitToInline();
+      expect(orientation.locked, isTrue);
+      orientation.enterLandscape();
+      expect(orientation.locked, isTrue);
+    });
+
     test('never arms the drawn turn', () async {
       await orientation.setTurnTakeover(true);
       orientation.enterLandscape();

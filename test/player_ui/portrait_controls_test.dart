@@ -187,6 +187,20 @@ void main() {
     expect(rig.orientation.presentation, Presentation.landscape);
   });
 
+  testWidgets("full screen before the page knows the video's shape waits for it, then takes the video's own", (
+    tester,
+  ) async {
+    final rig = Rig();
+    await rig.mount(tester);
+    final page = Object();
+    rig.orientation.begin(page, videoIsVertical: null);
+
+    await tester.tap(find.byKey(const ValueKey('portrait-fullscreen')));
+    expect(rig.orientation.presentation, Presentation.inline);
+    rig.orientation.setVideoIsVertical(true, owner: page);
+    expect(rig.orientation.presentation, Presentation.vertical);
+  });
+
   testWidgets('an upright video has no 全屏, only 竖屏, which goes to 竖屏; the row follows the shape once known', (
     tester,
   ) async {

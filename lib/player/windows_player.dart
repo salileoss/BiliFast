@@ -228,10 +228,6 @@ final class WindowsPlayer implements BiliPlayer {
   @override
   bool get muted => _muted;
 
-  /// The PC's screen saver is the user's business.
-  @override
-  Future<void> setKeepAwake(bool on) async => _check();
-
   @override
   Future<void> setFit(FitMode fit) async {
     _check();
