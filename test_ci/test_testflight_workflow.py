@@ -559,7 +559,10 @@ class UsageDescriptionCheckTest(unittest.TestCase):
 class OtherWorkflowsTest(unittest.TestCase):
     def test_only_known_workflows(self):
         names = sorted(p.name for p in WORKFLOW.parent.glob("*.y*ml"))
-        self.assertEqual(["check.yml", WORKFLOW.name, "upstream-sync-ci.yml", "upstream-sync.yml"], names)
+        self.assertEqual(
+            ["check.yml", "sideload-rebased-ipa.yml", WORKFLOW.name, "upstream-sync-ci.yml", "upstream-sync.yml"],
+            names,
+        )
 
     def test_only_this_workflow_can_sign_or_upload(self):
         # Environment secrets reach any job on main that names the environment,
