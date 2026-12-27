@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../app/form_factor.dart';
 import '../device/device_controls.dart';
 import '../danmaku/danmaku_session.dart';
 import '../device/orientation.dart';
@@ -104,4 +105,8 @@ final class PlayerUi {
 
   /// Fires when [presentation] may have changed.
   Listenable get presentationChanges => layout ?? orientation;
+
+  /// 锁屏 on the iPhone's landscape full screen: [orientation]'s lock, under which nothing in the player answers but
+  /// the two padlocks. The iPad's padlock locks only the rotation.
+  bool screenLocked(FormFactor form) => orientation.locked && !form.isPad && presentation == Presentation.landscape;
 }

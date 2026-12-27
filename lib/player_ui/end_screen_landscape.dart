@@ -6,6 +6,7 @@ import 'package:bili_core/devlog.dart';
 import 'package:bili_core/logic.dart';
 import 'package:flutter/widgets.dart';
 
+import '../app/form_factor.dart';
 import '../shared/action_glyphs.dart';
 import '../shared/remote_image.dart';
 import '../shared/theme.dart';
@@ -16,11 +17,13 @@ import 'end_screen_portrait.dart'
 import 'landscape_chrome.dart';
 import 'player_ui.dart';
 import 'portrait_controls.dart';
+import 'screen_lock.dart';
 import 'uploader_source.dart';
 
 /// The full-screen end screen (measured on 27): back, the uploader with 充电 and 关注, 重播 | 点赞 投币 收藏 分享, and a
 /// row of related videos that rise in one after another. It fills the screen. The actions have their room kept until
-/// they arrive, so nothing else moves when they come.
+/// they arrive, so nothing else moves when they come. Under 锁屏 it stays drawn but deaf: a tap shows the padlocks,
+/// which alone answer.
 class EndScreenLandscape extends StatefulWidget {
   const EndScreenLandscape({super.key, required this.ui, this.share = shareThroughSystem});
 
@@ -67,7 +70,7 @@ class _EndScreenLandscapeState extends State<EndScreenLandscape> with SingleTick
   Widget build(BuildContext context) {
     final ui = widget.ui;
     final insets = MediaQuery.paddingOf(context);
-    return Stack(
+    final screen = Stack(
       key: const ValueKey('end-landscape-layers'),
       fit: StackFit.expand,
       children: [
@@ -84,6 +87,33 @@ class _EndScreenLandscapeState extends State<EndScreenLandscape> with SingleTick
           ),
         ),
       ],
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([ui.orientation, ui.layout, ui.chrome]),
+      child: screen,
+      builder: (context, screen) {
+        final locked = ui.screenLocked(FormFactor.of(context));
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              ignoring: locked,
+              child: ExcludeSemantics(excluding: locked, child: screen),
+            ),
+            if (locked)
+              Semantics(
+                key: const ValueKey('end-landscape-locked'),
+                container: true,
+                button: true,
+                label: '视频画面',
+                excludeSemantics: true,
+                onTap: ui.chrome.toggle,
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: ui.chrome.toggle),
+              ),
+            ScreenLockPadlocks(ui: ui),
+          ],
+        );
+      },
     );
   }
 

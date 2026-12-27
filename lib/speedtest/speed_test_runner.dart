@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../devtools/log_server_discovery.dart';
 import '../playback/playback_controller.dart';
+import '../player/keep_awake.dart';
 import 'speed_test_plan.dart';
 import 'speed_test_results.dart';
 
@@ -50,7 +51,6 @@ abstract interface class SpeedTestTarget {
   Future<void> setRate(double rate);
   Future<void> setMuted(bool muted);
   bool get muted;
-  Future<void> setKeepAwake(bool on);
 }
 
 final class ControllerTarget implements SpeedTestTarget {
@@ -143,9 +143,6 @@ final class ControllerTarget implements SpeedTestTarget {
 
   @override
   bool get muted => controller.player.muted;
-
-  @override
-  Future<void> setKeepAwake(bool on) => controller.player.setKeepAwake(on);
 }
 
 /// Where plans and engines come from; the page's default uses the real ones, tests pass fakes.
@@ -170,9 +167,11 @@ class SpeedTestRunner extends ChangeNotifier {
     Logger? logger,
     int Function()? newSeed,
     int Function()? rss,
+    KeepAwake? keepAwake,
   }) : _logger = logger ?? Logger.shared,
        _newSeed = newSeed ?? (() => Random().nextInt(1 << 31)),
-       _rss = rss ?? (() => ProcessInfo.currentRss);
+       _rss = rss ?? (() => ProcessInfo.currentRss),
+       _keepAwake = keepAwake ?? KeepAwake.shared;
 
   static const firstFrameTimeout = Duration(seconds: 20);
   static const seekTimeout = Duration(seconds: 15);
@@ -189,6 +188,9 @@ class SpeedTestRunner extends ChangeNotifier {
   final Logger _logger;
   final int Function() _newSeed;
   final int Function() _rss;
+
+  /// The run goes on with nobody touching the phone.
+  final KeepAwake _keepAwake;
 
   bool _running = false;
   bool _cancelled = false;
@@ -310,9 +312,9 @@ class SpeedTestRunner extends ChangeNotifier {
     var refetched = false;
     try {
       await _quietly(() => target.setMuted(true));
-      // Stopped meanwhile, the screen would stay on: its restore has already been sent.
+      // Stopped meanwhile, the screen would stay on: its restore has already run.
       _checkCancelled();
-      await _quietly(() => target.setKeepAwake(true));
+      _keepAwake.hold(this, true);
       if (plan.codec case final codec? when codec != target.codec) {
         _needsPutBack = true;
         await target.setCodec(codec);
@@ -657,7 +659,7 @@ class SpeedTestRunner extends ChangeNotifier {
     if (_soundAndScreenRestored) return;
     _soundAndScreenRestored = true;
     unawaited(_quietly(() => target.setMuted(_wasMuted)));
-    unawaited(_quietly(() => target.setKeepAwake(false)));
+    _keepAwake.hold(this, false);
   }
 
   /// The app's engine, then the quality and mode the run found. The engine swap stops what is loaded at once, so the

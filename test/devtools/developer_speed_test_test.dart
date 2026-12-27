@@ -5,6 +5,7 @@ import 'package:bilifast/devtools/developer_page.dart';
 import 'package:bilifast/playback/playback_controller.dart';
 import 'package:bilifast/playback/shared_engine.dart';
 import 'package:bilifast/player/bili_player.dart';
+import 'package:bilifast/player/keep_awake.dart';
 import 'package:bilifast/speedtest/speed_test_plan.dart';
 import 'package:bilifast/speedtest/speed_test_runner.dart';
 import 'package:flutter/material.dart';
@@ -27,8 +28,15 @@ const quick = <String, Object?>{
 /// each variant's engine its own; the run's numbers under it.
 void main() {
   late List<String> engines;
+  late List<bool> awake;
+  final shared = KeepAwake.shared;
 
-  setUp(() => engines = []);
+  setUp(() {
+    engines = [];
+    awake = [];
+    KeepAwake.shared = KeepAwake((on) async => awake.add(on));
+  });
+  tearDown(() => KeepAwake.shared = shared);
 
   SpeedTestHooks hooksFor(Map<String, Object?> plan, {Object? planError}) => SpeedTestHooks(
     choosePlan: (server) async {
@@ -99,10 +107,8 @@ void main() {
     }
     expect(find.textContaining('完成'), findsOneWidget);
     expect(engines, ['A', 'A', 'B', 'A', 'app']);
-    expect(
-      world.players.single.calls,
-      containsAllInOrder(['muted true', 'keep awake true', 'muted false', 'keep awake false']),
-    );
+    expect(world.players.single.calls, containsAllInOrder(['muted true', 'muted false']));
+    expect(awake, [true, false]);
     expect(
       world.http.to(Canned.viewPath).length + world.http.to(Canned.signedViewPath).length,
       1,
@@ -122,7 +128,8 @@ void main() {
     expect(start, findsOneWidget);
     expect(stage, findsNothing);
     expect(results, findsNothing);
-    expect(world.players.single.calls, containsAllInOrder(['muted true', 'muted false', 'keep awake false']));
+    expect(world.players.single.calls, containsAllInOrder(['muted true', 'muted false']));
+    expect(awake, [true, false]);
   });
 
   testWidgets('a second run reuses the first run\'s player', (tester) async {

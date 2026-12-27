@@ -59,7 +59,7 @@ env:
   ASC_APP_ID: "6823476667"
   # Must match pubspec.yaml's version. Build numbers count from 1 within each version: iOS needs them unique only
   # per version (the Swift app shipped 0.1.0 (1-8), the first Flutter builds 0.2.0 (100)).
-  BUILD_NAME: 1.6.1
+  BUILD_NAME: 1.6.2
   FLUTTER_VERSION: 3.47.7
   # Flutter 3.47.7 with Xcode 26.6 is the pair Kazumi has proven. The image keeps the
   # Xcode_26.6.app path across patch releases, so the build number is checked too.
@@ -384,7 +384,9 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/BiliFast-$BUILD_NAME-$BUILD_NUMBER.ipa" Payload)
+          # BiliFast-1.6.1.ipa; only a rebuilt release carries its build, BiliFast-1.6.1-2.ipa.
+          name="BiliFast-$BUILD_NAME$([ "$BUILD_NUMBER" = 1 ] || echo "-$BUILD_NUMBER").ipa"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/$name" Payload)
 
       # The release's source.json shows the deployment target and the usage descriptions iOS asks permissions with,
       # read from the built app so the source can't drift from Info.plist.

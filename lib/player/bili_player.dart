@@ -265,9 +265,6 @@ abstract interface class BiliPlayer {
   /// What the last [setMuted] asked for.
   bool get muted;
 
-  /// Keeps the screen on while set, app-wide (the speed test runs with nobody touching the phone).
-  Future<void> setKeepAwake(bool on);
-
   Future<void> setFit(FitMode fit);
 
   Future<void> setMirrored(bool mirrored);

@@ -220,9 +220,8 @@ void main() {
   });
 
   testWidgets("leaving the app: Flutter's notice, which comes between inactive and hidden, keeps the prefetch of the "
-      "video playing and of one paused on its page, and drops a covered page's; nothing counts as a memory warning", (
-    tester,
-  ) async {
+      "video playing, of one paused on its page and of one paused before its first frame, and drops a covered page's; "
+      "nothing counts as a memory warning", (tester) async {
     await loadEnvironment();
     final playback = appPlayback();
     final playing = await playback.create();
@@ -230,10 +229,13 @@ void main() {
     final paused = await playback.create();
     final empty = await playback.create();
     final loading = await playback.create();
+    final pausedLoading = await playback.create();
     await playing.open(bv);
     await covered.open(bv);
     await paused.openVideo(bv, autoplay: false);
     await loading.open(bv);
+    await pausedLoading.open(bv);
+    pausedLoading.pauseAsked();
     players[0].emit(const StatusChanged(PlayerStatus.playing));
     players[1].emit(const StatusChanged(PlayerStatus.playing));
     covered.holdAutoplay(true);
@@ -241,8 +243,10 @@ void main() {
     expect(playing.phase, PlaybackPhase.playing);
     expect(paused.phase, PlaybackPhase.playing);
     expect(loading.loadWillPlay, isTrue);
+    expect(pausedLoading.phase, PlaybackPhase.loading);
+    expect(pausedLoading.loadWillPlay, isFalse);
     final marks = <PlaybackMark>[];
-    for (final controller in [playing, covered, paused, empty, loading]) {
+    for (final controller in [playing, covered, paused, empty, loading, pausedLoading]) {
       controller.marks.listen(marks.add);
     }
 
@@ -257,8 +261,8 @@ void main() {
     expect(logged('memory warning, prefetch cache dropped'), isEmpty);
     final notice = logged('low-memory notice while away').single;
     expect(notice.f['state'], const LogString('inactive'));
-    expect(notice.f['kept'], const LogInt(3));
-    expect(notice.f['live'], const LogInt(5));
+    expect(notice.f['kept'], const LogInt(4));
+    expect(notice.f['live'], const LogInt(6));
     resume(tester);
   });
 

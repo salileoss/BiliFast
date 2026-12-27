@@ -56,6 +56,7 @@ class SeekBar extends StatefulWidget {
     this.chapters = const [],
     this.marks,
     this.style = SeekBarStyle.tv,
+    this.enabled = true,
   });
 
   /// How long the finger must stay put for [onRest].
@@ -144,6 +145,10 @@ class SeekBar extends StatefulWidget {
   final ValueListenable<List<BarMark>>? marks;
   final SeekBarStyle style;
 
+  /// Off, the bar takes no touch, and one already on it is let go through [onCancel] without a seek: the rest of that
+  /// finger's drag moves nothing.
+  final bool enabled;
+
   @override
   State<SeekBar> createState() => SeekBarState();
 
@@ -175,6 +180,9 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 
   /// The finger has left the screen: a drag giving up now is a tap, not a touch taken by something else.
   bool _lifting = false;
+
+  /// The touch on the bar was let go as [SeekBar.enabled] turned off, or came while it was off.
+  bool _dropped = false;
 
   /// The latest scrubbed position, committed when the finger lifts.
   double _scrubbed = 0;
@@ -220,6 +228,26 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
     _ticking = TickerMode.valuesOf(context).enabled;
     // Frozen while covered, the way back would finish and blink only when shown again.
     if (!_ticking && (_eyes.isAnimating || _blink.isAnimating)) _rest();
+  }
+
+  @override
+  void didUpdateWidget(SeekBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled && !widget.enabled) _drop();
+  }
+
+  /// Lets go of the touch on the bar without a seek. The owner hears of it just after, as it may be building.
+  void _drop() {
+    if (_from == null) return;
+    final held = _holding;
+    _holding = false;
+    _dropped = true;
+    _lifted();
+    final onHold = widget.onHold, onCancel = widget.onCancel;
+    scheduleMicrotask(() {
+      if (held) onHold?.call(false);
+      onCancel();
+    });
   }
 
   @override
@@ -396,6 +424,8 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
                 behavior: HitTestBehavior.opaque,
                 // Anchored where the finger lands, so the slop the drag waits for still moves the thumb.
                 onHorizontalDragDown: (details) {
+                  _dropped = !widget.enabled;
+                  if (_dropped) return;
                   final x = details.localPosition.dx;
                   final jump = _jumpTo(x, travel);
                   final from = jump ?? widget.position();
@@ -414,17 +444,22 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
                   _follow(x, jump);
                 },
                 onHorizontalDragStart: (details) {
+                  if (_dropped) return;
                   _holding = true;
                   if (_jumped) _drag.forward();
                   widget.onHold?.call(true);
                   scrub(details.localPosition);
                 },
-                onHorizontalDragUpdate: (details) => scrub(details.localPosition),
+                onHorizontalDragUpdate: (details) {
+                  if (!_dropped) scrub(details.localPosition);
+                },
                 onHorizontalDragEnd: (_) {
+                  if (_dropped) return;
                   _lifted(blink: true);
                   widget.onCommit(_scrubbed);
                 },
                 onHorizontalDragCancel: () {
+                  if (_dropped) return;
                   if (_jumped && _lifting && !_gone) {
                     _lifted(blink: true);
                     widget.onCommit(_scrubbed);
@@ -442,7 +477,7 @@ class SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
                 // Held by the bar, so a tap on it never reaches the player under it. The drag has given up on the lift
                 // first, seeking for a jump.
                 onTapUp: (_) {
-                  if (_from != null) _lifted();
+                  if (_from != null && !_dropped) _lifted();
                 },
                 child: Stack(
                   clipBehavior: Clip.none,

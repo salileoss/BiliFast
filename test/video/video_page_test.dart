@@ -45,6 +45,7 @@ import 'package:bilifast/danmaku/danmaku_overlays.dart';
 import 'package:bilifast/danmaku/danmaku_layer.dart';
 import 'package:bilifast/device/device_controls.dart';
 import 'package:bilifast/device/orientation.dart';
+import 'package:bilifast/device/orientation_host.dart';
 import 'package:bilifast/device/player_device.dart';
 import 'package:bilifast/home/feed_card.dart';
 import 'package:bilifast/home/recent_store.dart';
@@ -101,6 +102,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../app/fake_keychain.dart';
+import '../device/fake_orientation_host.dart' show FakeOrientationHost;
 import '../home/feed_fakes.dart' show feedItem;
 import '../playback/fakes.dart';
 import '../support/fake_player.dart';
@@ -125,14 +127,16 @@ const landscapeInsets = FakeViewPadding(left: 62, right: 62, bottom: 21);
 
 /// Records each page's begin and end, naming pages in the order they first began.
 class SpyOrientation extends OrientationController {
+  SpyOrientation({super.host});
+
   final log = <String>[];
   final _names = <Object, String>{};
 
   String _name(Object owner) => _names.putIfAbsent(owner, () => 'page${_names.length + 1}');
 
   @override
-  void begin(Object owner, {required bool videoIsVertical}) {
-    log.add('begin ${_name(owner)}${videoIsVertical ? ' vertical' : ''}');
+  void begin(Object owner, {required bool? videoIsVertical}) {
+    log.add('begin ${_name(owner)}${videoIsVertical == true ? ' vertical' : ''}');
     super.begin(owner, videoIsVertical: videoIsVertical);
   }
 
@@ -1083,6 +1087,99 @@ void main() {
       expect(orientation.videoIsVertical, isFalse, reason: 'the page below begins with its own video\'s shape');
       await back(tester);
       expect(orientation.log.last, 'end page1');
+    });
+
+    /// A page whose video is known while its shape is still coming, as a card's view plays before its detail.
+    Future<FakePlayerSession> openedUnshaped(WidgetTester tester) async {
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await frames(tester, 20);
+      final session = sessions.single
+        ..video = controller.video
+        ..opening = true
+        ..shapeUnknown = true
+        ..changed();
+      await tester.pump();
+      expect(orientation.log, ['begin page1']);
+      expect(orientation.videoIsVertical, isNull, reason: 'the shape is not in yet');
+      return session;
+    }
+
+    testWidgets('全屏 pressed before the shape is in waits for it, and an upright video then goes to 竖屏', (tester) async {
+      await host(tester);
+      final session = await openedUnshaped(tester);
+      await tester.tap(find.byKey(const ValueKey('portrait-fullscreen')));
+      await tester.pump();
+      expect(orientation.presentation, Presentation.inline);
+
+      session
+        ..isVertical = true
+        ..videoShape = (width: 1080, height: 1920)
+        ..shapeUnknown = false
+        ..changed();
+      await tester.pump();
+      expect(orientation.presentation, Presentation.vertical);
+      await rotate(tester, Presentation.inline);
+      await back(tester);
+    });
+
+    testWidgets('a turn before the shape is in leaves an upright video in the small player, and later turns too', (
+      tester,
+    ) async {
+      final turns = FakeOrientationHost();
+      orientation = SpyOrientation(host: turns);
+      await host(tester);
+      final session = await openedUnshaped(tester);
+      turns.turn(PhoneOrientation.landscapeLeft);
+      await tester.pump();
+      expect(orientation.presentation, Presentation.inline);
+
+      session
+        ..isVertical = true
+        ..videoShape = (width: 1080, height: 1920)
+        ..shapeUnknown = false
+        ..changed();
+      await tester.pump();
+      expect(orientation.videoIsVertical, isTrue);
+      expect(orientation.presentation, Presentation.inline);
+      turns
+        ..turn(PhoneOrientation.portrait)
+        ..turn(PhoneOrientation.landscapeRight);
+      await tester.pump();
+      expect(orientation.presentation, Presentation.inline);
+      turns.turn(PhoneOrientation.portrait);
+      await back(tester);
+      expect(turns.requests, isEmpty, reason: 'the screen was never asked to turn');
+    });
+
+    testWidgets('an open within the page keeps the last shape, so turns still work while the next one loads', (
+      tester,
+    ) async {
+      final turns = FakeOrientationHost();
+      orientation = SpyOrientation(host: turns);
+      await host(tester);
+      pushVideo(const VideoRoute(bvid: bv, cid: p1, start: 0));
+      await frames(tester, 20);
+      final session = sessions.single
+        ..video = controller.video
+        ..videoShape = (width: 1920, height: 1080)
+        ..changed();
+      await tester.pump();
+      expect(orientation.videoIsVertical, isFalse);
+
+      session
+        ..opening = true
+        ..videoShape = null
+        ..heldVertical = false
+        ..changed();
+      await tester.pump();
+      expect(orientation.videoIsVertical, isFalse, reason: 'known from the last video');
+      turns.turn(PhoneOrientation.landscapeLeft);
+      await tester.pump();
+      expect(orientation.presentation, Presentation.landscape);
+      turns.turn(PhoneOrientation.portrait);
+      await tester.pump();
+      expect(orientation.presentation, Presentation.inline);
+      await back(tester);
     });
 
     testWidgets('the chrome stops hiding by itself while the next part loads, then hides again once it plays', (

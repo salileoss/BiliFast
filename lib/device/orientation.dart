@@ -18,6 +18,18 @@ enum Presentation {
   bool get fullScreen => this != inline;
 }
 
+/// What the page's video takes for full screen.
+enum _Takes {
+  /// Hangs on a shape not known yet: turns are only recorded, and a full screen asked for waits for it.
+  awaited,
+
+  /// 竖屏, and the phone's turns don't take it to landscape.
+  vertical,
+
+  /// Landscape, turning with the phone: every video while 竖屏 takes no upright one.
+  landscape,
+}
+
 /// Full screen is the same page laid out again, never a new route. The rules live here; the host only applies masks
 /// and reports the phone's orientation. Without a host (Windows) every move applies at once.
 ///
@@ -26,7 +38,8 @@ enum Presentation {
 /// upright video's full screen is [Presentation.landscape]). Its lock only shows as on.
 ///
 /// On the iPhone an upright video's full screen is 竖屏 unless 竖屏模式设置 (173) turns that off; then it is landscape,
-/// pillarboxed, and turns with the phone as a wide one does.
+/// pillarboxed, and turns with the phone as a wide one does. With it on, until the page's video has a shape a turn
+/// moves nothing and full screen waits for it, so the shape decides as if it had been known all along.
 class OrientationController extends ChangeNotifier {
   OrientationController({
     DeviceControls? controls,
@@ -54,21 +67,36 @@ class OrientationController extends ChangeNotifier {
   Presentation get presentation => _presentation;
   Presentation _presentation = Presentation.inline;
 
-  /// The rotation lock: turning the phone does nothing while it is on; it ends with the page, or when another page
-  /// begins. The iPad's turns never change the presentation, so there it changes nothing.
+  /// The lock: turning the phone does nothing while it is on; it ends with the page, or when another page begins. On
+  /// the iPhone's landscape full screen it is 锁屏 as well, where only the padlocks answer (`PlayerUi.screenLocked`),
+  /// and leaving landscape ends it. The iPad's turns never change the presentation, so there it changes nothing.
   bool get locked => _locked;
   bool _locked = false;
 
-  bool get videoIsVertical => _videoIsVertical;
-  bool _videoIsVertical = false;
+  /// Null while the page's video has no shape yet; with no page, false.
+  bool? get videoIsVertical => _videoIsVertical;
+  bool? _videoIsVertical = false;
 
   /// Whether an upright video's full screen is 竖屏: on the iPhone, as 竖屏模式设置 was when the page began, so a change
   /// in 设置 applies from the next page. With no page, as it is now, which the next begin will read.
   bool get uprightTakesVertical => !_pad && (_owner == null ? _readVerticalFullScreen() : _verticalChosen);
   bool _verticalChosen = true;
 
-  /// The page's video goes to 竖屏 for full screen rather than landscape, and the phone's turns leave it be.
-  bool get takesVertical => _videoIsVertical && uprightTakesVertical;
+  /// The page's video goes to 竖屏 for full screen rather than landscape, and the phone's turns don't take it there.
+  bool get takesVertical => _takes == _Takes.vertical;
+
+  bool get _shapeAwaited => _takes == _Takes.awaited;
+
+  _Takes get _takes => !uprightTakesVertical
+      ? _Takes.landscape
+      : switch (_videoIsVertical) {
+          null => _Takes.awaited,
+          true => _Takes.vertical,
+          false => _Takes.landscape,
+        };
+
+  /// Full screen was asked for while [_shapeAwaited]; taken once the shape is known, unless another move comes first.
+  bool _fullScreenOwed = false;
 
   /// Whether turns are drawn by Flutter rather than animated by the system: the 开发者 choice 旋转动画, armed only
   /// while a page owns the orientation, since only that page draws them. Always off without a host.
@@ -135,10 +163,12 @@ class OrientationController extends ChangeNotifier {
   Future<void> _hostQueue = Future.value();
 
   /// The most recent begin wins. A page shown again calls it too, so its own vertical flag comes back and
-  /// 竖屏模式设置 is read again.
-  void begin(Object owner, {required bool videoIsVertical}) {
+  /// 竖屏模式设置 is read again. [videoIsVertical] is null until the page's video has a shape.
+  void begin(Object owner, {required bool? videoIsVertical}) {
     var exited = false;
+    final wasAwaited = identical(_owner, owner) && _shapeAwaited;
     if (!identical(_owner, owner)) {
+      _dropOwedFullScreen('covered');
       if (_owner != null) {
         // The previous page is covered or being popped: its lock and full screen are not this page's. Neither page
         // draws that exit, so it goes out unowned.
@@ -161,12 +191,28 @@ class OrientationController extends ChangeNotifier {
       if (!_pad) _host?.setOrientationEvents(true).catchError(_hostFailed);
     }
     notifyListeners();
+    if (wasAwaited && !_shapeAwaited) _waitOver();
   }
 
-  void setVideoIsVertical(bool vertical, {required Object owner}) {
+  void setVideoIsVertical(bool? vertical, {required Object owner}) {
     if (!identical(_owner, owner)) return;
+    final wasAwaited = _shapeAwaited;
     _videoIsVertical = vertical;
     notifyListeners();
+    if (wasAwaited && !_shapeAwaited) _waitOver();
+  }
+
+  /// Nothing waits on the shape any more, whether it came in or 竖屏 stopped taking upright videos: a full screen
+  /// asked for meanwhile is taken now, else the phone's last turn is taken as it would have been then.
+  void _waitOver() {
+    if (_fullScreenOwed) return enterFullScreen();
+    if (_lastDeviceOrientation case final orientation?) _deviceOrientationChanged(orientation);
+  }
+
+  void _dropOwedFullScreen(String why) {
+    if (!_fullScreenOwed) return;
+    _fullScreenOwed = false;
+    _logger.info(LogCategory.ui, 'full screen dropped', {'why': why});
   }
 
   /// Does nothing unless [owner] began last.
@@ -181,6 +227,7 @@ class OrientationController extends ChangeNotifier {
     }
     _locked = false;
     _videoIsVertical = false;
+    _dropOwedFullScreen('ended');
     if (_presentation != Presentation.inline) exitToInline();
     notifyListeners();
   }
@@ -207,8 +254,18 @@ class OrientationController extends ChangeNotifier {
   void enterVertical() => _move(_pad ? Presentation.landscape : Presentation.vertical);
 
   /// The full screen the page's video takes: 竖屏 for an upright one on the iPhone unless 竖屏模式设置 is off, else
-  /// landscape.
-  void enterFullScreen() => takesVertical ? enterVertical() : enterLandscape();
+  /// landscape. Asked for before the video's shape is known, it waits for it.
+  void enterFullScreen() {
+    switch (_takes) {
+      case _Takes.awaited:
+        _fullScreenOwed = true;
+        _logger.info(LogCategory.ui, 'full screen waits for the shape');
+      case _Takes.vertical:
+        enterVertical();
+      case _Takes.landscape:
+        enterLandscape();
+    }
+  }
 
   void exitToInline() => _move(Presentation.inline);
 
@@ -225,10 +282,11 @@ class OrientationController extends ChangeNotifier {
     if (!_observing) return;
     _lastDeviceOrientation = orientation;
     if (orientation.isLandscape) _awaitingLandscape = false;
-    if (_locked || takesVertical || _pad) return;
+    if (_locked || _pad) return;
     switch (_presentation) {
-      case Presentation.inline when orientation.isLandscape:
+      case Presentation.inline when orientation.isLandscape && _takes == _Takes.landscape:
         _move(Presentation.landscape);
+      // Whatever the video, so landscape never holds one whose own full screen is 竖屏.
       case Presentation.landscape when orientation == PhoneOrientation.portrait && !_awaitingLandscape:
         exitToInline();
       default:
@@ -238,6 +296,7 @@ class OrientationController extends ChangeNotifier {
 
   /// Asks the host again even when the presentation is unchanged, so a refused rotation can be retried.
   void _move(Presentation next) {
+    _fullScreenOwed = false;
     unawaited(_syncTakeover());
     final previous = _presentation;
     if (next != previous) {
@@ -270,6 +329,10 @@ class OrientationController extends ChangeNotifier {
   void _present(Presentation next) {
     final wasFullScreen = _presentation.fullScreen;
     _presentation = next;
+    // The iPhone's lock is 锁屏 in landscape, where only its padlocks show. Leaving landscape any other way (the
+    // failure screen's back, a page going inline) would carry it, unseen, into the small player and the next full
+    // screen.
+    if (next != Presentation.landscape && !_pad) _locked = false;
     if (next.fullScreen != wasFullScreen) {
       (next.fullScreen ? controls.enterFullScreen() : controls.leaveFullScreen()).catchError(_controlsFailed);
     }

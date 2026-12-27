@@ -81,9 +81,6 @@ final class GatedPlayer implements BiliPlayer {
   bool get muted => inner.muted;
 
   @override
-  Future<void> setKeepAwake(bool on) => inner.setKeepAwake(on);
-
-  @override
   Future<void> setFit(FitMode fit) => inner.setFit(fit);
 
   @override

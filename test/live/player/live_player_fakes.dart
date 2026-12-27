@@ -13,6 +13,7 @@ import 'package:bilifast/live/player/live_player_controller.dart';
 import 'package:bilifast/live/player/live_player_prefs.dart';
 import 'package:bilifast/live/room/live_room_model.dart';
 import 'package:bilifast/playback/playback_controller.dart';
+import 'package:bilifast/player/keep_awake.dart';
 import 'package:bilifast/shared/theme.dart';
 import 'package:bilifast/video/player_prefs.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,7 +132,17 @@ class FakeRoom extends LiveRoomModel {
 /// What a test drives: the services, the room, the player the controller makes, the controller itself and its clock,
 /// which stands still until told to move.
 final class LiveRig {
-  LiveRig(this.services, this.room, this.player, this.controller, this.gate, this.shared, this.time);
+  LiveRig(
+    this.services,
+    this.room,
+    this.player,
+    this.controller,
+    this.gate,
+    this.shared,
+    this.time,
+    this.awake,
+    this.awakeSent,
+  );
 
   final AppServices services;
   final FakeRoom room;
@@ -140,6 +151,10 @@ final class LiveRig {
   final FakeLoginGate gate;
   final List<Uri> shared;
   final ManualClock time;
+
+  /// The controller's hold on the screen, and what it sent, in order.
+  final KeepAwake awake;
+  final List<bool> awakeSent;
 }
 
 Future<LiveRig> liveRig({
@@ -167,6 +182,8 @@ Future<LiveRig> liveRig({
   final made = player ?? FakePlayer();
   final shared = <Uri>[];
   final time = ManualClock(10000);
+  final awakeSent = <bool>[];
+  final awake = KeepAwake((on) async => awakeSent.add(on));
   final controller = LivePlayerController(
     room: room,
     services: services,
@@ -180,9 +197,10 @@ Future<LiveRig> liveRig({
     coverFile: (url) async => '/covers/room.jpg',
     stallLimit: const Duration(seconds: 2),
     clock: time.clock,
+    keepAwake: awake,
   );
   // Torn down last in, first out: the controller lets go of the room before it goes.
   addTearDown(room.dispose);
   addTearDown(controller.dispose);
-  return LiveRig(services, room, made, controller, gate, shared, time);
+  return LiveRig(services, room, made, controller, gate, shared, time, awake, awakeSent);
 }

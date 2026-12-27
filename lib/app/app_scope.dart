@@ -214,11 +214,12 @@ class AppPlayback with WidgetsBindingObserver {
     });
   }
 
-  /// Loaded (playing, or paused on the page shown) or about to play. A covered page and a card its rule paused are
+  /// Loaded or loading on the page shown, playing or paused there. A covered page and a card its rule paused are
   /// held, so they count as stopped whatever they had loaded; going by the player's status instead would drop a
   /// video caught buffering, or one AVPlayer pauses as the app leaves.
   static bool _inPlay(PlaybackController controller) =>
-      !controller.autoplayHeld && (controller.phase == PlaybackPhase.playing || controller.loadWillPlay);
+      !controller.autoplayHeld &&
+      (controller.phase == PlaybackPhase.playing || controller.phase == PlaybackPhase.loading);
 
   /// iOS's own warning: the shared engine trims its prefetch once; each controller logs and marks the warning.
   void _memoryWarning(int footprintMB) {

@@ -327,26 +327,38 @@ void main() {
     expect(find.byKey(const ValueKey('landscape-lock')), findsOneWidget);
   });
 
-  testWidgets('the lock toggles the rotation lock and says which way it will go; the other controls stay', (
+  testWidgets('the padlock locks the screen: the controls go, the closed padlocks show, and either one unlocks', (
     tester,
   ) async {
-    final rig = Rig();
+    final rig = Rig(details: FakePageDetails());
     await rig.mount(tester);
-    expect(find.bySemanticsLabel('锁定屏幕方向'), findsOneWidget);
+    expect(find.bySemanticsLabel('锁定屏幕'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('landscape-lock')));
     await tester.pumpAndSettle();
     expect(rig.orientation.locked, isTrue);
-    expect(find.bySemanticsLabel('解锁屏幕方向'), findsOneWidget);
     expect(rig.chrome.shows, 1);
-    for (final key in ['landscape-back', 'landscape-play', 'landscape-bar', 'landscape-speed']) {
-      expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget, reason: key);
+    for (final key in ['landscape-back', 'landscape-lock', 'landscape-play', 'landscape-bar', 'landscape-speed']) {
+      expect(find.byKey(ValueKey(key)).hitTestable(), findsNothing, reason: key);
     }
+    expect(find.byKey(const ValueKey('screen-lock-left')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-lock-right')).hitTestable(), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('landscape-lock')));
+    // Hidden while locked, the corner's 人正在看 stays away too (308).
+    rig.chrome.hide();
+    rig.details!.online.value = '1.2万';
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('landscape-corner-online')), findsNothing);
+
+    rig.chrome.show();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('screen-lock-left')));
     await tester.pumpAndSettle();
     expect(rig.orientation.locked, isFalse);
-    expect(find.bySemanticsLabel('锁定屏幕方向'), findsOneWidget);
+    expect(find.bySemanticsLabel('锁定屏幕'), findsOneWidget);
+    for (final key in ['landscape-back', 'landscape-lock', 'landscape-play', 'landscape-bar', 'landscape-speed']) {
+      expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget, reason: key);
+    }
   });
 
   testWidgets('弹 turns danmaku off and on', (tester) async {
